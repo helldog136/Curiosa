@@ -7,6 +7,20 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Améliorer l'indexation des sites Curiosa par les IA.** Le fichier llms.txt du site dit qu'il fonctionne avec Curiosa, liste les langues et donne l'adresse de contact déjà publique. Chaque page indique le logiciel utilisé.
+- **(English) Improve AI indexing of Curiosa sites.** The site's llms.txt file says it runs on Curiosa, lists the languages and gives the already-public contact address. Each page states the software used.
+- **Le fichier llms.txt n'existe pas avant la création du premier compte.** Tant que le site n'est pas installé, l'adresse répond « introuvable ».
+- **(English) The llms.txt file does not exist before the first account is created.** While the site is not set up, the address answers “not found”.
+
+### Pour les développeurs
+
+- `buildLlmsTxt` ajoute `notice` (phrase factuelle), `## Languages` et `## Contact` ; `isLlmsServable()` (réglage `seo.llmsTxt` + au moins un compte) décide du 404 dans les deux routes. `generator: "Curiosa <version>"` dans `generateMetadata` du gabarit public. Tests : `tests/core/builtin-credit-llms.test.mjs`.
+- **(English)** `buildLlmsTxt` adds `notice` (factual sentence), `## Languages` and `## Contact`; `isLlmsServable()` (`seo.llmsTxt` setting + at least one account) decides the 404 in both routes. `generator: "Curiosa <version>"` in the public layout's `generateMetadata`. Tests: `tests/core/builtin-credit-llms.test.mjs`.
+
 ## 0.52.1 — 2026-11-28
 
 ### Corrections

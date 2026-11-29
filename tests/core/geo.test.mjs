@@ -20,7 +20,7 @@ const { createEntry } = await import("@/core/content/service");
 const { setSetting, deleteSetting } = await import("@/core/settings");
 const { FIXTURE_MODULES } = await import("../helpers/fixtureModules.mjs");
 
-beforeEach(() => db.reset());
+beforeEach(async () => { await db.reset(); await db.prisma.user.create({ data: { email: "camille@example.test", name: "Camille", role: "owner", passwordHash: "x", locale: "en" } }); });
 after(() => db.close());
 
 const read = (p) => fs.readFileSync(p, "utf8");
@@ -121,9 +121,9 @@ async function installBlog() {
 }
 const publish = (instanceId, locale, title, extra = {}) => createEntry(db.prisma, { instanceId, locale, title, summary: extra.summary ?? `Résumé de ${title}`, status: "published", ...extra }).then((e) => db.prisma.entry.update({ where: { id: e.id }, data: { publishedAt: new Date("2026-01-02") } }));
 
-test("llms.txt : construit à partir des données publiques du site — nom, accroche, pages, publications, réseaux ; jamais de brouillon ni d'e-mail", async () => {
+test("llms.txt : construit à partir des données publiques du site — nom, accroche, pages, publications, réseaux ; jamais de brouillon ; l'e-mail de contact seulement parce que la page de confidentialité l'affiche déjà", async () => {
   await setSetting("site.name", "Ada", "en"); await setSetting("site.tagline", "Maker of things", "en");
-  await setSetting("site.contactEmail", "secret@private.test");
+  await setSetting("site.contactEmail", "contact@example.test");
   await setSetting("privacy.extra", "texte interne", "en");
   const blog = await installBlog();
   await publish(blog.id, "en", "Hello world");
@@ -140,7 +140,8 @@ test("llms.txt : construit à partir des données publiques du site — nom, acc
   assert.match(txt, /## Latest posts\n\n- \[Hello world\]\(http[^)]*\/hello-world\): Résumé de Hello world/);
   assert.match(txt, /## Elsewhere\n\n- \[Twitch\]\(https:\/\/twitch\.tv\/ada\)/);
   assert.match(txt, /## Optional\n\n- \[RSS feed\]\(http[^)]*\/feed\.xml\?lang=en\)\n- \[Sitemap\]\(http[^)]*\/sitemap\.xml\)/);
-  for (const secret of ["secret@private.test", "Brouillon secret", "texte interne", "javascript:", "Piège"]) assert.ok(!txt.includes(secret), `ne doit pas contenir ${secret}`);
+  assert.match(txt, /## Contact\n\n- \[contact@example\.test\]\(mailto:contact@example\.test\)/);
+  for (const secret of ["Brouillon secret", "texte interne", "javascript:", "Piège"]) assert.ok(!txt.includes(secret), `ne doit pas contenir ${secret}`);
 });
 
 test("llms.txt : une version par langue (/llms.txt = langue principale, /<langue>/llms.txt), langue inconnue refusée", async () => {
