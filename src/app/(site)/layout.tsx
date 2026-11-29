@@ -12,6 +12,7 @@ import { getVisitorLocale, getVisitorTranslator, LOCALE_HEADER, PATH_HEADER } fr
 import { runSlot } from "@/core/modules/runtime";
 import { getSiteConfig } from "@/core/settings";
 import { siteUrl } from "@/core/config";
+import { getCoreVersion } from "@/core/modules/compat";
 import { feedPath } from "@/core/feeds";
 import { jsonLd, languageAlternates, pageUrl, SEARCH_TERM_PLACEHOLDER, sameAsList, siteJsonLd, socialMeta } from "@/core/seo";
 import { getSiteEntity } from "@/core/seoSettings";
@@ -56,6 +57,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     ...((await previewedSkin()) !== null ? { robots: { index: false, follow: false } } : {}),
     metadataBase: new URL(siteUrl),
+    // Declarative and built in: which software the page was produced by (no setting, no skin can change it).
+    generator: `Curiosa ${getCoreVersion()}`,
     title: { default: config.name, template: `%s | ${config.name}` },
     description: config.tagline || undefined,
     icons: siteIconLinks(pickLogo(config.logos, "favicon", false), pickLogo(config.logos, "icon", false)),
