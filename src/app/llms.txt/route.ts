@@ -1,12 +1,11 @@
-import { buildLlmsTxt } from "@/core/llms";
-import { isLlmsTxtEnabled } from "@/core/seoSettings";
+import { buildLlmsTxt, isLlmsServable } from "@/core/llms";
 import { getSiteConfig } from "@/core/settings";
 
 export const dynamic = "force-dynamic";
 
-/** /llms.txt : la présentation du site pour les assistants IA, dans la langue principale (les autres : /<langue>/llms.txt). */
+/** /llms.txt: the presentation of the site for AI assistants, in the main language (the others: /<language>/llms.txt). */
 export async function GET() {
-  if (!(await isLlmsTxtEnabled())) return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+  if (!(await isLlmsServable())) return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
   const body = await buildLlmsTxt((await getSiteConfig()).defaultLocale);
   return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300, s-maxage=600" } });
 }
