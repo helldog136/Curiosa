@@ -71,6 +71,8 @@ export async function register() {
   }
   const { startUpdateScheduler } = await import("@/core/updates/scheduler");
   startUpdateScheduler();
+  const { startStatsScheduler } = await import("@/core/usageStatsScheduler");
+  startStatsScheduler();
   const { startTaskScheduler } = await import("@/core/services/scheduler");
   startTaskScheduler();
   // Automatic backup by e-mail (src/core/backup/auto): looks for a slot that is due (also a missed one, once), nothing when the feature is off.

@@ -4280,6 +4280,7 @@
   "dash.setup.act.stats": "Choisir",
   "audit.action.stats.on": "Statistiques d'usage activées",
   "audit.action.stats.off": "Statistiques d'usage désactivées",
+  "audit.action.stats.send": "Statistiques d'usage envoyées",
   "audit.action.module.reinstall": "Module réinstallé",
   "audit.action.overlay.skin": "Skin d'une page d'overlay modifié",
   "audit.action.overlay.skin.context": "Situation du skin changée, règles effacées (page d'overlay)",

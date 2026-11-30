@@ -13,6 +13,7 @@ import { getSetting, setSetting, deleteSetting } from "@/core/settings";
 import { readVersion } from "@/core/updates/service";
 import { getCatalogue, moduleOrigin } from "@/core/modules/catalogue";
 import { personalIndex } from "@/core/modules/personalCatalogues";
+import { clearSchedule, requestForget, scheduleFirstSend } from "@/core/usageStatsSender";
 
 export const STATS_ENABLED_KEY = "stats.enabled";
 export const STATS_ID_KEY = "stats.id";
@@ -57,14 +58,19 @@ export async function enableStats(actor: string): Promise<StatsPayload> {
   await setSetting(STATS_ID_KEY, id);
   await setSetting(STATS_ENABLED_KEY, true);
   await setSetting(STATS_DECIDED_KEY, true);
+  await scheduleFirstSend();
   await record({ actor, action: "stats.on" });
   return buildPayload({ id });
 }
 
 /** No (or turn off): stops and ERASES the id. A later yes makes a new, unrelated id. */
 export async function disableStats(actor: string): Promise<void> {
+  const had = await getSetting<string>(STATS_ID_KEY).catch(() => undefined);
   await setSetting(STATS_ENABLED_KEY, false);
   await deleteSetting(STATS_ID_KEY);
   await setSetting(STATS_DECIDED_KEY, true);
+  await clearSchedule();
   await record({ actor, action: "stats.off" });
+  // Best effort and silent: the receiver also drops the line by itself 12 weeks after the last send.
+  if (typeof had === "string") void requestForget(had).catch(() => {});
 }
