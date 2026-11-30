@@ -60,33 +60,22 @@ function literalCodes(text) {
   add(/\bauditSecret\(\s*[^,()]+,\s*"([A-Za-z0-9_.]+)"/g);
   add(/\bauditFile\(\s*[^,()]+,\s*"([A-Za-z0-9_.]+)"/g);
   add(/\bjournal\(\s*[^,()]+,\s*"([A-Za-z0-9_.]+)"/g);
+  // A choice between two literal codes: `audit(who, on ? "a.on" : "a.off", ...)` and `record({ action: on ? "a.on" : "a.off" })`.
+  for (const m of text.matchAll(/(?:(?:^|[^A-Za-z0-9_.])audit\(\s*[^,()]+,|\brecord(?:Audit)?\(\s*\{[\s\S]{0,400}?\baction:)\s*[^,"`$]*\?\s*"([A-Za-z0-9_.]+)"\s*:\s*"([A-Za-z0-9_.]+)"/g)) out.push(m[1], m[2]);
   return out;
 }
 
-// Codes that were ALREADY written without a label when this guard arrived: the journal shows them as the raw code. The list only shrinks: add the label to
-// AUDIT_ACTIONS (with its FR and EN sentence) and take the code out of here. A NEW unlabelled code fails the test below.
-const UNLABELLED_TODAY = new Set([
-  "core.legacy.keep", "core.legacy.keep.undo", "module.reinstall", "overlay.skin", "overlay.skin.context", "overlay.skin.rule", "overlay.skin.rule.remove",
-  "social.move", "git.access.failed", "git.access.set", "git.access.remove", "file.upload",
-]);
-
-test("audit trail: every action code written as a literal has its plain-language label (src/core/auditLabels.ts), through audit() AND record(); only the listed old ones lack it", () => {
+test("audit trail: every action code written as a literal has its plain-language label (src/core/auditLabels.ts), through audit() AND record()", () => {
   const known = new Set(AUDIT_ACTIONS);
   const problems = [];
-  const seen = new Set();
   for (const file of sources()) {
     if (file === WRITER) continue;
     for (const c of literalCodes(code(file))) {
-      seen.add(c);
       // Listed codes read in plain words; the families (`module.<instance>.<action>`, `mcp.<tool>`, `mcp.maintenance.<tool>`) have a generic sentence (auditLabelKey).
-      if (!known.has(c) && auditLabelKey(c) === null && !UNLABELLED_TODAY.has(c)) problems.push(`${file}: « ${c} » has no label (add it to AUDIT_ACTIONS with its FR and EN sentence)`);
+      if (!known.has(c) && auditLabelKey(c) === null) problems.push(`${file}: « ${c} » has no label (add it to AUDIT_ACTIONS with its FR and EN sentence)`);
     }
   }
   assert.deepEqual(problems, []);
-  for (const c of UNLABELLED_TODAY) {
-    assert.ok(seen.has(c), `« ${c} » is no longer written: take it out of UNLABELLED_TODAY`);
-    assert.ok(!known.has(c) && auditLabelKey(c) === null, `« ${c} » has its label now: take it out of UNLABELLED_TODAY`);
-  }
 });
 
 test("audit trail: the sweep sees the codes it should (it would be silent if its patterns broke)", () => {

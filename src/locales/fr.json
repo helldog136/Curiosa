@@ -5403,5 +5403,16 @@
   "settings.colorInvalid": "Écrivez une couleur au format #rrggbb.",
   "settings.contrast.text": "Conseil : le texte est peu lisible sur ce fond (rapport {ratio} ; 4,5 recommandé pour le texte). Vous pouvez garder cette couleur.",
   "settings.contrast.accent": "Conseil : l'accent se distingue peu du fond (rapport {ratio} ; 3 recommandé pour les éléments d'interface). Vous pouvez garder cette couleur.",
-  "settings.contrast.accent2": "Conseil : la couleur secondaire se distingue peu du fond (rapport {ratio} ; 3 recommandé). Vous pouvez garder cette couleur."
+  "settings.contrast.accent2": "Conseil : la couleur secondaire se distingue peu du fond (rapport {ratio} ; 3 recommandé). Vous pouvez garder cette couleur.",
+  "audit.action.module.reinstall": "Module réinstallé",
+  "audit.action.overlay.skin": "Skin d'une page d'overlay modifié",
+  "audit.action.overlay.skin.context": "Situation du skin d'une page d'overlay changée",
+  "audit.action.overlay.skin.context.on": "Skin selon la situation activé (page d'overlay)",
+  "audit.action.overlay.skin.context.off": "Skin selon la situation désactivé (page d'overlay)",
+  "audit.action.overlay.skin.rule": "Règle de skin d'une page d'overlay enregistrée",
+  "audit.action.overlay.skin.rule.remove": "Règle de skin d'une page d'overlay retirée",
+  "audit.action.social.move": "Réseau déplacé dans la liste",
+  "audit.action.social.show": "Réseaux affichés dans l'en-tête",
+  "audit.action.social.hide": "Réseaux masqués dans l'en-tête",
+  "audit.action.file.upload": "Fichier envoyé par un assistant IA"
 }
