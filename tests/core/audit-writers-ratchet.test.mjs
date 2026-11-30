@@ -6,10 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-const RAW_WRITES = {
-  "src/core/maintenance/actions.ts": 5, "src/core/maintenance/install.ts": 1, "src/core/maintenance/instances.ts": 1,
-  "src/core/maintenance/siteHome.ts": 2, "src/core/maintenance/siteNavigation.ts": 2,
-};
+const RAW_WRITES = {};
 const WRITER = "src/core/auditRecord.ts";
 
 function* sources(dir) {
