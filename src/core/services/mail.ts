@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { prisma } from "@/core/db";
 import { getSetting, setSetting } from "@/core/settings";
+import { record } from "../auditRecord";
 
 /**
  * SERVICE « e-mail » — offert aux modules par le cœur (`ctx.api.mail`).
@@ -137,7 +138,7 @@ async function deliver(request: MailRequest, actor: string, attachment?: MailAtt
       console.error("[mail] send failed:", (error as Error)?.message);
       return { ok: false, reason: "failed", cause: mailCause(error) };
     }
-    await prisma.auditLog.create({ data: { actor: `module:${actor}`, action: "mail.sent", target: request.to === "owner" ? "owner" : "address" } }).catch(() => {});
+    await record({ actor: `module:${actor}`, action: "mail.sent", target: request.to === "owner" ? "owner" : "address" });
     return { ok: true };
   } catch (error) {
     console.error("[mail] send failed:", (error as Error)?.message);
