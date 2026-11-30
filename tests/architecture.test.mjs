@@ -51,7 +51,7 @@ test("les services du cœur sont génériques : chacun n'importe que ce qu'il a 
     // Le client réseau ne connaît rien du cœur (ni modules, ni réglages, ni base) : il est aussi chargé seul par le kit de test.
     "src/core/services/net.ts": [],
     // Le mécanisme MCP ne connaît ni les modules, ni le contenu, ni les instances (adminLinks.ts : adresses pures, sans dépendance).
-    "src/core/services/mcp": ["@/core/db", "@/core/settings", "@/core/modules/types", "../../adminLinks", "@/core/adminLinks"],
+    "src/core/services/mcp": ["@/core/db", "@/core/settings", "@/core/modules/types", "../../adminLinks", "@/core/adminLinks", "@/core/auditRecord"],
     // Les sujets connaissent les modules (c'est leur objet) ; le sujet du cœur vient du moteur de contenu.
     "src/core/services/topics.ts": ["@/core/auth/accountTopic", "@/core/content/topics", "@/core/instances", "@/core/settings", "@/core/modules/budget", "@/core/modules/context", "@/core/modules/registry", "@/core/modules/types"],
   };

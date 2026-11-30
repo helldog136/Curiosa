@@ -11,7 +11,6 @@ const RAW_WRITES = {
   "src/core/maintenance/actions.ts": 5, "src/core/maintenance/entryMeta.ts": 1, "src/core/maintenance/install.ts": 1, "src/core/maintenance/instances.ts": 1,
   "src/core/maintenance/publish.ts": 1, "src/core/maintenance/siteHome.ts": 2, "src/core/maintenance/siteNavigation.ts": 2,
   "src/core/redirectMcp.ts": 3,
-  "src/core/services/mcp/server.ts": 3,
 };
 const WRITER = "src/core/auditRecord.ts";
 
