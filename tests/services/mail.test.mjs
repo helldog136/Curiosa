@@ -123,6 +123,7 @@ test("audit : chaque envoi est consigné sans son contenu", async () => {
   const rows = await db.prisma.auditLog.findMany();
   assert.equal(rows.length, 1);
   assert.deepEqual([rows[0].actor, rows[0].action, rows[0].target], ["module:contact", "mail.sent", "address"]);
+  assert.equal(rows[0].actorKind, "module", "filed under the module that sent: the filter by origin finds it");
   assert.ok(!JSON.stringify(rows).includes("Confidentiel") && !JSON.stringify(rows).includes("a@b.test"));
 });
 

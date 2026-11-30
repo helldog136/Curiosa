@@ -4,6 +4,7 @@ import { UPLOADS_DIR } from "@/core/config";
 import { prisma } from "@/core/db";
 import { removeDerived } from "@/core/imageDerive";
 import { UPLOAD_NAME_RE } from "@/core/services/uploads";
+import { record } from "../auditRecord";
 
 /**
  * FICHIERS D'UN MODULE (cœur 0.2.13) — `ctx.api.files` (permission « files ») : un module peut REVENDIQUER un fichier qu'une personne autorisée vient d'envoyer
@@ -113,7 +114,7 @@ export async function claimFile(owner: FileOwner, person: FilePerson | null, ref
   // Atomique : si deux revendications arrivent ensemble, une seule trouve encore « sans propriétaire ».
   const won = await prisma.uploadFile.updateMany({ where: { name, ownerInstance: null }, data: { ownerModule: owner.moduleId, ownerInstance: owner.instanceId, claimedAt: new Date(now), bytes } });
   if (won.count !== 1) return { ok: false, reason: "taken" };
-  await audit(person.email, "file.claim", `${owner.instanceKey}: ${name}`);
+  await auditFile(person.email, "file.claim", `${owner.instanceKey}: ${name}`);
   return { ok: true, url: `/uploads/${name}`, bytes, already: false };
 }
 
@@ -132,7 +133,7 @@ export async function removeFile(owner: FileOwner, actor: string, ref: unknown):
   if (!row) return { ok: true, removed: false };
   if (row.ownerInstance !== owner.instanceId) return { ok: false, reason: "not-yours" };
   if (!(await destroy(name))) return { ok: false, reason: "failed" };
-  await audit(actor, "file.remove", `${owner.instanceKey}: ${name}`);
+  await auditFile(actor, "file.remove", `${owner.instanceKey}: ${name}`);
   return { ok: true, removed: true };
 }
 
@@ -152,11 +153,9 @@ export async function eraseOwnedFiles(target: { moduleId: string } | { instanceI
       for (const r of rows) if (await destroy(r.name)) { done++; progress++; }
       if (!progress) break;
     }
-    if (done) await audit(actor, "file.erase", `${"moduleId" in target ? target.moduleId : target.instanceId}: ${done}`);
+    if (done) await auditFile(actor, "file.erase", `${"moduleId" in target ? target.moduleId : target.instanceId}: ${done}`);
   } catch { /* le nettoyage est au mieux : l'effacement des données, lui, a déjà eu lieu */ }
   return done;
 }
 
-async function audit(actor: string, action: string, target: string): Promise<void> {
-  await prisma.auditLog.create({ data: { actor, action, target: target.slice(0, 200) } }).catch(() => {});
-}
+const auditFile = (actor: string, action: string, target: string): Promise<void> => record({ actor, action, target }, { max: { target: 200 } });
