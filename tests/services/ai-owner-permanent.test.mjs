@@ -133,6 +133,7 @@ test("owner deleted: every access is revoked, its pending requests expire, the j
   const lines = await audits("mcp.personal.revoke");
   assert.deepEqual(lines.map((l) => l.target).sort(), ["A: owner deleted", "B: owner deleted", "Invited AI: owner deleted"]);
   assert.ok(lines.every((l) => l.actor === boss.email));
+  assert.ok(lines.every((l) => l.actorKind === "person"), "filed under a person: the filter by origin finds these lines");
   assert.ok(!JSON.stringify(lines).includes(a.code) && !JSON.stringify(lines).includes(tokenOfInvited));
   // nothing is left for the sweep to do
   assert.deepEqual(await LIFE.sweepOrphanedAccesses(), []);
