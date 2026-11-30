@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/core/db";
+import { record } from "@/core/auditRecord";
 import { getSiteConfig } from "@/core/settings";
 import { canUse, dangerousUnderFullPowers } from "./access";
 import { recordListSeen, revisionNow } from "./listSeen";
@@ -85,10 +85,10 @@ async function handle(rpc: RpcRequest, token: AuthedToken, listTools: ListTools,
       if (!tool || !canUse(tool, token)) return rpcError(rpc.id, -32602, `Unknown tool: ${name}`);
       // Under full powers, each dangerous action leaves its own journal line, written BEFORE it runs (a crash still leaves the trace). It says "under full powers"
       // whether or not the box of that action was also ticked: the owner sees what the switch was used for.
-      if (token.fullPowers && dangerousUnderFullPowers(tool)) await prisma.auditLog.create({ data: { actor: `mcp:${token.name}`, actorKind: "assistant", action: "mcp.fullpowers.action", target: tool.name, module: tool.moduleId ?? "", instance: tool.moduleId ? tool.source : "" } }).catch(() => {});
+      if (token.fullPowers && dangerousUnderFullPowers(tool)) await record({ actor: `mcp:${token.name}`, kind: "assistant", action: "mcp.fullpowers.action", target: tool.name, module: tool.moduleId ?? "", instance: tool.moduleId ? tool.source : "" });
       try {
         const result = await tool.call((rpc.params?.arguments as Record<string, unknown>) ?? {}, { name: token.name, tokenId: token.id, ...(token.ownerId ? { ownerId: token.ownerId } : {}) });
-        if (!tool.readOnly && !tool.audited) await prisma.auditLog.create({ data: { actor: `mcp:${token.name}`, actorKind: "assistant", action: `mcp.${tool.name}`, target: tool.source, module: tool.moduleId ?? "", instance: tool.moduleId ? tool.source : "" } }).catch(() => {});
+        if (!tool.readOnly && !tool.audited) await record({ actor: `mcp:${token.name}`, kind: "assistant", action: `mcp.${tool.name}`, target: tool.source, module: tool.moduleId ?? "", instance: tool.moduleId ? tool.source : "" });
         // (0.25.0) a tool may answer with a picture (mcpImage): an `image` content item, then its text
         return rpcResult(rpc.id, { content: toolContent(result) });
       } catch (error) {
@@ -144,7 +144,7 @@ function inertAnswer(token: AuthedToken): Response | null {
   const why = personal.inert;
   if (why && inertSeen.get(token.id) !== why) {
     inertSeen.set(token.id, why);
-    void prisma.auditLog.create({ data: { actor: `mcp:${token.name}`, actorKind: "assistant", action: "mcp.personal.inert", target: why } }).catch(() => {});
+    void record({ actor: `mcp:${token.name}`, kind: "assistant", action: "mcp.personal.inert", target: why });
   }
   if (why === "owner_missing" || why === "unavailable" || why === undefined) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": "Bearer" });
   const message = why === "paused" ? "This access is paused. Its owner can resume it from the account page."
