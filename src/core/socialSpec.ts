@@ -39,6 +39,8 @@ export const socialSpecSchema = z.object({
   })).max(10).optional(),
   /** Accepte `@nom@serveur`. */
   fediverse: z.boolean().optional(),
+  /** `false`: this network is never recognised from a pasted address (the paste box of the Social page skips it); it is added by hand, from its module. For a network whose address is any site (a Curiosa site), which would otherwise claim every bare address. Absent or `true`: recognised as before. */
+  detect: z.boolean().optional(),
 });
 export type SocialSpec = z.infer<typeof socialSpecSchema>;
 
