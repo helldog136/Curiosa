@@ -6,8 +6,8 @@ let bySlug: Map<string, Icon> | null = null;
 
 /**
  * The few icons that are the project's own and do not exist in simple-icons. They are tried FIRST, in this one place.
- * `curiosa` is the letter C of the Curiosa mark (a thick ring open on the right, one closed shape, 24x24, drawn to stay readable at 16 px);
- * it is NOT the full logo (the four-block mark and the wordmark live in docs/brand and src/components/brand and are not copied here).
+ * `curiosa` is a plain "C" (a thick ring open on the right, one closed shape, 24x24, drawn to stay readable at 16 px). It is NOT the logo: the mark is four blocks
+ * and the wordmark lives in docs/brand and src/components/brand; neither is copied here.
  */
 const OWN_ICONS: Record<string, Icon> = {
   curiosa: { slug: "curiosa", title: "Curiosa", path: "M20.69 19.83A11.70 11.70 0 1 1 20.69 4.17A2.20 2.20 0 0 1 17.42 7.12A7.30 7.30 0 1 0 17.42 16.88A2.20 2.20 0 0 1 20.69 19.83Z" },
