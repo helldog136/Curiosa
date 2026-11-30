@@ -129,12 +129,12 @@ export function shapeData(decl: Pick<LogEventDecl, "fields"> | undefined, data: 
   return out;
 }
 
-/** Le JSON enregistré (vide s'il n'y a rien). Au-delà de la borne, les derniers champs sont retirés plutôt que de couper le JSON. */
-export function serializeData(data: Record<string, unknown>): string {
+/** Le JSON enregistré (vide s'il n'y a rien). Au-delà de la borne (`max`, par défaut celle du journal des modules), les derniers champs sont retirés plutôt que de couper le JSON. */
+export function serializeData(data: Record<string, unknown>, max: number = JOURNAL_LIMITS.dataChars): string {
   const keys = Object.keys(data);
   while (keys.length > 0) {
     const text = JSON.stringify(Object.fromEntries(keys.map((k) => [k, data[k]])));
-    if (text.length <= JOURNAL_LIMITS.dataChars) return text;
+    if (text.length <= max) return text;
     keys.pop();
   }
   return "";
