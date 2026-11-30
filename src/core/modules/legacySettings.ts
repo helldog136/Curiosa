@@ -1,6 +1,7 @@
 import { prisma } from "@/core/db";
 import type { ParsedManifest } from "./manifest";
 import type { ModuleContext } from "./types";
+import { record } from "@/core/auditRecord";
 
 /**
  * RÉGLAGES HÉRITÉS (0.2.0, contrat 10) — `legacySettings` du manifeste : des réglages qu'une version précédente du module affichait et qu'il reprend
@@ -60,7 +61,7 @@ export function makeLegacy(manifest: Pick<ParsedManifest, "id" | "legacySettings
     async clear(key) {
       check(key);
       const { count } = await prisma.setting.deleteMany({ where: { key: settingKey(instanceId, key) } });
-      if (count) await prisma.auditLog.create({ data: { actor: "system", action: "module.legacy.clear", target: `${manifest.id}: ${key}` } }).catch(() => {});   // la clé, jamais la valeur
+      if (count) await record({ actor: "system", action: "module.legacy.clear", target: `${manifest.id}: ${key}` });   // la clé, jamais la valeur
     },
   };
 }

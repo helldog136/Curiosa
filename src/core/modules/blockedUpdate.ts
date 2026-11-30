@@ -1,5 +1,5 @@
-import { prisma } from "../db";
 import { deleteSetting, getSetting, setSetting } from "../settings";
+import { record } from "../auditRecord";
 
 /**
  * MÉMOIRE D'UNE MISE À JOUR REFUSÉE. Quand le contrôle de chargement (loadCheck.ts) refuse une nouvelle version, l'ancienne est restée en place. Pour que la personne propriétaire
@@ -33,7 +33,7 @@ export async function clearBlockedUpdate(id: string): Promise<void> {
 export async function recordBlockedUpdate(id: string, info: Omit<BlockedUpdate, "at">, now: Date = new Date()): Promise<void> {
   if (info.kind !== "install") await setSetting(key(id), { ...info, at: now.toISOString() }).catch(() => {});
   const what = info.kind === "install" ? "install refused" : info.kind === "reinstall" ? "reinstall refused" : "update refused";
-  await prisma.auditLog.create({ data: { actor: "system", action: "module.update.blocked", target: `${id} ${info.from || "-"} -> ${info.to} (${what}: load check failed, previous version kept) ${info.reason}`.slice(0, 480) } }).catch(() => {});
+  await record({ actor: "system", action: "module.update.blocked", target: `${id} ${info.from || "-"} -> ${info.to} (${what}: load check failed, previous version kept) ${info.reason}` }, { max: { target: 480 } });
 }
 
 /** Journal (une ligne, jamais une pile) + mémoire + audit d'une version refusée. */
