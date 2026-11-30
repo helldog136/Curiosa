@@ -7,6 +7,20 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.52.3 — 2026-11-30
+
+### Corrections
+
+- **Le lien « Propulsé par Curiosa » est plus facile à toucher sur téléphone.** Sa zone de toucher fait 44 px de haut, comme les autres boutons.
+- **(English) The “Powered by Curiosa” link is easier to tap on a phone.** Its tap area is 44 px high, like the other buttons.
+- **Les cartes des tableaux de l'administration n'affichent plus les cellules vides sur téléphone.** Chaque carte ne montre que ce qui a une valeur.
+- **(English) Admin table cards no longer show empty cells on a phone.** Each card shows only what has a value.
+
+### Nouveautés
+
+- **Le fichier /llms.txt dit que Curiosa est libre d'usage pour votre propre site.** La phrase qui présente le logiciel dans ce fichier le dit désormais en ces termes.
+- **(English) The /llms.txt file says Curiosa is free to use for your own site.** The sentence that presents the software in that file now says so in those words.
+
 ## 0.52.2 — 2026-11-29
 
 ### Nouveautés
