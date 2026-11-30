@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import { useTestDb } from "../helpers/db.mjs";
 
+// eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
 const db = await useTestDb();
 const { audit } = await import("@/core/permissions");
 const { writeModuleLog } = await import("@/core/journal/write");
