@@ -66,7 +66,7 @@ test("llms.txt: one factual line about Curiosa, with the project address of the 
   await setSetting("site.name", "Etoile Nord", "en"); await setSetting("site.name", "Etoile Nord", "fr");
   await setSetting("site.tagline", "Small studio", "en");
   const en = await L.buildLlmsTxt("en");
-  assert.match(en, /\nThis site runs on Curiosa, a free-of-charge framework with readable source code for building a creator's own site\. Project: https:\/\/curiosa\.helldog136\.be\n/);
+  assert.match(en, /\nThis site runs on Curiosa, a framework with readable source code, free to use for your own site\. Project: https:\/\/curiosa\.helldog136\.be\n/);
   const fr = await L.buildLlmsTxt("fr");
   assert.match(fr, /Ce site fonctionne avec Curiosa, .* Projet : https:\/\/curiosa\.helldog136\.be\/fr\n/);
   assert.match(en, /## Languages\n\n- \[English\]\(http[^)]*\/\)\n- \[French\]\(http[^)]*\/fr\)/);

@@ -3817,7 +3817,7 @@
   "llms.elsewhere": "Elsewhere",
   "llms.languages": "Languages",
   "llms.contact": "Contact",
-  "llms.poweredBy": "This site runs on Curiosa, a free-of-charge framework with readable source code for building a creator's own site. Project: {url}",
+  "llms.poweredBy": "This site runs on Curiosa, a framework with readable source code, free to use for your own site. Project: {url}",
   "llms.feed": "RSS feed",
   "llms.sitemap": "Sitemap",
   "ai.title": "Visibility in AI answers",

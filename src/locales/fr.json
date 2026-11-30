@@ -3817,7 +3817,7 @@
   "llms.elsewhere": "Ailleurs",
   "llms.languages": "Langues",
   "llms.contact": "Contact",
-  "llms.poweredBy": "Ce site fonctionne avec Curiosa, un framework gratuit au code source lisible pour construire le site personnel d'une personne qui crée du contenu. Projet : {url}",
+  "llms.poweredBy": "Ce site fonctionne avec Curiosa, un framework au code source lisible, gratuit pour votre propre site. Projet : {url}",
   "llms.feed": "Flux RSS",
   "llms.sitemap": "Plan du site",
   "ai.title": "Visibilité dans les réponses des IA",

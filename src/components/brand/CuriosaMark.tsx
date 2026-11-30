@@ -17,7 +17,7 @@ export function CuriosaMark({ newTab = false, locale }: { newTab?: boolean; loca
       rel="noopener"
       data-skin-part="brand-mark"
       data-curiosa-wordmark=""
-      className={`${wordmark.className} ${wordmark.variable} text-[1.15em] underline underline-offset-2 hover:text-fg`}
+      className={`${wordmark.className} ${wordmark.variable} -my-3.5 inline-block py-3.5 text-[1.15em] underline underline-offset-2 hover:text-fg`}
     >
       Curiosa
     </a>
