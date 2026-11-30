@@ -16,6 +16,7 @@ import { loadHealth } from "@/core/dashboard/health";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { topLinks, topPagesTitled, visitsOverview, type Comparison } from "@/core/dashboard/visits";
 import { hideSetup, refreshStorage } from "@/app/admin/(panel)/dashboardActions";
+import { answerUsageStats } from "@/app/admin/(panel)/settings/stats-actions";
 import { canSeeStorage } from "@/core/storage/access";
 import { storageInfo } from "@/core/storage/service";
 import { presentStorage } from "@/core/storage/present";
@@ -58,7 +59,12 @@ export async function SetupBlock({ c }: { c: BlockCtx }) {
     id: s.id,
     label: t(`dash.setup.${s.id}`),
     done: s.done,
-    action: !s.done && canOpen(c.user, s.href, c.owners) ? <a href={s.href} className={`${ui.btn} min-h-11`} aria-label={`${t(`dash.setup.act.${s.id}`)} (${t(`dash.setup.${s.id}`)})`}>{t(`dash.setup.act.${s.id}`)}</a> : undefined,
+    action: !s.done && s.id === "stats" ? (
+      <form action={answerUsageStats} className="flex flex-wrap gap-2">
+        <button type="submit" name="answer" value="yes" className={`${ui.btn} min-h-11`}>{t("stats.step.yes")}</button>
+        <button type="submit" name="answer" value="no" className={`${ui.btn} min-h-11`}>{t("stats.step.no")}</button>
+      </form>
+    ) : !s.done && canOpen(c.user, s.href, c.owners) ? <a href={s.href} className={`${ui.btn} min-h-11`} aria-label={`${t(`dash.setup.act.${s.id}`)} (${t(`dash.setup.${s.id}`)})`}>{t(`dash.setup.act.${s.id}`)}</a> : undefined,
   }));
   return (
     <section data-testid="dash-setup" className="space-y-2">

@@ -1,0 +1,69 @@
+// Usage statistics, part A (opt-in): the id, the message, the switch. Nothing is sent by this code; these tests prove what WOULD be sent.
+import test, { beforeEach, after } from "node:test";
+import assert from "node:assert/strict";
+import { useTestDb } from "../helpers/db.mjs";
+
+// eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
+const db = await useTestDb();
+const S = await import("@/core/usageStats");
+const { getSetting } = await import("@/core/settings");
+const { createCatalogue } = await import("../helpers/catalogue.mjs");
+const cat = createCatalogue();
+
+beforeEach(async () => { await db.reset(); });
+after(() => db.close());
+
+const rows = () => db.prisma.auditLog.findMany({ orderBy: { createdAt: "asc" } });
+
+test("by default nothing is on and nothing is decided", async () => {
+  assert.deepEqual(await S.getStatsState(), { enabled: false, decided: false });
+  assert.equal(await getSetting(S.STATS_ID_KEY), undefined);
+});
+
+test("yes: a random 24-character code is saved; the message holds exactly v, id, core, modules", async () => {
+  const p = await S.enableStats("o@example.org");
+  assert.match(p.id, S.STATS_ID_RE);
+  assert.deepEqual(Object.keys(p).sort(), ["core", "id", "modules", "v"]);
+  assert.equal(p.v, 1);
+  assert.equal(await getSetting(S.STATS_ID_KEY), p.id);
+  assert.deepEqual(await S.getStatsState(), { enabled: true, decided: true });
+  assert.deepEqual((await rows()).map((r) => r.action), ["stats.on"]);
+});
+
+test("the preview is the message: buildPayload gives the same object that enabling returns", async () => {
+  const p = await S.enableStats("o@example.org");
+  assert.deepEqual(await S.buildPayload(), p);
+});
+
+test("the code does not depend on the host, the site name or the address: two sites get unrelated codes", async () => {
+  const a = await S.enableStats("o@example.org");
+  await S.disableStats("o@example.org");
+  const b = await S.enableStats("o@example.org");
+  assert.notEqual(a.id, b.id);
+  assert.ok(!JSON.stringify(a).includes("example"), "no address or name in the message");
+});
+
+test("off: stops and ERASES the code; a later yes makes a new one", async () => {
+  const a = await S.enableStats("o@example.org");
+  await S.disableStats("o@example.org");
+  assert.equal(await getSetting(S.STATS_ID_KEY), undefined);
+  assert.deepEqual(await S.getStatsState(), { enabled: false, decided: true });
+  assert.notEqual((await S.enableStats("o@example.org")).id, a.id);
+  assert.deepEqual((await rows()).map((r) => r.action), ["stats.on", "stats.off", "stats.on"]);
+});
+
+test("no: answering no at the start records the answer, with no code", async () => {
+  await S.disableStats("o@example.org");
+  assert.equal(await getSetting(S.STATS_ID_KEY), undefined);
+  assert.deepEqual(await S.getStatsState(), { enabled: false, decided: true });
+});
+
+test("modules: only the ones from the public catalogue are listed; a custom module never is", async () => {
+  const item = await cat.add("blog", { manifest: { version: "1.4.0" } });
+  await db.prisma.module.createMany({ data: [
+    { id: "blog", source: "git", repoUrl: item.repo, subdir: item.subdir, version: "1.4.0" },
+    { id: "etoile-nord", source: "git", repoUrl: "https://example.test/lune-douce/mods", subdir: null, version: "0.2.0" },
+  ] });
+  const mods = await S.publicCatalogueModules();
+  assert.deepEqual(mods, [{ id: "blog", version: "1.4.0" }]);
+});

@@ -14,6 +14,8 @@ import { PER_PAGE_DEFAULT, PER_PAGE_MAX, PER_PAGE_MIN } from "@/core/search/conf
 import { searchableTypes } from "@/core/search";
 import { getSearchSettings } from "@/core/search/settings";
 import { HelpTip } from "@/components/admin/HelpTip";
+import { UsageStatsCard } from "./UsageStatsCard";
+import { buildPayload, getStatsState } from "@/core/usageStats";
 import { ImageField } from "@/components/admin/ImageField";
 import { Tabs } from "@/components/admin/Tabs";
 import { ui } from "@/components/admin/ui";
@@ -56,6 +58,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SettingsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const { t, config, advanced, user, locale } = await adminCtx("admin");
   const hostQuery = plainQuery(await searchParams);
+  const statsState = await getStatsState();
+  const statsPayload = await buildPayload();
   const search = await getSearchSettings();
   const searchTypes = await searchableTypes(locale);
   const mail = await getMailConfig();
@@ -105,7 +109,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
       </header>
       <CoreAnchors map={CORE_ANCHORS} />
       <LegacyHash map={{ appearance: APPEARANCE_HREF, header: NAVIGATION_HEADER_HREF }} />
-      <Tabs tabs={[{ id: "site", label: t("settings.identity") }, { id: "languages", label: t("settings.languages") }, { id: "privacy", label: t("settings.privacy") }, { id: "search", label: t("settings.search") }, { id: "sound", label: t("settings.sound") }, { id: "ai", label: t("settings.ai") }, ...(hasRole(user, "owner") ? [{ id: "mail", label: t("settings.mail") }] : []), ...(advanced ? [{ id: "address", label: t("settings.address") }] : [])]}>
+      <Tabs tabs={[{ id: "site", label: t("settings.identity") }, { id: "languages", label: t("settings.languages") }, { id: "privacy", label: t("settings.privacy") }, { id: "search", label: t("settings.search") }, { id: "sound", label: t("settings.sound") }, { id: "stats", label: t("stats.tab") }, { id: "ai", label: t("settings.ai") }, ...(hasRole(user, "owner") ? [{ id: "mail", label: t("settings.mail") }] : []), ...(advanced ? [{ id: "address", label: t("settings.address") }] : [])]}>
       <div data-tab="site languages privacy">
       <ActionForm action={saveSettings} floating={floatingLabels(t)} submitLabel={t("action.save")} className="space-y-8" submitTabs="site languages privacy">
         {advanced && <input type="hidden" name="__adv" value="1" />}
@@ -249,6 +253,11 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
             return <MoreOptions title={t("settings.searchMore")} summary={summary} defaultOpen={search.placement !== "header" || search.perPage !== PER_PAGE_DEFAULT || search.exclude.length > 0}>{fields}</MoreOptions>;
           })()}
         </ActionForm>
+      </section>
+
+      <section data-tab="stats" className="space-y-5" data-testid="settings-stats">
+        <p className={ui.help}>{t("stats.intro")}</p>
+        <UsageStatsCard enabled={statsState.enabled} payload={statsPayload} t={t} />
       </section>
 
       <section data-tab="sound" className="space-y-5" data-testid="settings-sound">
