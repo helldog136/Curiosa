@@ -60,9 +60,10 @@ export async function SetupBlock({ c }: { c: BlockCtx }) {
     label: t(`dash.setup.${s.id}`),
     done: s.done,
     action: !s.done && s.id === "stats" ? (
-      <form action={answerUsageStats} className="flex flex-wrap gap-2">
+      <form action={answerUsageStats} className="flex flex-wrap items-center gap-2">
         <button type="submit" name="answer" value="yes" className={`${ui.btn} min-h-11`}>{t("stats.step.yes")}</button>
         <button type="submit" name="answer" value="no" className={`${ui.btn} min-h-11`}>{t("stats.step.no")}</button>
+        <span className={ui.help}>{t("stats.step.edit")}<HelpTip help={t("stats.help")} name={t("dash.setup.stats")} always /></span>
       </form>
     ) : !s.done && canOpen(c.user, s.href, c.owners) ? <a href={s.href} className={`${ui.btn} min-h-11`} aria-label={`${t(`dash.setup.act.${s.id}`)} (${t(`dash.setup.${s.id}`)})`}>{t(`dash.setup.act.${s.id}`)}</a> : undefined,
   }));
