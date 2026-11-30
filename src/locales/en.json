@@ -4280,6 +4280,7 @@
   "dash.setup.act.stats": "Choose",
   "audit.action.stats.on": "Usage statistics turned on",
   "audit.action.stats.off": "Usage statistics turned off",
+  "audit.action.stats.send": "Usage statistics sent",
   "audit.action.module.reinstall": "Module reinstalled",
   "audit.action.overlay.skin": "Overlay page skin changed",
   "audit.action.overlay.skin.context": "Skin situation changed, rules cleared (overlay page)",
