@@ -17,6 +17,7 @@ import { CONTENT_EDIT, CONTENT_PUBLISH } from "@/core/services/mcp/ownerCeiling"
 import { callLevel3 } from "@/core/maintenance/actions";
 import { publishInput } from "@/core/maintenance/publish";
 import { updatePublishedSummary } from "@/core/maintenance/entryMeta";
+import { record } from "@/core/auditRecord";
 
 /**
  * MCP TOOL PROVIDER: the content engine.
@@ -127,7 +128,7 @@ export const contentToolProvider: McpToolProvider = {
             tags: ((a.tags as string[]) ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean),
             status: "draft",
           });
-          await prisma.auditLog.create({ data: { actor: `mcp:${actor.name}`, action: "entry.create", target: `${instance.key}/${entry.id}` } });
+          await record({ actor: `mcp:${actor.name}`, action: "entry.create", target: `${instance.key}/${entry.id}` }, { onError: "throw" });
           return { id: entry.id, status: "draft", ...(skin ? { skin } : {}), note: "Draft created. A human must publish it from the admin." };
         },
       });
@@ -156,7 +157,7 @@ export const contentToolProvider: McpToolProvider = {
           });
           // the skin is written last: a call refused above (missing title, unknown language) must not have changed it
           if (skin !== undefined) await prisma.entry.update({ where: { id: entry.id }, data: { skin } });
-          await prisma.auditLog.create({ data: { actor: `mcp:${actor.name}`, action: "entry.update", target: `${instance.key}/${entry.id}${skin ? ` skin:${skin}` : ""}` } });
+          await record({ actor: `mcp:${actor.name}`, action: "entry.update", target: `${instance.key}/${entry.id}${skin ? ` skin:${skin}` : ""}` }, { onError: "throw" });
           return { id: entry.id, status: "draft", locale, ...(skin !== undefined ? { skin } : {}) };
         },
       });

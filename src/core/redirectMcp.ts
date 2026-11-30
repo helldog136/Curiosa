@@ -10,6 +10,7 @@ import { redirectStats } from "./redirectStats";
 import { destinationKey, destinationSummary, GROUP_MAX_LINKS, type DestinationGroup } from "./redirectGroups";
 import { getSiteConfig } from "./settings";
 import { siteTimezone } from "./siteTime";
+import { record } from "@/core/auditRecord";
 
 /**
  * OUTILS MCP DES LIENS COURTS (redirections) : lister et lire les chiffres (lecture), créer et modifier (écriture), supprimer (destructif).
@@ -117,7 +118,7 @@ export const redirectsToolProvider: McpToolProvider = {
           const expiresAt = await endFrom(a);
           const result = await createRedirectRecord({ path: a.path as string | undefined, targetUrl: a.targetUrl as string, permanent: a.permanent as boolean | undefined, expiresAt: expiresAt ?? null, endMessage: a.endMessage as string | undefined }, { siteName: (await getSiteConfig()).name });
           if (!result.ok) return failure(result.fail, a.targetUrl as string);
-          await prisma.auditLog.create({ data: { actor: `mcp:${actor.name}`, action: "redirect.create", target: result.redirect.path } }).catch(() => {});
+          await record({ actor: `mcp:${actor.name}`, action: "redirect.create", target: result.redirect.path });
           return view(result.redirect, await siteTimezone());
         },
       },
@@ -136,7 +137,7 @@ export const redirectsToolProvider: McpToolProvider = {
             ...(a.active !== undefined ? { active: a.active as boolean } : {}),
           });
           if (!result.ok) return failure(result.fail);
-          await prisma.auditLog.create({ data: { actor: `mcp:${actor.name}`, action: "redirect.update", target: row.path } }).catch(() => {});
+          await record({ actor: `mcp:${actor.name}`, action: "redirect.update", target: row.path });
           return view(result.redirect, await siteTimezone());
         },
       },
@@ -148,7 +149,7 @@ export const redirectsToolProvider: McpToolProvider = {
           const row = await find(a.redirect as string);
           if (row.managedBy) throw new McpToolError("redirect: " + en("redirects.error.managed"));
           const path = await deleteRedirectRecord(row.id);
-          if (path !== null) await prisma.auditLog.create({ data: { actor: `mcp:${actor.name}`, action: "redirect.delete", target: path } }).catch(() => {});
+          if (path !== null) await record({ actor: `mcp:${actor.name}`, action: "redirect.delete", target: path });
           return { deleted: path !== null, path: row.path };
         },
       },
