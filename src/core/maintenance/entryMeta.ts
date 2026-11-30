@@ -3,6 +3,7 @@ import { prisma } from "@/core/db";
 import { getSetting, setSetting } from "@/core/settings";
 import { McpToolError } from "@/core/services/mcp/validate";
 import { takeSlot } from "./slots";
+import { record } from "@/core/auditRecord";
 
 /**
  * CORRECTING THE SUMMARY OF A PUBLISHED ENTRY, for an AI (`<instance>__update_published_meta`).
@@ -47,7 +48,7 @@ export async function updatePublishedSummary(
   const points = (await loadSummaryUndoPoints()).filter((p) => !(p.id === entry.id && p.locale === args.locale));
   points.push({ at: Date.now(), by: actor.name, key: instance.key, id: entry.id, locale: args.locale, previous: tr.summary, applied: args.summary });
   await setSetting(UNDO_KEY, points.slice(-MAX_UNDO_POINTS));
-  await prisma.auditLog.create({ data: { actor: `mcp:${actor.name}`, actorKind: "assistant", action: "entry.meta.update", target: `${instance.key}/${entry.id}`, instance: instance.key, data: JSON.stringify({ locale: args.locale, lengthBefore: tr.summary.length, lengthAfter: args.summary.length }) } }).catch(() => {});
+  await record({ actor: `mcp:${actor.name}`, kind: "assistant", action: "entry.meta.update", target: `${instance.key}/${entry.id}`, module: "", instance: instance.key, data: { locale: args.locale, lengthBefore: tr.summary.length, lengthAfter: args.summary.length } });
   try { revalidatePath("/", "layout"); } catch { /* outside a request (tests, scripts): the page is read again at the next visit */ }
   return { id: entry.id, status: "published", locale: args.locale, changed: true, note: "Summary updated; the entry stayed published. The owner can put the previous summary back until someone edits it again." };
 }

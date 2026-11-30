@@ -288,6 +288,7 @@ test("MCP contenu : lister, lire, créer et modifier des BROUILLONS — jamais p
   assert.equal(row.publishedAt, null);
   assert.deepEqual(JSON.parse(row.tags), ["foo"]);
   assert.equal((await db.prisma.auditLog.findFirst({ where: { action: "entry.create" } })).actor, "mcp:agent");
+  assert.equal((await db.prisma.auditLog.findFirst({ where: { action: "entry.create" } })).actorKind, "assistant", "filed under the assistant: the filter by origin finds it");
 
   await assert.rejects(() => T.create_draft.call({ title: "x", url: "javascript:alert(1)" }, actor), /url must be/);
   await assert.rejects(() => T.create_draft.call({ title: "x", locale: "xx" }, actor), /one of/);
@@ -298,6 +299,7 @@ test("MCP contenu : lister, lire, créer et modifier des BROUILLONS — jamais p
   await assert.rejects(() => T.get_entry.call({ id: "inconnu" }, actor), /not found/);
 
   await T.update_draft.call({ id: created.id, title: "Idée v2" }, actor);
+  assert.equal((await db.prisma.auditLog.findFirst({ where: { action: "entry.update" } })).actorKind, "assistant");
   assert.equal((await T.get_entry.call({ id: created.id }, actor)).title, "Idée v2");
   await T.update_draft.call({ id: created.id, locale: "en", title: "Idea" }, actor);
   assert.deepEqual((await T.get_entry.call({ id: created.id }, actor)).languages.sort(), ["en", "fr"]);
@@ -319,4 +321,14 @@ test("MCP contenu : les actions éditoriales ne sont jamais destructives et cré
     if (/__(un)?publish$/.test(t.name) || t.name.endsWith("__update_published_meta")) assert.equal(t.default, false, `${t.name}: publishing is never granted by default`);
   }
   assert.ok(parseManifest({ apiVersion: 2, id: "zz", name: "Z", version: "1.0.0" }).ok);
+});
+
+test("MCP contenu : une écriture d'audit qui échoue n'est PAS avalée (l'erreur remonte à l'appelant, comme avant)", async () => {
+  await db.fixture("blog");
+  const blog = BUILTIN_MODULES.find((b) => b.manifest.id === "blog").manifest;
+  await createInstance(db.prisma, { manifest: blog, names: { en: "Blog" } });
+  const create = (await listMcpTools()).find((t) => t.name === "blog__create_draft");
+  await db.prisma.$executeRawUnsafe('ALTER TABLE "AuditLog" RENAME TO "AuditLogOff"');
+  try { await assert.rejects(() => create.call({ title: "Idée" }, { name: "agent" })); }
+  finally { await db.prisma.$executeRawUnsafe('ALTER TABLE "AuditLogOff" RENAME TO "AuditLog"'); }
 });
