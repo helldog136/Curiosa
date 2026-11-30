@@ -7,7 +7,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 const RAW_WRITES = {
-  "src/core/auth/accountAudit.ts": 1, "src/core/auth/lockout.ts": 1, "src/core/auth/members.ts": 1, "src/core/auth/roles.ts": 1, "src/core/auth/teamPassword.ts": 2,
   "src/core/content/mcp.ts": 2,
   "src/core/maintenance/actions.ts": 5, "src/core/maintenance/entryMeta.ts": 1, "src/core/maintenance/install.ts": 1, "src/core/maintenance/instances.ts": 1,
   "src/core/maintenance/publish.ts": 1, "src/core/maintenance/siteHome.ts": 2, "src/core/maintenance/siteNavigation.ts": 2,

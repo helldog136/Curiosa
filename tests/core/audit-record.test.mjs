@@ -2,6 +2,7 @@ import test, { beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { useTestDb } from "../helpers/db.mjs";
 
+// eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
 const db = await useTestDb();
 const { record } = await import("@/core/auditRecord");
 const { serializeData, JOURNAL_LIMITS } = await import("@/core/journal/events");
