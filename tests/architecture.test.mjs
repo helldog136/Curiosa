@@ -38,6 +38,8 @@ const code = (dir) => walk(dir).filter((f) => /\.(ts|tsx|mjs|js)$/.test(f));
 test("les services du cœur sont génériques : chacun n'importe que ce qu'il a le droit de connaître", () => {
   // service → imports autorisés (hors modules node:*, paquets tiers et fichiers du même service)
   const rules = {
+    // The audit writer is allowed in a few services because it stays a primitive: the database and the journal vocabulary, nothing else.
+    "src/core/auditRecord.ts": ["@/core/db", "@/core/journal/events"],
     "src/core/services/qr.ts": [],
     "src/core/services/render.ts": [],
     "src/core/services/store.ts": ["@/core/db"],

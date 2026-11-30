@@ -1,5 +1,5 @@
-import { prisma } from "./db";
-import { actorKindOf, serializeData, type ActorKind } from "./journal/events";
+import { prisma } from "@/core/db";
+import { actorKindOf, serializeData, type ActorKind } from "@/core/journal/events";
 
 /**
  * THE WRITER OF THE AUDIT TRAIL (one line of `AuditLog`). Depends on the database and on the journal's vocabulary only (no `next/*`, no `@/auth`): the low layers
