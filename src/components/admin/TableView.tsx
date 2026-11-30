@@ -137,8 +137,8 @@ export function TableView({ block, instanceId, entry, labels, parts, server }: {
               return (
                 <tr key={r.index} role="row" data-skin-part="table-row" data-row-saved={noticeRow === r ? "" : undefined} className={`${noticeRow === r ? "bg-emerald-500/10 " : ""}border-t-token border-line align-middle sm:h-14 max-sm:mb-3 max-sm:block max-sm:rounded-2xl max-sm:border max-sm:border-line max-sm:bg-surface max-sm:p-3`}>
                   {r.cells.map((c, i) => (
-                    <td key={i} role="cell" data-skin-part="table-cell" data-label={block.columns[i]}
-                      className={`px-3 py-2 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:px-1 max-sm:py-1.5 max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:text-muted max-sm:before:content-[attr(data-label)] ${cut.has(i) ? "max-w-[26ch] max-sm:max-w-none" : "whitespace-pre-wrap"}`}>
+                    <td key={i} role="cell" data-skin-part="table-cell" data-label={block.columns[i]} data-empty={i > 0 && !c.text && !c.sw && !c.image ? "" : undefined}
+                      className={`px-3 py-2 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:px-1 max-sm:py-1.5 max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:text-muted max-sm:before:content-[attr(data-label)] max-sm:data-[empty]:hidden ${cut.has(i) ? "max-w-[26ch] max-sm:max-w-none" : "whitespace-pre-wrap"}`}>
                       <CellView parts={parts} cell={c} cut={cut.has(i)} pictured={pictured.has(i)} instanceId={instanceId} entry={entry} id={id} labels={labels} />
                       {i === 0 && noticeRow === r && <span aria-hidden="true" className="ml-2 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-800">✓ {notice?.message}</span>}
                     </td>
