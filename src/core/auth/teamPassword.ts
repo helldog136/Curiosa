@@ -7,6 +7,7 @@ import { generateTemporaryPassword, passwordProblem } from "./passwordPolicy";
 import { levelOf } from "./access";
 import { canManageMember, levelHolds } from "./team";
 import { pausePersonalAccesses } from "./sessions";
+import { record } from "../auditRecord";
 
 /**
  * MOT DE PASSE TEMPORAIRE FIXÉ PAR LE PROPRIÉTAIRE. Ce module porte toute la règle ; les actions serveur ne font que l'appeler.
@@ -65,8 +66,8 @@ export async function resetMemberPassword(input: { actorId: string; targetId: st
   const password = custom ? String(input.password) : generateTemporaryPassword();
   await prisma.user.update({ where: { id: target.id }, data: { passwordHash: await bcrypt.hash(password, COST), mustChangePassword: true, sessionVersion: { increment: 1 } } });
   await pausePersonalAccesses(target.id);
-  // Qui, pour qui : jamais le mot de passe. (Pas d'`audit()` ici : on ne veut pas d'un `.catch` qui avale une erreur d'écriture du journal sans rien dire.)
-  await prisma.auditLog.create({ data: { actor: actor.email, action: "user.password.reset", target: target.email } });
+  // Qui, pour qui : jamais le mot de passe. (`onError: "throw"` : on ne veut pas d'un `.catch` qui avale une erreur d'écriture du journal sans rien dire.)
+  await record({ actor: actor.email, action: "user.password.reset", target: target.email }, { onError: "throw" });
   const mailed = await notify(target);
   return { ok: true, name: target.name, mailed, ...(custom ? {} : { password }) };
 }
@@ -84,6 +85,6 @@ export async function chooseOwnPassword(userId: string, next: string, confirm: s
   // Écriture conditionnelle : deux onglets qui envoient en même temps, un seul gagne.
   const done = await prisma.user.updateMany({ where: { id: user.id, mustChangePassword: true, passwordHash: user.passwordHash }, data: { passwordHash: await bcrypt.hash(next, COST), mustChangePassword: false, sessionVersion: { increment: 1 } } });
   if (done.count !== 1) return { ok: false, reason: "notRequired" };
-  await prisma.auditLog.create({ data: { actor: user.email, action: "user.password.chosen", target: user.email } });
+  await record({ actor: user.email, action: "user.password.chosen", target: user.email }, { onError: "throw" });
   return { ok: true };
 }
