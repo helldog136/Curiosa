@@ -5406,7 +5406,7 @@
   "settings.contrast.accent2": "Tip: the secondary color barely stands out from the background (ratio {ratio}; 3 recommended). You can keep this color.",
   "audit.action.module.reinstall": "Module reinstalled",
   "audit.action.overlay.skin": "Overlay page skin changed",
-  "audit.action.overlay.skin.context": "Overlay page skin situation changed",
+  "audit.action.overlay.skin.context": "Skin situation changed, rules cleared (overlay page)",
   "audit.action.overlay.skin.context.on": "Skin by situation turned on for an overlay page",
   "audit.action.overlay.skin.context.off": "Skin by situation turned off for an overlay page",
   "audit.action.overlay.skin.rule": "Overlay page skin rule saved",

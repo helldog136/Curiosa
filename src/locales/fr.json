@@ -5406,7 +5406,7 @@
   "settings.contrast.accent2": "Conseil : la couleur secondaire se distingue peu du fond (rapport {ratio} ; 3 recommandé). Vous pouvez garder cette couleur.",
   "audit.action.module.reinstall": "Module réinstallé",
   "audit.action.overlay.skin": "Skin d'une page d'overlay modifié",
-  "audit.action.overlay.skin.context": "Situation du skin d'une page d'overlay changée",
+  "audit.action.overlay.skin.context": "Situation du skin changée, règles effacées (page d'overlay)",
   "audit.action.overlay.skin.context.on": "Skin selon la situation activé pour une page d'overlay",
   "audit.action.overlay.skin.context.off": "Skin selon la situation désactivé pour une page d'overlay",
   "audit.action.overlay.skin.rule": "Règle de skin d'une page d'overlay enregistrée",
