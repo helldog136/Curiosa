@@ -17,13 +17,13 @@ export const SETUP_HIDDEN_KEY = "dashboard.setup.hidden";
 /** Le nom que porte un site qu'on n'a pas encore nommé. */
 export const DEFAULT_SITE_NAME = "Curiosa";
 
-export const SETUP_STEPS = ["name", "tagline", "logo", "modules", "page", "social", "look", "assistant"] as const;
+export const SETUP_STEPS = ["name", "tagline", "logo", "modules", "page", "social", "look", "assistant", "stats"] as const;
 export type SetupStepId = (typeof SETUP_STEPS)[number];
 /**
  * (C5i) Les étapes facultatives de l'ancien assistant d'installation (choisir des modules, connecter un assistant IA) : elles s'affichent et se comptent dans la liste,
  * mais ne la gardent pas ouverte à elles seules. Un site déjà réglé dont la liste avait disparu ne la voit donc pas revenir.
  */
-export const OPTIONAL_SETUP_STEPS: readonly SetupStepId[] = ["modules", "assistant"];
+export const OPTIONAL_SETUP_STEPS: readonly SetupStepId[] = ["modules", "assistant", "stats"];
 
 /** Ce que le site sait de lui-même. */
 export type SetupFacts = {
@@ -39,6 +39,8 @@ export type SetupFacts = {
   modulesAdded: boolean;
   /** Au moins un accès d'assistant IA actif. */
   assistantConnected: boolean;
+  /** La personne a répondu à la question des statistiques d'usage (oui ou non) : jamais posée à l'installation, jamais reposée. */
+  statsDecided: boolean;
 };
 
 export type SetupStep = { id: SetupStepId; done: boolean; href: string; optional: boolean };
@@ -71,6 +73,7 @@ export function evaluateSetup(facts: SetupFacts, hidden: boolean, links: Partial
     { id: "social", done: facts.socialAdded, href: l.social },
     { id: "look", done: facts.lookChosen, href: l.appearance },
     { id: "assistant", done: facts.assistantConnected, href: l.assistant },
+    { id: "stats", done: facts.statsDecided, href: l.settings },
   ];
   const steps: SetupStep[] = raw.map((s) => ({ ...s, optional: OPTIONAL_SETUP_STEPS.includes(s.id) }));
   const done = steps.filter((s) => s.done).length;
@@ -85,7 +88,7 @@ export const canSeeSetup = (user: AdminUser): boolean => hasRole(user, "admin");
 export async function loadSetupFacts(opts: { contentInstanceIds: readonly string[]; locale: string }): Promise<SetupFacts> {
   const safe = async <T>(f: () => Promise<T>, fallback: T): Promise<T> => { try { return await f(); } catch { return fallback; } };
   const config = await getSiteConfig(opts.locale);
-  const [published, socials, skin, accent, background, modules, assistants] = await Promise.all([
+  const [published, socials, skin, accent, background, modules, assistants, statsDecided] = await Promise.all([
     opts.contentInstanceIds.length ? safe(() => prisma.entry.count({ where: { status: "published", instanceId: { in: [...opts.contentInstanceIds] } } }), 0) : Promise.resolve(0),
     safe(async () => (await import("../social")).loadSocialLinks(opts.locale, 1).then((l) => l.length), 0),
     safe(() => getSetting<string>("skin.active"), undefined),
@@ -93,6 +96,7 @@ export async function loadSetupFacts(opts: { contentInstanceIds: readonly string
     safe(() => getSetting<string>("theme.background"), undefined),
     safe(() => prisma.moduleInstance.count(), 0),
     safe(() => prisma.apiToken.count({ where: { revokedAt: null } }), 0),
+    safe(() => getSetting<boolean>("stats.decided"), undefined),
   ]);
   return {
     nameChosen: config.name.trim() !== "" && config.name.trim() !== DEFAULT_SITE_NAME,
@@ -103,6 +107,7 @@ export async function loadSetupFacts(opts: { contentInstanceIds: readonly string
     lookChosen: (typeof skin === "string" && skin !== "" && skin !== "basic") || typeof accent === "string" || typeof background === "string",
     modulesAdded: modules > 0,
     assistantConnected: assistants > 0,
+    statsDecided: statsDecided === true,
   };
 }
 
