@@ -253,6 +253,14 @@ test("tableau enrichi : deux actions visibles au plus", () => {
   assert.match(out, /role="menuitem"[^>]*>Quatre/);
 });
 
+test("tableau enrichi : an empty cell (not the first column) is marked so the phone card hides it", () => {
+  const out = table({ type: "table", columns: ["Nom", "Chances", "Relance"], rows: [["Camille", "", "10 s"], ["", "", ""]] });
+  assert.equal((out.match(/data-empty=""/g) ?? []).length, 3, "row 1: one empty cell; row 2: two (never the first column)");
+  assert.doesNotMatch(out, /data-label="Nom"[^>]*data-empty/);
+  assert.doesNotMatch(out, /data-label="Relance"[^>]*data-empty=""[^>]*>[^<]*10 s/);
+  assert.match(out, /max-sm:data-\[empty\]:hidden/);
+});
+
 test("tableau enrichi : 50 lignes par page, pagination annoncée ; état vide dit quoi faire", () => {
   const rows = Array.from({ length: 120 }, (_, i) => [`ligne ${i}`]);
   const out = table({ type: "table", columns: ["Nom"], rows, searchable: true });
