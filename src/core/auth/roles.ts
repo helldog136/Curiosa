@@ -15,6 +15,7 @@ import { DICTIONARIES } from "@/locales/index";
 import { accessOf, currentCatalogue, levelOf } from "./access";
 import { columnsOf, parseStoredRights, isReserved, isSystemKey, levelFromKeys, systemRights, SYSTEM_ROLE_KEYS, type Level, type RightInfo } from "./rights";
 import { canManageMember, grantableLevels } from "./team";
+import { record } from "../auditRecord";
 
 const SYSTEM_NAMES: Record<(typeof SYSTEM_ROLE_KEYS)[number], string> = { owner: "Owner", coordinator: "Technical coordination", admin: "Administration", editor: "Editorial" };
 export const ROLE_NAME_MAX = 60;
@@ -35,10 +36,6 @@ export function isBuiltInRoleName(name: string): boolean {
     for (const dict of Object.values(DICTIONARIES)) { const label = dict[`role.${key}`]; if (label && fold(label) === n) return true; }
   }
   return false;
-}
-
-async function audit(actor: string, action: string, target = ""): Promise<void> {
-  await prisma.auditLog.create({ data: { actor, action, target } }).catch(() => {});
 }
 
 /** Crée les trois rôles prédéfinis s'ils manquent (idempotent, sans jamais changer un rôle existant hormis son caractère « système »). */
@@ -144,7 +141,7 @@ export async function createRole(actorId: string, input: { name?: unknown; descr
   let key = base;
   for (let i = 2; await prisma.role.findUnique({ where: { key } }); i++) key = `${base}-${i}`;
   const role = await prisma.role.create({ data: { key, name: text.name, description: text.description, system: false, rights: JSON.stringify(rights) } });
-  await audit(actor.email, "role.create", `${key}:${rights.join(",")}`);
+  await record({ actor: actor.email, action: "role.create", target: `${key}:${rights.join(",")}` });
   return { ok: true, id: role.id, key };
 }
 
@@ -163,7 +160,7 @@ export async function updateRole(actorId: string, roleId: string, input: { name?
   if (!rights) return { ok: false, reason: "rights" };
   if (isBuiltInRoleName(text.name) || (await prisma.role.findFirst({ where: { name: text.name, NOT: { id: role.id } } }))) return { ok: false, reason: "name" };
   await prisma.role.update({ where: { id: role.id }, data: { name: text.name, description: text.description, rights: JSON.stringify(rights) } });
-  await audit(actor.email, "role.update", `${role.key}:${rights.join(",")}`);
+  await record({ actor: actor.email, action: "role.update", target: `${role.key}:${rights.join(",")}` });
   return { ok: true };
 }
 
@@ -200,7 +197,7 @@ export async function duplicateRole(actorId: string, sourceId: string, input: { 
   for (let i = 2; await prisma.role.findUnique({ where: { key } }); i++) key = `${base}-${i}`;
   const rights = [...new Set(sourceRights)].sort();
   const role = await prisma.role.create({ data: { key, name, description: builtIn ? "" : source.description, system: false, rights: JSON.stringify(rights) } });
-  await audit(actor.email, "role.duplicate", `${key}<-${source.key}:${rights.join(",")}`);
+  await record({ actor: actor.email, action: "role.duplicate", target: `${key}<-${source.key}:${rights.join(",")}` });
   return { ok: true, id: role.id, key, name };
 }
 
@@ -263,7 +260,7 @@ export async function deleteRole(actorId: string, roleId: string, replacementId?
       if (levelOf(owner) !== "owner") await recomputeLevel(tx, userId);
     }
   });
-  await audit(actor.email, "role.delete", `${role.key}${replacement ? `->${replacement.key}` : ""}:${holders.length}`);
+  await record({ actor: actor.email, action: "role.delete", target: `${role.key}${replacement ? `->${replacement.key}` : ""}:${holders.length}` });
   return { ok: true, moved: holders.length };
 }
 
@@ -299,7 +296,7 @@ export async function setUserRoles(actorId: string, targetId: string, roleIds: u
     for (const r of keep) await tx.userRole.create({ data: { userId: target.id, roleId: r.id } });
     await tx.user.update({ where: { id: target.id }, data: columnsOf(level) });
   });
-  await audit(actor.email, "user.roles", `${target.email}:${keep.map((r) => r.key).sort().join(",")}`);
+  await record({ actor: actor.email, action: "user.roles", target: `${target.email}:${keep.map((r) => r.key).sort().join(",")}` });
   return { ok: true, level };
 }
 

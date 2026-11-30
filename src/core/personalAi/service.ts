@@ -10,6 +10,7 @@ import { setApprovalMode } from "@/core/maintenance/settings";
 import { resolvePersonalOwner } from "./owner";
 import { revokeAccess } from "./revoke";
 import { getPersonalPolicy } from "./policy";
+import { record } from "../auditRecord";
 
 /**
  * AI ACCESSES THAT BELONG TO A PERSON: the service layer (core 0.46.0; screens 0.47.0). Every function takes the user id of the SIGNED-IN person (read from the session by the caller,
@@ -23,7 +24,7 @@ export type PersonalFailure = "not_allowed" | "password" | "limited" | "missing"
 export type PersonalResult<T = object> = ({ ok: true } & T) | { ok: false; reason: PersonalFailure };
 
 async function journal(actor: string, action: string, target: string): Promise<void> {
-  await prisma.auditLog.create({ data: { actor, actorKind: "person", action, target: target.slice(0, 300) } }).catch(() => {});
+  await record({ actor, kind: "person", action, target }, { max: { target: 300 } });
 }
 
 /* Password re-entry: at most 5 wrong answers per person per 15 minutes (in memory), so that this cannot be used to guess a password. */
