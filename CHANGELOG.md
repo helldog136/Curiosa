@@ -18,7 +18,7 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Nouveautés
 
-- **Le fichier /llms.txt dit que Curiosa est libre d'usage pour votre propre site.** La phrase qui présente le logiciel dans ce fichier le dit désormais en ces termes.
+- **Le fichier /llms.txt dit que Curiosa est gratuit pour votre propre site.** La phrase qui présente le logiciel dans ce fichier le dit désormais en ces termes.
 - **(English) The /llms.txt file says Curiosa is free to use for your own site.** The sentence that presents the software in that file now says so in those words.
 
 ## 0.52.2 — 2026-11-29
