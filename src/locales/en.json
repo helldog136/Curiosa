@@ -5407,12 +5407,12 @@
   "audit.action.module.reinstall": "Module reinstalled",
   "audit.action.overlay.skin": "Overlay page skin changed",
   "audit.action.overlay.skin.context": "Overlay page skin situation changed",
-  "audit.action.overlay.skin.context.on": "Skin by situation turned on (overlay page)",
-  "audit.action.overlay.skin.context.off": "Skin by situation turned off (overlay page)",
+  "audit.action.overlay.skin.context.on": "Skin by situation turned on for an overlay page",
+  "audit.action.overlay.skin.context.off": "Skin by situation turned off for an overlay page",
   "audit.action.overlay.skin.rule": "Overlay page skin rule saved",
   "audit.action.overlay.skin.rule.remove": "Overlay page skin rule removed",
-  "audit.action.social.move": "Social link moved in the list",
-  "audit.action.social.show": "Social links shown in the header",
-  "audit.action.social.hide": "Social links hidden in the header",
+  "audit.action.social.move": "Network moved in the list",
+  "audit.action.social.show": "Networks shown in the header",
+  "audit.action.social.hide": "Networks hidden in the header",
   "audit.action.file.upload": "File uploaded by an AI assistant"
 }
