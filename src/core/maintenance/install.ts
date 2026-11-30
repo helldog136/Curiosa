@@ -17,6 +17,7 @@ import { installability, readCatalogue, withTimeout } from "./catalog";
 import { deps } from "./deps";
 import type { Plan } from "./requests";
 import { redactSecrets } from "./redact";
+import { record } from "@/core/auditRecord";
 
 /**
  * INSTALLER UN MODULE DU CATALOGUE à la demande d'une IA (niveau 3). Deux temps, comme les autres actions à risque :
@@ -110,23 +111,22 @@ export async function executeInstall(plan: Plan, actorLabel: string): Promise<Ou
     const detail = result.missing?.length ? ` Missing: ${result.missing.map((m) => `${m.service} (${m.reason})`).join(", ")}.` : result.loadError ? ` Cause: ${redactSecrets(result.loadError, 200)}.` : result.detail ? ` (${redactSecrets(result.detail, 80)})` : "";
     return { ok: false, message: `Install of "${id}" failed: ${why}.${detail} Nothing was left half installed.` };
   }
-  const audit = (action: string, target: string) => prisma.auditLog.create({ data: { actor: actorLabel, action, target } }).catch(() => {});
-  for (const provided of result.provided ?? []) await audit("module.install.auto", provided);
-  await audit("module.install", id);
-  if (result.restored?.length) await audit("module.restore", id);
+  for (const provided of result.provided ?? []) await record({ actor: actorLabel, action: "module.install.auto", target: provided });
+  await record({ actor: actorLabel, action: "module.install", target: id });
+  if (result.restored?.length) await record({ actor: actorLabel, action: "module.restore", target: id });
 
   // La première instance : l'installation la crée elle-même (réglages par défaut, ou les données retrouvées). Filet idempotent si ce n'est pas arrivé (échec, doublure de test).
   let instanceKey: string | null = null;
   let instanceNote = "";
   try {
     if (result.instance) {
-      await audit("instance.create", result.instance.key);
+      await record({ actor: actorLabel, action: "instance.create", target: result.instance.key });
       instanceKey = result.instance.key;
     } else if ((await prisma.moduleInstance.count({ where: { moduleId: id } })) === 0) {
       const made = await ensureDefaultInstance(id, plan.instanceKey ? { key: plan.instanceKey } : {});
       if (made?.kind === "created") {
         instanceKey = (await prisma.moduleInstance.findUnique({ where: { id: made.instanceId }, select: { key: true } }))?.key ?? null;
-        if (instanceKey) await audit("instance.create", instanceKey);
+        if (instanceKey) await record({ actor: actorLabel, action: "instance.create", target: instanceKey });
       }
     }
     if (!instanceKey) {

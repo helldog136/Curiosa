@@ -157,6 +157,7 @@ test("module_install {modules}: ONE request the owner approves as a whole; the o
   assert.deepEqual((await db.prisma.moduleInstance.findMany()).map((i) => i.moduleId).sort(), ["atelier", "carnet", "journal"]);
   // One first instance per module, created by the install itself (not twice by a second step), each logged once.
   assert.equal((await db.prisma.auditLog.findMany({ where: { action: "instance.create" } })).length, 2, "the two modules asked for; the one brought along is logged as installed automatically");
+  assert.ok((await db.prisma.auditLog.findMany({ where: { action: { in: ["instance.create", "module.install"] } } })).every((l) => l.actorKind === "assistant"), "the install and its instances are filed under the assistant");
   assert.equal((await Q.getRequest(r.requestId)).status, "done");
 });
 

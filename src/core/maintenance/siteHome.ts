@@ -14,6 +14,7 @@ import { auditListChange, defineLevel3, summarizeListChange, wholeListArgs } fro
 import { redactSecrets } from "./redact";
 import type { Plan } from "./requests";
 import { clearUndoPoint, fingerprintOf, loadUndoPoint, saveUndoPoint } from "./undoPoint";
+import { record } from "@/core/auditRecord";
 
 /**
  * THE HOME PAGE FOR AN AI: `home_sections_list` (level 1, read) and `home_sections_set` (level 3, follows the approval setting of the access).
@@ -283,7 +284,7 @@ export async function executeHomeSectionsSet(plan: Plan, actorLabel: string): Pr
   await saveUndoPoint("home", { at: Date.now(), by: actorLabel.replace(/^mcp:/, ""), previous: before, applied: fingerprintOf(await current()) });
   const s = change.summary;
   const target = redactSecrets(`${s.beforeCount} -> ${s.afterCount} sections${s.added.length ? `; added: ${s.added.join(", ")}` : ""}${s.removed.length ? `; removed: ${s.removed.join(", ")}` : ""}${s.changed?.length ? `; changed: ${s.changed.join(", ")}` : ""}${s.reordered ? "; reordered" : ""}`, 300);
-  await prisma.auditLog.create({ data: { actor: actorLabel, actorKind: "assistant", action: "home.update", target } }).catch(() => {});
+  await record({ actor: actorLabel, kind: "assistant", action: "home.update", target });
   try { revalidatePath("/", "layout"); } catch { /* outside a request */ }
   return { ok: true, message: `The home page was updated (${s.beforeCount} -> ${s.afterCount} sections). The owner can restore the previous home page in Admin > Home until someone edits it again.`, details: { sections: s.afterCount } };
 }
@@ -303,7 +304,7 @@ export async function restoreHome(actorEmail: string): Promise<{ ok: true } | { 
   const previous = Array.isArray(p.previous) ? (p.previous as HomeSection[]) : [];
   if (previous.length) await setSetting(SETTING, previous); else await deleteSetting(SETTING);
   await clearUndoPoint("home");
-  await prisma.auditLog.create({ data: { actor: actorEmail, actorKind: "person", action: "home.update", target: "restored the home page from before the AI change" } }).catch(() => {});
+  await record({ actor: actorEmail, kind: "person", action: "home.update", target: "restored the home page from before the AI change" });
   try { revalidatePath("/", "layout"); } catch { /* outside a request */ }
   return { ok: true };
 }

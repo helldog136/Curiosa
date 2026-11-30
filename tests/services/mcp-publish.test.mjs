@@ -188,6 +188,7 @@ test("journal: who, what, when, never the content; the request and its approval 
   const { token, id } = await access();
   const r = (await call(token, "news__publish", { id: d })).value;
   assert.equal((await audits("mcp.maintenance.request")).length, 1, "the request");
+  assert.equal((await audits("mcp.maintenance.request"))[0].actorKind, "assistant", "filed under the assistant that asked");
   await M.approveRequest(r.requestId, owner);
   const rows = await db.prisma.auditLog.findMany();
   const publish = rows.filter((x) => x.action === "entry.publish");
@@ -195,6 +196,7 @@ test("journal: who, what, when, never the content; the request and its approval 
   assert.deepEqual([publish[0].actor, publish[0].actorKind, publish[0].target, publish[0].module, publish[0].instance], ["mcp:Camille", "assistant", `news/${d}`, "blog", "news"]);
   assert.ok(publish[0].createdAt instanceof Date);
   assert.equal((await audits("mcp.maintenance.approve")).length, 1);
+  assert.equal((await audits("mcp.maintenance.approve"))[0].actorKind, "person", "filed under the person who approved");
   assert.equal((await audits("mcp.maintenance.entry_publish")).length, 1);
   assert.ok(!JSON.stringify(rows).includes("Secret launch title") && !JSON.stringify(rows).includes("Private body text"), "no content in the journal");
   await S.setApprovalMode(id, "direct");

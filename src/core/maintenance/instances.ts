@@ -9,6 +9,7 @@ import type { Outcome } from "./background";
 import { defineLevel3 } from "./level3";
 import type { Plan } from "./requests";
 import { redactSecrets } from "./redact";
+import { record } from "@/core/auditRecord";
 
 /**
  * ANOTHER INSTANCE OF AN INSTALLED MODULE (`maintenance_instance_add`, level 3).
@@ -55,7 +56,7 @@ export async function executeInstanceAdd(plan: Plan, actorLabel: string): Promis
   const { locales } = await getSiteConfig();
   const { instance: created, afterCommit } = await addInstance(mod.manifest, { nickname, locales });
   await afterCommit();
-  await prisma.auditLog.create({ data: { actor: actorLabel, action: "instance.create", target: created.key } }).catch(() => {});
+  await record({ actor: actorLabel, action: "instance.create", target: created.key });
   return { ok: true, message: `Instance "${created.key}" of "${id}" was created with default settings. Next: maintenance_module_settings {instance: "${created.key}"} to see what is left to fill in. The owner decides where it shows in the menu.`, details: { instance: created.key, module: id } };
 }
 
