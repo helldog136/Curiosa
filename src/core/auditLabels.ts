@@ -21,6 +21,7 @@ export const AUDIT_ACTIONS = [
   "content.check", "media.upload", "media.import", "media.alt", "mcp.trusted.add", "mcp.trusted.remove", "mcp.limits.reset", "mcp.limits.set", "mcp.limits.lift", "mcp.limits.lift.stop", "mcp.media.quota.reset",
   "mail.sent", "file.claim", "file.remove", "file.erase",
   "setting.fromText", "overlay.create", "overlay.update", "overlay.rename", "overlay.duplicate", "overlay.delete", "overlay.activate", "overlay.deactivate", "overlay.secret", "overlay.test.start", "overlay.test.extend", "overlay.test.stop", "overlay.restore",
+  "module.reinstall", "overlay.skin", "overlay.skin.context", "overlay.skin.context.on", "overlay.skin.context.off", "overlay.skin.rule", "overlay.skin.rule.remove", "social.move", "social.show", "social.hide", "file.upload", "core.legacy.keep", "core.legacy.keep.undo", "git.access.failed", "git.access.set", "git.access.remove",
 ] as const;
 
 const KNOWN = new Set<string>(AUDIT_ACTIONS);
