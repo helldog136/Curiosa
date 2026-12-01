@@ -30,6 +30,13 @@ before(async () => {
   const { syncSystemAssignments } = await import("@/core/auth/roles");
   await syncSystemAssignments();
 });
+async function resetSite() {
+  await db.reset();
+  await setSetting("i18n.default", "fr"); await setSetting("i18n.enabled", ["fr"]); await setSetting("setup.completed", true);
+  owner = await prisma.user.create({ data: { email: "emma@example.org", name: "Emma", role: "owner", passwordHash: "x", locale: "fr" } });
+  const { syncSystemAssignments } = await import("@/core/auth/roles");
+  await syncSystemAssignments();
+}
 const as = (u) => { globalThis.curiosaTestSession = u ? { user: { id: u.id, sv: u.sessionVersion ?? 0, role: u.role } } : null; };
 const dashboard = async () => {
   as(owner);
@@ -81,6 +88,28 @@ test("an answer ends it: after yes or no the card is gone (and stays gone)", asy
   assert.match(await dashboard(), /data-testid="stats-question"/, "a fresh state asks again");
   await S.enableStats("emma@example.org");
   assert.doesNotMatch(await dashboard(), /data-testid="stats-question"/, "after yes");
+});
+
+test("a site whose visit statistics are on is not affected: the card is there, and answering leaves the visit switch as it was", async () => {
+  await resetSite();
+  const S = await import("@/core/usageStats");
+  const { getSetting: get } = await import("@/core/settings");
+  await setSetting("stats.enabled", true);
+  assert.match(await dashboard(), /data-testid="stats-question"/, "visit statistics on: the question is still asked");
+  await S.disableStats("emma@example.org");
+  assert.equal(await get("stats.enabled"), true, "the visit switch is untouched by the answer");
+  assert.doesNotMatch(await dashboard(), /data-testid="stats-question"/, "answered");
+});
+
+test("one main button with a precise verb, the refusal is quiet", async () => {
+  await resetSite();
+  const html = await dashboard();
+  const yes = html.slice(html.lastIndexOf("<button", html.indexOf('value="yes"')), html.indexOf("</button>", html.indexOf('value="yes"')));
+  const no = html.slice(html.lastIndexOf("<button", html.indexOf('value="no"')), html.indexOf("</button>", html.indexOf('value="no"')));
+  assert.match(yes, /Oui, compter ce site/);
+  assert.match(no, /Non merci/);
+  assert.ok(yes.includes("bg-accent") || yes.includes("text-white") || /btnPrimary|bg-fg|bg-ink/.test(yes) || !yes.includes("border border-line bg-surface"), "the yes is the primary style, not the plain bordered one");
+  assert.ok(!no.includes("shadow-sm") && !no.includes("border border-line"), "the no is a quiet text button, not a second large button");
 });
 
 test("only the Administration is asked: an editor's dashboard has no question", async () => {
