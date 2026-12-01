@@ -14,9 +14,13 @@ export function UsageStatsCard({ enabled, payload, t }: { enabled: boolean; payl
   return (
     <ActionForm action={saveUsageStats} submitLabel={t("action.save")} className="space-y-5">
       <div className={`${ui.card} space-y-4`} data-testid="stats-card">
-        <SwitchField name="statsEnabled" label={t("stats.switch")} defaultChecked={enabled} onText={t("stats.on")} offText={t("stats.off")} />
+        {/* The bubble is about STOPPING (and erasure): it sits next to the switch that stops, not next to the list of what is sent. */}
+        <div className="flex flex-wrap items-center gap-1" data-testid="stats-switch-row">
+          <SwitchField name="statsEnabled" label={t("stats.switch")} defaultChecked={enabled} onText={t("stats.on")} offText={t("stats.off")} />
+          <HelpTip help={t("stats.help")} name={t("stats.switch")} always />
+        </div>
         <div>
-          <h3 className="flex items-center gap-1 font-semibold">{t(enabled ? "stats.preview.titleOn" : "stats.preview.titleOff")}<HelpTip help={t("stats.help")} name={t("stats.preview.titleOn")} always /></h3>
+          <h3 className="font-semibold">{t(enabled ? "stats.preview.titleOn" : "stats.preview.titleOff")}</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px]" data-testid="stats-preview">
             {previewLines(payload, t).map((l) => <li key={l}>{l}</li>)}
           </ul>

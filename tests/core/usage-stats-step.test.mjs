@@ -159,3 +159,15 @@ test("who and how often are visible on the card, not hidden in the bubble: the t
     assert.ok(!/numéro|number|modules du catalogue|catalogue modules/i.test(help), `${lang}: the data list is not repeated in the bubble`);
   }
 });
+
+test("Settings › Statistics: the \"?\" bubble (about stopping and erasure) sits next to the switch, not next to the list of what is sent", async () => {
+  await resetSite();
+  as(owner);
+  const mod = await import("../../src/app/admin/(panel)/settings/page.tsx");
+  const html = await renderAll(await mod.default({ searchParams: Promise.resolve({}), params: Promise.resolve({}) }));
+  const row = html.slice(html.indexOf('data-testid="stats-switch-row"'));
+  const rowEnd = row.indexOf('data-testid="stats-preview"');
+  assert.ok(row.slice(0, rowEnd).includes("data-helptip"), "the bubble is in the switch row");
+  const h3 = html.slice(html.indexOf("<h3", html.indexOf('data-testid="stats-card"')));
+  assert.ok(!h3.slice(0, h3.indexOf("</h3>")).includes("data-helptip"), "the heading of the list has no bubble");
+});
