@@ -8,6 +8,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/core/db";
+import { hasRole, type AdminUser } from "@/core/auth/access";
 import { record } from "@/core/auditRecord";
 import { getSetting, setSetting, deleteSetting } from "@/core/settings";
 import { readVersion } from "@/core/updates/service";
@@ -30,6 +31,12 @@ export async function getStatsState(): Promise<StatsState> {
     enabled: (await getSetting<boolean>(STATS_ENABLED_KEY).catch(() => undefined)) === true,
     decided: (await getSetting<boolean>(STATS_DECIDED_KEY).catch(() => undefined)) === true,
   };
+}
+
+/** The question card is shown to the Administration (who sets the site up) while the question has no answer. Yes or No ends it for good. */
+export async function statsQuestionVisible(user: AdminUser): Promise<boolean> {
+  if (!hasRole(user, "admin")) return false;
+  return !(await getStatsState()).decided;
 }
 
 /** The ids and versions of the installed modules that come from the public catalogue. FAIL-CLOSED: if the origin cannot be told, nothing is listed. */

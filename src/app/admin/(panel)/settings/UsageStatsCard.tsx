@@ -4,16 +4,8 @@ import { SwitchField } from "@/components/admin/Switch";
 import { ui } from "@/components/admin/ui";
 import type { Translator } from "@/core/i18n/dictionary";
 import type { StatsPayload } from "@/core/usageStats";
+import { previewLines } from "@/core/usageStatsPreview";
 import { saveUsageStats } from "./stats-actions";
-
-/** What the preview says, in plain words, read from the very object that would be sent (so the two can never differ). */
-export function previewLines(p: StatsPayload, t: Translator): string[] {
-  return [
-    t("stats.preview.version", { version: p.core }),
-    p.modules.length > 0 ? t("stats.preview.modules", { list: p.modules.map((m) => `${m.id} ${m.version}`).join(", ") }) : t("stats.preview.noModules"),
-    t("stats.preview.code"),
-  ];
-}
 
 /** Settings card: one switch, the readable preview, and the exact message folded under "Details". Off = nothing is sent and the code is erased. */
 export function UsageStatsCard({ enabled, payload, t }: { enabled: boolean; payload: StatsPayload; t: Translator }) {

@@ -11,12 +11,12 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Nouveautés
 
-- **Vous pouvez dire à Curiosa que votre site existe, si vous le voulez.** Une fois par semaine, le site envoie la version de Curiosa et la liste de ses modules du catalogue, avec un numéro tiré au hasard, propre à ce site. C'est désactivé tant que vous ne dites pas oui, et vous voyez le message exact avant de choisir.
-- **(English) You can tell Curiosa your site exists, if you want to.** Once a week, the site sends the Curiosa version and its catalogue modules, with a random number specific to your site. It is off until you say yes, and you see the exact message before you choose.
-- **La question est posée une seule fois, dans « Mise en route », jamais à l'installation.** Vous pouvez aussi la retrouver à tout moment dans Réglages › Statistiques, où un seul interrupteur arrête les envois et demande l'effacement de ce qui a été envoyé. La réponse par défaut est non.
-- **(English) The question is asked once, in “Getting started”, never during installation.** You can also find it at any time in Settings › Statistics, where one switch stops the sends and asks for what was sent to be erased. The default answer is no.
-- **Un réseau peut avoir l'icône « C » de Curiosa, et ne jamais être deviné d'après une adresse collée.** Le bouton d'un réseau « Curiosa » n'apparaît que si vous l'ajoutez vous-même ; un lien de blog ou de boutique collé n'en devient pas un.
-- **(English) A network can have the Curiosa “C” icon, and never be guessed from a pasted address.** A “Curiosa” network button only appears if you add it yourself; a blog or shop link you paste does not become one.
+- **Vous pouvez dire à Curiosa que votre site existe.** Une fois par semaine, le site envoie la version de Curiosa, la liste de ses modules du catalogue et un numéro tiré au hasard, propre à ce site. C'est désactivé tant que vous ne dites pas oui.
+- **(English) You can tell Curiosa your site exists.** Once a week, the site sends the Curiosa version, its catalogue modules and a random number specific to your site. It is off until you say yes.
+- **La question est posée sur le tableau de bord, dans une carte à part, tant que vous n'avez pas répondu.** Le message exact se voit sur la carte, puis dans Réglages › Statistiques, où un seul interrupteur arrête les envois et demande l'effacement de ce qui a été envoyé.
+- **(English) The question is asked on the dashboard, in a card of its own, until you answer.** The exact message is shown on the card, then in Settings › Statistics, where one switch stops sending and asks for what was sent to be erased.
+- **Le réseau « Curiosa » a son icône « C » et n'apparaît que si vous l'ajoutez vous-même.** Un lien de blog ou de boutique collé n'en devient pas un.
+- **(English) The “Curiosa” network has its own “C” icon and only appears if you add it yourself.** A blog or shop link you paste does not become one.
 
 ### Corrections
 
