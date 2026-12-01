@@ -111,3 +111,38 @@ test("the visit statistics and the usage statistics never share a key: the Priva
   await S.enableStats("o@example.org");
   assert.equal(await get("stats.enabled"), false, "visit counting off stays off");
 });
+
+test("an existing site (visit counting already saved on, with its daily salt): the usage statistics start off, undecided, with no number, and the step still asks", async () => {
+  const { setSetting } = await import("@/core/settings");
+  const { getSetting: get } = await import("@/core/settings");
+  // what a real site that saved its Privacy tab holds
+  await setSetting("stats.enabled", true);
+  await setSetting("stats.salt", { day: "2026-11-30", salt: "x" });
+  assert.deepEqual(await S.getStatsState(), { enabled: false, decided: false });
+  assert.equal(await get(S.STATS_ID_KEY), undefined, "no number was made");
+  const Su = await import("@/core/dashboard/setup");
+  const facts = await Su.loadSetupFacts({ contentInstanceIds: [], locale: "fr" });
+  assert.equal(facts.statsDecided, false, "the Getting started step is still to answer");
+  // the message the preview would show is built without saving anything
+  const p = await S.buildPayload();
+  assert.match(p.id, S.STATS_ID_RE);
+  assert.equal(await get(S.STATS_ID_KEY), undefined, "showing the preview saves nothing");
+});
+
+test("no other file of the core writes or reads one of the usage statistics keys as its own literal (a second owner of a key is how the first collision happened)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const K = await import("@/core/usageStatsKeys");
+  const files = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.(tsx?|mjs)$/.test(e.name)) files.push(f); } };
+  walk("src");
+  for (const [name, key] of Object.entries(K)) {
+    const owners = files.filter((f) => new RegExp(`["'\`]${key.replace(".", "\\.")}["'\`]`).test(fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")));
+    assert.deepEqual(owners, [path.join("src", "core", "usageStatsKeys.ts")], `${name}: written as a literal in one file only`);
+  }
+  // and none of them is a key that the rest of the core also uses: the whole list of literal keys passed to getSetting / setSetting / deleteSetting
+  const used = new Set();
+  for (const f of files) for (const m of fs.readFileSync(f, "utf8").matchAll(/(?:getSetting|setSetting|deleteSetting|getSettingByLocale)(?:<[^>]*>)?\(\s*["'`]([A-Za-z0-9_.:-]+)["'`]/g)) used.add(m[1]);
+  for (const key of Object.values(K)) assert.ok(!used.has(key), `${key}: no direct call elsewhere with the same literal`);
+  assert.ok(used.has("stats.enabled") && !Object.values(K).includes("stats.enabled"), "the visit statistics key is still its own");
+});
