@@ -112,7 +112,7 @@ test("the visit statistics and the usage statistics never share a key: the Priva
   assert.equal(await get("stats.enabled"), false, "visit counting off stays off");
 });
 
-test("an existing site (visit counting already saved on, with its daily salt): the usage statistics start off, undecided, with no number, and the step still asks", async () => {
+test("an existing site (visit counting already saved on, with its daily salt): the usage statistics start off, undecided, with no number, and the question is still asked", async () => {
   const { setSetting } = await import("@/core/settings");
   const { getSetting: get } = await import("@/core/settings");
   // what a real site that saved its Privacy tab holds
@@ -120,9 +120,8 @@ test("an existing site (visit counting already saved on, with its daily salt): t
   await setSetting("stats.salt", { day: "2026-11-30", salt: "x" });
   assert.deepEqual(await S.getStatsState(), { enabled: false, decided: false });
   assert.equal(await get(S.STATS_ID_KEY), undefined, "no number was made");
-  const Su = await import("@/core/dashboard/setup");
-  const facts = await Su.loadSetupFacts({ contentInstanceIds: [], locale: "fr" });
-  assert.equal(facts.statsDecided, false, "the Getting started step is still to answer");
+  const owner = await db.prisma.user.create({ data: { email: "o@example.org", name: "Olive", role: "owner", passwordHash: "x" } });
+  assert.equal(await S.statsQuestionVisible({ id: owner.id, email: owner.email, name: owner.name, level: "owner", roles: [], rights: new Set() }), true, "the question card is still to answer");
   // the message the preview would show is built without saving anything
   const p = await S.buildPayload();
   assert.match(p.id, S.STATS_ID_RE);
