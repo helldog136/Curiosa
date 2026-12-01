@@ -182,7 +182,7 @@ test("Settings › Statistics: the switch applies at once (no \"Save\" button) a
   assert.ok(!card.includes('type="submit"'), "no Save button in the card");
   const actions = await import("../../src/app/admin/(panel)/settings/stats-actions.ts");
   const on = await actions.setUsageStats(true);
-  assert.ok(on.ok && !on.error);
+  assert.ok(!on.ok && !on.error, "turning on adds no sentence");
   assert.equal((await (await import("../../src/core/usageStats.ts")).getStatsState()).enabled, true);
   const off = await actions.setUsageStats(false);
   assert.ok(off.ok);

@@ -16,7 +16,8 @@ export async function setUsageStats(want: boolean): Promise<{ ok?: string; error
     return { error: t("stats.failed") };
   }
   revalidatePath(ADMIN_HREF, "layout");
-  return { ok: t(want ? "stats.nowOn" : "stats.nowOff") };
+  // Turning on says nothing (the switch already shows it); turning off says what happens next (erasure).
+  return want ? {} : { ok: t("stats.nowOff") };
 }
 
 /** The two buttons of the "Getting started" step: "Yes, count this site" / "No thanks". Either one ends the question for good. */

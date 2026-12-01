@@ -4278,7 +4278,6 @@
   "stats.step.yes": "Yes, count this site",
   "stats.step.edit": "You can change this in Settings › Statistics.",
   "stats.step.no": "No thanks",
-  "stats.nowOn": "This site is counted.",
   "stats.nowOff": "Sending stopped, erasure requested.",
   "stats.failed": "Could not do it, try again.",
   "audit.action.stats.on": "Usage statistics turned on",
