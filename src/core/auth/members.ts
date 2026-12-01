@@ -16,13 +16,10 @@ import { disableTwoFactor } from "./twoFactor";
 import { assignInitialRole } from "./roles";
 import { columnsOf, RANK, type Level } from "./rights";
 import { canManageMember, grantableLevels } from "./team";
+import { record } from "../auditRecord";
 
 export type MemberFailure = "denied" | "invalid" | "password" | "exists" | "level" | "missing" | "state" | "last";
 export type MemberResult<T = object> = ({ ok: true } & T) | { ok: false; reason: MemberFailure };
-
-async function audit(actor: string, action: string, target = ""): Promise<void> {
-  await prisma.auditLog.create({ data: { actor, action, target } }).catch(() => {});
-}
 
 type Actor = { id: string; email: string; level: Level };
 /** The actor, re-read from the database: at least administrator, active, with no temporary password to replace. */
@@ -47,7 +44,7 @@ export async function createMember(actorId: string, input: { name?: unknown; ema
   if (await prisma.user.findUnique({ where: { email } })) return { ok: false, reason: "exists" };
   const created = await prisma.user.create({ data: { email, name, ...columnsOf(level), passwordHash: await bcrypt.hash(String(input.password), 12), ...(input.mustChangePassword === true ? { mustChangePassword: true } : {}) } });
   await assignInitialRole(created.id);
-  await audit(actor.email, "user.create", level === "coordinator" || level === "admin" ? `${email}:${level}` : email);
+  await record({ actor: actor.email, action: "user.create", target: level === "coordinator" || level === "admin" ? `${email}:${level}` : email });
   return { ok: true, id: created.id, level };
 }
 
@@ -74,7 +71,7 @@ export async function deleteMember(actorId: string, targetId: string): Promise<M
     await revokePersonalAccessesOf(row.id, actor.email);
     await prisma.user.delete({ where: { id: row.id } });
     await prisma.passwordReset.deleteMany({ where: { userId: row.id } });
-    await audit(actor.email, "user.delete", row.email);
+    await record({ actor: actor.email, action: "user.delete", target: row.email });
     return { ok: true };
   }
   const t = await target(actor, targetId);
@@ -82,7 +79,7 @@ export async function deleteMember(actorId: string, targetId: string): Promise<M
   await revokePersonalAccessesOf(t.row.id, actor.email);
   await prisma.user.delete({ where: { id: t.row.id } });
   await prisma.passwordReset.deleteMany({ where: { userId: t.row.id } });
-  await audit(actor.email, "user.delete", t.row.email);
+  await record({ actor: actor.email, action: "user.delete", target: t.row.email });
   return { ok: true };
 }
 
@@ -93,7 +90,7 @@ export async function unlockMember(actorId: string, targetId: string): Promise<M
   const t = await target(actor, targetId, { allowSelf: true });
   if (!t.ok) return t;
   await unlockEmail(t.row.email);
-  await audit(actor.email, "user.unlock", t.row.email);
+  await record({ actor: actor.email, action: "user.unlock", target: t.row.email });
   return { ok: true };
 }
 
@@ -104,7 +101,7 @@ export async function revokeMemberSessions(actorId: string, targetId: string): P
   const t = await target(actor, targetId);
   if (!t.ok) return t;
   await revokeSessions(t.row.id);
-  await audit(actor.email, "user.sessions.revoke", t.row.email);
+  await record({ actor: actor.email, action: "user.sessions.revoke", target: t.row.email });
   return { ok: true };
 }
 
@@ -116,7 +113,7 @@ export async function resetMemberTwoFactor(actorId: string, targetId: string): P
   if (!t.ok) return t;
   await disableTwoFactor(t.row.id);
   await prisma.passkey.deleteMany({ where: { userId: t.row.id } });
-  await audit(actor.email, "user.2fa.reset", t.row.email);
+  await record({ actor: actor.email, action: "user.2fa.reset", target: t.row.email });
   return { ok: true };
 }
 

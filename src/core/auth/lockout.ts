@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { prisma } from "../db";
 import { getAuthSecret } from "../secret";
+import { record } from "../auditRecord";
 
 /**
  * BLOCAGES PROGRESSIFS DE LA CONNEXION. Jamais définitifs : un utilisateur maladroit revient toujours.
@@ -65,7 +66,7 @@ export async function recordFailure(ip: string, email: string, now = new Date())
   const a = await strike(ipKey(ip), now);
   const b = email ? await strike(emailKey(email), now) : null;
   const lockedUntil = [a, b].filter((d): d is Date => !!d).sort((x, y) => y.getTime() - x.getTime())[0] ?? null;
-  if (lockedUntil) await prisma.auditLog.create({ data: { actor: email.trim().toLowerCase().slice(0, 200) || "?", action: "login.locked", target: `${ip} jusqu'à ${lockedUntil.toISOString()}` } }).catch(() => {});
+  if (lockedUntil) await record({ actor: email.trim().toLowerCase() || "?", action: "login.locked", target: `${ip} jusqu'à ${lockedUntil.toISOString()}` }, { max: { actor: 200 } });
   return { lockedUntil };
 }
 

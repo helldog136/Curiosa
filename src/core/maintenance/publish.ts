@@ -9,6 +9,7 @@ import { defineLevel3 } from "./level3";
 import { redactSecrets } from "./redact";
 import { SKIN_ID_RE } from "../skins/allowlist";
 import type { Plan } from "./requests";
+import { record } from "@/core/auditRecord";
 
 /**
  * PUBLISHING AND UNPUBLISHING an entry of a content module, for an AI (`<instance>__publish`, `<instance>__unpublish`; level 3 requests).
@@ -116,7 +117,7 @@ export async function applyEntryPublish(action: "entry_publish" | "entry_unpubli
       data: publish ? { status: "published", publishedAt: had ?? new Date() } : { status: "draft" },
     });
     if (r.count !== 1) { skipped.push(item.id); continue; }
-    await prisma.auditLog.create({ data: { actor: actorLabel, actorKind: "assistant", action: publish ? "entry.publish" : "entry.unpublish", target: `${wanted.instance}/${item.id}`, module: active!.mod.manifest.id, instance: wanted.instance } }).catch(() => {});
+    await record({ actor: actorLabel, kind: "assistant", action: publish ? "entry.publish" : "entry.unpublish", target: `${wanted.instance}/${item.id}`, module: active!.mod.manifest.id, instance: wanted.instance });
     done.push(item.id);
   }
   const verb = publish ? "published" : "returned to draft";

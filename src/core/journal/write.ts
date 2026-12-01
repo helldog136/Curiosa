@@ -1,5 +1,6 @@
 import { prisma } from "@/core/db";
-import { ACTION_RE_FOR_MODULE, RESERVED_ACTION_RE, cleanText, isLevel, JOURNAL_LIMITS, serializeData, shapeData, type ActorKind, type JournalLevel, type LogEventDecl } from "./events";
+import { record } from "@/core/auditRecord";
+import { ACTION_RE_FOR_MODULE, RESERVED_ACTION_RE, cleanText, isLevel, JOURNAL_LIMITS, shapeData, type ActorKind, type JournalLevel, type LogEventDecl } from "./events";
 
 /**
  * ÉCRITURE AU JOURNAL CENTRAL (cœur 0.6.0). Un seul chemin pour les modules (`ctx.api.log.write`, voir modules/api.ts) et pour le cœur.
@@ -27,9 +28,8 @@ export async function writeModuleLog(input: JournalWrite): Promise<boolean> {
     if (!ACTION_RE_FOR_MODULE.test(action) || RESERVED_ACTION_RE.test(action)) return false;
     const decl = input.events?.find((e) => e.key === action);
     const level: JournalLevel = isLevel(input.level) ? input.level : decl?.level ?? "info";
-    const data = decl ? serializeData(shapeData(decl, input.data)) : "";
     const target = cleanText(input.target) ?? "";
-    await prisma.auditLog.create({ data: { actor: input.actor.name.slice(0, 200), actorKind: input.actor.kind, action, target, level, data, module: input.module, instance: input.instance } });
+    await record({ actor: input.actor.name, kind: input.actor.kind, action, target, level, data: decl ? shapeData(decl, input.data) : undefined, module: input.module, instance: input.instance }, { onError: "throw", max: { actor: 200 } });
     await purgeModuleLog(input.module, (input.events ?? []).filter((e) => e.frequent === true).map((e) => e.key));
     return true;
   } catch {

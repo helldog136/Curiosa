@@ -38,17 +38,20 @@ const code = (dir) => walk(dir).filter((f) => /\.(ts|tsx|mjs|js)$/.test(f));
 test("les services du cœur sont génériques : chacun n'importe que ce qu'il a le droit de connaître", () => {
   // service → imports autorisés (hors modules node:*, paquets tiers et fichiers du même service)
   const rules = {
+    // The audit writer is allowed in a few services because it stays a primitive: the database and the journal vocabulary, nothing else.
+    "src/core/auditRecord.ts": ["@/core/db", "@/core/journal/events"],
     "src/core/services/qr.ts": [],
     "src/core/services/render.ts": [],
     "src/core/services/store.ts": ["@/core/db"],
-    // Sealed values of a module instance: the database and the sealing primitive, nothing else (no module, no settings cache, no session).
-    "src/core/services/secrets.ts": ["@/core/db", "@/core/seal"],
+    // Sealed values of a module instance: the database, the sealing primitive and the audit writer (a core primitive like the database: it knows the database and the
+    // journal vocabulary only), nothing else (no module, no settings cache, no session).
+    "src/core/services/secrets.ts": ["@/core/db", "@/core/seal", "@/core/auditRecord"],
     "src/core/services/uploads.ts": ["@/core/config", "@/core/audioTypes", "@/core/uploadLimits"],
     "src/core/services/index.ts": [],
     // Le client réseau ne connaît rien du cœur (ni modules, ni réglages, ni base) : il est aussi chargé seul par le kit de test.
     "src/core/services/net.ts": [],
     // Le mécanisme MCP ne connaît ni les modules, ni le contenu, ni les instances (adminLinks.ts : adresses pures, sans dépendance).
-    "src/core/services/mcp": ["@/core/db", "@/core/settings", "@/core/modules/types", "../../adminLinks", "@/core/adminLinks"],
+    "src/core/services/mcp": ["@/core/db", "@/core/settings", "@/core/modules/types", "../../adminLinks", "@/core/adminLinks", "@/core/auditRecord"],
     // Les sujets connaissent les modules (c'est leur objet) ; le sujet du cœur vient du moteur de contenu.
     "src/core/services/topics.ts": ["@/core/auth/accountTopic", "@/core/content/topics", "@/core/instances", "@/core/settings", "@/core/modules/budget", "@/core/modules/context", "@/core/modules/registry", "@/core/modules/types"],
   };

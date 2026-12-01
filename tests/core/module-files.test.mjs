@@ -71,6 +71,7 @@ test("revendiquer : la personne qui vient d'envoyer le fichier, une fois ; idemp
   const log = await audits("file.claim");
   assert.equal(log.length, 1, "une seule trace : la deuxième demande ne change rien");
   assert.equal(log[0].actor, "a@example.org"); assert.match(log[0].target, /gallery-1/);
+  assert.equal(log[0].actorKind, "person", "filed under the person: the filter by origin finds it");
 });
 
 test("revendiquer : refusé sans personne, pour une autre personne, un fichier inconnu, un ancien envoi (sans ligne), expiré, absent du disque", async () => {
@@ -144,7 +145,7 @@ test("supprimer : l'original, ses dérivés en cache et sa ligne partent ; les d
   assert.equal(fs.existsSync(keep), true); assert.equal(onDisk(neighbour), true);
   assert.equal(await db.prisma.uploadFile.findUnique({ where: { name } }), null);
   const log = await audits("file.remove");
-  assert.equal(log.length, 1); assert.equal(log[0].actor, "a@example.org");
+  assert.equal(log.length, 1); assert.equal(log[0].actor, "a@example.org"); assert.equal(log[0].actorKind, "person");
 });
 
 test("supprimer : idempotent (deux fois = succès sans effet), fichier inconnu = rien à faire", async () => {
@@ -273,6 +274,7 @@ test("ctx.api.files.claim : hors action d'administration (aucune personne : page
   assert.equal((await apiFor(gallery, ["files"], A).files.claim(name)).ok, true);
   assert.deepEqual(await apiFor(gallery, ["files"], null).files.remove(name), { ok: true, removed: true });
   assert.equal((await audits("file.remove"))[0].actor, "module:gallery-1");
+  assert.equal((await audits("file.remove"))[0].actorKind, "module");
 });
 
 // ── Route d'envoi, sauvegarde, manifeste ────────────────────────────────────────────────────────────────────────────

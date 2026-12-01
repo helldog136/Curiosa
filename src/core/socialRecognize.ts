@@ -87,8 +87,9 @@ export function splitAddresses(text: string): string[] {
  * Lit ce que la personne a collé. Pour chaque morceau : le réseau reconnu (une adresse), plusieurs choix (un nom seul, qui irait à plusieurs réseaux), ou « non reconnu ».
  * Une adresse complète (avec un site) ne désigne jamais qu'un réseau ; un nom seul propose tous les réseaux qui l'acceptent.
  */
-export function recognizeSocial(text: string, sources: readonly SocialSource[]): Recognized[] {
+export function recognizeSocial(text: string, allSources: readonly SocialSource[]): Recognized[] {
   const out: Recognized[] = [];
+  const sources = allSources.filter((s) => s.spec.detect !== false);   // `detect: false`: a network that is only added by hand, never guessed from an address
   for (const piece of splitAddresses(text)) {
     const all = sources.flatMap((s) => { const m = recognizeOne(s.spec, piece); return m ? [{ s, m }] : []; });
     // Un réseau fédéré (n'importe quel serveur, comme Mastodon) reconnaît toute adresse en « /@nom » : s'il existe un réseau dont le site est CELUI de l'adresse, c'est lui.

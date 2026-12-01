@@ -19,6 +19,7 @@ import { auditListChange, defineLevel3, summarizeListChange, wholeListArgs } fro
 import { redactSecrets } from "./redact";
 import type { Plan } from "./requests";
 import { clearUndoPoint, fingerprintOf, loadUndoPoint, saveUndoPoint } from "./undoPoint";
+import { record } from "@/core/auditRecord";
 
 /**
  * THE MENU OF THE SITE FOR AN AI: `navigation_get` (level 1, read) and `navigation_set` (level 3, follows the approval setting of the access).
@@ -282,7 +283,7 @@ export async function executeNavigationSet(plan: Plan, actorLabel: string): Prom
   await saveUndoPoint("navigation", { at: Date.now(), by: actorLabel.replace(/^mcp:/, ""), previous: current, applied });
   const s = change.summary;
   const target = redactSecrets(`${s.beforeCount} -> ${s.afterCount} entries${s.added.length ? `; added: ${s.added.join(", ")}` : ""}${s.removed.length ? `; removed: ${s.removed.join(", ")}` : ""}${s.reordered ? "; reordered" : ""}`, 300);
-  await prisma.auditLog.create({ data: { actor: actorLabel, actorKind: "assistant", action: "navigation.update", target } }).catch(() => {});
+  await record({ actor: actorLabel, kind: "assistant", action: "navigation.update", target });
   try { revalidatePath("/", "layout"); } catch { /* outside a request (tests, scripts): the menu is read again at the next visit */ }
   return { ok: true, message: `The menu was updated (${s.beforeCount} -> ${s.afterCount} entries). The owner can restore the previous menu in Admin > Navigation until someone edits it again.`, details: { entries: s.afterCount } };
 }
@@ -305,7 +306,7 @@ export async function restoreNavigation(actorEmail: string): Promise<RestoreResu
   const previous = parseStoredMenu(serializeMenu(Array.isArray(p.previous) ? (p.previous as MenuNode[]) : []));
   await saveMenu(previous ?? []);
   await clearUndoPoint("navigation");
-  await prisma.auditLog.create({ data: { actor: actorEmail, actorKind: "person", action: "navigation.update", target: "restored the menu from before the AI change" } }).catch(() => {});
+  await record({ actor: actorEmail, kind: "person", action: "navigation.update", target: "restored the menu from before the AI change" });
   try { revalidatePath("/", "layout"); } catch { /* outside a request */ }
   return { ok: true };
 }

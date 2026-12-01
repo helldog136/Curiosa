@@ -147,6 +147,7 @@ test("approvals: the person who owns the AI decides its requests, a holder of co
   assert.equal((await M.approveRequest(id1, { email: "x@example.org", owner: false })).reason, "forbidden");
   // the owner of the AI refuses, the request never runs
   assert.equal((await M.denyRequestBy(id1, { email: U.admin.email, owner: false, userId: U.admin.id })).ok, true);
+  assert.equal((await audits("mcp.maintenance.deny"))[0].actorKind, "person", "a refusal is filed under the person who refused");
   assert.equal((await M.approveRequest(id1, { email: U.owner.email, owner: true })).ok, false);
   // approval by the person
   const id2 = await ask("Aube");
@@ -165,6 +166,7 @@ test("approvals: the person who owns the AI decides its requests, a holder of co
   assert.match(late.message, /above what its owner may do/);
   assert.equal((await Q.listRequests()).find((r) => r.id === id4).status, "denied");
   assert.ok((await audits("mcp.personal.inert")).length >= 1);
+  assert.equal((await audits("mcp.personal.inert"))[0].actorKind, "person", "written under the owner who approved late");
 });
 
 test("independent requests keep the old rule: only a holder of core:mcp.tokens decides", async () => {

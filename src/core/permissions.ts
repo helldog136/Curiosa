@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { prisma } from "./db";
-import { actorKindOf } from "./journal/events";
+import { record } from "./auditRecord";
 import { accessGate, can, deniedPath, GATE_PATH, hasRole, isMember, isOwner, loadAdminUser, needLabel, rememberDenied, shouldAuditDenied, type AdminUser, type Need } from "./auth/access";
 
 export type { Role, AdminUser, Need, Level } from "./auth/access";
@@ -56,5 +55,5 @@ export async function requireRole(min: Need, opts: { allowUnenrolled?: boolean; 
  * l'origine (`actorKind`) se déduit de la forme de `actor` (adresse e-mail = personne, « mcp: » = assistant, « module: » = module, sinon le système).
  */
 export async function audit(actor: string, action: string, target = "", meta: { module?: string; instance?: string; level?: "info" | "warn" | "error" } = {}): Promise<void> {
-  await prisma.auditLog.create({ data: { actor, action, target, actorKind: actorKindOf(actor), ...(meta.module ? { module: meta.module, instance: meta.instance ?? "" } : {}), ...(meta.level ? { level: meta.level } : {}) } }).catch(() => {});
+  await record({ actor, action, target, ...(meta.module ? { module: meta.module, instance: meta.instance ?? "" } : {}), ...(meta.level ? { level: meta.level } : {}) });
 }

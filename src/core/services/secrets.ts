@@ -1,5 +1,6 @@
 import { prisma } from "@/core/db";
 import { seal, unseal } from "@/core/seal";
+import { record } from "@/core/auditRecord";
 
 /**
  * SECRETS OF A MODULE (core 0.48.0) — `ctx.api.secrets` (permission « secrets »): a small place where an instance keeps a value it must never leave readable in the database,
@@ -62,9 +63,8 @@ function allow(instanceId: string, kind: "w" | "r"): boolean {
 export const resetSecretLimits = () => hits.clear();
 
 /** The audit line carries the NAME of the secret and the instance, never a value. */
-async function audit(owner: SecretOwner, action: string, name: string): Promise<void> {
-  await prisma.auditLog.create({ data: { actor: `module:${owner.instanceKey}`, actorKind: "module", action, target: `${owner.instanceKey}: ${name}`, module: owner.moduleId, instance: owner.instanceKey } }).catch(() => {});
-}
+const auditSecret = (owner: SecretOwner, action: string, name: string): Promise<void> =>
+  record({ actor: `module:${owner.instanceKey}`, kind: "module", action, target: `${owner.instanceKey}: ${name}`, module: owner.moduleId, instance: owner.instanceKey });
 
 async function readRow(instanceId: string, name: string): Promise<string | null> {
   const row = await prisma.setting.findUnique({ where: { key_locale: { key: rowKey(instanceId, name), locale: "" } }, select: { value: true } });
@@ -101,7 +101,7 @@ export function createSecrets(owner: SecretOwner, allowed: boolean): ModuleSecre
           await prisma.setting.deleteMany({ where: { key, locale: "" } });
           return { ok: false, reason: "too-many" };
         }
-        await audit(owner, "module.secret.set", name);
+        await auditSecret(owner, "module.secret.set", name);
         return { ok: true };
       } catch { return { ok: false, reason: "failed" }; }
     },
@@ -115,7 +115,7 @@ export function createSecrets(owner: SecretOwner, allowed: boolean): ModuleSecre
       if (!allowed || !validName(name) || !allow(id, "w")) return false;
       try {
         const done = (await prisma.setting.deleteMany({ where: { key: rowKey(id, name), locale: "" } })).count > 0;
-        if (done) await audit(owner, "module.secret.remove", name);
+        if (done) await auditSecret(owner, "module.secret.remove", name);
         return done;
       } catch { return false; }
     },

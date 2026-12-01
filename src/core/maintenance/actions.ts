@@ -22,6 +22,7 @@ import { applyConfigure, parseConfigureArgs } from "./moduleSettings";
 import { moduleId, reason } from "./common";
 import type { Params } from "./level3";
 import { ALWAYS_HUMAN, BACKGROUND_LEVEL3, executeLevel3, level3Def, prepareLevel3 } from "./level3Registry";
+import { record as recordAudit } from "@/core/auditRecord";
 
 /**
  * ACTIONS de maintenance : niveau 2 (sans risque : revérifier, sauvegarder, réinstaller, relancer) et niveau 3 (à risque : mises à jour, désinstallation).
@@ -86,7 +87,7 @@ async function launch(o: { action: string; actor: { name: string; tokenId?: stri
 
 async function record(tokenName: string, tool: string, params: string, outcome: Outcome, via: "direct" | "approved" | "level2"): Promise<void> {
   const target = redactSecrets(`${outcome.ok ? "ok" : "failed"}${via === "approved" ? " (approved)" : ""}${params ? ` [${params}]` : ""} — ${outcome.message}`, 300);
-  await prisma.auditLog.create({ data: { actor: `mcp:${redactSecrets(tokenName, 80)}`, action: `mcp.maintenance.${tool}`, target } }).catch(() => {});
+  await recordAudit({ actor: `mcp:${redactSecrets(tokenName, 80)}`, action: `mcp.maintenance.${tool}`, target });
 }
 
 /* ───────────── Niveau 2 ───────────── */
@@ -328,7 +329,7 @@ export async function callLevel3(action: Level3Action, args: Params, actor: { na
   const created = await createRequest({ action, plan, tokenId: actor.tokenId ?? "unknown", tokenName: actor.name, ...(ownerId ? { ownerId } : {}) });
   if (!created.ok) throw new McpToolError(created.error);
   if (!created.existing) {
-    await prisma.auditLog.create({ data: { actor: `mcp:${redactSecrets(actor.name, 80)}`, action: "mcp.maintenance.request", target: redactSecrets(`${created.request.id} ${action} [${paramsText(action, plan)}]`, 300) } }).catch(() => {});
+    await recordAudit({ actor: `mcp:${redactSecrets(actor.name, 80)}`, action: "mcp.maintenance.request", target: redactSecrets(`${created.request.id} ${action} [${paramsText(action, plan)}]`, 300) });
     await notifyOwner({ kind: "pending", tokenName: actor.name, actionKey: action, detail: paramsText(action, plan) });
   }
   return {
@@ -354,7 +355,7 @@ async function mayDecide(id: string, by: Decider, verb: "approve" | "refuse"): P
   if (by?.owner !== true && !ownsIt) return { ok: false, reason: "forbidden", message: `Only the owner can ${verb} a request.` };
   if (verb === "approve" && r?.ownerId && r.status === "pending" && !(await ownerStillMayRun(r.ownerId, r.action))) {
     await denyRequest(r.id, deps.now());
-    await prisma.auditLog.create({ data: { actor: by.email, action: "mcp.personal.inert", target: redactSecrets(`${r.id} ${r.action}: above the owner's rights now`, 200) } }).catch(() => {});
+    await recordAudit({ actor: by.email, action: "mcp.personal.inert", target: redactSecrets(`${r.id} ${r.action}: above the owner's rights now`, 200) });
     return { ok: false, reason: "forbidden", message: "This request is above what its owner may do now. It was refused and will never run." };
   }
   return null;
@@ -373,7 +374,7 @@ export async function approveRequest(id: string, by: Decider): Promise<DecisionR
   const claim = await claimRequest(id, deps.now());
   if (!claim.ok) return { ok: false, reason: claim.reason, message: `Request ${claim.reason === "expired" ? "expired" : claim.reason === "unknown" ? "not found" : "already answered"}.` };
   const r = claim.request;
-  await prisma.auditLog.create({ data: { actor: by.email, action: "mcp.maintenance.approve", target: redactSecrets(`${r.id} ${r.action}`, 200) } }).catch(() => {});
+  await recordAudit({ actor: by.email, action: "mcp.maintenance.approve", target: redactSecrets(`${r.id} ${r.action}`, 200) });
   const outcome = await runGuarded(r.action, r.plan, { tokenName: r.tokenName, tokenId: r.tokenId, via: "approved", requestId: r.id });
   // A long action still running: the approval is done, the work goes on and the request shows its progress and result (the page and the AI read them there).
   if ("started" in outcome) return { ok: true, reason: "running", message: "The action runs in the background; its result will appear on this request." };
@@ -386,6 +387,6 @@ export async function denyRequestBy(id: string, by: Decider): Promise<DecisionRe
   if (gate) return gate;
   const r = await denyRequest(id, deps.now());
   if (!r.ok) return { ok: false, reason: r.reason, message: `Request ${r.reason === "expired" ? "expired" : r.reason === "unknown" ? "not found" : "already answered"}.` };
-  await prisma.auditLog.create({ data: { actor: by.email, action: "mcp.maintenance.deny", target: redactSecrets(`${r.request.id} ${r.request.action}`, 200) } }).catch(() => {});
+  await recordAudit({ actor: by.email, action: "mcp.maintenance.deny", target: redactSecrets(`${r.request.id} ${r.request.action}`, 200) });
   return { ok: true, message: "Request refused. It will never run." };
 }

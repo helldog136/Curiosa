@@ -3,6 +3,7 @@ import { can, effectiveLevel, loadAdminUserById } from "@/core/auth/access";
 import { RANK } from "@/core/auth/rights";
 import { getPersonalPolicy, PERSONAL_AI_RIGHT, personalAiAllowed } from "./policy";
 import { sweepOrphanedAccesses } from "./lifecycle";
+import { record } from "../auditRecord";
 
 /**
  * OWNERS OF AI ACCESSES (core 0.47.0). Every AI access belongs to a person, and THE OWNER IS A PERMANENT FACT (0.47.1): it is set when the access is created and can never change.
@@ -85,8 +86,8 @@ export async function assignOwner(tokenId: string, ownerId: string, actorEmail: 
   const done = await prisma.apiToken.updateMany({ where: { id: row.id, ownerId: null, revokedAt: null }, data: { ownerId: target.id } });
   if (done.count !== 1) return { ok: false, reason: "already_owned" };
   // `via` is set only by the 0.49 migration (ownerMigration.ts): the journal then names the migration and not a person.
-  const entry = via ? { actor: "system", actorKind: "system", target: `${row.name}: ${via}` } : { actor: actorEmail, actorKind: "person", target: `${row.name} -> ${target.email}` };
-  await prisma.auditLog.create({ data: { ...entry, target: entry.target.slice(0, 300), action: "mcp.personal.assign" } }).catch(() => {});
+  const entry = via ? { actor: "system", kind: "system", target: `${row.name}: ${via}` } as const : { actor: actorEmail, kind: "person", target: `${row.name} -> ${target.email}` } as const;
+  await record({ ...entry, action: "mcp.personal.assign" }, { max: { target: 300 } });
   return { ok: true, changed: true };
 }
 

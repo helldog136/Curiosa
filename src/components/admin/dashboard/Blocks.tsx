@@ -16,6 +16,9 @@ import { loadHealth } from "@/core/dashboard/health";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { topLinks, topPagesTitled, visitsOverview, type Comparison } from "@/core/dashboard/visits";
 import { hideSetup, refreshStorage } from "@/app/admin/(panel)/dashboardActions";
+import { buildPayload, statsQuestionVisible } from "@/core/usageStats";
+import { previewLines } from "@/core/usageStatsPreview";
+import { answerUsageStats } from "@/app/admin/(panel)/settings/stats-actions";
 import { canSeeStorage } from "@/core/storage/access";
 import { storageInfo } from "@/core/storage/service";
 import { presentStorage } from "@/core/storage/present";
@@ -64,6 +67,29 @@ export async function SetupBlock({ c }: { c: BlockCtx }) {
     <section data-testid="dash-setup" className="space-y-2">
       <ChecklistCard title={t("dash.setup.title")} steps={steps} labels={checklistLabels(t)} level={2} testid="dash-setup-card" />
       <form action={hideSetup} className="flex justify-end"><button type="submit" className={`${ui.btn} min-h-11`}>{t("dash.setup.hide")}</button></form>
+    </section>
+  );
+}
+
+// ── Statistiques d'usage : la question, une carte à part ─────────────────────────────────────
+// A card of its own, NOT a step of "Getting started": an action is drawn only for the next step of that list, and the list disappears once its required steps are done,
+// so a last step could never be shown. The card is there for the Administration while the question has no answer; Yes or No ends it for good.
+
+export async function StatsQuestionBlock({ c }: { c: BlockCtx }) {
+  if (!(await statsQuestionVisible(c.user))) return null;
+  const { t } = c;
+  const lines = previewLines(await buildPayload(), t);
+  return (
+    <section data-testid="stats-question" aria-labelledby="stats-question-title" className={`${ui.card} space-y-3`}>
+      <h2 id="stats-question-title" className="text-base font-semibold">{t("stats.card.title")}</h2>
+      <h3 className="text-sm font-medium text-muted" data-testid="stats-question-heading">{t("stats.preview.titleOff")}</h3>
+      <ul className="list-disc space-y-0.5 pl-5 text-[15px]" data-testid="stats-question-preview">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      <p className={ui.help} data-testid="stats-question-ip">{t("stats.details.ip")}</p>
+      <form action={answerUsageStats} className="flex flex-wrap items-center gap-2">
+        <button type="submit" name="answer" value="yes" className={`${ui.btnPrimary} min-h-11`}>{t("stats.step.yes")}</button>
+        <button type="submit" name="answer" value="no" className={`${ui.btn} min-h-11`}>{t("stats.step.no")}</button>
+        <span className={ui.help}>{t("stats.step.edit")}<HelpTip help={t("stats.help")} name={t("stats.card.title")} always /></span>
+      </form>
     </section>
   );
 }

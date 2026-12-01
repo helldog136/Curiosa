@@ -1,6 +1,7 @@
 import { prisma } from "@/core/db";
 import { revokeAccess } from "./revoke";
 import { expirePendingOfToken, listRequests } from "@/core/maintenance/requests";
+import { record } from "../auditRecord";
 
 /**
  * THE OWNER OF AN ACCESS IS A PERMANENT FACT (core 0.47.1): an access is never given to another person, and when its owner disappears the access disappears with them (it is REVOKED,
@@ -14,7 +15,7 @@ export async function revokePersonalAccessesOf(userId: string, actorEmail: strin
   const rows = await prisma.apiToken.findMany({ where: { ownerId: userId, revokedAt: null }, select: { id: true, name: true } });
   for (const row of rows) {
     await revokeAccess(row.id);
-    await prisma.auditLog.create({ data: { actor: actorEmail, action: "mcp.personal.revoke", target: `${row.name}: owner deleted` } }).catch(() => {});
+    await record({ actor: actorEmail, action: "mcp.personal.revoke", target: `${row.name}: owner deleted` });
   }
   return rows.length;
 }
@@ -47,7 +48,7 @@ export function sweepOrphanedAccesses(actor = "system"): Promise<string[]> {
       try {
         if (await prisma.user.findUnique({ where: { id: row.ownerId! }, select: { id: true } })) continue;
         await revokeAccess(row.id);
-        await prisma.auditLog.create({ data: { actor, actorKind: actor === "system" ? "system" : "person", action: "mcp.personal.revoke", target: `${row.name}: owner removed`.slice(0, 300) } }).catch(() => {});
+        await record({ actor, kind: actor === "system" ? "system" : "person", action: "mcp.personal.revoke", target: `${row.name}: owner removed` }, { max: { target: 300 } });
         names.push(row.name);
       } catch (error) {
         console.error("[ai] owner sweep: one access could not be revoked, it will be retried:", (error as Error)?.message);
