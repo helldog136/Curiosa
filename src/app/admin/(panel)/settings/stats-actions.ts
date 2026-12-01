@@ -4,17 +4,19 @@ import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { ADMIN_HREF } from "@/core/adminLinks";
 import { disableStats, enableStats, getStatsState } from "@/core/usageStats";
-import type { ActionState } from "@/components/admin/ActionForm";
 
-/** The single switch of the settings card: on = count this site, off = stop and erase the id. Reserved to the Administration. */
-export async function saveUsageStats(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** The single switch of the settings card, immediate (no "Save"): on = count this site, off = stop and ask for erasure. Reserved to the Administration. */
+export async function setUsageStats(want: boolean): Promise<{ ok?: string; error?: string }> {
   const { user, t } = await adminCtx("admin");
-  const want = formData.get("statsEnabled") === "on";
-  const now = await getStatsState();
-  if (want && !now.enabled) await enableStats(user.email);
-  else if (!want && now.enabled) await disableStats(user.email);
+  try {
+    const now = await getStatsState();
+    if (want && !now.enabled) await enableStats(user.email);
+    else if (!want && now.enabled) await disableStats(user.email);
+  } catch {
+    return { error: t("stats.failed") };
+  }
   revalidatePath(ADMIN_HREF, "layout");
-  return { ok: t("action.saved") };
+  return { ok: t(want ? "stats.nowOn" : "stats.nowOff") };
 }
 
 /** The two buttons of the "Getting started" step: "Yes, count this site" / "No thanks". Either one ends the question for good. */

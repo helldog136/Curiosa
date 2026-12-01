@@ -171,3 +171,20 @@ test("Settings › Statistics: the \"?\" bubble (about stopping and erasure) sit
   const h3 = html.slice(html.indexOf("<h3", html.indexOf('data-testid="stats-card"')));
   assert.ok(!h3.slice(0, h3.indexOf("</h3>")).includes("data-helptip"), "the heading of the list has no bubble");
 });
+
+test("Settings › Statistics: the switch applies at once (no \"Save\" button) and its action turns sending on and off", async () => {
+  await resetSite();
+  as(owner);
+  const mod = await import("../../src/app/admin/(panel)/settings/page.tsx");
+  const html = await renderAll(await mod.default({ searchParams: Promise.resolve({}), params: Promise.resolve({}) }));
+  const card = html.slice(html.indexOf('data-testid="stats-card"'), html.indexOf('data-testid="stats-json"'));
+  assert.ok(card.includes('data-testid="stats-switch"'), "immediate switch");
+  assert.ok(!card.includes('type="submit"'), "no Save button in the card");
+  const actions = await import("../../src/app/admin/(panel)/settings/stats-actions.ts");
+  const on = await actions.setUsageStats(true);
+  assert.ok(on.ok && !on.error);
+  assert.equal((await (await import("../../src/core/usageStats.ts")).getStatsState()).enabled, true);
+  const off = await actions.setUsageStats(false);
+  assert.ok(off.ok);
+  assert.equal((await (await import("../../src/core/usageStats.ts")).getStatsState()).enabled, false);
+});
