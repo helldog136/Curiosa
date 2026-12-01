@@ -32,6 +32,7 @@ export function UsageStatsCard({ enabled, payload, t }: { enabled: boolean; payl
         <details>
           <summary className="cursor-pointer text-[15px] font-medium">{t("stats.details")}</summary>
           <pre className="mt-2 overflow-x-auto rounded-xl border border-line bg-bg p-3 text-sm" data-testid="stats-json">{JSON.stringify(shown, null, 2)}</pre>
+          <p className={`${ui.help} mt-2`} data-testid="stats-ip">{t("stats.details.ip")}</p>
         </details>
       </div>
     </ActionForm>

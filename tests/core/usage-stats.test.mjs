@@ -67,3 +67,15 @@ test("modules: only the ones from the public catalogue are listed; a custom modu
   const mods = await S.publicCatalogueModules();
   assert.deepEqual(mods, [{ id: "blog", version: "1.4.0" }]);
 });
+
+test("texts: the bubble stays short and calm; the IP fact is in the Details fold (FR and EN)", async () => {
+  const fs = await import("node:fs");
+  for (const lang of ["fr", "en"]) {
+    const d = JSON.parse(fs.readFileSync(`src/locales/${lang}.json`, "utf8"));
+    const words = (s) => s.trim().split(/\s+/).length;
+    assert.ok(words(d["stats.help"]) <= 20, `${lang}: bubble of 20 words at most`);
+    assert.ok(!/\bIP\b|journal|log/i.test(d["stats.help"]), `${lang}: the bubble does not carry the IP sentence`);
+    assert.ok(/\bIP\b/.test(d["stats.details.ip"]) && /journal|log/i.test(d["stats.details.ip"]), `${lang}: the IP fact is kept, in the fold`);
+    assert.ok(!/!/.test(d["stats.help"] + d["stats.details.ip"]), `${lang}: no alarm tone`);
+  }
+});
