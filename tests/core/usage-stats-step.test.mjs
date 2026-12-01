@@ -101,15 +101,28 @@ test("a site whose visit statistics are on is not affected: the card is there, a
   assert.doesNotMatch(await dashboard(), /data-testid="stats-question"/, "answered");
 });
 
-test("one main button with a precise verb, the refusal is quiet", async () => {
+test("two buttons of the same size: Yes in the accent colour, No a secondary button with a visible border (not an underlined link)", async () => {
   await resetSite();
   const html = await dashboard();
-  const yes = html.slice(html.lastIndexOf("<button", html.indexOf('value="yes"')), html.indexOf("</button>", html.indexOf('value="yes"')));
-  const no = html.slice(html.lastIndexOf("<button", html.indexOf('value="no"')), html.indexOf("</button>", html.indexOf('value="no"')));
+  const btn = (value) => html.slice(html.lastIndexOf("<button", html.indexOf(`value="${value}"`)), html.indexOf("</button>", html.indexOf(`value="${value}"`)));
+  const yes = btn("yes"), no = btn("no");
   assert.match(yes, /Oui, compter ce site/);
   assert.match(no, /Non merci/);
-  assert.ok(yes.includes("bg-accent") || yes.includes("text-white") || /btnPrimary|bg-fg|bg-ink/.test(yes) || !yes.includes("border border-line bg-surface"), "the yes is the primary style, not the plain bordered one");
-  assert.ok(!no.includes("shadow-sm") && !no.includes("border border-line"), "the no is a quiet text button, not a second large button");
+  const cls = (b) => /class="([^"]*)"/.exec(b)[1];
+  const minH = (c) => c.split(/\s+/).find((x) => /^(max-sm:)?min-h-11$/.test(x));
+  assert.ok(cls(yes).includes("min-h-11") && cls(no).includes("min-h-11"), "both are at least 44 px high");
+  assert.equal(/py-2\.5/.test(cls(yes)), /py-2\.5/.test(cls(no)), "the same vertical padding");
+  assert.ok(/border/.test(cls(no)) && !/underline/.test(cls(no)), "No has a visible border and is not an underlined link");
+  assert.ok(/bg-accent|btnPrimary|text-white|bg-ink/.test(cls(yes)) || !cls(yes).includes("bg-surface"), "Yes is the accent button, not the plain one");
+  void minH;
+});
+
+test("the card comes BELOW \"À régler\" (what needs fixing first) and above \"Mise en route\"", async () => {
+  await resetSite();
+  const html = await dashboard();
+  const iTodo = html.indexOf('data-testid="todo"'), iCard = html.indexOf('data-testid="stats-question"'), iSetup = html.indexOf('data-testid="dash-setup"');
+  assert.ok(iTodo > 0 && iCard > iTodo, "the card is after the \"To do\" block");
+  assert.ok(iSetup < 0 || iCard < iSetup, "and before the \"Getting started\" list");
 });
 
 test("only the Administration is asked: an editor's dashboard has no question", async () => {

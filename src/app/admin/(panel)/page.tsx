@@ -12,6 +12,7 @@ import { EXTENSIONS_ADD_HREF, EXTENSIONS_HREF } from "@/core/modules/extensionsL
 import { ModulePill } from "@/components/admin/ModulePill";
 import { dashboardEntryCounts, listDrafts, unlistedEntries, type EntryCount } from "@/core/content/dashboardCounts";
 import { dashboardPlan } from "@/core/dashboard/layout";
+import React from "react";
 import { ActivityBlock, CardsBlock, CreateBlock, HealthPill, SetupBlock, Slot, StatsQuestionBlock, StorageBlock, TodoBlock, VisitsBlock, type BlockCtx } from "@/components/admin/dashboard/Blocks";
 import { DRAFTS_HREF, REDIRECTS_HREF, entriesHref, entryHref, entryNewHref } from "@/core/adminLinks";
 import type { Metadata } from "next";
@@ -115,7 +116,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   );
   const blocks: Record<string, React.ReactNode> = {
     setup: <Slot key="setup" label={t("dash.loading")}><SetupBlock c={c} /></Slot>,
-    todo: <Slot key="todo" label={t("dash.loading")}><TodoBlock c={c} withHealth={plan.blocks.includes("health")} /></Slot>,
+    // The statistics question comes right BELOW "To do" (what needs fixing first); it is only drawn for the Administration, while unanswered.
+    todo: (
+      <React.Fragment key="todo">
+        <Slot label={t("dash.loading")}><TodoBlock c={c} withHealth={plan.blocks.includes("health")} /></Slot>
+        <Slot label={t("dash.loading")} height="h-24"><StatsQuestionBlock c={c} /></Slot>
+      </React.Fragment>
+    ),
     drafts: draftsBlock,
     create: <Slot key="create" label={t("dash.loading")} height="h-16"><CreateBlock c={c} /></Slot>,
     activity: <Slot key="activity" label={t("dash.loading")} height="h-40"><ActivityBlock c={c} /></Slot>,
@@ -136,7 +143,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <AttentionCard testid="setup-modules-failed" level={2} title={t(setupModulesState === "failed" ? "dashboard.modulesFailed" : "dashboard.modulesPartial")} reason={t("dashboard.modulesReason")}
           action={canOpen(user, EXTENSIONS_ADD_HREF, owners) ? <a href={EXTENSIONS_ADD_HREF} className={`${ui.btn} min-h-11`}>{t("dash.create.add")}</a> : null} />
       )}
-      <Slot label={t("dash.loading")} height="h-24"><StatsQuestionBlock c={c} /></Slot>
       {denied && <Callout tone="danger" testid="denied">{denialText(t, deniedNeed)}</Callout>}
       {plan.blocks.filter((b) => b !== "health").map((b) => blocks[b] ?? null)}
     </div>

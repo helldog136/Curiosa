@@ -87,7 +87,7 @@ export async function StatsQuestionBlock({ c }: { c: BlockCtx }) {
       <p className={ui.help} data-testid="stats-question-ip">{t("stats.details.ip")}</p>
       <form action={answerUsageStats} className="flex flex-wrap items-center gap-2">
         <button type="submit" name="answer" value="yes" className={`${ui.btnPrimary} min-h-11`}>{t("stats.step.yes")}</button>
-        <button type="submit" name="answer" value="no" className="min-h-11 rounded-xl px-3 py-2 text-sm font-medium text-muted underline underline-offset-4 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{t("stats.step.no")}</button>
+        <button type="submit" name="answer" value="no" className={`${ui.btn} min-h-11`}>{t("stats.step.no")}</button>
         <span className={ui.help}>{t("stats.step.edit")}<HelpTip help={t("stats.help")} name={t("stats.card.title")} always /></span>
       </form>
     </section>
