@@ -1,7 +1,7 @@
 /**
  * USAGE STATISTICS (opt-in, T-011 part A): the choice, the random id and the exact message that WOULD be sent. Nothing is sent by this file.
  *
- * What exists here: one setting (`stats.enabled`), a random id made when the person says yes and erased when they say no (`stats.id`), and `buildPayload()`,
+ * What exists here: one setting (`usageStats.enabled`, see usageStatsKeys.ts), a random id made when the person says yes and erased when they say no (`stats.id`), and `buildPayload()`,
  * the only place that decides what the message holds: `{ v, id, core, modules: [{ id, version }] }`. The preview shown to the person is read from that same object,
  * so what they see is what would leave. The modules listed are the ones that come from the public catalogue: a module from a personal catalogue or an address
  * is never listed (its name could say who the site is). The id is random: not derived from the host, the address, the site name or any account.
@@ -15,10 +15,8 @@ import { getCatalogue, moduleOrigin } from "@/core/modules/catalogue";
 import { personalIndex } from "@/core/modules/personalCatalogues";
 import { clearSchedule, requestForget, scheduleFirstSend } from "@/core/usageStatsSender";
 
-export const STATS_ENABLED_KEY = "stats.enabled";
-export const STATS_ID_KEY = "stats.id";
-/** The person has answered once (yes or no): the "Getting started" step is done and is never asked again. */
-export const STATS_DECIDED_KEY = "stats.decided";
+import { STATS_DECIDED_KEY, STATS_ENABLED_KEY, STATS_ID_KEY } from "@/core/usageStatsKeys";
+export { STATS_DECIDED_KEY, STATS_ENABLED_KEY, STATS_ID_KEY };
 
 export type StatsPayload = { v: 1; id: string; core: string; modules: { id: string; version: string }[] };
 export type StatsState = { enabled: boolean; decided: boolean };

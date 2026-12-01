@@ -11,6 +11,7 @@ import { hasRole, type AdminUser } from "../auth/access";
 import { listLogos } from "../logos";
 import { getSetting, setSetting, deleteSetting, getSiteConfig } from "../settings";
 import { audit } from "../permissions";
+import { STATS_DECIDED_KEY } from "../usageStatsKeys";
 import { APPEARANCE_HREF, EXTENSIONS_ADD_HREF, EXTENSIONS_HREF, SETTINGS_HREF, SETUP_ASSISTANT_HREF, SOCIAL_HREF } from "@/core/adminLinks";
 
 export const SETUP_HIDDEN_KEY = "dashboard.setup.hidden";
@@ -96,7 +97,7 @@ export async function loadSetupFacts(opts: { contentInstanceIds: readonly string
     safe(() => getSetting<string>("theme.background"), undefined),
     safe(() => prisma.moduleInstance.count(), 0),
     safe(() => prisma.apiToken.count({ where: { revokedAt: null } }), 0),
-    safe(() => getSetting<boolean>("stats.decided"), undefined),
+    safe(() => getSetting<boolean>(STATS_DECIDED_KEY), undefined),
   ]);
   return {
     nameChosen: config.name.trim() !== "" && config.name.trim() !== DEFAULT_SITE_NAME,

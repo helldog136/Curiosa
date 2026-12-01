@@ -86,3 +86,28 @@ test("texts: the bubble stays short and calm; the IP fact is in the Details fold
     assert.ok(/effacement|erased/.test(d["stats.help"]) && !/efface ce|erases what/.test(d["stats.help"]), `${lang}: no promise stronger than the best-effort request`);
   }
 });
+
+// REGRESSION (found at the 0.53.0 release prep): the usage statistics first used the key `stats.enabled`, which already holds the site's VISIT statistics
+// (audience measure, on by default; saved by the Privacy tab). A saved Privacy tab would have turned the weekly send on without any consent.
+test("the visit statistics and the usage statistics never share a key: the Privacy tab cannot turn the weekly send on, and the send cannot turn the visit counting off", async () => {
+  const { setSetting, getSetting: get } = await import("@/core/settings");
+  const X = await import("@/core/usageStatsSender");
+  const K = await import("@/core/usageStatsKeys");
+  for (const k of Object.values(K)) assert.match(k, /^usageStats\./, `${k}: its own prefix, never "stats."`);
+  // 1) the Privacy tab saves the visit-statistics switch on: nothing about usage statistics changes, nothing is sent
+  await setSetting("stats.enabled", true);
+  assert.deepEqual(await S.getStatsState(), { enabled: false, decided: false });
+  const calls = [];
+  const f = async (url, init) => { calls.push(init.method); return { ok: true }; };
+  const keep = process.env.CURIOSA_STATS_URL; process.env.CURIOSA_STATS_URL = "https://receiver.example.test/m/pulse/ping";
+  try { assert.equal(await X.sendStatsIfDue({ fetchImpl: f, now: Date.now() + 1e10 }), "off"); } finally { process.env.CURIOSA_STATS_URL = keep; }
+  assert.deepEqual(calls, [], "nothing leaves while the person has not said yes");
+  // 2) saying yes then no to the usage statistics leaves the visit-statistics switch exactly as it was
+  await S.enableStats("o@example.org");
+  assert.equal(await get("stats.enabled"), true, "yes: the visit switch is untouched");
+  await S.disableStats("o@example.org");
+  assert.equal(await get("stats.enabled"), true, "no: the visit switch is untouched (visits are still counted)");
+  await setSetting("stats.enabled", false);
+  await S.enableStats("o@example.org");
+  assert.equal(await get("stats.enabled"), false, "visit counting off stays off");
+});
