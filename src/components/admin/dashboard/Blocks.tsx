@@ -82,6 +82,7 @@ export async function StatsQuestionBlock({ c }: { c: BlockCtx }) {
   return (
     <section data-testid="stats-question" aria-labelledby="stats-question-title" className={`${ui.card} space-y-3`}>
       <h2 id="stats-question-title" className="text-base font-semibold">{t("stats.card.title")}</h2>
+      <h3 className="text-sm font-medium text-muted" data-testid="stats-question-heading">{t("stats.preview.titleOff")}</h3>
       <ul className="list-disc space-y-0.5 pl-5 text-[15px]" data-testid="stats-question-preview">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
       <p className={ui.help} data-testid="stats-question-ip">{t("stats.details.ip")}</p>
       <form action={answerUsageStats} className="flex flex-wrap items-center gap-2">

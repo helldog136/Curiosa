@@ -126,14 +126,23 @@ test("only the Administration is asked: an editor's dashboard has no question", 
   assert.match(await dashboard(), /data-testid="stats-question"/, "the owner is asked");
 });
 
-test("the bubble says what is sent, to whom, and how to stop (FR and EN, 20 words per sentence at most)", () => {
+test("who and how often are visible on the card, not hidden in the bubble: the title names Curiosa, the heading says every week, the bubble is only about stopping (FR and EN)", async () => {
+  await resetSite();
+  const html = await dashboard();
+  const fr = JSON.parse(fs.readFileSync("src/locales/fr.json", "utf8"));
+  assert.ok(html.includes(fr["stats.card.title"]) && /Curiosa/.test(fr["stats.card.title"]), "the title names the recipient");
+  const heading = html.slice(html.indexOf('data-testid="stats-question-heading"'));
+  assert.ok(text(heading.slice(0, heading.indexOf("</h3>"))).includes("chaque semaine"), "the heading says it is weekly");
   for (const lang of ["fr", "en"]) {
     const d = JSON.parse(fs.readFileSync(`src/locales/${lang}.json`, "utf8"));
+    assert.match(d["stats.card.title"], /Curiosa/, `${lang}: title names Curiosa`);
+    assert.match(d["stats.preview.titleOff"] + d["stats.preview.titleOn"], lang === "fr" ? /chaque semaine.*chaque semaine/ : /every week.*every week/, `${lang}: both headings say weekly`);
     const help = d["stats.help"];
-    assert.match(help, /Curiosa/, `${lang}: the recipient`);
-    assert.match(help, lang === "fr" ? /version de Curiosa.*modules du catalogue.*numéro tiré au hasard/ : /Curiosa version.*catalogue modules.*random number/, `${lang}: the three data`);
     assert.match(help, /12/, `${lang}: the 12 weeks`);
+    assert.match(help, lang === "fr" ? /Désactiver arrête les envois et demande l'effacement/ : /Turning off stops sending and asks for erasure/, `${lang}: how to stop`);
     for (const sentence of help.split(/(?<=[.;])\s+/)) assert.ok(sentence.trim().split(/\s+/).length <= 20, `${lang}: "${sentence}" is short`);
     assert.ok(!/\bIP\b/.test(help) && !/\bcode\b/i.test(help) && !/anonym/i.test(help), `${lang}: no IP sentence, no "code" alone, never "anonymous"`);
+    // the list of the data is on the card and in Settings, not repeated in the bubble (R33c)
+    assert.ok(!/numéro|number|modules du catalogue|catalogue modules/i.test(help), `${lang}: the data list is not repeated in the bubble`);
   }
 });

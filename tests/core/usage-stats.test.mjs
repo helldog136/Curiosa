@@ -77,7 +77,7 @@ test("texts: the bubble stays short and calm; the IP fact is in the Details fold
     assert.ok(!/\bIP\b|journal d|access log/i.test(d["stats.help"]), `${lang}: the bubble does not carry the IP sentence`);
     assert.ok(/\bIP\b/.test(d["stats.details.ip"]) && /journal|log/i.test(d["stats.details.ip"]), `${lang}: the IP fact is kept, in the fold`);
     assert.ok(!/!/.test(d["stats.help"] + d["stats.details.ip"]), `${lang}: no alarm tone`);
-    assert.ok(/Curiosa/.test(d["stats.help"]), `${lang}: the recipient is named in the bubble`);
+    assert.ok(/Curiosa/.test(d["stats.card.title"]), `${lang}: the recipient is named in the card title`);
     assert.ok(!/Comme pour toute|As with any/.test(d["stats.details.ip"]), `${lang}: no normalising opener`);
     assert.ok(/12/.test(d["stats.help"]) && !("stats.details.keep" in d), `${lang}: the 12 weeks are in the bubble only (the receiver expires a line), not repeated in Details`);
     // "code" alone reads as "source code" ("my site will be erased"): the visible texts say "random number specific to this site"
