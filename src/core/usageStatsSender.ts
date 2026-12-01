@@ -1,7 +1,7 @@
 /**
  * USAGE STATISTICS, THE SENDER (T-011 part B). Once a week, and only while the person said yes: one POST with the exact message of `buildPayload()`.
  *
- * - Nothing leaves without a yes: every entry point first reads `stats.enabled`.
+ * - Nothing leaves without a yes: every entry point first reads `usageStats.enabled`.
  * - The person never sees a failure: it goes to the server console only. One new try 6 hours later, then the next week.
  * - A restart does not multiply the sends: the next due time is a setting (`stats.next`), not a timer state.
  * - Withdrawing sends one best-effort deletion request (`DELETE`, the code only); the receiver also drops a line 12 weeks after its last send.
@@ -13,8 +13,8 @@ import { CREDIT_SITE_URL } from "@/core/credit";
 import { buildPayload, STATS_ENABLED_KEY, STATS_ID_RE } from "@/core/usageStats";
 
 export const STATS_URL = `${CREDIT_SITE_URL}/m/pulse/ping`;
-export const STATS_NEXT_KEY = "stats.next";
-export const STATS_TRIES_KEY = "stats.tries";
+import { STATS_NEXT_KEY, STATS_TRIES_KEY } from "@/core/usageStatsKeys";
+export { STATS_NEXT_KEY, STATS_TRIES_KEY };
 export const WEEK_MS = 7 * 24 * 60 * 60_000;
 export const FIRST_SEND_MS = 10 * 60_000;
 export const RETRY_MS = 6 * 60 * 60_000;
