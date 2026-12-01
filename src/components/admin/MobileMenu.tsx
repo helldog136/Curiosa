@@ -40,7 +40,10 @@ export function MobileMenu({ brand, menuLabel, search, footer, children }: { bra
   }, [open]);
 
   return (
-    <aside ref={root} className="sticky top-0 z-30 shrink-0 border-b border-line bg-surface md:flex md:h-dvh md:w-64 md:flex-col md:self-start md:border-b-0 md:border-r" data-testid="admin-sidebar">
+    // From 768 px the sidebar is FIXED to the window (its own box keeps the 16 rem of room in the row): a sticky one rides up with the page as soon as anything
+    // overflows the row by a few pixels, and the account block leaves the bottom of the window. On a phone it stays a sticky header (the wrapper then disappears).
+    <div className="max-md:contents md:w-64 md:shrink-0">
+    <aside ref={root} className="sticky top-0 z-30 shrink-0 border-b border-line bg-surface md:fixed md:top-0 md:flex md:h-dvh md:w-64 md:flex-col md:border-b-0 md:border-r" data-testid="admin-sidebar">
       <div className="flex min-h-[4.5rem] shrink-0 items-center justify-between gap-3 p-4 pb-3">
         {brand}
         <button ref={toggle} type="button" className={`${ui.btn} min-h-11 md:hidden`} aria-expanded={open} aria-controls="admin-nav" onClick={() => setOpen((o) => !o)}>
@@ -53,5 +56,6 @@ export function MobileMenu({ brand, menuLabel, search, footer, children }: { bra
         {footer && <div className="shrink-0 border-t border-line bg-surface px-4 py-2" data-testid="admin-sidebar-account">{footer}</div>}
       </div>
     </aside>
+    </div>
   );
 }
