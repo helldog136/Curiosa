@@ -1,6 +1,6 @@
 # Usage statistics (opt-in)
 
-Curiosa can tell the project, once a week, that a site exists and which versions it runs. **It is off by default.** Nothing is sent until the person who runs the site says yes, and it is never asked at install: the question comes later, in the "Getting started" list on the dashboard, and the same switch stays in Settings › Statistics.
+Curiosa can tell the project, once a week, that a site exists and which versions it runs. **It is off by default.** Nothing is sent until the person who runs the site says yes, and it is never asked at install: the question is asked once, in a card of its own on the dashboard, until you answer; the same switch stays in Settings › Statistics.
 
 ## What is sent
 
