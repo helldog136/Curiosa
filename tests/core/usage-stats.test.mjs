@@ -67,3 +67,22 @@ test("modules: only the ones from the public catalogue are listed; a custom modu
   const mods = await S.publicCatalogueModules();
   assert.deepEqual(mods, [{ id: "blog", version: "1.4.0" }]);
 });
+
+test("texts: the bubble stays short and calm; the IP fact is in the Details fold (FR and EN)", async () => {
+  const fs = await import("node:fs");
+  for (const lang of ["fr", "en"]) {
+    const d = JSON.parse(fs.readFileSync(`src/locales/${lang}.json`, "utf8"));
+    const words = (s) => s.trim().split(/\s+/).length;
+    assert.ok(words(d["stats.help"]) <= 20, `${lang}: bubble of 20 words at most`);
+    assert.ok(!/\bIP\b|journal d|access log/i.test(d["stats.help"]), `${lang}: the bubble does not carry the IP sentence`);
+    assert.ok(/\bIP\b/.test(d["stats.details.ip"]) && /journal|log/i.test(d["stats.details.ip"]), `${lang}: the IP fact is kept, in the fold`);
+    assert.ok(!/!/.test(d["stats.help"] + d["stats.details.ip"]), `${lang}: no alarm tone`);
+    assert.ok(/Curiosa/.test(d["stats.help"]), `${lang}: the recipient is named in the bubble`);
+    assert.ok(!/Comme pour toute|As with any/.test(d["stats.details.ip"]), `${lang}: no normalising opener`);
+    assert.ok(/12/.test(d["stats.help"]) && !("stats.details.keep" in d), `${lang}: the 12 weeks are in the bubble only (the receiver expires a line), not repeated in Details`);
+    // "code" alone reads as "source code" ("my site will be erased"): the visible texts say "random number specific to this site"
+    for (const [k, v] of Object.entries(d)) if (/^(stats\.|dash\.setup\.(act\.)?stats)/.test(k)) assert.ok(!/\bcode\b/i.test(v), `${lang} ${k}: never "code" alone`);
+    assert.ok(/numéro tiré au hasard, propre à ce site|random number, specific to this site/.test(d["stats.preview.code"]) && !/anonym/i.test(JSON.stringify(Object.entries(d).filter(([k]) => k.startsWith("stats.")))), `${lang}: "random number specific to this site", never "anonymous" (a number that never changes, plus a visible IP, is a pseudonym)`);
+    assert.ok(/effacement|erased/.test(d["stats.help"]) && !/efface ce|erases what/.test(d["stats.help"]), `${lang}: no promise stronger than the best-effort request`);
+  }
+});

@@ -61,6 +61,7 @@ export async function SetupBlock({ c }: { c: BlockCtx }) {
     done: s.done,
     action: !s.done && s.id === "stats" ? (
       <form action={answerUsageStats} className="flex flex-wrap items-center gap-2">
+        <p className={`${ui.help} w-full`} data-testid="stats-step-ip">{t("stats.details.ip")}</p>
         <button type="submit" name="answer" value="yes" className={`${ui.btn} min-h-11`}>{t("stats.step.yes")}</button>
         <button type="submit" name="answer" value="no" className={`${ui.btn} min-h-11`}>{t("stats.step.no")}</button>
         <span className={ui.help}>{t("stats.step.edit")}<HelpTip help={t("stats.help")} name={t("dash.setup.stats")} always /></span>
