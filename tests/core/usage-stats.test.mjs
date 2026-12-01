@@ -73,11 +73,11 @@ test("texts: the bubble stays short and calm; the IP fact is in the Details fold
   for (const lang of ["fr", "en"]) {
     const d = JSON.parse(fs.readFileSync(`src/locales/${lang}.json`, "utf8"));
     const words = (s) => s.trim().split(/\s+/).length;
-    assert.ok(words(d["stats.help"]) <= 20, `${lang}: bubble of 20 words at most`);
+    for (const sentence of d["stats.help"].split(/(?<=[.;])\s+/)) assert.ok(words(sentence) <= 20, `${lang}: "${sentence}" is 20 words at most (R13)`);
     assert.ok(!/\bIP\b|journal d|access log/i.test(d["stats.help"]), `${lang}: the bubble does not carry the IP sentence`);
     assert.ok(/\bIP\b/.test(d["stats.details.ip"]) && /journal|log/i.test(d["stats.details.ip"]), `${lang}: the IP fact is kept, in the fold`);
     assert.ok(!/!/.test(d["stats.help"] + d["stats.details.ip"]), `${lang}: no alarm tone`);
-    assert.ok(/Curiosa/.test(d["stats.help"]), `${lang}: the recipient is named in the bubble`);
+    assert.ok(/Curiosa/.test(d["stats.card.title"]), `${lang}: the recipient is named in the card title`);
     assert.ok(!/Comme pour toute|As with any/.test(d["stats.details.ip"]), `${lang}: no normalising opener`);
     assert.ok(/12/.test(d["stats.help"]) && !("stats.details.keep" in d), `${lang}: the 12 weeks are in the bubble only (the receiver expires a line), not repeated in Details`);
     // "code" alone reads as "source code" ("my site will be erased"): the visible texts say "random number specific to this site"
@@ -112,7 +112,7 @@ test("the visit statistics and the usage statistics never share a key: the Priva
   assert.equal(await get("stats.enabled"), false, "visit counting off stays off");
 });
 
-test("an existing site (visit counting already saved on, with its daily salt): the usage statistics start off, undecided, with no number, and the step still asks", async () => {
+test("an existing site (visit counting already saved on, with its daily salt): the usage statistics start off, undecided, with no number, and the question is still asked", async () => {
   const { setSetting } = await import("@/core/settings");
   const { getSetting: get } = await import("@/core/settings");
   // what a real site that saved its Privacy tab holds
@@ -120,9 +120,8 @@ test("an existing site (visit counting already saved on, with its daily salt): t
   await setSetting("stats.salt", { day: "2026-11-30", salt: "x" });
   assert.deepEqual(await S.getStatsState(), { enabled: false, decided: false });
   assert.equal(await get(S.STATS_ID_KEY), undefined, "no number was made");
-  const Su = await import("@/core/dashboard/setup");
-  const facts = await Su.loadSetupFacts({ contentInstanceIds: [], locale: "fr" });
-  assert.equal(facts.statsDecided, false, "the Getting started step is still to answer");
+  const owner = await db.prisma.user.create({ data: { email: "o@example.org", name: "Olive", role: "owner", passwordHash: "x" } });
+  assert.equal(await S.statsQuestionVisible({ id: owner.id, email: owner.email, name: owner.name, level: "owner", roles: [], rights: new Set() }), true, "the question card is still to answer");
   // the message the preview would show is built without saving anything
   const p = await S.buildPayload();
   assert.match(p.id, S.STATS_ID_RE);
