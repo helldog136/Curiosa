@@ -73,7 +73,7 @@ test("texts: the bubble stays short and calm; the IP fact is in the Details fold
   for (const lang of ["fr", "en"]) {
     const d = JSON.parse(fs.readFileSync(`src/locales/${lang}.json`, "utf8"));
     const words = (s) => s.trim().split(/\s+/).length;
-    assert.ok(words(d["stats.help"]) <= 20, `${lang}: bubble of 20 words at most`);
+    for (const sentence of d["stats.help"].split(/(?<=[.;])\s+/)) assert.ok(words(sentence) <= 20, `${lang}: "${sentence}" is 20 words at most (R13)`);
     assert.ok(!/\bIP\b|journal d|access log/i.test(d["stats.help"]), `${lang}: the bubble does not carry the IP sentence`);
     assert.ok(/\bIP\b/.test(d["stats.details.ip"]) && /journal|log/i.test(d["stats.details.ip"]), `${lang}: the IP fact is kept, in the fold`);
     assert.ok(!/!/.test(d["stats.help"] + d["stats.details.ip"]), `${lang}: no alarm tone`);

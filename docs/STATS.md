@@ -21,7 +21,7 @@ Exactly this, and nothing else (the Settings page shows the same message before 
 
 ## What is not sent
 
-No site name, no address, no content, no account, no visitor data, no module settings. The message has no other field.
+No site name, no web address in the message, no content, no account, no visitor data, no module settings. The message has no other field.
 
 ## When
 

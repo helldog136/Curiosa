@@ -12,7 +12,7 @@ import { EXTENSIONS_ADD_HREF, EXTENSIONS_HREF } from "@/core/modules/extensionsL
 import { ModulePill } from "@/components/admin/ModulePill";
 import { dashboardEntryCounts, listDrafts, unlistedEntries, type EntryCount } from "@/core/content/dashboardCounts";
 import { dashboardPlan } from "@/core/dashboard/layout";
-import { ActivityBlock, CardsBlock, CreateBlock, HealthPill, SetupBlock, Slot, StorageBlock, TodoBlock, VisitsBlock, type BlockCtx } from "@/components/admin/dashboard/Blocks";
+import { ActivityBlock, CardsBlock, CreateBlock, HealthPill, SetupBlock, Slot, StatsQuestionBlock, StorageBlock, TodoBlock, VisitsBlock, type BlockCtx } from "@/components/admin/dashboard/Blocks";
 import { DRAFTS_HREF, REDIRECTS_HREF, entriesHref, entryHref, entryNewHref } from "@/core/adminLinks";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
@@ -136,6 +136,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <AttentionCard testid="setup-modules-failed" level={2} title={t(setupModulesState === "failed" ? "dashboard.modulesFailed" : "dashboard.modulesPartial")} reason={t("dashboard.modulesReason")}
           action={canOpen(user, EXTENSIONS_ADD_HREF, owners) ? <a href={EXTENSIONS_ADD_HREF} className={`${ui.btn} min-h-11`}>{t("dash.create.add")}</a> : null} />
       )}
+      <Slot label={t("dash.loading")} height="h-24"><StatsQuestionBlock c={c} /></Slot>
       {denied && <Callout tone="danger" testid="denied">{denialText(t, deniedNeed)}</Callout>}
       {plan.blocks.filter((b) => b !== "health").map((b) => blocks[b] ?? null)}
     </div>
