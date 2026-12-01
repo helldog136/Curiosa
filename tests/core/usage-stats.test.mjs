@@ -86,3 +86,63 @@ test("texts: the bubble stays short and calm; the IP fact is in the Details fold
     assert.ok(/effacement|erased/.test(d["stats.help"]) && !/efface ce|erases what/.test(d["stats.help"]), `${lang}: no promise stronger than the best-effort request`);
   }
 });
+
+// REGRESSION (found at the 0.53.0 release prep): the usage statistics first used the key `stats.enabled`, which already holds the site's VISIT statistics
+// (audience measure, on by default; saved by the Privacy tab). A saved Privacy tab would have turned the weekly send on without any consent.
+test("the visit statistics and the usage statistics never share a key: the Privacy tab cannot turn the weekly send on, and the send cannot turn the visit counting off", async () => {
+  const { setSetting, getSetting: get } = await import("@/core/settings");
+  const X = await import("@/core/usageStatsSender");
+  const K = await import("@/core/usageStatsKeys");
+  for (const k of Object.values(K)) assert.match(k, /^usageStats\./, `${k}: its own prefix, never "stats."`);
+  // 1) the Privacy tab saves the visit-statistics switch on: nothing about usage statistics changes, nothing is sent
+  await setSetting("stats.enabled", true);
+  assert.deepEqual(await S.getStatsState(), { enabled: false, decided: false });
+  const calls = [];
+  const f = async (url, init) => { calls.push(init.method); return { ok: true }; };
+  const keep = process.env.CURIOSA_STATS_URL; process.env.CURIOSA_STATS_URL = "https://receiver.example.test/m/pulse/ping";
+  try { assert.equal(await X.sendStatsIfDue({ fetchImpl: f, now: Date.now() + 1e10 }), "off"); } finally { process.env.CURIOSA_STATS_URL = keep; }
+  assert.deepEqual(calls, [], "nothing leaves while the person has not said yes");
+  // 2) saying yes then no to the usage statistics leaves the visit-statistics switch exactly as it was
+  await S.enableStats("o@example.org");
+  assert.equal(await get("stats.enabled"), true, "yes: the visit switch is untouched");
+  await S.disableStats("o@example.org");
+  assert.equal(await get("stats.enabled"), true, "no: the visit switch is untouched (visits are still counted)");
+  await setSetting("stats.enabled", false);
+  await S.enableStats("o@example.org");
+  assert.equal(await get("stats.enabled"), false, "visit counting off stays off");
+});
+
+test("an existing site (visit counting already saved on, with its daily salt): the usage statistics start off, undecided, with no number, and the step still asks", async () => {
+  const { setSetting } = await import("@/core/settings");
+  const { getSetting: get } = await import("@/core/settings");
+  // what a real site that saved its Privacy tab holds
+  await setSetting("stats.enabled", true);
+  await setSetting("stats.salt", { day: "2026-11-30", salt: "x" });
+  assert.deepEqual(await S.getStatsState(), { enabled: false, decided: false });
+  assert.equal(await get(S.STATS_ID_KEY), undefined, "no number was made");
+  const Su = await import("@/core/dashboard/setup");
+  const facts = await Su.loadSetupFacts({ contentInstanceIds: [], locale: "fr" });
+  assert.equal(facts.statsDecided, false, "the Getting started step is still to answer");
+  // the message the preview would show is built without saving anything
+  const p = await S.buildPayload();
+  assert.match(p.id, S.STATS_ID_RE);
+  assert.equal(await get(S.STATS_ID_KEY), undefined, "showing the preview saves nothing");
+});
+
+test("no other file of the core writes or reads one of the usage statistics keys as its own literal (a second owner of a key is how the first collision happened)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const K = await import("@/core/usageStatsKeys");
+  const files = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.(tsx?|mjs)$/.test(e.name)) files.push(f); } };
+  walk("src");
+  for (const [name, key] of Object.entries(K)) {
+    const owners = files.filter((f) => new RegExp(`["'\`]${key.replace(".", "\\.")}["'\`]`).test(fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")));
+    assert.deepEqual(owners, [path.join("src", "core", "usageStatsKeys.ts")], `${name}: written as a literal in one file only`);
+  }
+  // and none of them is a key that the rest of the core also uses: the whole list of literal keys passed to getSetting / setSetting / deleteSetting
+  const used = new Set();
+  for (const f of files) for (const m of fs.readFileSync(f, "utf8").matchAll(/(?:getSetting|setSetting|deleteSetting|getSettingByLocale)(?:<[^>]*>)?\(\s*["'`]([A-Za-z0-9_.:-]+)["'`]/g)) used.add(m[1]);
+  for (const key of Object.values(K)) assert.ok(!used.has(key), `${key}: no direct call elsewhere with the same literal`);
+  assert.ok(used.has("stats.enabled") && !Object.values(K).includes("stats.enabled"), "the visit statistics key is still its own");
+});
