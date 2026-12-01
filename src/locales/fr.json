@@ -4278,6 +4278,8 @@
   "stats.step.yes": "Oui, compter ce site",
   "stats.step.edit": "Modifiable dans Réglages › Statistiques.",
   "stats.step.no": "Non merci",
+  "stats.nowOff": "Envois arrêtés, effacement demandé.",
+  "stats.failed": "Impossible, réessayez.",
   "audit.action.stats.on": "Statistiques d'usage activées",
   "audit.action.stats.off": "Statistiques d'usage désactivées",
   "audit.action.stats.send": "Statistiques d'usage envoyées",
