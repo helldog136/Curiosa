@@ -11,10 +11,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Nouveautés
 
-- **Vous pouvez dire à Curiosa que votre site existe, si vous le voulez.** Une fois par semaine, le site envoie la version de Curiosa et la liste de ses modules du catalogue, avec un code tiré au hasard. C'est désactivé tant que vous ne dites pas oui, et vous voyez le message exact avant de choisir.
-- **(English) You can tell Curiosa your site exists, if you want to.** Once a week, the site sends the Curiosa version and its catalogue modules, with a random code. It is off until you say yes, and you see the exact message before you choose.
-- **Un seul interrupteur, dans Réglages › Statistiques.** Le désactiver arrête les envois et efface le code de votre site.
-- **(English) One switch, in Settings › Statistics.** Turning it off stops the sends and erases your site's code.
+- **Vous pouvez dire à Curiosa que votre site existe, si vous le voulez.** Une fois par semaine, le site envoie la version de Curiosa et la liste de ses modules du catalogue, avec un numéro anonyme tiré au hasard. C'est désactivé tant que vous ne dites pas oui, et vous voyez le message exact avant de choisir.
+- **(English) You can tell Curiosa your site exists, if you want to.** Once a week, the site sends the Curiosa version and its catalogue modules, with an anonymous random number. It is off until you say yes, and you see the exact message before you choose.
+- **Un seul interrupteur, dans Réglages › Statistiques.** Le désactiver arrête les envois et demande l'effacement de ce qui a été envoyé.
+- **(English) One switch, in Settings › Statistics.** Turning it off stops the sends and asks for what was sent to be erased.
 
 ## 0.52.3 — 2026-11-30
 

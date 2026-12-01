@@ -77,5 +77,9 @@ test("texts: the bubble stays short and calm; the IP fact is in the Details fold
     assert.ok(!/\bIP\b|journal|log/i.test(d["stats.help"]), `${lang}: the bubble does not carry the IP sentence`);
     assert.ok(/\bIP\b/.test(d["stats.details.ip"]) && /journal|log/i.test(d["stats.details.ip"]), `${lang}: the IP fact is kept, in the fold`);
     assert.ok(!/!/.test(d["stats.help"] + d["stats.details.ip"]), `${lang}: no alarm tone`);
+    // "code" alone reads as "source code" ("my site will be erased"): the visible texts say "anonymous number"
+    for (const [k, v] of Object.entries(d)) if (/^(stats\.|dash\.setup\.(act\.)?stats)/.test(k)) assert.ok(!/\bcode\b/i.test(v), `${lang} ${k}: never "code" alone`);
+    assert.ok(/numéro anonyme|anonymous number/.test(d["stats.preview.code"]), `${lang}: the preview says "anonymous number"`);
+    assert.ok(/effacement|erased/.test(d["stats.help"]) && !/efface ce|erases what/.test(d["stats.help"]), `${lang}: no promise stronger than the best-effort request`);
   }
 });
