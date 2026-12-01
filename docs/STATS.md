@@ -15,7 +15,7 @@ Exactly this, and nothing else (the Settings page shows the same message before 
 }
 ```
 
-- `id`: the anonymous number of your site, 24 random characters made when you say yes. It is not derived from the address, the name, the server, the IP or any account. It is erased when you say no; a later yes makes a new, unrelated one.
+- `id`: a random number specific to your site, 24 random characters made when you say yes. It is not derived from the address, the name, the server, the IP or any account. It is erased when you say no; a later yes makes a new, unrelated one.
 - `core`: the Curiosa version.
 - `modules`: the modules installed from the public catalogue, with their version. A module from a personal catalogue or installed from an address is never listed, because its name could say who you are.
 
