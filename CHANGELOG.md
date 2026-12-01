@@ -7,14 +7,32 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
-## Prochaine version (non publiée)
+## 0.53.0 — 2026-12-01
 
 ### Nouveautés
 
-- **Vous pouvez dire à Curiosa que votre site existe, si vous le voulez.** Une fois par semaine, le site envoie la version de Curiosa et la liste de ses modules du catalogue, avec un numéro tiré au hasard, propre à ce site. C'est désactivé tant que vous ne dites pas oui, et vous voyez le message exact avant de choisir.
-- **(English) You can tell Curiosa your site exists, if you want to.** Once a week, the site sends the Curiosa version and its catalogue modules, with a random number specific to your site. It is off until you say yes, and you see the exact message before you choose.
-- **Un seul interrupteur, dans Réglages › Statistiques.** Le désactiver arrête les envois et demande l'effacement de ce qui a été envoyé.
-- **(English) One switch, in Settings › Statistics.** Turning it off stops the sends and asks for what was sent to be erased.
+- **Vous pouvez dire à Curiosa que votre site existe.** Une fois par semaine, le site envoie la version de Curiosa, la liste de ses modules du catalogue et un numéro tiré au hasard, propre à ce site. C'est désactivé tant que vous ne dites pas oui.
+- **(English) You can tell Curiosa your site exists.** Once a week, the site sends the Curiosa version, its catalogue modules and a random number specific to your site. It is off until you say yes.
+- **La question est posée sur le tableau de bord, dans une carte à part, tant que vous n'avez pas répondu.** Le message exact se voit sur la carte, puis dans Réglages › Statistiques, où un seul interrupteur arrête les envois et demande l'effacement de ce qui a été envoyé.
+- **(English) The question is asked on the dashboard, in a card of its own, until you answer.** The exact message is shown on the card, then in Settings › Statistics, where one switch stops sending and asks for what was sent to be erased.
+- **Le réseau « Curiosa » a son icône « C » et n'apparaît que si vous l'ajoutez vous-même.** Un lien de blog ou de boutique collé n'en devient pas un.
+- **(English) The “Curiosa” network has its own “C” icon and only appears if you add it yourself.** A blog or shop link you paste does not become one.
+
+### Corrections
+
+- **Le filtre par origine du journal classe maintenant correctement les actions faites par une personne ou un assistant.** Cela concerne les comptes (connexion bloquée, rôles, membres, mots de passe), les fichiers, les e-mails envoyés, les contenus, les liens courts et la maintenance.
+- **(English) The journal's origin filter now files actions done by a person or an assistant correctly.** This covers accounts (locked sign-in, roles, members, passwords), files, sent e-mails, content, short links and maintenance.
+- **Seize actions du journal s'affichent en phrases claires au lieu d'un texte technique.** Par exemple, le déplacement d'un réseau social ou la réinstallation d'un module.
+- **(English) Sixteen journal actions now read as plain sentences instead of technical text.** For example, moving a social network or reinstalling a module.
+
+### Pour les développeurs
+
+- Journal : un seul point d'écriture, `record()` (`src/core/auditRecord.ts`), avec `onError`, une limite par appelant et le type d'acteur lu depuis l'acteur ; un test (`tests/core/audit-writers-guard.test.mjs`) échoue sur toute écriture à la main et sur tout code d'action sans libellé (`AUDIT_ACTIONS`).
+- **(English)** Journal: a single write point, `record()` (`src/core/auditRecord.ts`), with `onError`, a limit per caller and the actor kind read from the actor; a test (`tests/core/audit-writers-guard.test.mjs`) fails on any hand-written write and on any action code without a label (`AUDIT_ACTIONS`).
+- Statistiques d'usage : `src/core/usageStats.ts` (message, numéro, aperçu), `usageStatsSender.ts` (envoi hebdomadaire, échec silencieux, requête d'effacement au retrait), réglages `usageStats.*` (`usageStatsKeys.ts`), variable `CURIOSA_STATS_URL` (vide : aucun envoi), codes `stats.on`, `stats.off`, `stats.send`. Détail : `docs/STATS.md`.
+- **(English)** Usage statistics: `src/core/usageStats.ts` (message, number, preview), `usageStatsSender.ts` (weekly send, silent failure, deletion request on withdrawal), `usageStats.*` settings (`usageStatsKeys.ts`), `CURIOSA_STATS_URL` variable (empty: no send), codes `stats.on`, `stats.off`, `stats.send`. Details: `docs/STATS.md`.
+- Réseaux : `resolveIcon` connaît l'icône propre `curiosa` (`src/core/icons.ts`) ; la clé facultative `detect: false` du bloc `social` retire un réseau de la reconnaissance d'une adresse collée (`docs/MODULES.md`).
+- **(English)** Networks: `resolveIcon` knows the own icon `curiosa` (`src/core/icons.ts`); the optional `detect: false` key of the `social` block removes a network from pasted-address recognition (`docs/MODULES.md`).
 
 ## 0.52.3 — 2026-11-30
 
