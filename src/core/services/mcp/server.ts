@@ -3,7 +3,7 @@ import { record } from "@/core/auditRecord";
 import { getSiteConfig } from "@/core/settings";
 import { canUse, dangerousUnderFullPowers } from "./access";
 import { recordListSeen, revisionNow } from "./listSeen";
-import { authenticate, authenticateByUrl, isMcpEnabled, rateLimited, type AuthedToken } from "./tokens";
+import { authenticateByUrl, authenticateHeaders, isMcpEnabled, rateLimited, type AuthedToken } from "./tokens";
 import type { McpTool } from "./types";
 
 /** The source of the tools. `hint.name`: the tool being called, so that a source can avoid computing tools that cannot be it (see platform.ts). */
@@ -118,7 +118,7 @@ export function methodNotAllowed(): Response {
 
 /**
  * Traite une requête HTTP MCP. `listTools` est fourni par la composition (src/core/platform.ts).
- * `viaUrl` : l'adresse secrète `/api/mcp/<jeton>` ; sinon le jeton vient de l'en-tête `Authorization: Bearer`.
+ * `viaUrl` : l'adresse secrète `/api/mcp/<jeton>` ; sinon le jeton vient de l'en-tête `Authorization: Bearer`, ou de `x-api-key` / `x-auth-token` (voir `authenticateHeaders`).
  * Le jeton n'est ni journalisé ni renvoyé : en cas d'échec par adresse, la réponse est la même pour tout.
  */
 export async function handleMcpRequest(request: Request, listTools: ListTools, viaUrl?: { token: string }, serverIcons?: ServerIcons): Promise<Response> {
@@ -128,7 +128,7 @@ export async function handleMcpRequest(request: Request, listTools: ListTools, v
     if (!token) return json(rpcError(null, -32001, "Not found."), 404);
     return run(request, token, listTools, serverIcons);
   }
-  const token = await authenticate(request.headers.get("authorization"));
+  const token = await authenticateHeaders(request.headers);
   if (!token) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": "Bearer" });
   return run(request, token, listTools, serverIcons);
 }
