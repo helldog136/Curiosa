@@ -1,5 +1,6 @@
 import type { Translator } from "@/core/i18n/dictionary";
 import type { CreatorLabels } from "@/components/admin/McpTokenCreator";
+import { COPY_CONFIG_KEYS, type CopyConfigTexts } from "@/components/admin/McpCopyConfig";
 
 /** Les textes du formulaire d'ajout d'un assistant IA (page Équipe) : mêmes champs, mais des mots de tous les jours en mode simple. */
 export function creatorLabels(t: Translator, advanced: boolean): CreatorLabels {
@@ -18,7 +19,8 @@ export function creatorLabels(t: Translator, advanced: boolean): CreatorLabels {
     url: advanced
       ? { label: t("mcp.urlOption"), help: t("mcp.urlOptionHelp"), keyLabel: "", keyHelp: "" }
       : { label: t("assistants.new.how"), help: t("assistants.new.how.claude"), keyLabel: t("assistants.new.how.key"), keyHelp: t("assistants.new.how.keyHelp") },
-    simpleGuide: { claudeTitle: t("mcp.guide.claude.title"), claudeText: t("mcp.guide.claude.text"), keyText: t("assistants.guide.keyText"), warn: t("assistants.guide.warn") },
+    simpleGuide: { claudeTitle: t("mcp.guide.claude.title"), claudeText: t("mcp.guide.claude.text"), warn: t("assistants.guide.warn") },
+    config: Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, t(k)])) as CopyConfigTexts,
     more: { title: t("users.addMore"), summary: t("team.ai.moreSummary") },
     owner: { summary: t("owners.creator.summary"), change: t("owners.creator.change") },
   };
