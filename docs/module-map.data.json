@@ -1,0 +1,729 @@
+{
+  "catalogueVersion": "1.115.1",
+  "modules": {
+    "alerts-overlay": {
+      "offers": [
+        "alerts.queue",
+        "alerts.show",
+        "twitch.journal"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "twitch.api",
+        "twitch.events.handover",
+        "twitch.live",
+        "twitch.rewards"
+      ],
+      "provides": [
+        "twitch.event"
+      ],
+      "consumes": [
+        "live.event",
+        "twitch.event"
+      ]
+    },
+    "audience": {
+      "offers": [
+        "audience.draw",
+        "audience.session"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "audience.remote"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "bandcamp": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "bluesky": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link",
+        "social.stat"
+      ],
+      "consumes": []
+    },
+    "calendar-ical": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "planning.slot"
+      ],
+      "consumes": []
+    },
+    "calendar-manual": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "planning.slot"
+      ],
+      "consumes": []
+    },
+    "commissions": {
+      "offers": [
+        "privacy.subject"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "contact.book"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "community-stats": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": [
+        "social.stat"
+      ]
+    },
+    "contact-form": {
+      "offers": [],
+      "requires": [
+        "contact.store"
+      ],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": []
+    },
+    "contacts": {
+      "offers": [
+        "contact.book",
+        "contact.curate",
+        "contact.store"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "privacy.subject",
+        "twitch.api",
+        "youtube.api"
+      ],
+      "provides": [],
+      "consumes": [
+        "core.user"
+      ]
+    },
+    "curiosa": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "daily-game": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "audience.session"
+      ],
+      "provides": [
+        "mascot.hint"
+      ],
+      "consumes": []
+    },
+    "directory": {
+      "offers": [
+        "privacy.subject"
+      ],
+      "requires": [
+        "contact.book"
+      ],
+      "requiresOptional": [],
+      "provides": [
+        "map.place"
+      ],
+      "consumes": []
+    },
+    "discord": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "discord.api"
+      ],
+      "provides": [
+        "social.link",
+        "social.stat"
+      ],
+      "consumes": []
+    },
+    "discord-announcer": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "youtube.live"
+      ],
+      "provides": [],
+      "consumes": [
+        "core.entry",
+        "feed.item",
+        "stream.live"
+      ]
+    },
+    "discord-connector": {
+      "offers": [
+        "discord.api"
+      ],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": []
+    },
+    "events": {
+      "offers": [
+        "event.source"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "gallery.albums",
+        "videos.library"
+      ],
+      "provides": [
+        "map.place"
+      ],
+      "consumes": []
+    },
+    "facebook": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "gallery": {
+      "offers": [
+        "gallery.albums"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "contact.store"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "game-covers": {
+      "offers": [
+        "game.cover"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "twitch.api"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "game-suggestions": {
+      "offers": [
+        "game.played"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "game.cover"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "github": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link",
+        "social.stat"
+      ],
+      "consumes": []
+    },
+    "home-assistant": {
+      "offers": [
+        "home-assistant.bridge"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "twitch.live",
+        "youtube.live"
+      ],
+      "provides": [
+        "ha.result",
+        "ha.state"
+      ],
+      "consumes": [
+        "home.actions",
+        "home.info"
+      ]
+    },
+    "instagram": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "kick": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "kofi": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "live-status": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "twitch.live",
+        "youtube.live"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "map": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": [
+        "map.place"
+      ]
+    },
+    "mascot": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "event.source",
+        "twitch.live",
+        "youtube.live"
+      ],
+      "provides": [],
+      "consumes": [
+        "feed.item",
+        "mascot.hint"
+      ]
+    },
+    "mastodon": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link",
+        "social.stat"
+      ],
+      "consumes": []
+    },
+    "maze-overlay": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": [
+        "core.entry",
+        "maze.poster"
+      ]
+    },
+    "partnerships": {
+      "offers": [
+        "privacy.subject"
+      ],
+      "requires": [
+        "contact.book"
+      ],
+      "requiresOptional": [],
+      "provides": [
+        "partnership.partner"
+      ],
+      "consumes": []
+    },
+    "patreon": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "pinterest": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "planning": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "contact.book",
+        "discord.api",
+        "game.cover",
+        "game.played"
+      ],
+      "provides": [],
+      "consumes": [
+        "planning.slot",
+        "social.link"
+      ]
+    },
+    "platform-links": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "polls": {
+      "offers": [
+        "audience.remote"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "audience.session"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "reddit": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link",
+        "social.stat"
+      ],
+      "consumes": []
+    },
+    "snapchat": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "soundcloud": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "sponsor-ticker": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "home.info"
+      ],
+      "consumes": [
+        "core.entry",
+        "sponsor.card"
+      ]
+    },
+    "sponsors": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "sponsor.card"
+      ],
+      "consumes": [
+        "partnership.partner"
+      ]
+    },
+    "spotify": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "steam": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "stream-goals": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "alerts.queue",
+        "twitch.live"
+      ],
+      "provides": [],
+      "consumes": [
+        "social.stat",
+        "twitch.event"
+      ]
+    },
+    "stream-story": {
+      "offers": [
+        "privacy.subject"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "contact.book",
+        "event.source",
+        "game.cover"
+      ],
+      "provides": [],
+      "consumes": [
+        "planning.slot"
+      ]
+    },
+    "supporters": {
+      "offers": [
+        "privacy.subject",
+        "supporters.public"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "contact.book",
+        "contact.curate"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "telegram": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "testimonials": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "overlay.item"
+      ],
+      "consumes": []
+    },
+    "thanks-wall": {
+      "offers": [
+        "privacy.subject"
+      ],
+      "requires": [
+        "contact.book"
+      ],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": []
+    },
+    "threads": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "ticker-overlay": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": [
+        "core.entry",
+        "overlay.item"
+      ]
+    },
+    "tiktok": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "twitch-bot": {
+      "offers": [
+        "audience.remote",
+        "twitch.rewards"
+      ],
+      "requires": [
+        "twitch.api",
+        "twitch.live"
+      ],
+      "requiresOptional": [
+        "alerts.show",
+        "audience.draw",
+        "home-assistant.bridge"
+      ],
+      "provides": [
+        "home.actions"
+      ],
+      "consumes": [
+        "ha.result",
+        "ha.state",
+        "planning.slot",
+        "social.link",
+        "social.stat"
+      ]
+    },
+    "twitch-channel": {
+      "offers": [
+        "event.source",
+        "twitch.live"
+      ],
+      "requires": [
+        "twitch.api"
+      ],
+      "requiresOptional": [],
+      "provides": [
+        "maze.poster",
+        "social.link",
+        "social.stat",
+        "stream.live"
+      ],
+      "consumes": []
+    },
+    "twitch-connector": {
+      "offers": [
+        "twitch.api"
+      ],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": []
+    },
+    "twitch-events": {
+      "offers": [
+        "twitch.events.handover"
+      ],
+      "requires": [
+        "twitch.api",
+        "twitch.live"
+      ],
+      "requiresOptional": [
+        "alerts.queue",
+        "alerts.reaction",
+        "twitch.rewards"
+      ],
+      "provides": [
+        "twitch.event"
+      ],
+      "consumes": []
+    },
+    "twitch-raid": {
+      "offers": [
+        "privacy.subject"
+      ],
+      "requires": [
+        "contact.book",
+        "contact.curate",
+        "twitch.api",
+        "twitch.live"
+      ],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": []
+    },
+    "videos": {
+      "offers": [
+        "videos.library"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "gallery.albums"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "x-twitter": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [
+        "social.link"
+      ],
+      "consumes": []
+    },
+    "youtube-channel": {
+      "offers": [
+        "event.source",
+        "youtube.live"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "youtube.api"
+      ],
+      "provides": [
+        "feed.item",
+        "maze.poster",
+        "social.link",
+        "social.stat"
+      ],
+      "consumes": []
+    },
+    "youtube-connector": {
+      "offers": [
+        "youtube.api"
+      ],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": []
+    },
+    "youtube-live-actions": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [
+        "home-assistant.bridge",
+        "youtube.api",
+        "youtube.live"
+      ],
+      "provides": [
+        "live.event"
+      ],
+      "consumes": [
+        "ha.result"
+      ]
+    }
+  }
+}
