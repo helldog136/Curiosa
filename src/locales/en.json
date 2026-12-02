@@ -4411,6 +4411,8 @@
   "journal.code.refused": "Refused",
   "journal.code.twitch_down": "Service unavailable",
   "journal.code.twitch_busy": "Service busy",
+  "journal.code.service_down": "Service unavailable",
+  "journal.code.service_busy": "Service busy",
   "journal.code.slow": "Slowed down",
   "journal.code.revoked": "Access withdrawn",
   "journal.code.listening": "Listening",
