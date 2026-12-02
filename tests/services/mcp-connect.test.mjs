@@ -317,5 +317,6 @@ test("guide : l'adresse secrète n'est montrée que pour un accès qui en a une 
     assert.ok(!old.includes("mcp-guide-claude-none"));
   }
   assert.doesNotMatch(fr["mcp.guide.claude.need"], /coché/);
-  assert.match(fr["mcp.guide.claude.need"], /nouvel accès n'en a pas/);
+  assert.match(fr["mcp.guide.claude.need"], /nouvel accès n'a pas d'adresse secrète/);
+  assert.doesNotMatch(fr["mcp.guide.claude.need"] + en["mcp.guide.claude.need"], /ne se branche que|connects only/, "no claim about what claude.ai accepts: only what this site does");
 });
