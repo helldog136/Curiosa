@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState, useTransition } from "react";
 import type { MyAccessState } from "@/app/admin/(panel)/account/actions";
 import { Badge } from "./Badge";
 import { CopyBlock } from "./CopyBlock";
+import { McpCopyConfig, type CopyConfigTexts } from "./McpCopyConfig";
 import { HelpTip } from "./HelpTip";
 import { MoreOptions } from "./MoreOptions";
 import { ConfirmButton } from "./ConfirmButton";
@@ -24,12 +25,14 @@ import { ui } from "./ui";
  */
 export type AccessRowView = { id: string; name: string; level: string; levelLabel: string; state: "active" | "paused" | "inert"; stateLabel: string; stateWhy?: string };
 export type MyAccessesLabels = {
-  name: string; example: string; password: string; level: string; submit: string; new: string; levelReplaces: string; pending: string; createdTitle: string; secret: string; createdOnce: string; copy: string; copied: string; connect: string;
+  name: string; example: string; password: string; level: string; submit: string; new: string; levelReplaces: string; pending: string; createdTitle: string; secret: string; createdOnce: string; copy: string; copied: string;
   active: string; paused: string; switchLabel: string; resumeNeed: string; resume: string; resumeWith: string;
+  /** (0.53.1) "Copy the configuration" (what to paste per product, with the code already in it). */ config: CopyConfigTexts;
   menu: string; changeLevel: string; saveLevel: string; remove: string; removeConfirm: string; removeAction: string; ceiling: string;
 };
 
-export function MyAccesses({ rows, levels, create, pause, resume, remove, setLevel, labels, canCreate, initial = null }: {
+export function MyAccesses({ rows, levels, create, pause, resume, remove, setLevel, labels, canCreate, baseUrl, initial = null }: {
+  /** The address of the site (for the configuration to paste). */ baseUrl: string;
   /** The state the form starts from (tests and captures: the "created" and "error" screens). */ initial?: MyAccessState;
   rows: AccessRowView[]; levels: { value: string; label: string }[]; canCreate: boolean;
   create: (prev: MyAccessState, form: FormData) => Promise<MyAccessState>;
@@ -48,7 +51,7 @@ export function MyAccesses({ rows, levels, create, pause, resume, remove, setLev
           <h3 className="text-base font-semibold">{labels.createdTitle.replace("{name}", created.name)}</h3>
           <CopyBlock text={created.token} label={labels.secret} copyLabel={labels.copy} copiedLabel={labels.copied} />
           <p className="text-sm font-medium">{labels.createdOnce}</p>
-          <p className="text-sm">{labels.connect}</p>
+          <McpCopyConfig texts={labels.config} baseUrl={baseUrl} token={created.token} />
         </div>
       )}
       {rows.length > 0 && (

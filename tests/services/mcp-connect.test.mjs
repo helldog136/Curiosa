@@ -366,3 +366,34 @@ test("en-têtes de clé : la liste des en-têtes lus est fermée (rien d'autre n
   assert.deepEqual(T.credentialsFrom(h), []);
   assert.deepEqual(T.credentialsFrom(new Headers({ "x-api-key": "vit_" + "a".repeat(30), "x-auth-token": "vit_" + "a".repeat(30) })), ["vit_" + "a".repeat(30)], "deux fois la même clé : une seule recherche");
 });
+
+// ── (0.53.1) "Copy the configuration": only what is verified, the code already in it, shown where the code is shown ─────────────────────
+
+test("copier la configuration : Claude Code (commande) et claude.ai (adresse, nom d'en-tête, valeur), le code déjà dedans, rien d'autre", async () => {
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { McpCopyConfig, COPY_CONFIG_KEYS, WEB_HEADER_NAME } = await import("@/components/admin/McpCopyConfig");
+  for (const [lang, messages] of [["fr", fr], ["en", en]]) {
+    for (const k of COPY_CONFIG_KEYS) assert.ok(messages[k], `${lang} ${k}`);
+    const texts = Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, messages[k]]));
+    const html = renderToStaticMarkup(React.createElement(McpCopyConfig, { texts, baseUrl: "https://site.example", token: "vit_abc123" }));
+    assert.match(html, /claude mcp add --transport http curiosa https:\/\/site\.example\/api\/mcp --header &quot;Authorization: Bearer vit_abc123&quot;/, `${lang}: the command is exactly the documented one`);
+    assert.ok(html.includes("data-testid=\"mcp-copy-claude-code\"") && html.includes("data-testid=\"mcp-copy-claude-ai\""));
+    assert.equal(WEB_HEADER_NAME, "x-api-key", "a name that claude.ai accepts without approval");
+    assert.match(html, />x-api-key</);
+    assert.ok((html.match(/vit_abc123/g) ?? []).length === 2, `${lang}: the code appears in the command and in the value, nowhere else`);
+    assert.ok(!/\b(cursor|vs ?code|windsurf)\b/i.test(html.replace(/<[^>]+>/g, " ")), `${lang}: no product whose format is not verified`);
+    assert.ok(!/\/api\/mcp\/vit_/.test(html), `${lang}: no secret address`);
+  }
+  const words = (m) => Object.entries(m).filter(([k]) => k.startsWith("mcp.config.")).map(([, v]) => v).join(" ");
+  assert.doesNotMatch(words(fr), /\bclé\b|jeton|token|API/i, "the words of the person (R9): « code », never « clé » or « jeton »");
+  assert.deepEqual(Object.keys(fr).filter((k) => k.startsWith("mcp.config.")).sort(), Object.keys(en).filter((k) => k.startsWith("mcp.config.")).sort());
+});
+
+test("copier la configuration : elle est sur les deux écrans de création du mode simple, le code n'est jamais stocké", () => {
+  const creator = read("src/components/admin/McpTokenCreator.tsx");
+  const mine = read("src/components/admin/MyAccesses.tsx");
+  assert.match(creator, /<McpCopyConfig texts=\{labels\.config\} baseUrl=\{baseUrl\} token=\{created\.token\} \/>/);
+  assert.match(mine, /<McpCopyConfig texts=\{labels\.config\} baseUrl=\{baseUrl\} token=\{created\.token\} \/>/);
+  assert.doesNotMatch(read("src/components/admin/McpCopyConfig.tsx"), /localStorage|sessionStorage|document\.cookie|fetch\(/);
+});
