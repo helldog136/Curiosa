@@ -690,7 +690,7 @@
   "mcp.config.code.title": "Claude Code",
   "mcp.config.code.text": "Paste this command in a terminal.",
   "mcp.config.web.title": "claude.ai",
-  "mcp.config.web.text": "In Claude, add a custom connector with this address, then a request header with this name and this value.",
+  "mcp.config.web.text": "In Claude, add a custom connector with this address and choose “No sign in” as the authentication. Then add a request header with this name and this value.",
   "mcp.config.address": "Address",
   "mcp.config.header": "Header name",
   "mcp.config.value": "Value (your access code)",
