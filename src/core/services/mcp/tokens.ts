@@ -98,6 +98,33 @@ export async function authenticate(header: string | null): Promise<AuthedToken |
 }
 
 /**
+ * (0.53.1) The same key, read from the headers the AI products offer for a fixed credential: `Authorization: Bearer vit_…` first, then `x-api-key` and `x-auth-token`
+ * (the standard names of the "Request headers" of claude.ai). The value may carry "Bearer " (the product sends it exactly as typed). It is the SAME token: same owner ceiling,
+ * pause, revocation and journal. A header that is absent or malformed is ignored (no lookup, nothing said about it); the first well-formed one that is a known token wins.
+ * The key is never compared in JavaScript (only its hash is looked up) and never written anywhere.
+ */
+export const KEY_HEADERS = ["authorization", "x-api-key", "x-auth-token"] as const;
+export function credentialsFrom(headers: Headers): string[] {
+  const found: string[] = [];
+  for (const name of KEY_HEADERS) {
+    const raw = headers.get(name);
+    if (!raw) continue;
+    const match = /^(?:Bearer )?(vit_[A-Za-z0-9_-]{20,})$/.exec(raw.trim());
+    // `Authorization` keeps its strict form (the word Bearer is required there); the two others accept the bare key too.
+    if (!match || (name === "authorization" && !/^Bearer /.test(raw.trim())) || found.includes(match[1]!)) continue;
+    found.push(match[1]!);
+  }
+  return found;
+}
+export async function authenticateHeaders(headers: Headers): Promise<AuthedToken | null> {
+  for (const key of credentialsFrom(headers)) {
+    const token = await authenticateValue(key, false);
+    if (token) return token;
+  }
+  return null;
+}
+
+/**
  * Authentification par adresse secrète : le jeton est le dernier segment de `/api/mcp/<jeton>`. Seuls les jetons dont
  * l'administrateur a activé cette option sont acceptés ; un jeton inconnu, mal formé, révoqué ou non autorisé par adresse
  * donne le même résultat (null) : rien ne permet de deviner lequel.
