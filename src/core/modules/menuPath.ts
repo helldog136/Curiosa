@@ -1,4 +1,5 @@
 import type { MenuSectionId } from "./menuPlacement";
+import type { PlatformInfo } from "./platform";
 
 // The four sidebar sections (same list as MENU_SECTIONS in menuPlacement.ts; a test keeps them equal, so the two files do not import each other).
 const SECTION_IDS: readonly string[] = ["content", "community", "tools", "connections"];
@@ -100,7 +101,8 @@ export function groupTitle(seg: MenuSegment, locale: string, labels: GroupLabels
   return titleCase(seg.text);
 }
 
-export const groupIcon = (id: string): string => KNOWN_GROUPS.find((g) => g.id === id)?.icon ?? GENERIC_GROUP_ICON;
+/** Emoji of a group: the one a module declared for its platform (`platformInfo.icon`), else the well-known one, else the generic one. */
+export const groupIcon = (id: string, declared: Readonly<Record<string, string>> = {}): string => (Object.hasOwn(declared, id) ? declared[id]! : KNOWN_GROUPS.find((g) => g.id === id)?.icon ?? GENERIC_GROUP_ICON);
 
 /** The cookie id of a group's open/closed state (letters, digits, dashes; 31 characters at most; a hash tail keeps long paths apart). */
 export function groupStateId(ids: readonly string[]): string {
@@ -113,7 +115,7 @@ export function groupStateId(ids: readonly string[]): string {
 
 // ─── Tree ───────────────────────────────────────────────────────────────────
 
-export type TreeItem = { id: string; name: string; badge: number; /** (0.34.0) An entry that shows the badge of modules hosted on it (a place page): instance id -> number. A group counts each instance once, however many of its pages carry it. */ badgeKeys?: Record<string, number>; error: boolean; placement: string; menuPath?: MenuSegment[] | null; menuOrder?: number; connector?: boolean; groupLabels?: GroupLabels; moduleId?: string };
+export type TreeItem = { id: string; name: string; badge: number; /** (0.34.0) An entry that shows the badge of modules hosted on it (a place page): instance id -> number. A group counts each instance once, however many of its pages carry it. */ badgeKeys?: Record<string, number>; error: boolean; placement: string; menuPath?: MenuSegment[] | null; menuOrder?: number; connector?: boolean; groupLabels?: GroupLabels; moduleId?: string; /** (0.54.0) The platform of the module and what it says about it: its label and emoji name the group of that platform. */ platform?: string | null; platformInfo?: PlatformInfo | null };
 export type MenuNode<T extends TreeItem> = { id: string; /** Ids from the root to this group. */ path: string[]; title: string; icon: string; entries: T[]; children: MenuNode<T>[]; badge: number; count: number };
 export type MenuTree<T extends TreeItem> = {
   /** Groups whose root is one of the existing sections: they are added inside that section (after its own entries). `entries` are the entries declared with the section alone. */
@@ -149,6 +151,13 @@ export function buildMenuTree<T extends TreeItem>(items: readonly T[], locale: s
     for (const [k, v] of Object.entries(i.groupLabels ?? {})) labels[k] = { ...v, ...labels[k] };
     for (const s of i.menuPath!) if (!texts.has(s.id)) texts.set(s.id, s);
   }
+  // (0.54.0) A module that says what its platform is called, and what emoji it has, names the group of that platform: `adminMenuLabels` still wins, the core's table is the fallback.
+  const icons: Record<string, string> = {};
+  for (const i of ordered) {
+    if (!i.platform || !i.platformInfo) continue;
+    if (i.platformInfo.label && !labels[i.platform]) labels[i.platform] = { en: i.platformInfo.label, fr: i.platformInfo.label };
+    if (i.platformInfo.icon && !(i.platform in icons)) icons[i.platform] = i.platformInfo.icon;
+  }
   const root: MenuNode<T> = { id: "", path: [], title: "", icon: "", entries: [], children: [], badge: 0, count: 0 };
   for (const item of ordered) {
     let node = root;
@@ -157,7 +166,7 @@ export function buildMenuTree<T extends TreeItem>(items: readonly T[], locale: s
       path.push(seg.id);
       let child = node.children.find((c) => c.id === seg.id);
       if (!child) {
-        child = { id: seg.id, path: [...path], title: groupTitle(texts.get(seg.id) ?? seg, locale, labels), icon: groupIcon(seg.id), entries: [], children: [], badge: 0, count: 0 };
+        child = { id: seg.id, path: [...path], title: groupTitle(texts.get(seg.id) ?? seg, locale, labels), icon: groupIcon(seg.id, icons), entries: [], children: [], badge: 0, count: 0 };
         node.children.push(child);
       }
       node = child;

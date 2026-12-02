@@ -14,7 +14,7 @@ import { effectiveType } from "@/core/modules/manifest";
 import { isPinned, placementSettingKey, placementsFor, resolvePlacement, unpinnedPlacementFor, type IntegrationState, type Placement } from "@/core/modules/menuPlacement";
 import { summarizeMissing, summarizeMissingAcross, type MissingSummary } from "@/core/modules/missingSettings";
 import { overlayUrl } from "@/core/modules/overlayUrl";
-import { platformLabel, platformOf } from "@/core/modules/platform";
+import { platformInfoOf, platformLabel, platformOf } from "@/core/modules/platform";
 import { listModuleRows, loadModule } from "@/core/modules/registry";
 import { peekModulesReport } from "@/core/modules/updateStatus";
 import { localized } from "@/core/modules/types";
@@ -74,7 +74,7 @@ export async function loadInstalled(opts: { t: Translator; locale: string; defau
     list.sort((a, b) => ATTENTION_ORDER[a.state] - ATTENTION_ORDER[b.state] || a.name.localeCompare(b.name));
     const fam = mod ? extensionFamily(mod.manifest) : "broken";
     all.push({
-      id: row.id, family: fam, type, platform: platform ? platformLabel(platform) : null, version: row.version, loaded: !!mod, icon: mod?.manifest.icon ?? "🧩",
+      id: row.id, family: fam, type, platform: platform ? platformLabel(platform, mod ? platformInfoOf(mod.manifest) : undefined) : null, version: row.version, loaded: !!mod, icon: mod?.manifest.icon ?? "🧩",
       description: mod ? localized(mod.manifest.description, locale, defaultLocale) : t("modules.broken"),
       // Une seule instance en mode simple : la carte porte le nom que l'admin lui a donné (comme le menu de gauche).
       name: !advanced && mine.length === 1 ? labeler.label(mine[0]!) : modName,
