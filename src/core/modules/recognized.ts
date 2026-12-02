@@ -9,7 +9,7 @@ import { DATA_DIR } from "../config";
 import { isSubdir, parseRepoUrl } from "./installer";
 import { sanitizeRequires, type CoreRequirement } from "./compat";
 import { sanitizeServiceList } from "./serviceVersions";
-import { PLATFORM_PATTERN } from "./platform";
+import { PLATFORM_PATTERN, parsePlatformInfo, type PlatformInfo } from "./platform";
 import { parseSocialSpec, type SocialSpec } from "../socialSpec";
 import { sanitizePreviews, type PreviewDecl } from "./previews";
 import { rawBase, rawGet } from "./rawRead";
@@ -39,6 +39,8 @@ export type RecognizedItem = {
   apiVersion?: number;
   /** Plateforme concernée (« twitch », « discord »…), annoncée par l'index quand il la donne : sert à chercher et à regrouper, jamais à décider. */
   platform?: string;
+  /** (core 0.54.0) Ce que le module dit de sa plateforme (`{ label, icon }`), recopié par l'index ; un bloc abîmé est ignoré. */
+  platformInfo?: PlatformInfo;
   /** Sujets fournis par le module (annoncés par l'index, relus à l'installation). */
   provides?: string[];
   /** (cœur 0.6.1) Réseau social : comment reconnaître l'adresse de son profil, annoncé par l'index pour la reconnaître AVANT l'installation. Bloc abîmé ignoré. */
@@ -124,6 +126,7 @@ export function sanitizeEntries(json: unknown): RecognizedItem[] {
       version: str(i.version, 40), author: str(i.author, 120), icon: str(i.icon, 8),
       apiVersion: Number.isInteger(i.apiVersion) ? i.apiVersion : undefined,
       platform: typeof i.platform === "string" && PLATFORM_PATTERN.test(i.platform) ? i.platform : undefined,
+      platformInfo: parsePlatformInfo(i.platformInfo),
       provides: Array.isArray(i.provides) ? i.provides.filter((x: unknown): x is string => typeof x === "string" && /^[a-z][a-z0-9.-]{0,40}$/.test(x)).slice(0, 20) : undefined,
       social: parseSocialSpec(i.social),
       requires: sanitizeRequires(i.requires),

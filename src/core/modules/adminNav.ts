@@ -4,7 +4,7 @@ import { listInstances } from "../instances";
 import { buildContext } from "./context";
 import { getInstanceLabeler } from "./labels";
 import { effectiveType } from "./manifest";
-import { platformOf } from "./platform";
+import { platformInfoOf, platformOf, type PlatformInfo } from "./platform";
 import { getInstalledModules } from "./registry";
 import { parseMenuPath, type GroupLabels, type MenuSegment } from "./menuPath";
 import { defaultPlacement, defaultSection, parsePlacement, placementSettingKey, placementsFor, resolvePlacement, type MenuEntry, type Placement } from "./menuPlacement";
@@ -22,6 +22,8 @@ export type AdminNavItem = MenuEntry & {
   defaultPlacement: Placement;
   /** Plateforme déclarée par le module (« twitch »…), pour les regroupements à l'écran ; null = aucune. */
   platform: string | null;
+  /** (0.54.0) What the module says about its platform (label, emoji), or null. */
+  platformInfo: PlatformInfo | null;
   /** Rangements possibles pour cette instance (« overlays » seulement pour un overlay). */
   placements: Placement[];
   /** Le module sait servir une source navigateur OBS (page /overlays/<clé>). */
@@ -79,6 +81,7 @@ export async function getAdminNav(locale: string, defaultLocale: string): Promis
       placement: resolvePlacement(mod.manifest, pinned),
       defaultPlacement: defaultPlacement(mod.manifest),
       platform: platformOf(mod.manifest),
+      platformInfo: platformInfoOf(mod.manifest) ?? null,
       placements: placementsFor(mod.manifest),
       overlay: !!mod.def.overlay,
       menuPath: parseMenuPath(mod.manifest.adminMenu),

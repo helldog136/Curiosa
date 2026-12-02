@@ -4,7 +4,7 @@ import { COLOR_TOKENS } from "../color";
 import { groupIssues } from "./groups";
 import { MULTI_VALUE_RE, siteDefaultRef } from "./settingValues";
 import { checkDateTime, parsePeriod } from "../adminkit/values";
-import { PLATFORM_PATTERN } from "./platform";
+import { PLATFORM_PATTERN, parsePlatformInfo } from "./platform";
 import { parseMenuPath } from "./menuPath";
 import { MENU_ICON_KEYS } from "../adminSidebar";
 import { socialSpecSchema } from "../socialSpec";
@@ -225,6 +225,11 @@ export const manifestSchema = z.object({
    * Purement visuel, aucune dépendance. Absent = aucune plateforme. Un ancien cœur ignore ce champ. Voir platform.ts.
    */
   platform: z.string().regex(PLATFORM_PATTERN, "platform must be a lowercase identifier like twitch or discord (a-z, 0-9 and dashes, 31 characters at most, starting with a letter)").optional(),
+  /**
+   * (core 0.54.0) What the module says about its own platform: `{ label, icon }`, both optional (the label shown on its card and in the menu group, 40 characters at most; an emoji, 8 at most).
+   * Wins over the core's table, which stays the fallback. A malformed block is ignored (display only); an older core ignores the key. Only meaningful with `platform`. See platform.ts.
+   */
+  platformInfo: z.unknown().transform((v) => parsePlatformInfo(v)).optional(),
   /**
    * (cœur 0.6.1) Réseau social : comment reconnaître l'adresse de son profil (sites acceptés, modèle d'adresse, exemple, formes courtes). Le catalogue le recopie : le cœur reconnaît
    * « instagram.com/monpseudo » AVANT d'installer le module. Un bloc abîmé est ignoré (jamais une erreur de manifeste) ; un ancien cœur ignore le champ. Voir socialRecognize.ts.

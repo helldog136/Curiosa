@@ -2,6 +2,7 @@ import { MODULE_API_VERSION } from "../config";
 import { entryText, getRecognizedDetailed, readRecognizedCacheOffline, type RecognizedItem, type RecognizedResult } from "./recognized";
 import { incompatWithThisCore, type CoreRequirement } from "./compat";
 import type { LocalizedString } from "./types";
+import type { PlatformInfo } from "./platform";
 import type { SocialSpec } from "../socialSpec";
 import type { PreviewDecl } from "./previews";
 import { normalizeNeeds, normalizeOffers, type ServiceNeed, type ServiceOffer } from "./serviceVersions";
@@ -32,6 +33,8 @@ export type CatalogueEntry = {
   subdir?: string;
   /** Plateforme concernée (index du catalogue, facultatif). */
   platform?: string;
+  /** (0.54.0) What the module says about its platform (label, emoji), copied by the index. */
+  platformInfo?: PlatformInfo;
   /** Sujets que le module fournit (ex. `social.link`) : le cœur s'en sert pour proposer les réseaux sociaux. */
   provides?: string[];
   /** (cœur 0.6.1) Réseau social : de quoi reconnaître l'adresse de son profil sans l'installer (voir socialRecognize.ts). */
@@ -66,7 +69,7 @@ function recognizedEntry(c: RecognizedItem, suggested: Set<string>): CatalogueEn
   return {
     id: c.id, name: entryText(c, "name"), description: entryText(c, "description"), version: c.version, icon: c.icon, author: c.author, suggested: c.catalogueOrigin !== "extra" && suggested.has(c.id),
     // An entry of a personal catalogue is unverified: what it declares about itself (topics it provides, social sources) never drives suggestions or other pages.
-    kind: "recognized", provides: c.catalogueSource ? undefined : c.provides, social: c.catalogueSource ? undefined : c.social, platform: c.platform, repo: c.repo, ref: c.ref, subdir: c.subdir, compatible: c.apiVersion === undefined || c.apiVersion === MODULE_API_VERSION,
+    kind: "recognized", provides: c.catalogueSource ? undefined : c.provides, social: c.catalogueSource ? undefined : c.social, platform: c.platform, platformInfo: c.platformInfo, repo: c.repo, ref: c.ref, subdir: c.subdir, compatible: c.apiVersion === undefined || c.apiVersion === MODULE_API_VERSION,
     requires: c.requires, needsNewerCore: incompatWithThisCore(c.requires)?.needs,
     offers: offers?.length ? offers : undefined, needs: needs?.length ? needs : undefined, previews: c.previews, topics: c.places,
     origin: c.catalogueOrigin === "extra" ? "extra" : "official",
