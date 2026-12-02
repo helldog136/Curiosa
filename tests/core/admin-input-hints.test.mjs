@@ -116,7 +116,8 @@ test("McpTokenCreator: plain label field, hints on the form, one submit at a tim
   const { CreatedAccess, McpTokenCreator } = await import("@/components/admin/McpTokenCreator");
   const labels = { name: "Name", nameHelp: "", submit: "Create", afterCreate: "", createdTitle: "Access {name} created", createdSecret: "Secret", createdUrl: "Address", createdOnce: "Shown once", copy: "Copy", copied: "Copied",
     profile: { label: "", standard: "", maintenance: "", help: "", levels: [], approval: "", approvalHuman: "", approvalDirect: "", notify: "", notifyAdmin: "", notifyEmail: "" },
-    scope: { label: "Scope", help: "", read: "Read", write: "Write" }, url: { label: "By address", help: "", keyLabel: "", keyHelp: "" }, simpleGuide: { claudeTitle: "", claudeText: "", keyText: "Paste the key", warn: "" } };
+    scope: { label: "Scope", help: "", read: "Read", write: "Write" }, url: { label: "By address", help: "", keyLabel: "", keyHelp: "" }, simpleGuide: { claudeTitle: "", claudeText: "", warn: "" },
+    config: { "mcp.config.title": "Copy the configuration", "mcp.config.code.title": "Claude Code", "mcp.config.code.text": "Paste in a terminal", "mcp.config.web.title": "claude.ai", "mcp.config.web.text": "Add a connector", "mcp.config.address": "Address", "mcp.config.header": "Header name", "mcp.config.value": "Value", "mcp.guide.copy": "Copy", "mcp.guide.copied": "Copied" } };
   const guide = {};
   const initial = renderToStaticMarkup(React.createElement(McpTokenCreator, { action: async () => null, baseUrl: "https://site.example", labels, guide, advanced: false }));
   assert.doesNotMatch(initial, /mcp-created/, "nothing is shown before an access is created");
@@ -124,6 +125,9 @@ test("McpTokenCreator: plain label field, hints on the form, one submit at a tim
   assert.match(initial, /data-1p-ignore/); assert.match(initial, /data-lpignore/); assert.match(initial, /data-bwignore/);
   const shown = renderToStaticMarkup(React.createElement(CreatedAccess, { created: { name: "Camille", token: "sk-test-secret", byUrl: false }, baseUrl: "https://site.example", labels, guide, advanced: false }));
   assert.match(shown, /data-testid="mcp-created"/); assert.match(shown, /sk-test-secret/); assert.match(shown, /Access Camille created/);
+  assert.match(shown, /data-testid="mcp-copy-config"/, "the simple screen offers the configuration to copy");
+  assert.match(shown, /Authorization: Bearer sk-test-secret/, "Claude Code command, with the code in it");
+  assert.match(shown, /x-api-key/, "claude.ai header name");
   const byUrl = renderToStaticMarkup(React.createElement(CreatedAccess, { created: { name: "Camille", token: "sk-test-secret", byUrl: true }, baseUrl: "https://site.example", labels, guide, advanced: false }));
   assert.match(byUrl, /https:\/\/site\.example\/api\/mcp\/sk-test-secret/);
 });

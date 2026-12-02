@@ -7,6 +7,13 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Brancher Claude Code ou claude.ai se fait en copiant et collant.** Juste après la création d'un accès, un bloc « Copier la configuration » donne la commande de Claude Code et, pour claude.ai, l'adresse, le nom de l'en-tête et la valeur, avec votre code déjà dedans.
+- **(English) Connecting Claude Code or claude.ai is copy and paste.** Right after an access is created, a “Copy the configuration” block gives the Claude Code command and, for claude.ai, the address, the header name and the value, with your access code already in it.
+
 ## 0.53.0 — 2026-12-01
 
 ### Nouveautés

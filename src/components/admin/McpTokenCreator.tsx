@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import type { CreateTokenState } from "@/app/admin/(panel)/assistants/actions";
 import { Callout } from "./Page";
 import { CopyBlock } from "./CopyBlock";
+import { McpCopyConfig, type CopyConfigTexts } from "./McpCopyConfig";
 import { McpConnectGuide, type GuideTexts } from "./McpConnectGuide";
 import { ui } from "./ui";
 import { PendingButton } from "./PendingButton";
@@ -22,7 +23,9 @@ export type CreatorLabels = {
   /** Connexion par adresse (pour Claude sur claude.ai) : une case en mode avancé, un choix entre deux en mode simple. */
   url: { label: string; help: string; keyLabel: string; keyHelp: string };
   /** Mode simple : ce qu'on dit après la création, sans les blocs de configuration techniques. */
-  simpleGuide: { claudeTitle: string; claudeText: string; keyText: string; warn: string };
+  simpleGuide: { claudeTitle: string; claudeText: string; warn: string };
+  /** (0.53.1) "Copy the configuration": what to paste per product, with the code already in it. */
+  config: CopyConfigTexts;
   /** Mode compact (page Équipe) : titre et résumé de « Plus d'options ». */
   more?: { title: string; summary: string };
   /** (0.47.0) Every access belongs to a person: the summary line ("Belongs to you") and the label of the select that changes it. */
@@ -53,9 +56,15 @@ export function CreatedAccess({ created, baseUrl, labels, guide, advanced }: { c
       <McpConnectGuide texts={guide} baseUrl={baseUrl} token={created.token} byUrl={created.byUrl} advanced />
     ) : (
       <div className="space-y-2 text-sm leading-6" data-testid="assistants-simple-guide">
-        {created.byUrl && <p className="font-semibold">{labels.simpleGuide.claudeTitle}</p>}
-        <p>{created.byUrl ? labels.simpleGuide.claudeText : labels.simpleGuide.keyText}</p>
-        {created.byUrl && <Callout tone="warn">{labels.simpleGuide.warn}</Callout>}
+        {created.byUrl ? (
+          <>
+            <p className="font-semibold">{labels.simpleGuide.claudeTitle}</p>
+            <p>{labels.simpleGuide.claudeText}</p>
+            <Callout tone="warn">{labels.simpleGuide.warn}</Callout>
+          </>
+        ) : (
+          <McpCopyConfig texts={labels.config} baseUrl={baseUrl} token={created.token} />
+        )}
       </div>
     )}
   </div>
