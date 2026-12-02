@@ -7,6 +7,7 @@ import { CopyCode } from "./CopyCode";
 import { EntryIcon } from "./EntryIcon";
 import { CoverImage } from "./CoverImage";
 import { entrySearchText } from "@/core/content/search";
+import { revealAttrs } from "@/core/motionConfig";
 
 type Props = {
   entries: EntryView[];
@@ -17,6 +18,8 @@ type Props = {
   measure?: MeasureMap;
   /** La liste a un champ « Rechercher » (EntrySearch) : chaque entrée porte alors son texte cherché (`data-entry-search`) pour le filtrage en direct. */
   searchable?: boolean;
+  /** Site animations are on and this is a public page: the cards may be revealed while scrolling (docs/SITE-MOTION.md). Chips never are. */
+  reveal?: boolean;
 };
 
 function formatDate(date: Date | null, locale: string): string {
@@ -34,7 +37,7 @@ export function entryHref(
   return { href: entryPath(entry, defaultLocale), external: false };
 }
 
-export function EntryList({ entries, collection, locale, defaultLocale, measure, searchable }: Props) {
+export function EntryList({ entries, collection, locale, defaultLocale, measure, searchable, reveal }: Props) {
   const t = makeTranslator(locale);
   const hay = (e: EntryView) => (searchable ? { "data-entry-search": entrySearchText(e) } : {});
   if (entries.length === 0) return <p data-skin-part="prose" className="text-muted">{t("site.empty")}</p>;
@@ -68,13 +71,13 @@ export function EntryList({ entries, collection, locale, defaultLocale, measure,
     // (le lien du titre s'étend sur la carte), hauteur identique pour toutes les lignes. Pièces de skin : `card` (`data-kind="row"`), `heading`, `link`, `lead`.
     return (
       <ul data-skin-part="list" data-kind="list" className="flex flex-col gap-[calc(var(--sk-grid-gap,1.25rem)*0.6)]">
-        {entries.map((e) => {
+        {entries.map((e, i) => {
           const { href, external } = entryHref(e, collection, defaultLocale, measure);
           return (
             <li
               key={e.id}
               lang={e.locale}
-              data-card="" data-skin-part="card" data-kind="row" {...hay(e)}
+              data-card="" data-skin-part="card" data-kind="row" {...hay(e)} {...(reveal ? revealAttrs(i) : {})}
               className={`relative flex min-h-[6.25rem] w-full min-w-0 items-center gap-4 rounded-card border-token border-line bg-surface px-[calc(var(--sk-card-pad,calc(var(--spacing)*4))*1.25)] py-[var(--sk-card-pad,calc(var(--spacing)*4))] transition-colors hover:border-accent focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${e.expired ? "opacity-60" : ""}`}
             >
               <div data-skin-part="card-body" className="flex min-w-0 flex-1 flex-col gap-1">
@@ -99,14 +102,14 @@ export function EntryList({ entries, collection, locale, defaultLocale, measure,
 
   return (
     <ul data-skin-part="list" data-kind="cards" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,var(--sk-cards-min,15rem)),1fr))] gap-[var(--sk-grid-gap,1.25rem)]">
-      {entries.map((e) => {
+      {entries.map((e, i) => {
         const { href, external } = entryHref(e, collection, defaultLocale, measure);
         const isCode = collection.display === "codes";
         return (
           <li
             key={e.id}
             lang={e.locale}
-            data-card="" data-skin-part="card" {...hay(e)} className={`flex flex-col overflow-hidden rounded-card border-token border-line bg-surface ${e.expired ? "opacity-60" : ""}`}
+            data-card="" data-skin-part="card" {...hay(e)} {...(reveal ? revealAttrs(i) : {})} className={`flex flex-col overflow-hidden rounded-card border-token border-line bg-surface ${e.expired ? "opacity-60" : ""}`}
           >
             {e.cover && <CoverImage src={e.cover} variant="card" />}
             <div data-skin-part="card-body" className="flex flex-1 flex-col gap-2 p-[calc(var(--sk-card-pad,calc(var(--spacing)*4))*1.25)]">

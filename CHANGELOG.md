@@ -7,6 +7,13 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Les blocs de votre site peuvent apparaître en douceur quand on fait défiler la page.** Dans Apparence, « Animations du site » propose Aucune, Douce ou Complète. Les sites existants restent sans animation, un nouveau site démarre en « Douce », et les visiteurs qui demandent moins d'animations n'en voient aucune.
+- **(English) Your site's blocks can fade in as visitors scroll.** In Appearance, the “Site animations” setting offers None, Soft or Full. Existing sites stay without animation, a new site starts on “Soft”, and visitors who ask their device for less motion see none.
+
 ## 0.53.0 — 2026-12-01
 
 ### Nouveautés

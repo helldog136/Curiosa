@@ -13,12 +13,12 @@ export const fitsSegmented = (count: number): boolean => count >= SEGMENTED_MIN 
  * « 2 sur 3 ») posés sous un habillage de bouton : aucun JavaScript, le choix part avec le formulaire sous `name`. Les libellés ne sont JAMAIS tronqués ni coupés au milieu d'un mot : chaque bouton prend au moins la largeur de son plus long mot, et c'est
  * le bouton entier qui passe à la ligne quand la place manque. Chaque bouton fait au moins 44 px.
  */
-export function Segmented({ label, name, options, defaultValue, help, example, error, required }: {
-  label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; help?: string; example?: string; error?: string; required?: boolean;
+export function Segmented({ label, name, options, defaultValue, help, tip: tipText, example, error, required }: {
+  label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; help?: string; /** A detail for the "?" bubble, next to a short help that stays visible. */ tip?: string; example?: string; error?: string; required?: boolean;
 }) {
   const current = options.some((o) => o.value === defaultValue) ? defaultValue : options[0]?.value;
-  const tip = isLongHelp(help) ? help : undefined;
-  const note = [!tip ? help : undefined, example].filter(Boolean).join(" ");
+  const tip = tipText ?? (isLongHelp(help) ? help : undefined);
+  const note = [!isLongHelp(help) || !tip ? help : undefined, example].filter(Boolean).join(" ");
   return (
     <fieldset id={`${name}__group`} tabIndex={-1} data-segmented="" aria-describedby={[note ? `${name}__note` : "", error ? `err-${name}` : ""].filter(Boolean).join(" ") || undefined} className="min-w-0">
       <legend className={`${ui.label} max-w-full`}>{label}<HelpTip help={tip} name={label} /></legend>

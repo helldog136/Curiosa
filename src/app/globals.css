@@ -138,6 +138,19 @@ html:has([data-sticky-bar]) { scroll-padding-bottom: 6rem; }
   }
 }
 
+/* ── Scroll reveal (setting "Site animations", docs/SITE-MOTION.md) ──────────────────────────────────────────────────────────────────────────────────
+   An element marked `data-reveal` is hidden ONLY once the core script has set `html[data-motion-js]` (so never without JavaScript or IntersectionObserver) AND only on screen
+   with `prefers-reduced-motion: no-preference`: when printing, or when the visitor asks for less motion, nothing is hidden and natural opacities are untouched.
+   Only `opacity` and the individual `translate` property (never `transform`, which skins use for hover). This sheet comes BEFORE the skin sheet (the layout's <style>), so the
+   specificity below (0,4,1) does not depend on the order. State lives in `data-in`: "" = animates, "1" = already visible, "0" = waiting. */
+@keyframes cu-reveal { from { opacity: 0; translate: 0 var(--rv-y, 12px); } }
+html[data-motion="soft"] { --rv-d: 450ms; --rv-y: 12px; --rv-s: 0ms; }
+html[data-motion="full"] { --rv-d: 750ms; --rv-y: 24px; --rv-s: 70ms; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-motion-js][data-motion] [data-reveal]:not([data-in=""], [data-in="1"]) { opacity: 0; }
+  html[data-motion-js][data-motion] [data-reveal][data-in=""] { animation: cu-reveal var(--rv-d) cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--rv-i, 0) * var(--rv-s)); }
+}
+
 /* ── DOM stable : coquille, régions, menu (docs/SKINS.md §9) ─────────────────────────────────────────────────────────────────────────────────────────
    Le site public rend le MÊME DOM sous tous les skins : régions `data-skin-region`, pièces `data-skin-part`. Les règles ci-dessous sont celles de BASIC : elles reproduisent
    exactement l'apparence d'avant les skins (coquille en simple bloc, mêmes largeurs, même menu). Elles sont volontairement de faible spécificité et ne sont pas rangées

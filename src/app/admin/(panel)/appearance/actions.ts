@@ -4,6 +4,9 @@ import { APPEARANCE_HREF } from "@/core/adminLinks";
 import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { getAuthSecret } from "@/core/secret";
+import { audit } from "@/core/permissions";
+import { setSetting } from "@/core/settings";
+import { isMotionLevel, MOTION_KEY } from "@/core/motionConfig";
 import type { ActionState } from "@/components/admin/ActionForm";
 import type { Translator } from "@/core/i18n/dictionary";
 import { checkRetouchInput, chooseSkin, parseRetouchForm, resetToSkin, saveRetouches, saveSkinOptions, undoLastChange } from "@/core/skins/appearance";
@@ -76,6 +79,17 @@ export async function saveAppearance(_prev: ActionState, fd: FormData): Promise<
   const view = await loadAppearanceView();
   const r = await saveRetouches(input, view.base, { actor: user.email });
   if (!r.ok) return { error: t(r.error) };
+  done();
+  return { ok: t("action.saved") };
+}
+
+/** Site animations (none, soft, full): a site-wide setting, not a skin touch-up, so it has its own form. Anything else than the three levels saves nothing. */
+export async function saveMotion(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx("admin");
+  const level = fd.get("motion");
+  if (!isMotionLevel(level)) return { errors: { motion: t("error.generic") } };
+  await setSetting(MOTION_KEY, level);
+  await audit(user.email, "appearance.update", `motion: ${level}`);
   done();
   return { ok: t("action.saved") };
 }

@@ -39,7 +39,9 @@ import { FontUpload } from "./FontUpload";
 import { fontModel } from "./fontModel";
 import { type PreviewPage } from "./PreviewDialog";
 import { appearanceLabels } from "./labels";
-import { resetSkinAction, saveAppearance, undoSkinAction } from "./actions";
+import { resetSkinAction, saveAppearance, saveMotion, undoSkinAction } from "./actions";
+import { getMotion } from "@/core/motion";
+import { MOTION_LEVELS } from "@/core/motionConfig";
 import { SETTINGS_HREF } from "@/core/adminLinks";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
@@ -106,6 +108,7 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
   const isOwner = can(user, "core:modules.install");
   if (isOwner) await sweepStagedFiles();   // a checked skin nobody added within 30 minutes is removed
   const view = await loadAppearanceView();
+  const motion = await getMotion();
   const legacy = view.activeId === "basic";
   const labels = appearanceLabels(t);
 
@@ -297,6 +300,13 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
               {view.retouched && <ActionForm action={resetSkinAction} submitLabel={t("appearance.reset.button")} secondary pendingLabel={t("appearance.reset.doing")} confirm={t("appearance.reset.confirm", { name: view.active.name[locale] })} className="space-y-1"><input type="hidden" name="what" value="reset" /></ActionForm>}
             </div>
           )}
+        </section>
+
+        <section className={ui.card} data-testid="motion-card">
+          <ActionForm action={saveMotion} floating={floatingLabels(t)} submitLabel={t("appearance.motion.save")} pendingLabel={t("progress.saving")} className="space-y-3">
+            <Segmented name="motion" label={t("appearance.motion.label")} help={t("appearance.motion.help")} tip={t("appearance.motion.tip")} defaultValue={motion}
+              options={MOTION_LEVELS.map((v) => ({ value: v, label: t(`appearance.motion.${v}`) }))} />
+          </ActionForm>
         </section>
 
         <section aria-labelledby="visitors-title" className={`${ui.card} space-y-2`} data-testid="visitor-switch">
