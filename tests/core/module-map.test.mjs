@@ -44,3 +44,18 @@ const EXTRAS = process.env.CURIOSA_EXTRAS_DIR ?? path.resolve("..", "curiosa-ext
 test("module map: the snapshot is the current catalogue (when it is present)", { skip: !fs.existsSync(path.join(EXTRAS, "modules")) && "curiosa-extras is not next to this repository" }, () => {
   assert.deepEqual(snapshot, extract(EXTRAS), "the catalogue changed: run node scripts/module-map.mjs --from <catalogue directory>");
 });
+
+test("module map: the snapshot is documentation only: no code of the core or of its scripts reads it, and the T-019 guard does not scan docs/", () => {
+  const readers = [];
+  const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.(ts|tsx|mjs|js)$/.test(e.name) && /module-map\.data/.test(fs.readFileSync(p, "utf8"))) readers.push(p.split(path.sep).join("/")); } };
+  walk("src");
+  walk("scripts");
+  assert.deepEqual(readers, ["scripts/module-map.mjs"], "only the generator names the snapshot (src/ never does)");
+  assert.match(fs.readFileSync(MAP, "utf8"), /Documentation snapshot, never read by the code of the core/);
+  const guard = fs.readFileSync("tests/core/module-coupling-guard.test.mjs", "utf8");
+  assert.doesNotMatch(guard, /module-map\.data|MODULE-MAP/, "the frozen list of the guard does not carry the snapshot");
+});
+
+test("module map: refreshing the snapshot is a line of the release checklist", () => {
+  assert.match(fs.readFileSync("docs/RELEASE-CHECKLIST.md", "utf8"), /node scripts\/module-map\.mjs --from/);
+});
