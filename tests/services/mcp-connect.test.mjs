@@ -296,3 +296,26 @@ test("page des accès d'un jeton : prévient que l'assistant relit ses outils à
   const init = await viaHeader(await T.createToken("c", "read", "o"), { jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18" } });
   assert.equal((await init.json()).result.capabilities.tools.listChanged, false, "le serveur n'annonce pas de notification : le texte d'aide est donc nécessaire");
 });
+
+// A new access has no secret address (0.47.0): the guide must not tell the person to tick a box that is gone, nor show an address that would be refused.
+test("guide : l'adresse secrète n'est montrée que pour un accès qui en a une ; sinon la phrase vraie, sans case à cocher", async () => {
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { McpConnectGuide, GUIDE_KEYS } = await import("@/components/admin/McpConnectGuide");
+  for (const [lang, messages] of [["fr", fr], ["en", en]]) {
+    const texts = Object.fromEntries(GUIDE_KEYS.map((k) => [k, messages[k]]));
+    const html = (byUrl) => renderToStaticMarkup(React.createElement(McpConnectGuide, { texts, baseUrl: "https://site.example", token: "vit_secret123", byUrl }));
+    const claude = (h) => h.slice(h.indexOf('data-testid="mcp-guide-claude"'), h.indexOf('data-testid="mcp-guide-code"'));
+    for (const byUrl of [false, undefined]) {
+      const block = claude(html(byUrl));
+      assert.ok(block.includes('data-testid="mcp-guide-claude-none"'), `${lang} ${byUrl}: the true sentence`);
+      assert.ok(!block.includes("/api/mcp/vit_secret123"), `${lang} ${byUrl}: no address that would be refused`);
+      assert.ok(!/coché|tick|checked|« Autoriser|Allow sign-in/i.test(block), `${lang} ${byUrl}: no checkbox that is gone`);
+    }
+    const old = claude(html(true));
+    assert.ok(old.includes("https://site.example/api/mcp/vit_secret123"), `${lang}: an access that has the address shows it`);
+    assert.ok(!old.includes("mcp-guide-claude-none"));
+  }
+  assert.doesNotMatch(fr["mcp.guide.claude.need"], /coché/);
+  assert.match(fr["mcp.guide.claude.need"], /nouvel accès n'en a pas/);
+});

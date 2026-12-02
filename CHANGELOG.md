@@ -7,6 +7,13 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Corrections
+
+- **Le guide de branchement ne parle plus d'une case qui n'existe plus.** Un nouvel accès n'a pas d'adresse secrète : le guide le dit et ne montre plus une adresse qui serait refusée. Les accès plus anciens gardent la leur.
+- **(English) The connection guide no longer mentions a checkbox that is gone.** A new access has no secret address: the guide says so and no longer shows an address that would be refused. Older accesses keep theirs.
+
 ## 0.53.0 — 2026-12-01
 
 ### Nouveautés

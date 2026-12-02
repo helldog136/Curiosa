@@ -2058,18 +2058,19 @@ Droit effectif d'un jeton = **plafond du jeton** (un jeton « lecture » n'écri
   arguments inconnus sont refusés ; les erreurs internes sont masquées (seules celles avec `expose: true` sont renvoyées) ;
   toute écriture et tout changement d'accès sont consignés dans le journal d'audit ; l'éditeur de contenu du cœur ne propose
   à un assistant que de créer ou modifier des **brouillons**.
-### Se connecter : en-tête ou adresse secrète
+### Connecting: header, or secret address (older accesses only)
 
 Le serveur parle le transport MCP « Streamable HTTP » dans sa forme la plus simple : les requêtes JSON-RPC 2.0 arrivent en **POST** sur `/api/mcp`, la réponse est un JSON (`Content-Type: application/json`), sans session (`Mcp-Session-Id` n'est jamais exigé) ni flux SSE. `initialize` négocie `protocolVersion` (2025-06-18, 2025-03-26, 2024-11-05) ; toute notification (message sans `id`, dont `notifications/initialized`) reçoit **202 sans corps** ; `ping`, `tools/list` (sans pagination), `tools/call` et les lots sont acceptés ; `GET` et `DELETE` répondent **405** avec `Allow: POST`.
 
-Deux authentifications, au choix de chaque jeton :
+Two ways to authenticate, depending on the access:
 
-| Mode | Forme | Pour qui |
+| Mode | Shape | For whom |
 |---|---|---|
-| En-tête (toujours possible) | `POST {site}/api/mcp` avec `Authorization: Bearer vit_…` | Claude Code (`claude mcp add --transport http curiosa <adresse> --header "Authorization: Bearer vit_…"`), Cursor, VS Code, Windsurf, MCP Inspector, scripts |
-| Adresse secrète (option **par jeton**, désactivée par défaut) | `POST {site}/api/mcp/vit_…` (segment de chemin, jamais un paramètre de requête) | claude.ai et les clients qui ne saisissent qu'une adresse |
+| Header (always possible) | `POST {site}/api/mcp` with `Authorization: Bearer vit_…` | Claude Code (`claude mcp add --transport http curiosa <address> --header "Authorization: Bearer vit_…"`), Cursor, VS Code, Windsurf, MCP Inspector, scripts |
+| Secret address (**only** for an access created before every access had an owner, 0.47.0) | `POST {site}/api/mcp/vit_…` (a path segment, never a query parameter) | clients that accept only an address, claude.ai |
 
-L'option se coche à la création du jeton (*Autoriser la connexion par adresse secrète*) ou se règle ensuite sur la page du jeton ; elle est gardée dans le réglage du cœur `mcp.urlTokens` (liste d'identifiants de jeton, sans migration) et disparaît à la révocation. Le jeton en clair n'existe qu'à la création : c'est le seul écran qui affiche l'adresse complète et les consignes de branchement avec le vrai jeton ; ailleurs elles montrent `<votre-jeton>`. Un jeton inconnu, mal formé, révoqué ou non autorisé par adresse reçoit la même réponse 404. Compromis : l'adresse apparaît dans les journaux du serveur web, voir [SECURITE.md](SECURITE.md).
+**A new access has no secret address.** Since 0.47.0 every access belongs to a person, and the secret address is refused for it: `createToken` throws when asked for one, and `authenticateByUrl` refuses any access that has an owner (unless it carries the legacy `coarseCeiling` marker). The creation form has no such option any more. Accesses that already had the address before 0.47.0 keep it, with the switch on the access page (kept in the core setting `mcp.urlTokens`, a list of token ids, removed when the access is revoked). **Consequence: claude.ai, which accepts only an address, cannot connect to a new access.** The connection guide says so instead of showing an address that would be refused. Making Claude connect simply and safely (OAuth for custom connectors) is a separate piece of work, not shipped.
+The clear-text token exists only at creation: that is the only screen that shows the full address (for an older access) and the connection steps with the real value; elsewhere they show `<your-token>`. An unknown, malformed, revoked or not-allowed-by-address token gets the same 404 answer. Trade-off of the address: it appears in the web server logs, see [SECURITE.md](SECURITE.md).
 
 - Les jetons sont créés par la personne propriétaire (affichés une fois, seul leur hash est conservé), révocables, limités à
   120 requêtes/minute. L'option avancée « Proposer ses actions à l'API MCP » retire une instance du MCP.

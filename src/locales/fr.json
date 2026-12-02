@@ -688,7 +688,7 @@
   "mcp.guide.placeholderNote": "Remplacez {marker} par votre jeton. Il n'est visible qu'à sa création, jamais ici.",
   "mcp.guide.claude.title": "Claude (claude.ai et application)",
   "mcp.guide.claude.text": "Dans les réglages de Claude, rubrique Connecteurs, ajoutez un « connecteur personnalisé » et collez cette adresse secrète. Il n'y a rien d'autre à saisir.",
-  "mcp.guide.claude.need": "Elle ne fonctionne que si vous avez coché « Autoriser la connexion par adresse secrète » en créant le jeton.",
+  "mcp.guide.claude.need": "claude.ai ne se branche que par adresse secrète, et un nouvel accès n'en a pas. Utilisez Claude Code ou un outil à clé, ci-dessous.",
   "mcp.guide.secretWarn": "Cette adresse EST le mot de passe : ne la partagez pas. Elle apparaît dans les journaux de votre serveur web. Si elle fuit, révoquez le jeton.",
   "mcp.guide.code.title": "Claude Code",
   "mcp.guide.code.text": "Dans un terminal, lancez cette commande. Le jeton voyage dans un en-tête, pas dans l'adresse.",

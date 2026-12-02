@@ -688,7 +688,7 @@
   "mcp.guide.placeholderNote": "Replace {marker} with your token. It is only visible when it is created, never here.",
   "mcp.guide.claude.title": "Claude (claude.ai and app)",
   "mcp.guide.claude.text": "In Claude's settings, under Connectors, add a \"custom connector\" and paste this secret address. There is nothing else to enter.",
-  "mcp.guide.claude.need": "It only works if you ticked \"Allow connection by secret address\" when creating the token.",
+  "mcp.guide.claude.need": "claude.ai connects only by secret address, and a new access has none. Use Claude Code or a key-based tool, below.",
   "mcp.guide.secretWarn": "This address IS the password: do not share it. It appears in your web server's logs. If it leaks, revoke the token.",
   "mcp.guide.code.title": "Claude Code",
   "mcp.guide.code.text": "Run this command in a terminal. The token travels in a header, not in the address.",
