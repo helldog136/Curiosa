@@ -14,13 +14,17 @@ test("module map: docs/MODULE-MAP.md is exactly the rendering of the snapshot (t
 });
 
 test("module map: the renderer is deterministic, sorted, and reads offers, requires (optional or not), provides and consumes", () => {
-  const snap = { modules: { b: { offers: ["x.s"], requires: [], requiresOptional: [], provides: ["x.t"], consumes: [] }, a: { offers: [], requires: ["x.s"], requiresOptional: ["y.s"], provides: [], consumes: ["x.t"] } } };
+  const snap = { catalogueVersion: "9.8.7", modules: { b: { offers: ["x.s"], requires: [], requiresOptional: [], provides: ["x.t"], consumes: [] }, a: { offers: [], requires: ["x.s"], requiresOptional: ["y.s"], provides: [], consumes: ["x.t"] } } };
   const text = render(snap);
   assert.equal(render(structuredClone(snap)), text);
   assert.match(text, /\| `x\.s` \| `b` \| `a` \| — \|/);
   assert.match(text, /\| `y\.s` \| — \| — \| `a` \|/);
   assert.match(text, /\| `x\.t` \| `b` \| `a` \|/);
-  assert.match(text, /2 modules take part: 2 services, 1 topics\./);
+  assert.match(text, /as of catalogue version 9\.8\.7/);
+  assert.doesNotMatch(render({ modules: {} }), /as of catalogue version/, "an unknown version is not invented");
+  assert.doesNotMatch(text, /declare today|take part:/);
+  assert.match(text, /\*Required by\* lists the modules that cannot work without the service.*\*Used if present\*.*\*Consumed by\*/);
+  assert.match(text, /2 modules take part, through 2 services and 1 topics\./);
 });
 
 test("module map: extract keeps only what a manifest declares, sorted, ignores a malformed entry", (t) => {
@@ -31,7 +35,7 @@ test("module map: extract keeps only what a manifest declares, sorted, ignores a
       y: { name: "nothing to declare" },
       x: { offers: "not a list", requires: [null, 3] },
     })) { fs.mkdirSync(path.join(dir, "modules", id), { recursive: true }); fs.writeFileSync(path.join(dir, "modules", id, "module.json"), JSON.stringify(m)); }
-    assert.deepEqual(extract(dir), { modules: { z: { offers: ["a.b"], requires: ["e.f"], requiresOptional: ["c.d"], provides: ["t.1"], consumes: ["t.0"] } } });
+    assert.deepEqual(extract(dir), { catalogueVersion: null, modules: { z: { offers: ["a.b"], requires: ["e.f"], requiresOptional: ["c.d"], provides: ["t.1"], consumes: ["t.0"] } } });
   }
 });
 

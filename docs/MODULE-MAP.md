@@ -4,16 +4,18 @@
 
 > **Documentation snapshot, never read by the code of the core.** It is regenerated from the catalogue at each release (see [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md)).
 
-The core knows no module. Modules talk to each other through two generic mechanisms that they **declare in their manifest** (`module.json`):
+The core does not know any module by name. Modules talk to each other through two generic mechanisms that they **declare in their manifest** (`module.json`):
 
 - a **service** is something a module *offers* (`offers`) and another *requires* (`requires`, optional or not): a module asks for a service, never for another module by name;
 - a **topic** is a list of items a module *provides* (`provides`) and others *consume* (`consumes`).
 
-This map lists what the modules of the catalogue declare today. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
+This map lists what the modules of the catalogue declare, as of catalogue version 1.115.1. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
+
+*Required by* lists the modules that cannot work without the service; *Used if present* lists those that use it when it is there and do without it otherwise; *Consumed by* lists the modules that read the items of a topic.
 
 A dash in *Offered by* or *Provided by* means the core itself provides it (the topics whose name starts with `core.`) or that no module of the catalogue does.
 
-63 modules take part: 25 services, 19 topics.
+63 modules take part, through 25 services and 19 topics.
 
 ## Services
 

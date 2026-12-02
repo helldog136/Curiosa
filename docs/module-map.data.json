@@ -1,4 +1,5 @@
 {
+  "catalogueVersion": "1.115.1",
   "modules": {
     "alerts-overlay": {
       "offers": [
