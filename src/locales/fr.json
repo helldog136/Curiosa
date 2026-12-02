@@ -4411,6 +4411,8 @@
   "journal.code.refused": "Refusé",
   "journal.code.twitch_down": "Service indisponible",
   "journal.code.twitch_busy": "Service surchargé",
+  "journal.code.service_down": "Service indisponible",
+  "journal.code.service_busy": "Service surchargé",
   "journal.code.slow": "Ralenti",
   "journal.code.revoked": "Accès retiré",
   "journal.code.listening": "À l'écoute",

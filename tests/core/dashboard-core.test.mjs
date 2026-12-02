@@ -429,7 +429,7 @@ test("dashboard activity: lines that differ only by their target are one line fo
 });
 
 test("journal: an internal state code in a line is shown with plain words, in both languages", async () => {
-  const { renderEvent, STATE_CODES, isStateCode } = await import("@/core/journal/events");
+  const { renderEvent, STATE_CODES, LEGACY_STATE_CODES, isStateCode } = await import("@/core/journal/events");
   const { makeTranslator } = await import("@/core/i18n/dictionary");
   const decl = { label: { en: "Type {type}: {state}", fr: "Type {type} : {state}" } };
   for (const lang of ["en", "fr"]) {
@@ -437,7 +437,11 @@ test("journal: an internal state code in a line is shown with plain words, in bo
     const code = (v) => (isStateCode(v) ? t(`journal.code.${v}`) : undefined);
     const text = renderEvent(decl, { type: "redeem", state: "creds_missing" }, { locale: lang, defaultLocale: "en", yes: "y", no: "n", code });
     assert.doesNotMatch(text, /creds_missing|_/, lang);
-    for (const c of STATE_CODES) assert.notEqual(t(`journal.code.${c}`), `journal.code.${c}`, `${lang} ${c}`);
+    for (const c of [...STATE_CODES, ...LEGACY_STATE_CODES]) assert.notEqual(t(`journal.code.${c}`), `journal.code.${c}`, `${lang} ${c}`);
+    // The generic codes say the same words as the legacy ones they replace: a line already written reads the same as a new one.
+    assert.equal(t("journal.code.service_down"), t("journal.code.twitch_down"), `${lang} down`);
+    assert.equal(t("journal.code.service_busy"), t("journal.code.twitch_busy"), `${lang} busy`);
+    assert.equal(renderEvent(decl, { type: "x", state: "service_down" }, { locale: lang, defaultLocale: "en", yes: "y", no: "n", code }), renderEvent(decl, { type: "x", state: "twitch_down" }, { locale: lang, defaultLocale: "en", yes: "y", no: "n", code }));
   }
   assert.match(renderEvent(decl, { type: "a_b", state: "x" }, { locale: "en", defaultLocale: "en", yes: "y", no: "n", code: () => undefined }), /a_b/);
 });

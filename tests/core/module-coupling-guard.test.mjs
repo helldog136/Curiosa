@@ -4,7 +4,7 @@
 // so does a lower count (lower the number: the list never grows, it only shrinks). Each file is classified:
 //   B  display vocabulary (labels, emoji) — to be declared by the manifest of each module, the core table staying a fallback
 //   C  documented backward compatibility (deprecated RAWG relay, old backups) — nothing is removed without a decision of the project owner
-//   D  real coupling (the core changes when a module is added) — to be replaced by a generic mechanism
+//   D  real coupling (the core changes when a module is added) — to be replaced by a generic mechanism (none left in the list: the last one, the journal state codes, became C)
 //   A  legitimate and generic (contracts of the platform: crawler lists, update source, examples in messages)
 // Comments are ignored (an example in a comment couples nothing). Blind spot, known: a coupling that names no module, platform or vendor (for example a settings key
 // without a module prefix) is not seen here; the registry of setting keys (T-015) will cover it.
@@ -58,7 +58,7 @@ const FILES = {
   "src/core/backup/export.ts": 1,  // C
   "src/core/backup/readme.ts": 1,  // C
   "src/core/backup/restore.ts": 6,  // C
-  "src/core/journal/events.ts": 2,  // D
+  "src/core/journal/events.ts": 2,  // C since the generic service_down / service_busy (0.54.0): the legacy twitch_* codes stay for the journal lines already written and the modules not yet updated
   "src/core/maintenance/catalog.ts": 3,  // A
   "src/core/modules/api.ts": 7,  // C
   "src/core/modules/manifest.ts": 3,  // A
