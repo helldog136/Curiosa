@@ -7,6 +7,7 @@ import { mayOwnAccess } from "@/core/personalAi/owners";
 import { levelsFor, ownAccessStates } from "@/core/personalAi/service";
 import { createMyAccessAction, pauseMyAccessAction, removeMyAccessAction, resumeMyAccessAction, setMyAccessLevelAction } from "./actions";
 import type { MyAccessState } from "./actions";
+import { connectionView, searchLabels } from "./connectionView";
 
 const LABEL_KEYS = ["name", "example", "password", "level", "submit", "new", "levelReplaces", "pending", "createdTitle", "secret", "createdOnce", "copy", "copied", "active", "paused", "switchLabel", "resumeNeed", "resume", "resumeWith", "menu", "changeLevel", "saveLevel", "remove", "removeConfirm", "removeAction", "ceiling"] as const;
 
@@ -14,16 +15,19 @@ const LABEL_KEYS = ["name", "example", "password", "level", "submit", "new", "le
  * "My AI accesses" on the account page: the accesses that belong to the signed-in person. Shown to a person who may own one, or who already owns one (an access they own keeps
  * showing even if the right was withdrawn, so that they can still pause or remove it); nothing at all to anyone else (R33). `initial`: tests and captures only.
  */
-export async function MyAccessesCard({ t, userId, initial }: { t: Translator; userId: string; initial?: MyAccessState }) {
+export async function MyAccessesCard({ t, userId, locale, initial }: { t: Translator; userId: string; /** For the end date of a connection. */ locale: string; initial?: MyAccessState }) {
   const mayOwn = await mayOwnAccess(userId);
   const owned = await ownAccessStates(userId);
   if (!mayOwn && owned.length === 0) return null;
   const levels = (await levelsFor(userId)).map((l) => ({ value: l, label: t(`myai.level.${l}`) }));
-  const rows = owned.map((o) => ({ id: o.id, name: o.name, level: o.level, levelLabel: t(`myai.level.${o.level}`), state: o.state, stateLabel: t(`myai.state.${o.state}`), stateWhy: o.state === "inert" ? t("myai.state.inertWhy") : undefined }));
+  const rows = owned.map((o) => ({
+    id: o.id, name: o.name, level: o.level, levelLabel: t(`myai.level.${o.level}`), state: o.state, stateLabel: t(`myai.state.${o.state}`), stateWhy: o.state === "inert" ? t("myai.state.inertWhy") : undefined,
+    ...(o.connection ? { connection: connectionView(t, locale, o.connection) } : {}),
+  }));
   const labels = { ...(Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`myai.${k}`)])) as Omit<MyAccessesLabels, "config">), config: Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, t(k)])) as CopyConfigTexts } as MyAccessesLabels;
   return (
     <Panel title={t("myai.title")} help={t("myai.help")} id="my-accesses" testid="my-accesses-card">
-      <MyAccesses rows={rows} levels={levels} canCreate={mayOwn} create={createMyAccessAction} pause={pauseMyAccessAction} resume={resumeMyAccessAction} remove={removeMyAccessAction} setLevel={setMyAccessLevelAction} labels={labels} baseUrl={siteUrl} initial={initial} />
+      <MyAccesses search={searchLabels(t)} rows={rows} levels={levels} canCreate={mayOwn} create={createMyAccessAction} pause={pauseMyAccessAction} resume={resumeMyAccessAction} remove={removeMyAccessAction} setLevel={setMyAccessLevelAction} labels={labels} baseUrl={siteUrl} initial={initial} />
     </Panel>
   );
 }

@@ -122,7 +122,8 @@ test("accès retirés : repliés sous le tableau, jamais comptés comme membres 
   assert.match(html, /data-testid="assistants-inactive"/);
   assert.doesNotMatch(html.slice(html.indexOf("assistants-inactive") - 40, html.indexOf("assistants-inactive")), /open/);
   const members = read(`${PANEL}/users/assistantMembers.tsx`);
-  assert.match(members, /<ConfirmButton menu message=\{t\("assistants\.revokeConfirm"/);
+  // (T-022 part 3) a key keeps its message; a connection made without an access code has its own, which also says what is lost
+  assert.match(members, /<ConfirmButton menu message=\{c \? t\("myai\.oauth\.removeConfirm", \{ name: k\.name \}\) : t\("assistants\.revokeConfirm"/);
   assert.match(fr["assistants.revokeConfirm"], /ne pourra plus rien faire[^]*définitif/);
 });
 

@@ -15,6 +15,8 @@ import { TrustedSources } from "./TrustedSources";
 import { UploadLiftBanner, UploadLimits } from "./UploadLimits";
 import { OAuthSwitch } from "./OAuthSwitch";
 import { OAUTH_CARD_READY } from "@/core/oauth/ready";
+import { isOAuthOn } from "@/core/services/mcp/oauthSwitch";
+import { ACCOUNT_HREF } from "@/core/adminLinks";
 
 
 /**
@@ -23,6 +25,7 @@ import { OAUTH_CARD_READY } from "@/core/oauth/ready";
  */
 export async function AccessTab({ t, locale, advanced, owner }: { t: Translator; locale: string; advanced: boolean; owner: boolean }) {
   const enabled = await isMcpEnabled();
+  const oauthOn = OAUTH_CARD_READY && (await isOAuthOn());
   const guide = Object.fromEntries(GUIDE_KEYS.map((k) => [k, t(k)])) as GuideTexts;
 
   return (
@@ -62,7 +65,7 @@ export async function AccessTab({ t, locale, advanced, owner }: { t: Translator;
             <summary className="cursor-pointer text-[15px] font-semibold">{t("mcp.connect.title")}</summary>
             <div className="mt-3 space-y-3">
               <p className="text-sm leading-6 text-muted">{t("mcp.connect.intro")}</p>
-              <McpConnectGuide texts={guide} baseUrl={siteUrl} advanced={advanced} />
+              <McpConnectGuide texts={guide} baseUrl={siteUrl} advanced={advanced} oauth={oauthOn ? { accountHref: `${ACCOUNT_HREF}#connect-assistant` } : undefined} />
             </div>
           </details>
           {enabled && <ToolsList t={t} />}

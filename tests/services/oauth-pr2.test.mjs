@@ -163,8 +163,10 @@ test("C1: 'read' unless the person picks more; a level above what the person can
   assert.deepEqual(pending.view.levels, ["read", "assistant"], "the levels of levelsFor");
   const d = await F.decideRequest({ userId: editor.id, sessionVersion: await sv(editor), cookie, requestId: req, csrf: pending.view.csrf, allow: true, level: "maintenance" });
   assert.deepEqual(d, { ok: false, reason: "not_allowed" });
-  const page = fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8");
-  assert.match(page, /<Segmented label=\{t\("myai\.level"\)\} name="level" options=\{v\.levels\.map\(\(l\) => \(\{ value: l, label: t\(`myai\.level\.\$\{l\}`\) \}\)\)\} defaultValue="read" \/>/);
+  // (part 3) the screen lives in ApprovalView.tsx; each level carries its description in a "?" (consent review §21 a)
+  const page = fs.readFileSync("src/app/admin/(panel)/account/connect/ApprovalView.tsx", "utf8");
+  assert.match(page, /<Segmented label=\{t\("myai\.level"\)\} name="level" options=\{view\.levels\.map\(\(l\) => \(\{ value: l, label: t\(`myai\.level\.\$\{l\}`\), tip: t\(`connect\.level\.\$\{l\}`\) \}\)\)\} defaultValue="read" \/>/);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8"), /<ApprovalView /);
   assert.match(fs.readFileSync("src/components/admin/MyAccesses.tsx", "utf8"), /<Segmented label=\{labels\.level\} name="level" options=\{levels\} defaultValue="read" \/>/, "the same control as creating an access");
   assert.doesNotMatch(page, /grants|checkbox/i, "never tool by tool at consent");
   // An explicit higher level.
@@ -278,7 +280,7 @@ test("C3: one pending request at a time: a second one replaces the first, which 
   assert.equal((await F.pendingApproval({ userId: u.id, sessionVersion: await sv(u), cookie, requestId: first })).ok, false);
   const p = await F.pendingApproval({ userId: u.id, sessionVersion: await sv(u), cookie, requestId: second });
   assert.equal(p.view.replaced, 1);
-  assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8"), /v\.replaced > 0 && <Callout tone="warn" role="alert"/);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/ApprovalView.tsx", "utf8"), /view\.replaced > 0 && <Callout tone="warn" role="alert"/);
 });
 
 test("refusing: the client gets access_denied with state and iss; no code, no access; the window is used", async () => {
@@ -695,7 +697,7 @@ test("one constant hides every visible part: OAUTH_CARD_READY is false, defined 
   const readers = files.filter((f) => fs.readFileSync(f, "utf8").includes("OAUTH_CARD_READY") && f !== "src/core/oauth/ready.ts").sort();
   assert.deepEqual(readers, ["src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "src/app/admin/(panel)/account/actions.ts", "src/app/admin/(panel)/account/connect/actions.ts", "src/app/admin/(panel)/account/connect/page.tsx", "src/app/admin/(panel)/assistants/AccessTab.tsx", "src/app/admin/(panel)/assistants/oauthActions.ts", "src/core/oauth/http.ts"]);
   assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8"), /if \(!OAUTH_CARD_READY\) notFound\(\);/);
-  assert.match(fs.readFileSync("src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "utf8"), /if \(!OAUTH_CARD_READY \|\|/);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "utf8"), /if \(!OAUTH_CARD_READY\) return null;/);
   assert.match(fs.readFileSync("src/core/oauth/http.ts", "utf8"), /if \(!OAUTH_CARD_READY\) return notFound\(\);/);
 });
 

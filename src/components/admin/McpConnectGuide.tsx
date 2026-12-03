@@ -9,6 +9,7 @@ export const GUIDE_KEYS = [
   "mcp.guide.other.title", "mcp.guide.other.text", "mcp.guide.other.generic", "mcp.guide.other.vscode", "mcp.guide.other.windsurf",
   "mcp.guide.test.title", "mcp.guide.test.text", "mcp.guide.test.expected",
   "mcp.guide.how.title", "mcp.guide.how.token", "mcp.guide.how.header", "mcp.guide.how.browser", "mcp.guide.how.rights", "mcp.guide.how.transport",
+  "mcp.guide.oauth.title", "mcp.guide.oauth.text", "mcp.guide.oauth.open", "mcp.guide.keep",
 ] as const;
 
 export type GuideTexts = Record<(typeof GUIDE_KEYS)[number], string>;
@@ -20,7 +21,11 @@ const LIST = '{"jsonrpc":"2.0","id":2,"method":"tools/list"}';
  * Les consignes de branchement, une par assistant, prêtes à copier. Sans `token`, elles contiennent le marqueur « <votre-jeton> » :
  * le vrai jeton n'existe en clair qu'à la création (seule son empreinte est conservée), c'est donc le seul écran qui le passe ici.
  */
-export function McpConnectGuide({ texts, baseUrl, token, byUrl, advanced }: { texts: GuideTexts; baseUrl: string; token?: string; byUrl?: boolean; advanced?: boolean }) {
+export function McpConnectGuide({ texts, baseUrl, token, byUrl, advanced, oauth }: {
+  texts: GuideTexts; baseUrl: string; token?: string; byUrl?: boolean; advanced?: boolean;
+  /** (T-022 part 3) The connection without an access code is on and usable: claude.ai and ChatGPT connect that way (from My account); Claude Code and the current accesses keep their code. */
+  oauth?: { accountHref: string };
+}) {
   const secret = token ?? texts["mcp.guide.marker"];
   const endpoint = `${baseUrl}/api/mcp`;
   const secretUrl = `${endpoint}/${secret}`;
@@ -38,7 +43,17 @@ export function McpConnectGuide({ texts, baseUrl, token, byUrl, advanced }: { te
     <div className="space-y-3" data-testid="mcp-guide">
       {!token && <p className="text-sm text-muted">{texts["mcp.guide.placeholderNote"].replace("{marker}", texts["mcp.guide.marker"])}</p>}
 
-      <details className={card} open data-testid="mcp-guide-claude">
+      {oauth && (
+        <details className={card} open data-testid="mcp-guide-oauth">
+          <summary className={summary}>{texts["mcp.guide.oauth.title"]}</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm leading-6">{texts["mcp.guide.oauth.text"]}</p>
+            <a href={oauth.accountHref} className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-medium hover:border-accent hover:text-accent">{texts["mcp.guide.oauth.open"]} →</a>
+          </div>
+        </details>
+      )}
+
+      {!oauth && <details className={card} open data-testid="mcp-guide-claude">
         <summary className={summary}>{texts["mcp.guide.claude.title"]}</summary>
         <div className="mt-3 space-y-3">
           {/* A secret address exists only for an access made before every access had an owner (0.47.0); a new access has none, and the page says so instead of showing an address that would be refused. */}
@@ -52,12 +67,13 @@ export function McpConnectGuide({ texts, baseUrl, token, byUrl, advanced }: { te
             <p className="text-sm leading-6" data-testid="mcp-guide-claude-none">{texts["mcp.guide.claude.need"]}</p>
           )}
         </div>
-      </details>
+      </details>}
 
       <details className={card} open data-testid="mcp-guide-code">
         <summary className={summary}>{texts["mcp.guide.code.title"]}</summary>
         <div className="mt-3 space-y-3">
           <p className="text-sm leading-6">{texts["mcp.guide.code.text"]}</p>
+          {oauth && <p className="text-sm font-medium leading-6" data-testid="mcp-guide-keep">{texts["mcp.guide.keep"]}</p>}
           <CopyBlock text={`claude mcp add --transport http curiosa ${endpoint} --header "Authorization: Bearer ${secret}"`} {...copy} />
         </div>
       </details>
