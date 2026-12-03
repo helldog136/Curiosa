@@ -124,3 +124,26 @@ test("the owner ceiling of an existing access, the pause and the 120 requests pe
   assert.equal(r.status, 401);
   assert.deepEqual(await r.json(), { jsonrpc: "2.0", id: null, error: { code: -32001, message: "Missing or invalid token." } });
 });
+
+test("(part 3) the lists and the removal of a connection leave existing keys as they were: same row in the person's list, same behaviour after a connection is removed", async () => {
+  const P = await import("@/core/personalAi/service");
+  const { revokeAccess } = await import("@/core/personalAi/revoke");
+  await S.setOAuthEnabled(true);
+  T.resetRateLimits();
+  const behaviourBefore = await behaviour(keyOf("P"));
+  const used = (rows) => rows.map(({ lastUsedAt, ...rest }) => rest);   // a call updates lastUsedAt: that is the use, not the display
+  const before = used(await P.ownAccessStates("u-admin"));
+  // A connection of the same person, as part 2 creates it (one access row per grant).
+  const grantId = "g".repeat(16);
+  const rowId = await T.createGrantAccessRow({ grantId, clientId: "client-1", identity: "claude.ai", ownerId: "u-admin", ownerName: "Lune", scope: "read", grants: {}, createdBy: "lune@example.org" });
+  await prisma.oAuthGrant.create({ data: { id: grantId, clientId: "client-1", apiTokenId: rowId, userId: "u-admin", identity: "claude.ai", resource: "https://site.example/api/mcp", scope: "read", absoluteExpiresAt: new Date(Date.now() + 86_400_000) } });
+  const withConnection = await P.ownAccessStates("u-admin");
+  assert.deepEqual(used(withConnection.filter((a) => a.id !== rowId)), before, "the keys of the person read exactly as before (no new field)");
+  assert.equal(withConnection.find((a) => a.id === rowId).connection.identity, "claude.ai");
+  for (const a of withConnection.filter((x) => x.id !== rowId)) assert.ok(!("connection" in a), "a key never carries connection details");
+  await revokeAccess(rowId);   // "Remove the connection"
+  T.resetRateLimits();
+  assert.deepEqual(await behaviour(keyOf("P")), behaviourBefore, "the key answers the same after the connection is removed");
+  assert.equal((await prisma.apiToken.findUnique({ where: { id: "old-personal" } })).revokedAt, null);
+  assert.deepEqual(used(await P.ownAccessStates("u-admin")), before);
+});
