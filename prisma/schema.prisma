@@ -566,7 +566,6 @@ model OAuthArm {
   usedAt         DateTime?
   // The pending request (one at a time), kept on the server: the approval page only carries `requestId`, never the parameters.
   requestId      String?   @unique
-  csrfHash       String?
   clientId       String?
   redirectUri    String?
   codeChallenge  String?

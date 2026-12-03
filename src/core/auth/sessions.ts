@@ -15,7 +15,10 @@ export async function revokeSessions(userId: string): Promise<void> {
  * of that person, a long-lived credential, is PAUSED until they resume it themselves. Nothing is deleted. Never throws (a failure here must not block the sign-out).
  */
 export async function pausePersonalAccesses(userId: string): Promise<void> {
-  await prisma.apiToken.updateMany({ where: { ownerId: userId, revokedAt: null, pausedAt: null }, data: { pausedAt: new Date() } }).catch(() => {});
+  // (T-022 part 2) OAuth accesses (kind "oauth") are REVOKED, not paused: a refresh family that may be stolen must not survive a compromise signal; the person reconnects
+  // the assistant from it. Keys keep exactly their behaviour (paused, resumed with the password). Done first, so that the pause below only meets keys.
+  await (await import("@/core/oauth/lifecycle")).revokeOAuthOfUser(userId, "sessions cut").catch(() => 0);
+  await prisma.apiToken.updateMany({ where: { ownerId: userId, revokedAt: null, pausedAt: null, kind: "key" }, data: { pausedAt: new Date() } }).catch(() => {});
 }
 
 export const sessionIsCurrent = (tokenVersion: unknown, dbVersion: number): boolean => (typeof tokenVersion === "number" ? tokenVersion : 0) === dbVersion;

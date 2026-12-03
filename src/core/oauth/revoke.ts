@@ -4,7 +4,7 @@ import { revokeAccess } from "@/core/personalAi/revoke";
 import { expirePendingOfToken } from "@/core/maintenance/requests";
 import { KEY_KIND } from "@/core/services/mcp/tokens";
 import { oauthSwitchedOn, setOAuthEnabled } from "@/core/services/mcp/oauthSwitch";
-import { oauthJournal } from "./journal";
+import { assistantFor, oauthJournal } from "./journal";
 
 /**
  * REVOCATION OF OAUTH ACCESSES (T-022).
@@ -14,27 +14,29 @@ import { oauthJournal } from "./journal";
  *    too), and the OAuth tables are emptied. Keys are never touched. `scripts/oauth-revoke.mjs revoke-all` does the same over SSH, without the site (before a downgrade).
  */
 const sha256 = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
-const ACCESS = /^vio_[A-Za-z0-9_-]{20,200}$/;
+const ACCESS = /^vio_[A-Za-z0-9_-]{20,200}$/;   // the same forms as tokens.ts (OAUTH_ACCESS_FORMAT) and grants.ts
 const REFRESH = /^vir_[A-Za-z0-9_-]{20,200}$/;
+
+const nameOf = async (userId: string) => (await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "?";
 
 export async function revokePresentedToken(token: string, clientId: string | null): Promise<boolean> {
   if (!clientId) return false;
   if (ACCESS.test(token)) {
     const row = await prisma.oAuthAccessToken.findUnique({ where: { hash: sha256(token) } });
     if (!row || row.revokedAt) return false;
-    const grant = await prisma.oAuthGrant.findUnique({ where: { id: row.grantId }, select: { clientId: true, identity: true } });
+    const grant = await prisma.oAuthGrant.findUnique({ where: { id: row.grantId }, select: { clientId: true, identity: true, userId: true } });
     if (!grant || grant.clientId !== clientId) return false;
     await prisma.oAuthAccessToken.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: new Date() } });
-    await oauthJournal("oauth.revoke", `${grant.identity}: one access token`);
+    await oauthJournal("oauth.revoke", `${assistantFor(grant.identity, await nameOf(grant.userId))}: one access token revoked by the application`);
     return true;
   }
   if (REFRESH.test(token)) {
     const row = await prisma.oAuthRefreshToken.findUnique({ where: { hash: sha256(token) } });
     if (!row) return false;
-    const grant = await prisma.oAuthGrant.findUnique({ where: { id: row.grantId }, select: { clientId: true, identity: true, apiTokenId: true, revokedAt: true } });
+    const grant = await prisma.oAuthGrant.findUnique({ where: { id: row.grantId }, select: { clientId: true, identity: true, apiTokenId: true, revokedAt: true, userId: true } });
     if (!grant || grant.clientId !== clientId || grant.revokedAt) return false;
     await revokeAccess(grant.apiTokenId);
-    await oauthJournal("oauth.revoke", `${grant.identity}: access removed by the application`);
+    await oauthJournal("oauth.revoke", `${assistantFor(grant.identity, await nameOf(grant.userId))}: access removed by the application`);
     return true;
   }
   return false;
@@ -55,6 +57,7 @@ export async function revokeAllOAuth(actor: string): Promise<{ accesses: number;
   await prisma.oAuthRefreshToken.deleteMany({});
   await prisma.oAuthCode.deleteMany({});
   await prisma.oAuthGrant.deleteMany({});
+  await prisma.oAuthArm.deleteMany({});
   const clients = (await prisma.oAuthClient.deleteMany({})).count;
   if (wasOn || accesses > 0 || clients > 0) {
     await oauthJournal("oauth.reset", `switched off by ${actor.slice(0, 120)}; ${accesses} access${accesses === 1 ? "" : "es"} removed, ${clients} application${clients === 1 ? "" : "s"} forgotten`);

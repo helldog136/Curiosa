@@ -161,6 +161,7 @@ export async function updateRole(actorId: string, roleId: string, input: { name?
   if (isBuiltInRoleName(text.name) || (await prisma.role.findFirst({ where: { name: text.name, NOT: { id: role.id } } }))) return { ok: false, reason: "name" };
   await prisma.role.update({ where: { id: role.id }, data: { name: text.name, description: text.description, rights: JSON.stringify(rights) } });
   await record({ actor: actor.email, action: "role.update", target: `${role.key}:${rights.join(",")}` });
+  await sweepOAuth();
   return { ok: true };
 }
 
@@ -261,6 +262,7 @@ export async function deleteRole(actorId: string, roleId: string, replacementId?
     }
   });
   await record({ actor: actor.email, action: "role.delete", target: `${role.key}${replacement ? `->${replacement.key}` : ""}:${holders.length}` });
+  await sweepOAuth();
   return { ok: true, moved: holders.length };
 }
 
@@ -297,6 +299,7 @@ export async function setUserRoles(actorId: string, targetId: string, roleIds: u
     await tx.user.update({ where: { id: target.id }, data: columnsOf(level) });
   });
   await record({ actor: actor.email, action: "user.roles", target: `${target.email}:${keep.map((r) => r.key).sort().join(",")}` });
+  await sweepOAuth();
   return { ok: true, level };
 }
 
@@ -320,4 +323,9 @@ export async function listRoles(): Promise<RoleSummary[]> {
   return rows
     .map((r) => { let rights: string[] = []; try { const v = JSON.parse(r.rights); if (Array.isArray(v)) rights = v.filter((x) => typeof x === "string"); } catch { /* illisible = vide */ } return { id: r.id, key: r.key, name: r.name, description: r.description, system: r.system, rights, users: r._count.users }; })
     .sort((a, b) => order(a.key) - order(b.key));
+}
+
+/** (T-022 part 2) A change of rights: an OAuth access whose owner may no longer have a personal access is REVOKED (oauth/lifecycle.ts). Keys are not touched. Never throws. */
+async function sweepOAuth(): Promise<void> {
+  await (await import("@/core/oauth/lifecycle")).sweepOAuthOfLostOwners().catch(() => 0);
 }

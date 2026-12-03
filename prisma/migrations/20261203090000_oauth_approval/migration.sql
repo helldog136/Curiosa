@@ -15,7 +15,6 @@ CREATE TABLE "OAuthArm" (
     "expiresAt" DATETIME NOT NULL,
     "usedAt" DATETIME,
     "requestId" TEXT,
-    "csrfHash" TEXT,
     "clientId" TEXT,
     "redirectUri" TEXT,
     "codeChallenge" TEXT,

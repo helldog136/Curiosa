@@ -58,6 +58,7 @@ export async function oauthRevoke(args, { prisma, out = console.log, now = new D
     await prisma.oAuthRefreshToken.deleteMany({});
     await prisma.oAuthCode.deleteMany({});
     await prisma.oAuthGrant.deleteMany({});
+    await prisma.oAuthArm.deleteMany({}).catch(() => {});   // the table of part 2 (absent from a database still at part 1)
     await prisma.oAuthClient.deleteMany({});
     out(`OAuth is off. OAuth accesses revoked: ${revoked}. Pending requests expired: ${expired}. Applications forgotten: ${clients}. Access codes are unchanged.`);
     out("A running site reads the switch again within 15 seconds.");
