@@ -392,8 +392,15 @@ model ApiToken {
   pausedAt   DateTime?
   // (0.47.0) Every access belongs to a person. true = an access that existed before that rule: the owner's ceiling uses the coarse fallback for module tools that declare no `right`, so no tool callable before disappears.
   coarseCeiling Boolean  @default(false)
+  // (T-022) "key": an access code made in the admin (every row before OAuth). "oauth": ONE row per OAuth grant (docs/SECURITE.md, "OAuth for AI assistants"). An "oauth" row's
+  // `hash` is the SHA-256 of 32 random bytes thrown away at creation: no code can ever be presented for it, so it is never a key, even under an older core.
+  kind       String    @default("key")
+  // (T-022) Only for kind "oauth": the OAuth client (OAuthClient.id) and the grant (OAuthGrant.id) this row stands for. Null for a key.
+  clientId   String?
+  grantId    String?   @unique
 
   @@index([ownerId])
+  @@index([kind])
 }
 
 /// Statistiques de visite ANONYMES, agrégées par jour : jamais d'adresse IP, de cookie ni d'identifiant stocké.
@@ -496,4 +503,102 @@ model PasswordReset {
   tokenHash String   @unique
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+// ─── OAuth 2.1 for AI assistants (T-022) ───────────────────────────────────
+// Behind the owner's switch `oauth.enabled` (off by default). Only SHA-256 hashes of codes and tokens are stored, never the values. Plain string ids on purpose (no relations), like
+// `ApiToken.ownerId`: the code revokes in order (src/core/oauth/revoke.ts), and `scripts/oauth-revoke.mjs` revokes everything before a downgrade (there is no down-migration).
+
+// A client that registered (RFC 7591, `kind` "dcr": random 128-bit id) or that publishes its metadata document (`kind` "cimd": the id IS the exact allow-listed address).
+// A registered client has no power at all until a signed-in person approves it; one never approved is deleted after 24 hours.
+model OAuthClient {
+  id           String    @id
+  kind         String    @default("dcr")
+  // Who it is, taken from the allow-list entry its redirect addresses matched ("claude.ai", "chatgpt.com", "loopback"), NEVER from `name`.
+  identity     String
+  // client_name as sent, cleaned (no markup, no line break, 80 characters at most). Shown only as a quoted secondary text.
+  name         String    @default("")
+  // JSON array of the exact redirect addresses (compared character by character, the port of a loopback address aside).
+  redirectUris String    @default("[]")
+  grantTypes   String    @default("[\"authorization_code\"]")
+  scope        String    @default("")
+  createdAt    DateTime  @default(now())
+  approvedAt   DateTime?
+  lastUsedAt   DateTime?
+
+  @@index([approvedAt, createdAt])
+}
+
+// An authorization code: single use, 60 seconds, bound to the client, the redirect address, the PKCE challenge, the resource, the person and the level.
+model OAuthCode {
+  id            String    @id @default(cuid())
+  hash          String    @unique
+  clientId      String
+  redirectUri   String
+  codeChallenge String
+  resource      String
+  scope         String
+  userId        String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  // The grant issued from this code: replaying the code revokes it.
+  grantId       String?
+  createdAt     DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+// One approval of one client by one person: the FAMILY of its refresh tokens. Its access row is `ApiToken` (kind "oauth", `apiTokenId`), which carries the owner, the level,
+// the pause and the per-action grants exactly like a key; the audience (`resource`) is stored here and on every access token.
+model OAuthGrant {
+  id                String    @id
+  clientId          String
+  apiTokenId        String    @unique
+  userId            String
+  identity          String
+  resource          String
+  scope             String
+  createdAt         DateTime  @default(now())
+  // Absolute end of the family (90 days): no refresh goes past it.
+  absoluteExpiresAt DateTime
+  lastRefreshAt     DateTime?
+  revokedAt         DateTime?
+  revokedReason     String?
+
+  @@index([clientId])
+  @@index([userId])
+}
+
+// An access token (`vio_` prefix): short-lived, accepted ONLY as `Authorization: Bearer` on /api/mcp, never by the key path (`vit_`) nor in an address.
+model OAuthAccessToken {
+  id         String    @id @default(cuid())
+  hash       String    @unique
+  grantId    String
+  apiTokenId String
+  resource   String
+  scope      String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([grantId])
+  @@index([expiresAt])
+}
+
+// A refresh token (`vir_` prefix): rotated on every use. `usedAt` set = rotated; presenting it again revokes the whole family (RFC 9700, no grace window).
+model OAuthRefreshToken {
+  id        String    @id @default(cuid())
+  hash      String    @unique
+  grantId   String
+  // The token it replaced (rotation chain), null for the first one of a family.
+  parentId  String?
+  resource  String
+  scope     String
+  // Sliding end (30 days), never after the grant's absolute end.
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([grantId])
 }

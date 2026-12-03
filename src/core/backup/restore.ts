@@ -24,6 +24,7 @@ import { syncSystemAssignments } from "@/core/auth/roles";
 import { withdrawAllLinks } from "@/core/auth/invitations";
 import { markRestore } from "@/core/auth/restoreMark";
 import { sweepOrphanedAccesses } from "@/core/personalAi/lifecycle";
+import { revokeAllOAuth } from "@/core/oauth/revoke";
 import { UPLOAD_NAME_RE } from "@/core/services/uploads";
 import { decryptBackup, decryptBackupAsync } from "./crypto";
 import { runAsync, runSync, sha256Steps, tick, type Steps } from "./steps";
@@ -364,6 +365,9 @@ export async function applyRestore(backup: ParsedBackup, opts: { confirmCustom: 
     const revoked = await sweepOrphanedAccesses(opts.actor);
     if (revoked.length) rep.converted.push({ id: "core.aiAccessesRevoked", note: "aiAccessesRevoked", params: { count: revoked.length } });
   } catch (e) { console.error("[backup] AI access sweep failed:", (e as Error)?.message); }
+  // (T-022) OAuth: a restore puts the switch back OFF (a backup may carry `oauth.enabled`) and removes every OAuth access and application. The owner turns it on again,
+  // knowingly; keys are untouched. Never fails the restore.
+  try { await revokeAllOAuth(opts.actor); } catch (e) { console.error("[backup] OAuth reset failed:", (e as Error)?.message); }
 
   // Données des modules : chacun converti avec le code de sa version ; les erreurs sont toutes dans le bilan.
   const migrations: MigrationOutcome[] = [];

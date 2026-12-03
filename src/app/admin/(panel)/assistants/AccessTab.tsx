@@ -13,6 +13,7 @@ import { setMcpEnabled } from "./actions";
 import { PendingButton } from "@/components/admin/PendingButton";
 import { TrustedSources } from "./TrustedSources";
 import { UploadLiftBanner, UploadLimits } from "./UploadLimits";
+import { OAuthSwitch } from "./OAuthSwitch";
 
 /**
  * "Settings" tab: what is common to all AI assistants (pause them all, the upload limits (owner only), the trusted image sources, technical details in advanced mode).
@@ -43,6 +44,8 @@ export async function AccessTab({ t, locale, advanced, owner }: { t: Translator;
       )}
 
       {owner && <UploadLimits t={t} locale={locale} />}
+
+      {owner && <OAuthSwitch t={t} />}
 
       <TrustedSources t={t} />
 
