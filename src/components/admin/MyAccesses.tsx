@@ -17,13 +17,22 @@ import { PLAIN_INPUT, MANAGER_IGNORE } from "./managerHints";
 import { submitKeepingValues } from "./keepValues";
 import { createGate } from "./singleFlight";
 import { ui } from "./ui";
+import { LiveSearch } from "./LiveSearch";
+import { searchText } from "@/core/adminkit/search";
 
 /**
  * "My AI accesses" (Account page, core 0.47.0): the AI accesses that belong to the signed-in person. A person may own several; each has its own LEVEL of permissions,
  * always capped by what the person can do themselves (checked on every request, see docs/PERSONAL-AI.md). Presentation only: every rule is in the service and the actions.
  * The access code is shown ONCE, above the form, and never read again (the same pattern as McpTokenCreator / CreatedAccess).
  */
-export type AccessRowView = { id: string; name: string; level: string; levelLabel: string; state: "active" | "paused" | "inert"; stateLabel: string; stateWhy?: string };
+export type AccessRowView = {
+  id: string; name: string; level: string; levelLabel: string; state: "active" | "paused" | "inert"; stateLabel: string; stateWhy?: string;
+  /** (T-022 part 3) Only for a connection made without an access code: its written pill, the assistant (from the allow-list), the end at the latest, and what removing it loses. */
+  connection?: ConnectionView;
+};
+export type ConnectionView = { pill: string; assistant: string; ends: string; endsIso: string; remove: string; removeConfirm: string };
+/** The live search above the list (R15): one more connection is one more row, so the list can grow. */
+export type AccessSearchLabels = { placeholder: string; none: string; clear: string; count: string };
 export type MyAccessesLabels = {
   name: string; example: string; password: string; level: string; submit: string; new: string; levelReplaces: string; pending: string; createdTitle: string; secret: string; createdOnce: string; copy: string; copied: string;
   active: string; paused: string; switchLabel: string; resumeNeed: string; resume: string; resumeWith: string;
@@ -31,7 +40,8 @@ export type MyAccessesLabels = {
   menu: string; changeLevel: string; saveLevel: string; remove: string; removeConfirm: string; removeAction: string; ceiling: string;
 };
 
-export function MyAccesses({ rows, levels, create, pause, resume, remove, setLevel, labels, canCreate, baseUrl, initial = null }: {
+export function MyAccesses({ rows, levels, create, pause, resume, remove, setLevel, labels, canCreate, baseUrl, initial = null, search }: {
+  /** (T-022 part 3) The live search above the list; absent: no search (tests of the earlier screens). */ search?: AccessSearchLabels;
   /** The address of the site (for the configuration to paste). */ baseUrl: string;
   /** The state the form starts from (tests and captures: the "created" and "error" screens). */ initial?: MyAccessState;
   rows: AccessRowView[]; levels: { value: string; label: string }[]; canCreate: boolean;
@@ -54,6 +64,7 @@ export function MyAccesses({ rows, levels, create, pause, resume, remove, setLev
           <McpCopyConfig texts={labels.config} baseUrl={baseUrl} token={created.token} />
         </div>
       )}
+      {rows.length > 0 && search && <LiveSearch scope="my-accesses" placeholder={search.placeholder} noneLabel={search.none} clearLabel={search.clear} countLabel={search.count} />}
       {rows.length > 0 && (
         <ul className="divide-y divide-line rounded-xl border border-line" data-testid="my-access-list">
           {rows.map((r) => <AccessRow key={r.id} row={r} pause={pause} resume={resume} remove={remove} setLevel={setLevel} levels={levels} labels={labels} />)}
@@ -90,12 +101,15 @@ function AccessRow({ row, pause, resume, remove, setLevel, levels, labels }: { r
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const tone = row.state === "active" ? "ok" : "warn";
+  const c = row.connection;
   return (
-    <li className="space-y-2 px-4 py-3" data-testid="my-access-row" data-state={row.state}>
+    <li className="space-y-2 px-4 py-3" data-testid="my-access-row" data-state={row.state} data-kind={c ? "connection" : "key"} data-live-item="my-accesses"
+      data-search={searchText([c?.assistant ?? row.name, row.name, c?.pill, row.levelLabel, row.state !== "active" && row.stateLabel, c?.ends])}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium" title={row.name}>{row.name}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5"><Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}<HelpTip help={labels.ceiling} name={row.name} always /></p>
+          {/* A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
+          <p className="truncate font-medium" title={row.name}>{c ? c.assistant : row.name}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{c && <time dateTime={c.endsIso} className="text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={labels.ceiling} name={row.name} always /></p>
         </div>
         <div className="flex items-center gap-2">
           {row.state === "inert" ? null : (
@@ -109,7 +123,7 @@ function AccessRow({ row, pause, resume, remove, setLevel, levels, labels }: { r
           <RowMenu label={labels.menu.replace("{name}", row.name)}>
             <LevelForm row={row} levels={levels} setLevel={setLevel} labels={labels} />
             <div className="mt-1 border-t border-line pt-1">
-              <form action={remove.bind(null, row.id)}><ConfirmButton menu message={labels.removeConfirm.replace("{name}", row.name)} confirmLabel={labels.removeAction} dangerConfirm>{labels.remove}</ConfirmButton></form>
+              <form action={remove.bind(null, row.id)}><ConfirmButton menu message={c ? c.removeConfirm : labels.removeConfirm.replace("{name}", row.name)} confirmLabel={c ? c.remove : labels.removeAction} dangerConfirm>{c ? c.remove : labels.remove}</ConfirmButton></form>
             </div>
           </RowMenu>
         </div>

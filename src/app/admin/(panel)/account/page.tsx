@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ need2fa?: string }> }) {
-  const { t, user, config, advanced } = await adminCtx("member", { allowUnenrolled: true });
+  const { t, locale, user, config, advanced } = await adminCtx("member", { allowUnenrolled: true });
   const theme = parseAdminTheme((await cookies()).get(ADMIN_THEME_COOKIE)?.value);
   const { need2fa } = await searchParams;
   const enforced = (await getSetting<boolean>("security.require2fa")) === true;
@@ -87,7 +87,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       />
       </section>
 
-      <MyAccessesCard t={t} userId={user.id} />
+      <MyAccessesCard t={t} userId={user.id} locale={locale} />
       <ConnectAssistantCard t={t} userId={user.id} />
 
       <Panel title={t("account.devicesTitle")} help={t("account.sessionsHelp")} id="devices" testid="sessions-card">
