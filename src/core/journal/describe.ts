@@ -1,5 +1,6 @@
 import type { AuditRow } from "@/core/audit";
 import { auditLabelKey } from "@/core/auditLabels";
+import { describeOAuthTarget } from "./oauthTarget";
 import type { Translator } from "@/core/i18n/dictionary";
 import { getModule } from "@/core/modules/registry";
 import { localized } from "@/core/modules/types";
@@ -48,6 +49,8 @@ export async function describeRows(rows: readonly AuditRow[], opts: DescribeOpts
     const sentence = decl ? renderEvent(decl, parseData(r.data), render) : labelKey ? t(labelKey) : r.module ? t("journal.line.generic") : r.action;
     const moduleName = info?.name ?? "";
     const who = kind === "assistant" ? r.actor.replace(/^mcp:/, "") : kind === "module" ? (moduleName || r.actor.replace(/^module:/, "")) : kind === "system" ? t("journal.kind.system") : r.actor;
-    return { id: r.id, when: r.createdAt, kind, who, level: isLevel(r.level) ? r.level : "info", sentence, target: r.target, moduleId: r.module, moduleName, code: r.action };
+    // (T-022 part 3) A line of the connection without an access code: its target in the reader's language ("assistant claude.ai, pour Camille").
+    const target = !r.module && r.action.startsWith("oauth.") ? describeOAuthTarget(t, r.action, r.target) : r.target;
+    return { id: r.id, when: r.createdAt, kind, who, level: isLevel(r.level) ? r.level : "info", sentence, target, moduleId: r.module, moduleName, code: r.action };
   });
 }
