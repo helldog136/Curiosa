@@ -6,6 +6,7 @@ import { audit } from "@/core/permissions";
 import { verifyPassword } from "@/core/auth/password";
 import { ASSISTANTS_HREF } from "@/core/services/mcp/assistantsLinks";
 import { oauthOrigin, setOAuthEnabled } from "@/core/services/mcp/oauthSwitch";
+import { revokeAllOAuth } from "@/core/oauth/revoke";
 import type { ActionState } from "@/components/admin/ActionForm";
 
 /**
@@ -31,12 +32,11 @@ export async function turnOAuthOnAction(_prev: ActionState, formData: FormData):
   await setOAuthEnabled(true);
   await audit(user.email, "oauth.enable");
   revalidatePath(ASSISTANTS_HREF);
-  return { ok: t("oauth.done.on") };
+  return null;
 }
 
 export async function turnOAuthOffAction(): Promise<void> {
   const { user } = await adminCtx("owner");
-  await setOAuthEnabled(false);
-  await audit(user.email, "oauth.disable");
+  await revokeAllOAuth(user.email);   // off means off: the assistants connected this way are disconnected too (the journal line says who and how many)
   revalidatePath(ASSISTANTS_HREF);
 }

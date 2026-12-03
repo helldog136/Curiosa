@@ -18,7 +18,7 @@ export async function OAuthSwitch({ t }: { t: Translator }) {
   return (
     <div data-testid="oauth-switch" data-state={on ? "on" : "off"}>
       <MoreOptions title={t("oauth.title")} summary={on ? t("oauth.summary.on") : t("oauth.summary.off")}>
-        <p className="flex items-center gap-1 text-sm" data-testid="oauth-state">{on ? t("oauth.summary.on") : t("oauth.summary.off")}<HelpTip help={t("oauth.help")} name={t("oauth.title")} always /></p>
+        <p className="flex items-center gap-1 text-sm" data-testid="oauth-help"><HelpTip help={t("oauth.help")} name={t("oauth.title")} always /></p>
         {!usable ? (
           <p className="text-sm" role="status" data-testid="oauth-unavailable">{t("oauth.siteUrl")}</p>
         ) : on ? (
