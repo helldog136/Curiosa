@@ -296,3 +296,104 @@ test("page des accès d'un jeton : prévient que l'assistant relit ses outils à
   const init = await viaHeader(await T.createToken("c", "read", "o"), { jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18" } });
   assert.equal((await init.json()).result.capabilities.tools.listChanged, false, "le serveur n'annonce pas de notification : le texte d'aide est donc nécessaire");
 });
+
+// A new access has no secret address (0.47.0): the guide must not tell the person to tick a box that is gone, nor show an address that would be refused.
+test("guide : l'adresse secrète n'est montrée que pour un accès qui en a une ; sinon la phrase vraie, sans case à cocher", async () => {
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { McpConnectGuide, GUIDE_KEYS } = await import("@/components/admin/McpConnectGuide");
+  for (const [lang, messages] of [["fr", fr], ["en", en]]) {
+    const texts = Object.fromEntries(GUIDE_KEYS.map((k) => [k, messages[k]]));
+    const html = (byUrl) => renderToStaticMarkup(React.createElement(McpConnectGuide, { texts, baseUrl: "https://site.example", token: "vit_secret123", byUrl }));
+    const claude = (h) => h.slice(h.indexOf('data-testid="mcp-guide-claude"'), h.indexOf('data-testid="mcp-guide-code"'));
+    for (const byUrl of [false, undefined]) {
+      const block = claude(html(byUrl));
+      assert.ok(block.includes('data-testid="mcp-guide-claude-none"'), `${lang} ${byUrl}: the true sentence`);
+      assert.ok(!block.includes("/api/mcp/vit_secret123"), `${lang} ${byUrl}: no address that would be refused`);
+      assert.ok(!/coché|tick|checked|« Autoriser|Allow sign-in/i.test(block), `${lang} ${byUrl}: no checkbox that is gone`);
+    }
+    const old = claude(html(true));
+    assert.ok(old.includes("https://site.example/api/mcp/vit_secret123"), `${lang}: an access that has the address shows it`);
+    assert.ok(!old.includes("mcp-guide-claude-none"));
+  }
+  assert.doesNotMatch(fr["mcp.guide.claude.need"], /coché/);
+  assert.match(fr["mcp.guide.claude.need"], /nouvel accès n'a pas d'adresse secrète/);
+  assert.doesNotMatch(fr["mcp.guide.claude.need"] + en["mcp.guide.claude.need"], /ne se branche que|connects only/, "no claim about what claude.ai accepts: only what this site does");
+});
+
+// ── (0.54.0) The key in the headers the AI products offer: `x-api-key`, `x-auth-token` ──────────────────────────────────────────
+
+const listBody = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+const withHeaders = (headers) => handleMcpRequest(post(listBody, headers), async () => [tool()]);
+
+test("en-têtes de clé : x-api-key et x-auth-token sont acceptés comme Authorization, avec ou sans « Bearer »", async () => {
+  const token = await T.createToken("Claude", "read", "o");
+  for (const headers of [{ authorization: `Bearer ${token}` }, { "x-api-key": token }, { "x-auth-token": token }, { "x-api-key": `Bearer ${token}` }, { "x-auth-token": `  ${token}  ` }, { "X-API-KEY": token }]) {
+    const res = await withHeaders(headers);
+    assert.equal(res.status, 200, JSON.stringify(Object.keys(headers)));
+    assert.equal((await res.json()).result.tools[0].name, "lire");
+  }
+});
+
+test("en-têtes de clé : Authorization garde sa forme stricte (« Bearer » obligatoire), un en-tête mal formé ou inconnu est ignoré", async () => {
+  const token = await T.createToken("Claude", "read", "o");
+  assert.equal((await withHeaders({ authorization: token })).status, 401, "Authorization sans « Bearer » : refusé comme avant");
+  assert.equal((await withHeaders({})).status, 401);
+  assert.equal((await withHeaders({ "x-api-key": "n'importe quoi" })).status, 401, "mal formé : ignoré");
+  assert.equal((await withHeaders({ "x-api-key": "vit_" + "z".repeat(30) })).status, 401, "bien formé mais inconnu");
+  assert.equal((await withHeaders({ "x-api-key": "vit_" + "z".repeat(30), authorization: `Bearer ${token}` })).status, 200, "le premier connu gagne : un en-tête inutile n'empêche rien");
+  assert.equal((await withHeaders({ authorization: "Bearer vit_" + "y".repeat(30), "x-api-key": token })).status, 200);
+  assert.equal((await withHeaders({ "x-api-key": "Basic abc", "x-auth-token": token })).status, 200);
+  const res = await withHeaders({ "x-api-key": "vit_" + "z".repeat(30) });
+  assert.equal(res.headers.get("www-authenticate"), "Bearer");
+  assert.ok(!JSON.stringify(await res.json()).includes("zzzz"), "la clé n'est jamais renvoyée");
+});
+
+test("en-têtes de clé : c'est le MÊME jeton : révoqué, il est refusé par chaque en-tête ; l'adresse secrète n'accepte pas ces en-têtes", async () => {
+  const token = await T.createToken("Claude", "read", "o");
+  assert.equal((await withHeaders({ "x-api-key": token })).status, 200);
+  const id = await T.findTokenId(token);
+  await T.revokeToken(id);
+  for (const h of ["authorization", "x-api-key", "x-auth-token"]) assert.equal((await withHeaders({ [h]: h === "authorization" ? `Bearer ${token}` : token })).status, 401, h);
+  const fresh = await T.createToken("Autre", "read", "o");
+  const byUrl = await handleMcpRequest(post(listBody, { "x-api-key": fresh }, "http://x/api/mcp/vit_" + "q".repeat(30)), async () => [tool()], { token: "vit_" + "q".repeat(30) });
+  assert.equal(byUrl.status, 404, "la variante par adresse ne lit que l'adresse");
+});
+
+test("en-têtes de clé : la liste des en-têtes lus est fermée (rien d'autre n'est jamais pris pour une clé)", () => {
+  assert.deepEqual([...T.KEY_HEADERS], ["authorization", "x-api-key", "x-auth-token"]);
+  const h = new Headers({ cookie: "k=vit_" + "a".repeat(30), "x-forwarded-authorization": "Bearer vit_" + "a".repeat(30), "x-token": "vit_" + "a".repeat(30) });
+  assert.deepEqual(T.credentialsFrom(h), []);
+  assert.deepEqual(T.credentialsFrom(new Headers({ "x-api-key": "vit_" + "a".repeat(30), "x-auth-token": "vit_" + "a".repeat(30) })), ["vit_" + "a".repeat(30)], "deux fois la même clé : une seule recherche");
+});
+
+// ── (0.54.0) "Copy the configuration": only what is verified, the code already in it, shown where the code is shown ─────────────────────
+
+test("copier la configuration : Claude Code (commande) et claude.ai (adresse, nom d'en-tête, valeur), le code déjà dedans, rien d'autre", async () => {
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { McpCopyConfig, COPY_CONFIG_KEYS, WEB_HEADER_NAME } = await import("@/components/admin/McpCopyConfig");
+  for (const [lang, messages] of [["fr", fr], ["en", en]]) {
+    for (const k of COPY_CONFIG_KEYS) assert.ok(messages[k], `${lang} ${k}`);
+    const texts = Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, messages[k]]));
+    const html = renderToStaticMarkup(React.createElement(McpCopyConfig, { texts, baseUrl: "https://site.example", token: "vit_abc123" }));
+    assert.match(html, /claude mcp add --transport http curiosa https:\/\/site\.example\/api\/mcp --header &quot;Authorization: Bearer vit_abc123&quot;/, `${lang}: the command is exactly the documented one`);
+    assert.ok(html.includes("data-testid=\"mcp-copy-claude-code\"") && html.includes("data-testid=\"mcp-copy-claude-ai\""));
+    assert.equal(WEB_HEADER_NAME, "x-api-key", "a name that claude.ai accepts without approval");
+    assert.match(html, />x-api-key</);
+    assert.ok((html.match(/vit_abc123/g) ?? []).length === 2, `${lang}: the code appears in the command and in the value, nowhere else`);
+    assert.ok(!/\b(cursor|vs ?code|windsurf)\b/i.test(html.replace(/<[^>]+>/g, " ")), `${lang}: no product whose format is not verified`);
+    assert.ok(!/\/api\/mcp\/vit_/.test(html), `${lang}: no secret address`);
+  }
+  const words = (m) => Object.entries(m).filter(([k]) => k.startsWith("mcp.config.")).map(([, v]) => v).join(" ");
+  assert.doesNotMatch(words(fr), /\bclé\b|jeton|token|API/i, "the words of the person (R9): « code », never « clé » or « jeton »");
+  assert.deepEqual(Object.keys(fr).filter((k) => k.startsWith("mcp.config.")).sort(), Object.keys(en).filter((k) => k.startsWith("mcp.config.")).sort());
+});
+
+test("copier la configuration : elle est sur les deux écrans de création du mode simple, le code n'est jamais stocké", () => {
+  const creator = read("src/components/admin/McpTokenCreator.tsx");
+  const mine = read("src/components/admin/MyAccesses.tsx");
+  assert.match(creator, /<McpCopyConfig texts=\{labels\.config\} baseUrl=\{baseUrl\} token=\{created\.token\} \/>/);
+  assert.match(mine, /<McpCopyConfig texts=\{labels\.config\} baseUrl=\{baseUrl\} token=\{created\.token\} \/>/);
+  assert.doesNotMatch(read("src/components/admin/McpCopyConfig.tsx"), /localStorage|sessionStorage|document\.cookie|fetch\(/);
+});

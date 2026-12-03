@@ -96,6 +96,20 @@ async function grantsForLevel(userId: string, level: AccessLevel, profileOverrid
   return { scope, grants: await clipGrantsToOwner(userId, wanted, scope) };
 }
 
+/**
+ * (T-022 part 2) The rights of a level, for an OAuth access approved on the consent screen: EXACTLY the computation of a new personal key (same profiles, clipped to the
+ * person's ceiling). Never a tool outside the level (condition C5): the "excluded" tools are added only later, on the rights page, by a holder of `core:mcp.tokens`.
+ */
+export function personalLevelGrants(userId: string, level: AccessLevel): Promise<{ scope: "read" | "write"; grants: Grants }> {
+  return grantsForLevel(userId, level);
+}
+
+/** (T-022 part 2) The password asked again before arming the window of an OAuth connection: the same check and the same limit (5 wrong per 15 minutes) as creating a key. */
+export async function checkPersonalPassword(userId: string, password: unknown): Promise<"ok" | "password" | "limited" | "missing"> {
+  const user = await prisma.user.findUnique({ where: { id: String(userId ?? "") } });
+  return user ? checkPassword(user, password) : "missing";
+}
+
 const NAME_MAX = 80;
 async function freeName(base: string, ignoreId?: string): Promise<string> {
   const clean = base.replace(/\s+/g, " ").trim().slice(0, NAME_MAX);

@@ -8,6 +8,11 @@ const MASK = "[masked]";
 const RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   // Jetons de ce site.
   [/\bvit_[A-Za-z0-9_-]{6,}/g, `vit_${MASK}`],
+  // (T-022) OAuth access and refresh tokens of this site.
+  [/\bvio_[A-Za-z0-9_-]{6,}/g, `vio_${MASK}`],
+  [/\bvir_[A-Za-z0-9_-]{6,}/g, `vir_${MASK}`],
+  // (T-022) OAuth parameters, also at the very start of a form body (no "?" or "&" before them).
+  [/\b((?:code|code_verifier|refresh_token|access_token|client_secret)=)[^&\s"'<>]*/gi, "$1" + MASK],
   // Jetons connus d'autres services (GitHub, clés « sk- », AWS, Slack, JWT).
   [/\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,})/g, MASK],
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g, MASK],

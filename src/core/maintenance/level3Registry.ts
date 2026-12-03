@@ -76,7 +76,7 @@ export async function prepareLevel3(action: Level3Action, args: Params, opts: { 
  * what it targets is checked again NOW, and an action whose target changed is not executed (`Not done: ...`, asking again is the answer). How depends on the plan
  * (`recheck` of the definition); `execute` is called after it, never before, by this function alone.
  */
-export async function executeLevel3(action: Level3Action, plan: Plan, by: string, ctx?: RunContext): Promise<Outcome> {
+export async function executeLevel3(action: Level3Action, plan: Plan, by: string, ctx?: RunContext, tokenId?: string): Promise<Outcome> {
   const def = level3Def(action);
   const re = def.recheck(plan);
   let fresh: Plan | undefined;
@@ -91,5 +91,5 @@ export async function executeLevel3(action: Level3Action, plan: Plan, by: string
     const why = re.same?.(fresh);
     if (why) return { ok: false, message: why };
   }
-  return def.execute({ plan, fresh, by, ctx });
+  return def.execute({ plan, fresh, by, ctx, tokenId });
 }

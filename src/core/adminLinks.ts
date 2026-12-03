@@ -87,6 +87,8 @@ export const NETWORKS_HREF = "/admin/networks";
 export const ACCOUNT_HREF = "/admin/account";
 /** The account page, asking the person to set up two-step sign-in. */
 export const ACCOUNT_ENROLL_HREF = "/admin/account?need2fa=1";
+/** (T-022 part 2) The approval of an assistant connection (OAuth): /api/oauth/authorize sends the browser here with an opaque request id, never the parameters. */
+export const ACCOUNT_CONNECT_HREF = "/admin/account/connect";
 export const MODE_HREF = "/admin/mode";
 export const BACKUP_HREF = "/admin/backup";
 export const UPDATES_HREF = "/admin/updates";

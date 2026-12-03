@@ -75,6 +75,7 @@ export const RESTORE_KEYS: readonly string[] = [
   "report.moduleData",
   "report.moduleChain",
   "report.aiAccessesRevoked",
+  "report.oauthResetFailed",
   "report.moduleFloor",
   "report.moduleNewer",
   "report.moduleMissing",

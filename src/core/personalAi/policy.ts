@@ -51,5 +51,7 @@ export { PERSONAL_AI_RIGHT };
 export async function setPersonOverride(userId: string, value: Override): Promise<boolean> {
   if (!isOverride(value)) return false;
   const r = await prisma.user.updateMany({ where: { id: String(userId ?? "") }, data: { personalAi: value } });
+  // (T-022 part 2) "deny" ends the person's OAuth accesses (revoked, not inert); keys keep their behaviour (inert until allowed again).
+  if (r.count === 1 && value === "deny") await (await import("@/core/oauth/lifecycle")).sweepOAuthOfLostOwners().catch(() => 0);
   return r.count === 1;
 }

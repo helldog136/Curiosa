@@ -84,7 +84,10 @@ test("the pin cap: eight entries, then « More (n) » (never a fold for a single
 test("shell: sticky sidebar of the full height with its own scroll and the account block pinned; the sheet on a phone is a real one", () => {
   const menu = read("src/components/admin/MobileMenu.tsx");
   assert.match(menu, /md:h-dvh/);
-  assert.match(menu, /sticky top-0/);
+  assert.match(menu, /sticky top-0/, "a sticky header on a phone");
+  assert.match(menu, /md:fixed md:top-0/, "fixed to the window from 768 px: it never rides up with the page (a sticky one did)");
+  assert.doesNotMatch(menu, /md:self-start|md:sticky/);
+  assert.match(menu, /max-md:contents md:w-64 md:shrink-0/, "its room stays in the row; on a phone the wrapper disappears");
   assert.match(menu, /overflow-y-auto/);
   assert.match(menu, /shrink-0 border-t border-line[^"]*"[^>]*data-testid="admin-sidebar-account"/, "the account block does not scroll away");
   assert.match(menu, /aria-expanded=\{open\}/);

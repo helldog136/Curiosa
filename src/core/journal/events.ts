@@ -176,6 +176,12 @@ export const eventsOf = (manifest: { logEvents?: readonly LogEventDecl[] | null 
 /**
  * Internal state codes that modules write into their log lines (`creds_missing`, `need_reconnect`…). A value equal to one of them is shown with the plain
  * words `journal.code.<code>` (EN + FR) instead of the code (R9, R33.2). Generic wording: it names no service.
+ * (core 0.54.0) The two codes "the service is down / busy" are `service_down` and `service_busy`: they name no service, any module can write them.
  */
-export const STATE_CODES = ["creds_missing", "need_connect", "need_reconnect", "need_more", "no_channel", "channel_unknown", "site_private", "refused", "twitch_down", "twitch_busy", "slow", "revoked", "listening", "off", "ready"] as const;
-export const isStateCode = (v: string): v is (typeof STATE_CODES)[number] => (STATE_CODES as readonly string[]).includes(v);
+export const STATE_CODES = ["creds_missing", "need_connect", "need_reconnect", "need_more", "no_channel", "channel_unknown", "site_private", "refused", "service_down", "service_busy", "slow", "revoked", "listening", "off", "ready"] as const;
+/**
+ * BACKWARD COMPATIBILITY: the same two states under the names the first modules wrote, still found in the journal lines already written and still written by the modules not yet
+ * updated. They keep their words (`journal.code.twitch_down`, `journal.code.twitch_busy`); once no module writes them any more they can go (a decision with a date, never silent).
+ */
+export const LEGACY_STATE_CODES = ["twitch_down", "twitch_busy"] as const;
+export const isStateCode = (v: string): v is (typeof STATE_CODES)[number] | (typeof LEGACY_STATE_CODES)[number] => (STATE_CODES as readonly string[]).includes(v) || (LEGACY_STATE_CODES as readonly string[]).includes(v);

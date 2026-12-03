@@ -290,5 +290,5 @@ test("only the runner calls `execute` of a definition (so that the plan cannot b
   walk(dir);
   const offenders = files.filter((f) => /\bdef\.execute\(|level3Def\([^)]*\)\.execute\(/.test(fs.readFileSync(f, "utf8")) && !f.endsWith(path.join("maintenance", "level3Registry.ts")));
   assert.deepEqual(offenders, []);
-  assert.match(fs.readFileSync(path.join(dir, "maintenance", "level3Registry.ts"), "utf8"), /def\.recheck\(plan\)[\s\S]*def\.execute\(\{ plan, fresh, by, ctx \}\)/, "the runner checks before it executes");
+  assert.match(fs.readFileSync(path.join(dir, "maintenance", "level3Registry.ts"), "utf8"), /def\.recheck\(plan\)[\s\S]*def\.execute\(\{ plan, fresh, by, ctx, tokenId \}\)/, "the runner checks before it executes");
 });

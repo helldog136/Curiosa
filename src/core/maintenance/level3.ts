@@ -36,7 +36,7 @@ export type Recheck =
   | { kind: "inside" }
   | { kind: "stepwise" };
 
-export type RunOf = { plan: Plan; /** The plan prepared again (kind `again`), else undefined. */ fresh: Plan | undefined; /** `mcp:<access name>`. */ by: string; ctx?: RunContext };
+export type RunOf = { plan: Plan; /** The plan prepared again (kind `again`), else undefined. */ fresh: Plan | undefined; /** `mcp:<access name>`. */ by: string; ctx?: RunContext; /** (T-022) The id of the access row that asked (never looked up by name). */ tokenId?: string };
 
 export type Level3Def = {
   readonly name: Level3Action;

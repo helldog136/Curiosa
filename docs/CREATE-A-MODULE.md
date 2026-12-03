@@ -6,6 +6,8 @@ faire, vous aurez testé le vôtre sur votre machine et vous saurez le publier. 
 commentaires dans `index.mjs` (`curiosa-extras/examples/guestbook/index.mjs`). La **référence exhaustive** de chaque champ est
 [MODULES.md](MODULES.md) ; quand ce tutoriel dit « voir la référence », c'est là. **Vous voulez seulement publier votre module dans votre propre dépôt, sans rien nous demander ?** Lisez d'abord le guide court [PUBLIER-SON-MODULE.md](PUBLIER-SON-MODULE.md).
 
+**Carte des services et des sujets** que les modules du catalogue offrent et utilisent (générée depuis leurs manifestes, jamais écrite à la main) : [MODULE-MAP.md](MODULE-MAP.md).
+
 **Sommaire** : [1. Les idées](#1-les-idées-à-connaître) · [2. Prérequis](#2-prérequis) · [3. Un premier module](#3-un-premier-module-hello) ·
 [4. Réglages](#4-réglages-et-apparence) · [5. Accueil](#5-sections-de-la-page-daccueil-et-tailles) · [6. Pages](#6-une-page-publique) ·
 [7. Routes et formulaires](#7-routes-et-formulaires) · [8. Stockage](#8-stocker-des-données) · [9. E-mail](#9-envoyer-un-e-mail) ·

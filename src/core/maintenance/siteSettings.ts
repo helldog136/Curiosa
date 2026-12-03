@@ -13,6 +13,11 @@ import { McpToolError, validateArgs } from "@/core/services/mcp/validate";
 import type { Outcome } from "./background";
 import { defineLevel3 } from "./level3";
 import { redactSecrets } from "./redact";
+import { prisma } from "@/core/db";
+import { siteUrl } from "@/core/config";
+import { SETTINGS_SITE_HREF } from "@/core/adminLinks";
+import { makeTranslator } from "@/core/i18n/dictionary";
+import { isValidEmail, sendCoreMail } from "@/core/services/mail";
 import type { Plan } from "./requests";
 
 /**
@@ -195,7 +200,7 @@ const label = (c: Pick<Change, "field" | "locale">): string => c.field.startsWit
 const KEYS: Record<string, string> = { name: "site.name", tagline: "site.tagline", presentation: "site.about" };
 
 /** After the owner's approval (or at once): re-reads the site, refuses when someone changed a value since the request, then writes like the admin form does. */
-export async function executeSiteSettings(plan: Plan, actorLabel: string): Promise<Outcome> {
+export async function executeSiteSettings(plan: Plan, actorLabel: string, tokenId?: string): Promise<Outcome> {
   const wanted = plan.site!.changes;
   const now = await current();
   const soundCfg = await getSoundConfig();
@@ -224,12 +229,45 @@ export async function executeSiteSettings(plan: Plan, actorLabel: string): Promi
     else if (c.to) await setSetting(KEYS[c.field]!, c.to, c.locale);
     else await deleteSetting(KEYS[c.field]!, c.locale);
   }
+  // (T-022, condition C7, restricted by the decision "option A") The contact address receives the site's notices: when an assistant connected through OAuth changes it,
+  // the OLD address and the site owner's ACCOUNT address are told, with both addresses (the request showed "old → new" too, in `names`). A key keeps its behaviour of
+  // before (no new mail). Never blocks the change; a site without e-mail sends nothing.
+  const contact = wanted.find((c) => c.field === "contactEmail");
+  // The access is found by its ROW ID (never by name: a key may carry the same name), and nothing here can stop the journal line below or the answer.
+  if (contact) {
+    try {
+      if (await isOAuthAccess(tokenId)) await tellContactChange(now.contactEmail, contact.to, actorLabel);
+    } catch (error) {
+      console.error("[settings] contact address warning failed:", (error as Error)?.name);
+    }
+  }
   // The journal keeps the OLD values (cut at 200 characters each): the owner can put them back in Admin > Settings.
   const old = wanted.map((c) => `${label(c)}: was ${c.from ? JSON.stringify(c.from.length >= 200 ? `${c.from}… (cut)` : c.from) : "(empty)"}`).join("; ");
   // Text values were masked when the plan was made; logo addresses are public paths and must stay readable.
   await audit(actorLabel, "settings.update", `${wanted.length} change${wanted.length > 1 ? "s" : ""} by an assistant. ${old}`.slice(0, 4000));
   try { (await import("next/cache")).revalidatePath("/", "layout"); } catch { /* outside a request: nothing to refresh */ }
   return { ok: true, message: `Site settings updated (${plan.site!.names}). The owner can put the old values back in Admin > Settings; they are in the journal.` };
+}
+
+/** Is this access row an access connected through OAuth? By id only; no id (an older caller) = no (the behaviour of a key, unchanged). */
+export async function isOAuthAccess(tokenId: string | undefined): Promise<boolean> {
+  if (!tokenId) return false;
+  return !!(await prisma.apiToken.findFirst({ where: { id: tokenId, kind: "oauth" }, select: { id: true } }));
+}
+
+/** C7: one mail to the old contact address and one to the site owner's account address (never to the NEW contact address, which the assistant chose). */
+export async function tellContactChange(from: string, to: string, actorLabel: string): Promise<number> {
+  const config = await getSiteConfig();
+  const t = makeTranslator(config.defaultLocale);
+  const owner = await prisma.user.findFirst({ where: { role: "owner" }, orderBy: { createdAt: "asc" }, select: { email: true } });
+  const recipients = [...new Set([from.trim(), owner?.email ?? ""].filter((a) => a && isValidEmail(a) && a !== to.trim()))];
+  const assistant = actorLabel.replace(/^mcp:/, "").slice(0, 120);
+  let sent = 0;
+  for (const address of recipients) {
+    const r = await sendCoreMail({ to: address, subject: t("site.contactChanged.subject"), text: t("site.contactChanged.body", { site: config.name, assistant, from: from || "-", to: to || "-", url: `${siteUrl}${SETTINGS_SITE_HREF}` }) }, "notice");
+    if (r.ok) sent++;
+  }
+  return sent;
 }
 
 export const siteSettingsSet = defineLevel3({
@@ -239,7 +277,7 @@ export const siteSettingsSet = defineLevel3({
   prepare: (args) => prepareSiteSettings(args.site ?? {}),
   // `executeSiteSettings` starts by comparing the fingerprint of every value the plan will change with the value now.
   recheck: () => ({ kind: "inside" }),
-  execute: ({ plan, by }) => executeSiteSettings(plan, by),
+  execute: ({ plan, by, tokenId }) => executeSiteSettings(plan, by, tokenId),
   audit: (plan) => plan.site!.names,
   summarize: (p, t) => t("aim.req.site_settings_set", { list: p.site?.names ?? "?" }),
 });

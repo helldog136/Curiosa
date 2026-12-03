@@ -562,7 +562,10 @@ test("les sites qui s'ouvrent à « tout accès » (member) sont connus : aucune
     `${PANEL}/[group]/[page]/[[...tab]]/page.tsx`,
     // (C2b) The index of a group (« Accounts and connections ») opens to any access: it lists only what canOpen allows for that person (same rules as the sidebar), and 404s when there is nothing (only an administration sees the empty state).
     `${PANEL}/[group]/page.tsx`,
-    `${PANEL}/account/actions.ts`, `${PANEL}/account/page.tsx`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`,
+    `${PANEL}/account/actions.ts`,
+    // (T-022 part 2) The approval of an assistant connection: the signed-in person approves for THEMSELVES only (the window is bound to that person, session and browser).
+    `${PANEL}/account/connect/actions.ts`, `${PANEL}/account/connect/page.tsx`,
+    `${PANEL}/account/page.tsx`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`,
     `${PANEL}/layout.tsx`,
     // (QA B) `/admin/maintenance` only redirects to the first Maintenance page this person may open (or to "no access"); that page applies its own gate and nothing is read or shown here.
     `${PANEL}/maintenance/page.tsx`,
