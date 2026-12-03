@@ -13,10 +13,12 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 - **Brancher Claude Code ou claude.ai se fait en copiant et collant.** Juste après la création d'un accès, un bloc « Copier la configuration » donne la commande de Claude Code et, pour claude.ai, l'adresse, le nom de l'en-tête et la valeur, avec votre code déjà dedans.
 - **(English) Connecting Claude Code or claude.ai is copy and paste.** Right after an access is created, a “Copy the configuration” block gives the Claude Code command and, for claude.ai, the address, the header name and the value, with your access code already in it.
-- **Préparation de la connexion des assistants sans code d'accès.** Éteinte et sans réglage visible, avec le retrait général des accès. La page d'approbation arrive ensuite.
-- **(English) Groundwork for connecting assistants without an access code.** Off and with no visible setting, with the removal of all such accesses. The approval page comes next.
-- **Connexion des assistants sans code d'accès : l'approbation est prête, toujours éteinte et sans réglage visible.** Vos accès actuels restent tels quels.
-- **(English) Connecting assistants without an access code: the approval is ready, still off and with no visible setting.** Your current accesses stay as they are.
+- **Connexion des assistants sans code d'accès, éteinte par défaut.** La personne propriétaire l'allume dans Assistants IA, Réglages ; il faut une adresse en https. claude.ai et ChatGPT se connectent alors depuis Mon compte, « Connecter un assistant ». Vos accès actuels restent tels quels.
+- **(English) Connecting assistants without an access code, off by default.** The owner turns it on in AI assistants, Settings; it needs an https address. claude.ai and ChatGPT then connect from My account, “Connect an assistant”. Your current accesses stay as they are.
+- **Vos connexions sont listées avec vos accès.** Dans Mon compte et dans l'Équipe : l'assistant, le niveau, la date de fin, et « Retirer la connexion ». Le journal les écrit en clair.
+- **(English) Your connections are listed with your accesses.** In My account and in the Team list: the assistant, the level, the end date, and “Remove the connection”. The journal writes them in plain words.
+- **L'écran d'approbation explique chaque niveau.** Chaque niveau a sa bulle d'aide, et l'avertissement est écrit à côté du bouton « Autoriser l'assistant ».
+- **(English) The approval screen explains each level.** Each level has its help bubble, and the warning is written next to the “Allow the assistant” button.
 
 ### Corrections
 
