@@ -2109,7 +2109,7 @@
   "connect.approve.allow": "Allow the assistant",
   "connect.approve.refuse": "Refuse",
   "connect.level.read": "Reads the content, the settings and the state of the site (modules, updates). Changes nothing.",
-  "connect.level.assistant": "Reads the site, prepares drafts. Without asking you: redirects, images, module settings and restarts, backup. With your approval: name, contact e-mail, menu, home page.",
+  "connect.level.assistant": "Reads the site, prepares drafts. Without asking you: redirects, images, module settings, restarts and reinstalls, backup. With your approval: name, contact e-mail, menu, home page.",
   "connect.level.maintenance": "Looks at and diagnoses the state of the site: health, modules, updates. Changes nothing.",
   "connect.err.off": "Connecting assistants is stopped on this site.",
   "connect.err.window": "No connection is open. Open one from your account.",
