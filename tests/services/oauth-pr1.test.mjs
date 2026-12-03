@@ -70,7 +70,7 @@ test("switch: OFF by default; while off every OAuth endpoint answers 404 (even w
   assert.equal(await db.prisma.oAuthClient.count(), 0);
   assert.deepEqual(await oauthRowsEmpty(), [0, 0, 0, 0, 0]);
   assert.equal(await db.prisma.auditLog.count(), 0);
-  assert.ok(!fs.existsSync("src/app/api/oauth/authorize"), "no /authorize in this part: the approval screen comes with it");
+  assert.equal((await H.authorizeAnswer(get("/api/oauth/authorize?client_id=x"))).status, 404, "(part 2) /authorize too");
 });
 
 test("switch: needs a real https SITE_URL and mcp.enabled; any of them missing = 404", async () => {
@@ -102,7 +102,8 @@ test("switch: only oauthSwitch.ts writes oauth.enabled (and the SSH exit); only 
   assert.match(actions, /if \(!oauthOrigin\(\)\)/, "refused without an https site address");
   const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
   assert.match(tab, /\{owner && OAUTH_CARD_READY && <OAuthSwitch /, "the setting is shown to the owner only, and only once the approval page exists");
-  assert.match(tab, /const OAUTH_CARD_READY = false;/, "part 1 does not show the card: nothing can connect before part 2");
+  assert.match(tab, /import \{ OAUTH_CARD_READY \} from "@\/core\/oauth\/ready";/, "(part 2) the one constant of src/core/oauth/ready.ts");
+  assert.match(fs.readFileSync("src/core/oauth/ready.ts", "utf8"), /export const OAUTH_CARD_READY = false;/, "the card stays hidden until part 3");
 });
 
 // ── /api/mcp unchanged ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -130,7 +131,7 @@ test("/api/mcp switch ON: resource_metadata comes from SITE_URL, never from Host
   assert.equal(r.headers.get("www-authenticate"), `Bearer resource_metadata="${SITE}/.well-known/oauth-protected-resource/api/mcp"`);
   assert.doesNotMatch(r.headers.get("www-authenticate"), /evil/);
   const fake = `vio_${"A".repeat(43)}`;
-  for (const headers of [{ authorization: `Bearer ${fake}` }, { "x-api-key": fake }, { "x-auth-token": fake }]) assert.equal((await handleMcpRequest(mcpPost(headers), tools)).status, 401, "no OAuth token path in this part");
+  for (const headers of [{ authorization: `Bearer ${fake}` }, { "x-api-key": fake }, { "x-auth-token": fake }]) assert.equal((await handleMcpRequest(mcpPost(headers), tools)).status, 401, "an unknown vio_ token is refused, and never outside Authorization: Bearer");
   assert.equal((await handleMcpRequest(mcpPost({}, `http://127.0.0.1:3000/api/mcp/${fake}`), tools, { token: fake })).status, 404, "never in an address");
   process.env.SITE_URL = "http://localhost:3000";
   assert.equal((await handleMcpRequest(mcpPost(), tools)).headers.get("www-authenticate"), "Bearer", "no https site address: answer of before");
@@ -329,7 +330,7 @@ test("CIMD: the allowed document is fetched hardened (no redirect followed, 10 K
 
 // ── Token and revocation: nothing is issued ────────────────────────────────────────────────────────────────────────────────
 
-test("no token issued: /token refuses every grant (invalid_grant / unsupported_grant_type), generates nothing and the tables stay empty", async () => {
+test("/token: an unknown code or refresh token, another grant type, a repeated parameter or JSON: refused, nothing generated, the tables stay empty", async () => {
   await on();
   const before = await db.prisma.apiToken.count();
   const reg = await (await register({ redirect_uris: [CLAUDE], grant_types: ["authorization_code", "refresh_token"] })).json();
@@ -358,16 +359,14 @@ test("no token issued: /token refuses every grant (invalid_grant / unsupported_g
   assert.doesNotMatch(JSON.stringify(await db.prisma.auditLog.findMany()), /abc|xxxx|BBBB|vir_|code_verifier/);
 });
 
-test("no token issued: no code in src/ makes a vio_ or vir_ value, nor writes an OAuth code, grant or token row (that is part 2)", () => {
+test("(part 2) OAuth tokens and rows are made in ONE place each: tokens and grants in grants.ts, codes in flow.ts; nowhere else in src/", () => {
   const files = [];
-  const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name)) files.push(p); } };
+  const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name)) files.push(p.split(path.sep).join("/")); } };
   walk("src");
-  for (const f of files) {
-    const text = fs.readFileSync(f, "utf8");
-    // A value made of the prefix and something else (`vio_${...}`, "vio_" + ...); the masks of redact.ts (`vio_${MASK}`) are not values.
-    assert.doesNotMatch(text, /`vi[or]_\$\{(?!MASK\})|["']vi[or]_["']\s*\+/, `${f} builds an OAuth token`);
-    assert.doesNotMatch(text, /\boAuth(?:Code|Grant|AccessToken|RefreshToken)\.(?:create|createMany|upsert)\(/, `${f} writes an OAuth code, grant or token`);
-  }
+  const makers = files.filter((f) => /`vi[or]_\$\{(?!MASK\})|["']vi[or]_["']\s*\+/.test(fs.readFileSync(f, "utf8")));
+  assert.deepEqual(makers, ["src/core/oauth/grants.ts"], "only grants.ts builds a vio_ or vir_ value");
+  const writers = files.filter((f) => /\boAuth(?:Code|Grant|AccessToken|RefreshToken)\.(?:create|createMany|upsert)\(/.test(fs.readFileSync(f, "utf8"))).sort();
+  assert.deepEqual(writers, ["src/core/oauth/flow.ts", "src/core/oauth/grants.ts"]);
 });
 
 test("/revoke: 200 for an unknown token or another client's; a refresh token of the same client removes the whole access (grant, tokens, access row, pending requests)", async () => {

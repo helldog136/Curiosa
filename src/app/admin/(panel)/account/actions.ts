@@ -17,6 +17,9 @@ import { revokeSessions } from "@/core/auth/sessions";
 import { audit } from "@/core/permissions";
 import { passwordProblem } from "@/core/auth/passwordPolicy";
 import type { ActionState } from "@/components/admin/ActionForm";
+import { cookies } from "next/headers";
+import { ARM_COOKIE, WINDOW_MS, armWindow, mcpAddress } from "@/core/oauth/flow";
+import { OAUTH_CARD_READY } from "@/core/oauth/ready";
 import { createPersonalAccess, pauseOwnPersonalAccess, renameOwnPersonalAccess, resumeOwnPersonalAccess, revokeOwnPersonalAccess, setOwnAccessLevel, type PersonalFailure } from "@/core/personalAi/service";
 
 export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -192,4 +195,24 @@ export async function setMyAccessLevelAction(tokenId: string, level: string): Pr
   const r = await setOwnAccessLevel(user.id, String(tokenId), level);
   revalidatePath(ACCOUNT_HREF);
   return r.ok ? { ok: true } : { error: failureText(t, r.reason) };
+}
+
+/* ───────────── (T-022 part 2) Connect an assistant: the armed window ───────────── */
+
+/**
+ * Arms the window of ONE assistant connection for the signed-in person (password again, expected assistant). The window is bound to this browser by a `__Host-` cookie
+ * (Secure, HttpOnly, SameSite=Lax so that the assistant's top-level redirect to /api/oauth/authorize carries it, path /), 10 minutes. Nothing is shown before part 3.
+ */
+export async function armConnectionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx("member");
+  if (!OAUTH_CARD_READY) return { error: t("connect.err.off") };
+  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { sessionVersion: true } });
+  const r = await armWindow({ userId: user.id, sessionVersion: row?.sessionVersion ?? -1, identity: formData.get("identity"), password: formData.get("confirmPassword") });
+  if (!r.ok) {
+    if (r.reason === "password") return { errors: { confirmPassword: t("account.wrongPassword") } };
+    if (r.reason === "limited") return { errors: { confirmPassword: t("myai.error.limited") } };
+    return { error: t(r.reason === "off" ? "connect.err.off" : r.reason === "not_allowed" ? "myai.error.notAllowed" : "error.generic") };
+  }
+  (await cookies()).set(ARM_COOKIE, r.cookie, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: Math.round(WINDOW_MS / 1000) });
+  return { ok: t("connect.arm.done", { address: mcpAddress() ?? "" }) };
 }

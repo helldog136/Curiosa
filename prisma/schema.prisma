@@ -544,8 +544,37 @@ model OAuthCode {
   // The grant issued from this code: replaying the code revokes it.
   grantId       String?
   createdAt     DateTime  @default(now())
+  // (T-022 part 2) What the person chose on the approval screen: the level ("read", "assistant", "maintenance", the same levels as a personal access) and the
+  // absolute life of the access in days (30, 90 or 365). The grant and its access row are created only when the code is exchanged.
+  level         String    @default("read")
+  days          Int       @default(90)
 
   @@index([expiresAt])
+}
+
+// (T-022 part 2) THE ARMED WINDOW: a person who may own a personal access presses "Connect an assistant" on their account page (password asked again).
+// For 10 minutes, once, in THAT browser (a random cookie, only its SHA-256 here) and for THAT session (sessionVersion), /authorize accepts ONE pending request
+// whose client has the identity chosen at arming. A second request replaces the first (`replaced` counts it, the screen says so). Used = consumed for good.
+model OAuthArm {
+  id             String    @id
+  userId         String
+  sessionVersion Int
+  bindingHash    String    @unique
+  identity       String
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+  usedAt         DateTime?
+  // The pending request (one at a time), kept on the server: the approval page only carries `requestId`, never the parameters.
+  requestId      String?   @unique
+  clientId       String?
+  redirectUri    String?
+  codeChallenge  String?
+  state          String?
+  resource       String?
+  requestedAt    DateTime?
+  replaced       Int       @default(0)
+
+  @@index([userId])
 }
 
 // One approval of one client by one person: the FAMILY of its refresh tokens. Its access row is `ApiToken` (kind "oauth", `apiTokenId`), which carries the owner, the level,

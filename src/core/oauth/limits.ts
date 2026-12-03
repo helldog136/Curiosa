@@ -15,6 +15,10 @@ export const LIMITS = {
   token: { max: 30, windowMs: 60_000 },
   /** /revoke: per address and minute. */
   revoke: { max: 30, windowMs: 60_000 },
+  /** /authorize: per address and minute (note §8). */
+  authorize: { max: 60, windowMs: 60_000 },
+  /** /token: failed exchanges per (client, address), 10 minutes (note §15 point 11: never per client alone, so nobody can lock out a public client). */
+  tokenFailures: { max: 10, windowMs: 10 * 60_000 },
   /** Fetches of one client metadata document (CIMD), per minute. */
   cimd: { max: 10, windowMs: 60_000 },
 } as const;
@@ -27,6 +31,11 @@ export function overLimit(key: string, limit: { max: number; windowMs: number },
   store.set(key, recent);
   if (store.size > MAX_KEYS) store.delete(store.keys().next().value!);
   return recent.length > limit.max;
+}
+
+/** How many hits `key` has in the window, without counting one more. */
+export function recentHits(key: string, windowMs: number, now = Date.now()): number {
+  return (store.get(key) ?? []).filter((t) => now - t < windowMs).length;
 }
 
 /** Tests only. */

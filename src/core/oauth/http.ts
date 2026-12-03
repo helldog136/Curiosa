@@ -3,11 +3,15 @@ import { isOAuthOn, oauthOrigin, oauthUrls } from "@/core/services/mcp/oauthSwit
 import { SCOPES, validateClientMetadata } from "./clientMeta";
 import { registerClient } from "./clients";
 import { oauthJournal } from "./journal";
-import { LIMITS, overLimit } from "./limits";
+import { LIMITS, overLimit, recentHits } from "./limits";
 import { revokePresentedToken } from "./revoke";
+import { approvalUrl, authorizeRequest } from "./flow";
+import { exchangeCode, refreshGrant } from "./grants";
+import { OAUTH_CARD_READY } from "./ready";
 
 /**
- * THE OAUTH ENDPOINTS (T-022, part 1): metadata (RFC 9728, RFC 8414), registration (RFC 7591), revocation (RFC 7009) and the token endpoint, which issues NOTHING in this part.
+ * THE OAUTH ENDPOINTS (T-022): metadata (RFC 9728, RFC 8414), registration (RFC 7591), authorization (part 2, flow.ts), the token endpoint (part 2, grants.ts) and
+ * revocation (RFC 7009).
  * The route files under src/app are one line each; everything is here, so that the tests call exactly what the site serves.
  *
  * Gate, the same for every endpoint, checked first: OAuth is on (oauthSwitch.ts: the owner's switch, `mcp.enabled`, a real https SITE_URL) AND the request's `Host` is the host
@@ -16,6 +20,8 @@ import { revokePresentedToken } from "./revoke";
  */
 const MAX_BODY = 8 * 1024;
 const NO_STORE = { "Cache-Control": "no-store", Pragma: "no-cache", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" } as const;
+/** Never inside a frame (clickjacking, RFC 6749 §10.13; RFC 9700 §4.15): both the old header and the CSP directive. */
+export const NO_FRAME = { "X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'" } as const;
 /** Metadata: cacheable 5 minutes, and only for the same Host (a shared cache never serves it under another name). */
 const METADATA_CACHE = { "Cache-Control": "public, max-age=300", Vary: "Host", "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" } as const;
 
@@ -139,11 +145,33 @@ export async function registerEndpoint(request: Request): Promise<Response> {
   }, 201);
 }
 
-/* ───────────── Token (RFC 6749 §3.2): issues nothing in this part ───────────── */
+/* ───────────── Authorize (RFC 6749 §3.1, §4.1.1) ───────────── */
 
 /**
- * No code and no refresh token can exist yet (the approval screen comes in the next part), so every grant is refused: `invalid_grant` for the two supported types,
- * `unsupported_grant_type` otherwise. Nothing is generated, nothing is written but a throttled journal line.
+ * GET /api/oauth/authorize. 404 while the gate is closed AND while the approval screen is not shown to anyone (`OAUTH_CARD_READY`, part 3). Otherwise every answer is a
+ * 303 (RFC 9110 §15.4.4, so that the browser follows it with GET): to the approval page of this site (with an opaque id), to the error page of this site (a wrong client or
+ * redirect address is NEVER redirected to, RFC 6749 §4.1.2.1), or back to the client with an error (RFC 6749 §4.1.2.1, once the address is the registered one).
+ * Never cached, never a referrer (the address carries `state` and the challenge), never in a frame.
+ */
+export async function authorizeEndpoint(request: Request): Promise<Response> {
+  if (!OAUTH_CARD_READY) return notFound();
+  return authorizeAnswer(request);
+}
+
+/** The same, without the part 3 constant: what the tests (and part 3) call. */
+export async function authorizeAnswer(request: Request): Promise<Response> {
+  if (!(await gate(request))) return notFound();
+  const outcome = await authorizeRequest(new URL(request.url).searchParams, request.headers.get("cookie"), ipOf(request));
+  const location = outcome.kind === "client" ? outcome.url : outcome.kind === "approve" ? approvalUrl({ req: outcome.requestId }) : approvalUrl({ error: outcome.error });
+  return new Response(null, { status: 303, headers: { ...NO_STORE, ...NO_FRAME, Location: location } });
+}
+
+/* ───────────── Token (RFC 6749 §3.2, §4.1.3, §6) ───────────── */
+
+/**
+ * POST /api/oauth/token, `application/x-www-form-urlencoded` (RFC 6749 §3.2). Public clients only: a request that authenticates the client another way (an Authorization
+ * header, a client_secret) is `invalid_client` (RFC 6749 §5.2). Failed exchanges are counted per (client, address) and, past 10 in 10 minutes, the pair waits (note §15
+ * point 11: never per client alone). The body is never written anywhere; the journal gets one line per event, never a code or a token (grants.ts).
  */
 export async function tokenEndpoint(request: Request): Promise<Response> {
   if (!(await gate(request))) return notFound();
@@ -159,8 +187,15 @@ export async function tokenEndpoint(request: Request): Promise<Response> {
   if (!params) return oauthError(400, "invalid_request", "A parameter is repeated.");
   const type = params.get("grant_type");
   if (type !== "authorization_code" && type !== "refresh_token") return oauthError(400, "unsupported_grant_type", "Only authorization_code and refresh_token are supported.");
-  await oauthJournal("oauth.token.refused", type === "authorization_code" ? "a code that is not valid" : "a refresh token that is not valid", `token:${ip}:${type}`);
-  return oauthError(400, "invalid_grant", "The code or refresh token is not valid.");
+  if (request.headers.get("authorization") || params.has("client_secret") || params.has("client_assertion")) return oauthError(401, "invalid_client", "Only public clients are accepted: send client_id, no secret.", { "WWW-Authenticate": "Basic" });
+  const failKey = `tokenfail:${(params.get("client_id") ?? "").slice(0, 200)}:${ip}`;
+  if (recentHits(failKey, LIMITS.tokenFailures.windowMs) >= LIMITS.tokenFailures.max) return oauthError(429, "temporarily_unavailable", "Too many failed attempts. Try again later.", { "Retry-After": "600" });
+  const answer = type === "authorization_code" ? await exchangeCode(params) : await refreshGrant(params);
+  if (answer.status !== 200) {
+    overLimit(failKey, LIMITS.tokenFailures);
+    await oauthJournal("oauth.token.refused", type === "authorization_code" ? "a code that is not valid" : "a refresh token that is not valid", `token:${ip}:${type}`);
+  }
+  return jsonAnswer(answer.body, answer.status);
 }
 
 /* ───────────── Revocation (RFC 7009) ───────────── */

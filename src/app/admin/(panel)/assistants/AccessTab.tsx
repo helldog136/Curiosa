@@ -14,9 +14,8 @@ import { PendingButton } from "@/components/admin/PendingButton";
 import { TrustedSources } from "./TrustedSources";
 import { UploadLiftBanner, UploadLimits } from "./UploadLimits";
 import { OAuthSwitch } from "./OAuthSwitch";
+import { OAUTH_CARD_READY } from "@/core/oauth/ready";
 
-/** (T-022) The card is not shown until `/api/oauth/authorize` exists (part 2): a switch that opens registration with no way to connect would be a false promise. Part 2 turns this on. */
-const OAUTH_CARD_READY = false;
 
 /**
  * "Settings" tab: what is common to all AI assistants (pause them all, the upload limits (owner only), the trusted image sources, technical details in advanced mode).
