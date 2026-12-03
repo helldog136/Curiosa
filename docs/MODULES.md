@@ -2058,18 +2058,19 @@ Droit effectif d'un jeton = **plafond du jeton** (un jeton « lecture » n'écri
   arguments inconnus sont refusés ; les erreurs internes sont masquées (seules celles avec `expose: true` sont renvoyées) ;
   toute écriture et tout changement d'accès sont consignés dans le journal d'audit ; l'éditeur de contenu du cœur ne propose
   à un assistant que de créer ou modifier des **brouillons**.
-### Connecting: header, or secret address (older accesses only)
+### Connecting: header, connection without an access code, or secret address (older accesses only)
 
 Le serveur parle le transport MCP « Streamable HTTP » dans sa forme la plus simple : les requêtes JSON-RPC 2.0 arrivent en **POST** sur `/api/mcp`, la réponse est un JSON (`Content-Type: application/json`), sans session (`Mcp-Session-Id` n'est jamais exigé) ni flux SSE. `initialize` négocie `protocolVersion` (2025-06-18, 2025-03-26, 2024-11-05) ; toute notification (message sans `id`, dont `notifications/initialized`) reçoit **202 sans corps** ; `ping`, `tools/list` (sans pagination), `tools/call` et les lots sont acceptés ; `GET` et `DELETE` répondent **405** avec `Allow: POST`.
 
-Two ways to authenticate, depending on the access:
+Three ways to authenticate, depending on the access:
 
 | Mode | Shape | For whom |
 |---|---|---|
 | Header (always possible) | `POST {site}/api/mcp` with `Authorization: Bearer vit_…` | Claude Code (`claude mcp add --transport http curiosa <address> --header "Authorization: Bearer vit_…"`), Cursor, VS Code, Windsurf, MCP Inspector, scripts |
+| Connection without an access code (OAuth 2.1, core T-022; **off by default**, the owner turns it on site by site) | `POST {site}/api/mcp` with `Authorization: Bearer vio_…`, obtained by the assistant itself after the person approves it on the site | claude.ai and ChatGPT (a person opens it from My account, "Connect an assistant") |
 | Secret address (**only** for an access created before every access had an owner, 0.47.0) | `POST {site}/api/mcp/vit_…` (a path segment, never a query parameter) | clients that accept only an address, claude.ai |
 
-**A new access has no secret address.** Since 0.47.0 every access belongs to a person, and the secret address is refused for it: `createToken` throws when asked for one, and `authenticateByUrl` refuses any access that has an owner (unless it carries the legacy `coarseCeiling` marker). The creation form has no such option any more. Accesses that already had the address before 0.47.0 keep it, with the switch on the access page (kept in the core setting `mcp.urlTokens`, a list of token ids, removed when the access is revoked). The connection guide says so instead of showing an address that would be refused. Connecting claude.ai to a new access (OAuth, or a fixed request header that claude.ai accepts) is a separate piece of work, not shipped.
+**A new access has no secret address.** Since 0.47.0 every access belongs to a person, and the secret address is refused for it: `createToken` throws when asked for one, and `authenticateByUrl` refuses any access that has an owner (unless it carries the legacy `coarseCeiling` marker). The creation form has no such option any more. Accesses that already had the address before 0.47.0 keep it, with the switch on the access page (kept in the core setting `mcp.urlTokens`, a list of token ids, removed when the access is revoked). The connection guide says so instead of showing an address that would be refused. Connecting claude.ai or ChatGPT to a new access goes through the connection without an access code, once the owner has turned it on (Admin › AI assistants › Settings; it needs an `https` site address): each connection is an access of the person, listed with the keys (My account › My AI accesses, and the Team list), with the same levels, rights and approval of risky actions as a key, and removed the same way. Claude Code and existing accesses keep their key: nothing changes for them. See [SECURITE.md](SECURITE.md), "OAuth for AI assistants".
 The clear-text token exists only at creation: that is the only screen that shows the full address (for an older access) and the connection steps with the real value; elsewhere they show `<your-token>`. An unknown, malformed, revoked or not-allowed-by-address token gets the same 404 answer. Trade-off of the address: it appears in the web server logs, see [SECURITE.md](SECURITE.md).
 
 - Les jetons sont créés par la personne propriétaire (affichés une fois, seul leur hash est conservé), révocables, limités à

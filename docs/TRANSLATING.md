@@ -99,6 +99,9 @@ Use the same word for the same thing everywhere.
 | deleted on Twitch | supprimée sur Twitch | a reward that no longer exists on the channel; its reaction can be removed |
 | lift the limits | lever les limites | (0.28.0) for 10, 30 or 60 minutes, the upload limits of the AI assistants no longer apply (no daily count, 10 MB per image); "Stop now" ends it |
 | start over from zero | repartir de zéro | (0.28.0) the daily count of images sent by the assistants starts again from now; the journal keeps every line |
+| connection without an access code | connexion sans code d'accès | (T-022) an access that claude.ai or ChatGPT obtains once the person approves it on the site; off by default, turned on by the owner; never called "OAuth" on screen |
+| Without an access code | Sans code d'accès | (T-022) the written pill of such a connection in the lists of accesses |
+| Connect an assistant | Connecter un assistant | (T-022) the button of My account that opens one connection for 10 minutes |
 | colour-blind view | vue daltonienne | (0.20.0) "View as a colour-blind person": a filter on the editor preview only |
 | saved version | version enregistrée | (0.20.0) a layout of an overlay page that a later save replaced; "Restore this version" puts it back |
 | default readability | lisibilité par défaut | (0.21.0) the readability preset of an overlay page, worn by every element set to "Like the page" |
