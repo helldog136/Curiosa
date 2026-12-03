@@ -35,7 +35,7 @@ const crypto = await import("node:crypto");
 const { JournalView } = await import("../../src/components/admin/JournalView.tsx");
 const { revokeSessions } = await import("@/core/auth/sessions");
 const { OAuthSwitch } = await import("../../src/app/admin/(panel)/assistants/OAuthSwitch.tsx");
-const { ConnectAssistantCard } = await import("../../src/app/admin/(panel)/account/ConnectAssistantCard.tsx");
+const { ConnectAssistantCard, ConnectAssistantContent } = await import("../../src/app/admin/(panel)/account/ConnectAssistantCard.tsx");
 const { setSetting } = await import("@/core/settings");
 const { McpConnectGuide, GUIDE_KEYS } = await import("../../src/components/admin/McpConnectGuide.tsx");
 
@@ -125,7 +125,7 @@ async function connect(user, { level, days } = {}) {
   assert.ok(armed.ok);
   const { verifier, challenge } = pkce();
   const q = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: LOOP, code_challenge: challenge, code_challenge_method: "S256", state: "s", resource: RESOURCE });
-  const r = await H.authorizeEndpoint(new Request(`http://127.0.0.1:3000/api/oauth/authorize?${q}`, { headers: { ...HOST, cookie: `${F.ARM_COOKIE}=${armed.cookie}` } }));
+  const r = await H.authorizeAnswer(new Request(`http://127.0.0.1:3000/api/oauth/authorize?${q}`, { headers: { ...HOST, cookie: `${F.ARM_COOKIE}=${armed.cookie}` } }));
   const req = new URL(r.headers.get("location")).searchParams.get("req");
   const pending = await F.pendingApproval({ userId: user.id, sessionVersion: await sv(user), cookie: armed.cookie, requestId: req });
   const d = await F.decideRequest({ userId: user.id, sessionVersion: await sv(user), cookie: armed.cookie, requestId: req, csrf: pending.view.csrf, allow: true, level, days });
@@ -301,7 +301,7 @@ test("switch card (owner): off by default with one password field and one button
 
 test("\"Connect an assistant\" on My account: shown only when the connection is on AND usable, and only to a person who may own an access", async () => {
   const u = await person();
-  const render = () => renderAsync(React.createElement(ConnectAssistantCard, { t: en, userId: u.id }));
+  const render = () => renderAsync(React.createElement(ConnectAssistantContent, { t: en, userId: u.id }));
   assert.equal(await render(), "", "off by default: nothing");
   await S.setOAuthEnabled(true);
   const shown = await render();
@@ -313,7 +313,8 @@ test("\"Connect an assistant\" on My account: shown only when the connection is 
   await setSetting("mcp.enabled", false);
   assert.equal(await render(), "", "not usable while every assistant is paused");
   await setSetting("mcp.enabled", true);
+  assert.equal(await renderAsync(React.createElement(ConnectAssistantCard, { t: en, userId: u.id })), "", "this release: hidden even when the owner turned it on (OAUTH_CARD_READY is false)");
   const editor = await person("lune@example.org", "editor", "Lune");
   await db.prisma.user.update({ where: { id: editor.id }, data: { personalAi: "deny" } });
-  assert.equal(await renderAsync(React.createElement(ConnectAssistantCard, { t: en, userId: editor.id })), "", "a person who may not own an access sees nothing");
+  assert.equal(await renderAsync(React.createElement(ConnectAssistantContent, { t: en, userId: editor.id })), "", "a person who may not own an access sees nothing");
 });

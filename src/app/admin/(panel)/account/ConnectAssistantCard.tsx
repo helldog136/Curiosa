@@ -17,7 +17,13 @@ import { identityKey } from "./identity";
  * Short path (R2): two fields (the assistant expected, the password), one click. After it, the address to paste is the answer next to the button (R23).
  */
 export async function ConnectAssistantCard({ t, userId }: { t: Translator; userId: string }) {
-  if (!OAUTH_CARD_READY || !(await isOAuthOn()) || !(await mayOwnAccess(userId))) return null;
+  if (!OAUTH_CARD_READY) return null;
+  return ConnectAssistantContent({ t, userId });
+}
+
+/** What the card shows once part 3 shows OAuth: separate so that the tests check these conditions while the constant is still false. */
+export async function ConnectAssistantContent({ t, userId }: { t: Translator; userId: string }) {
+  if (!(await isOAuthOn()) || !(await mayOwnAccess(userId))) return null;
   return (
     <Panel title={t("connect.title")} help={t("connect.arm.help")} id="connect-assistant" testid="connect-assistant-card">
       <ActionForm action={armConnectionAction} submitLabel={t("connect.arm.submit")} reset>

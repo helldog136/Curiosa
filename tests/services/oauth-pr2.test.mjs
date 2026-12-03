@@ -697,7 +697,7 @@ test("one constant hides every visible part: OAUTH_CARD_READY is false, defined 
   const readers = files.filter((f) => fs.readFileSync(f, "utf8").includes("OAUTH_CARD_READY") && f !== "src/core/oauth/ready.ts").sort();
   assert.deepEqual(readers, ["src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "src/app/admin/(panel)/account/actions.ts", "src/app/admin/(panel)/account/connect/actions.ts", "src/app/admin/(panel)/account/connect/page.tsx", "src/app/admin/(panel)/assistants/AccessTab.tsx", "src/app/admin/(panel)/assistants/oauthActions.ts", "src/core/oauth/http.ts"]);
   assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8"), /if \(!OAUTH_CARD_READY\) notFound\(\);/);
-  assert.match(fs.readFileSync("src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "utf8"), /if \(!OAUTH_CARD_READY \|\|/);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "utf8"), /if \(!OAUTH_CARD_READY\) return null;/);
   assert.match(fs.readFileSync("src/core/oauth/http.ts", "utf8"), /if \(!OAUTH_CARD_READY\) return notFound\(\);/);
 });
 
