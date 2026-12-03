@@ -35,7 +35,7 @@ export function ApprovalView({ t, view, personName, approve, refuse }: { t: Tran
         </dl>
         <p className="flex flex-wrap items-center gap-2">
           {view.firstTime && <StatusPill tone="warn">{t("connect.approve.first")}</StatusPill>}
-          <span className="inline-flex items-center gap-0.5" data-testid="connect-human"><StatusPill tone="info">{t("connect.approve.human")}</StatusPill><HelpTip help={t("connect.approve.humanTip")} name={t("connect.approve.human")} always /></span>
+          {view.levels.includes("assistant") && <span className="inline-flex items-center gap-0.5" data-testid="connect-human"><StatusPill tone="info">{t("connect.approve.human")}</StatusPill><HelpTip help={t("connect.approve.humanTip")} name={t("connect.approve.human")} always /></span>}
         </p>
         <ActionForm action={approve} submitLabel={t("connect.approve.allow")}>
           {hidden}

@@ -7,6 +7,30 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.55.0 — 2026-12-03
+
+**En bref.** Vous pouvez connecter claude.ai ou ChatGPT à votre site sans code d'accès. C'est éteint tant que vous ne l'allumez pas, et vos accès actuels ne changent pas. Cela n'a pas encore été essayé avec les vrais claude.ai, ChatGPT et Claude Code.
+
+**In short.** You can connect claude.ai or ChatGPT to your site without an access code. It is off until you turn it on, and your current accesses do not change. It has not yet been tried with the real claude.ai, ChatGPT and Claude Code.
+
+### Nouveautés
+
+- **Connexion des assistants sans code d'accès, éteinte par défaut.** Vous l'allumez dans Assistants IA, Réglages, site par site ; il faut une adresse en https. Puis « Connecter un assistant » apparaît dans Mon compte.
+- **(English) Connecting assistants without an access code, off by default.** You turn it on in AI assistants, Settings, site by site; it needs an https address. Then “Connect an assistant” appears in My account.
+- **L'écran d'approbation explique chaque niveau.** Chaque niveau a sa bulle d'aide. Ce qui attend votre accord est écrit à côté du bouton « Autoriser l'assistant ».
+- **(English) The approval screen explains each level.** Each level has its help bubble. What waits for your approval is written next to the “Allow the assistant” button.
+- **Vos connexions sont listées avec vos accès.** Dans Mon compte et dans l'Équipe : l'assistant, le niveau, la date de fin, et « Retirer la connexion ». Le journal les écrit en clair.
+- **(English) Your connections are listed with your accesses.** In My account and in the Team list: the assistant, the level, the end date, and “Remove the connection”. The journal writes them in plain words.
+
+### Pour les développeurs
+
+- `OAUTH_CARD_READY = true` (`src/core/oauth/ready.ts`) : la carte, le bouton et `/api/oauth/authorize` sont visibles ; `oauth.enabled` reste absent (éteint) par défaut et chaque adresse OAuth répond 404 tant qu'il l'est. Rien n'est changé pour les clés ni pour les adresses secrètes (`tests/services/oauth-existing-access.test.mjs`).
+- **(English)** `OAUTH_CARD_READY = true` (`src/core/oauth/ready.ts`): the card, the button and `/api/oauth/authorize` are visible; `oauth.enabled` stays absent (off) by default and every OAuth address answers 404 while it is. Nothing changes for keys or secret addresses (`tests/services/oauth-existing-access.test.mjs`).
+- Vérifié par des tests : enregistrement, autorisation, jeton, appel MCP et retrait, de bout en bout dans le code (`tests/services/oauth-pr3.test.mjs`), et un parcours sur un serveur de production local avec un programme de test. Non essayé avec les vrais clients.
+- **(English)** Checked by tests: registration, authorization, token, MCP call and removal, end to end in the code (`tests/services/oauth-pr3.test.mjs`), and a run on a local production server with a test program. Not tried with the real clients.
+- Retour à une version plus ancienne : `node scripts/oauth-revoke.mjs revoke-all` d'abord (`docs/SECURITE.md`).
+- **(English)** Going back to an older version: run `node scripts/oauth-revoke.mjs revoke-all` first (`docs/SECURITE.md`).
+
 ## 0.54.1 — 2026-12-03
 
 **En bref.** Une correction : le lien de langue par défaut du sélecteur de langue ne renvoie plus d'erreur.

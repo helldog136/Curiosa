@@ -94,8 +94,10 @@ test("approval screen: the deciding sentence is written next to the button, not 
   assert.ok(!h2.includes("button"), "no bubble on the assistant's name any more");
 });
 
-test("approval screen: the pill \"you approve every risky action\" is shown for every level, read only included, with what risky means", () => {
-  for (const levels of [["read"], ["read", "assistant"], ["read", "assistant", "maintenance"]]) {
+test("approval screen: the pill \"some actions wait for your approval\" is shown only when a level that asks is offered, with what asks", () => {
+  const none = renderToStaticMarkup(React.createElement(ApprovalView, { t: en, view: { ...VIEW, levels: ["read", "maintenance"] }, personName: "Camille", approve: noop, refuse: noop }));
+  assert.ok(!none.includes("connect-human"), "read and maintenance only look: nothing waits for approval");
+  for (const levels of [["read", "assistant"], ["read", "assistant", "maintenance"]]) {
     const html = renderToStaticMarkup(React.createElement(ApprovalView, { t: en, view: { ...VIEW, levels }, personName: "Camille", approve: noop, refuse: noop }));
     assert.ok(html.includes('data-testid="connect-human"') && html.includes("Some actions wait for your approval"), `pill with ${levels.join(",")}`);
     assert.ok(html.includes(en("connect.approve.humanTip").replace(/'/g, "&#x27;")) || text(html).includes(en("connect.approve.humanTip")));
@@ -125,7 +127,7 @@ async function connect(user, { level, days } = {}) {
   assert.ok(armed.ok);
   const { verifier, challenge } = pkce();
   const q = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: LOOP, code_challenge: challenge, code_challenge_method: "S256", state: "s", resource: RESOURCE });
-  const r = await H.authorizeAnswer(new Request(`http://127.0.0.1:3000/api/oauth/authorize?${q}`, { headers: { ...HOST, cookie: `${F.ARM_COOKIE}=${armed.cookie}` } }));
+  const r = await H.authorizeEndpoint(new Request(`http://127.0.0.1:3000/api/oauth/authorize?${q}`, { headers: { ...HOST, cookie: `${F.ARM_COOKIE}=${armed.cookie}` } }));
   const req = new URL(r.headers.get("location")).searchParams.get("req");
   const pending = await F.pendingApproval({ userId: user.id, sessionVersion: await sv(user), cookie: armed.cookie, requestId: req });
   const d = await F.decideRequest({ userId: user.id, sessionVersion: await sv(user), cookie: armed.cookie, requestId: req, csrf: pending.view.csrf, allow: true, level, days });
@@ -313,8 +315,22 @@ test("\"Connect an assistant\" on My account: shown only when the connection is 
   await setSetting("mcp.enabled", false);
   assert.equal(await render(), "", "not usable while every assistant is paused");
   await setSetting("mcp.enabled", true);
-  assert.equal(await renderAsync(React.createElement(ConnectAssistantCard, { t: en, userId: u.id })), "", "this release: hidden even when the owner turned it on (OAUTH_CARD_READY is false)");
+  assert.match(await renderAsync(React.createElement(ConnectAssistantCard, { t: en, userId: u.id })), /data-testid="connect-assistant-card"/, "activation release: shown once the owner turned it on");
   const editor = await person("lune@example.org", "editor", "Lune");
   await db.prisma.user.update({ where: { id: editor.id }, data: { personalAi: "deny" } });
   assert.equal(await renderAsync(React.createElement(ConnectAssistantContent, { t: en, userId: editor.id })), "", "a person who may not own an access sees nothing");
+});
+
+test("activation release: on a site where the owner turned nothing on, only the card appears; every OAuth address answers 404 and the keys answer as before", async () => {
+  const u = await person();
+  const key = await P.createPersonalAccess(u.id, { password: PASSWORD, name: "Claude Code", level: "read" });
+  await S.setOAuthEnabled(false);
+  const post = (path, body) => new Request(`http://127.0.0.1:3000${path}`, { method: "POST", headers: { "content-type": "application/json", ...HOST }, body: JSON.stringify(body) });
+  assert.equal((await H.registerEndpoint(post("/api/oauth/register", { redirect_uris: [LOOP], client_name: "Claude Code" }))).status, 404, "registration: not found while off");
+  assert.equal((await H.authorizeEndpoint(new Request("http://127.0.0.1:3000/api/oauth/authorize?response_type=code", { headers: HOST }))).status, 404, "authorize: not found while off");
+  assert.equal((await H.tokenEndpoint(post("/api/oauth/token", {}))).status, 404, "token: not found while off");
+  assert.equal((await mcp({ authorization: `Bearer ${key.code}` })).status, 200, "the key answers as before");
+  assert.equal((await mcp({ "x-api-key": key.code })).status, 200, "and in the fixed header");
+  assert.equal((await mcp({})).status, 401, "no code: 401 as before");
+  assert.equal(await renderAsync(React.createElement(ConnectAssistantContent, { t: en, userId: u.id })), "", "no 'Connect an assistant' button until the owner turns the connection on");
 });

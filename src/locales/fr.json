@@ -2109,7 +2109,7 @@
   "connect.approve.allow": "Autoriser l'assistant",
   "connect.approve.refuse": "Refuser",
   "connect.level.read": "Lit le contenu, les réglages et l'état du site (modules, mises à jour). Ne change rien.",
-  "connect.level.assistant": "Lit le site, prépare des brouillons. Sans vous demander : redirections, images, réglages et relance des modules, sauvegarde. Avec votre accord : nom, courriel de contact, menu, accueil.",
+  "connect.level.assistant": "Lit le site, prépare des brouillons. Sans vous demander : redirections, images, réglages, relance et réinstallation des modules, sauvegarde. Avec votre accord : nom, courriel de contact, menu, accueil.",
   "connect.level.maintenance": "Regarde et diagnostique l'état du site : santé, modules, mises à jour. Ne change rien.",
   "connect.err.off": "La connexion des assistants est arrêtée sur ce site.",
   "connect.err.window": "Aucune connexion ouverte. Ouvrez-en une depuis votre compte.",
