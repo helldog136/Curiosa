@@ -64,6 +64,8 @@ export type AccessToken = {
   personal?: OwnerState;
   /** (0.47.0) The access existed before every access had an owner: undeclared module tools use the coarse fallback (ownerCeiling.ts). */
   coarse?: boolean;
+  /** (T-022 part 2) An access connected through OAuth (a row of kind "oauth"): `neverForPersonal` applies to it. Absent for every key. */
+  oauth?: boolean;
 };
 
 /**
@@ -82,11 +84,10 @@ export const neverUnderFullPowers = (tool: Pick<ToolAccessInfo, "name">): boolea
 };
 
 /**
- * (T-022, condition C6) A HARD REFUSAL for EVERY personal access (a key that belongs to a person, or an OAuth access), whatever is ticked: a tool that would restore a
+ * (T-022, condition C6, restricted by the decision "option A") A HARD REFUSAL for an access connected through OAuth, whatever is ticked: a tool that would restore a
  * backup, manage accesses or rights, or touch the switches that guard assistants (`oauth.*`, `mcp.enabled`). No such tool exists today (a test lists every known tool and
- * proves that none is refused by this rule): the rule exists so that a tool added later with such a purpose is refused to personal accesses, not merely left out of full powers.
- * Two locks: the NAME (the words of `neverUnderFullPowers`, plus restore and the switches) and the RIGHT the tool declares (team, roles, security, accesses).
- * Independent accesses (no owner) are not concerned: their behaviour is unchanged.
+ * proves that none is refused by this rule). Keys (personal or not) keep EXACTLY their behaviour: the same rule for every personal access is left to a later decision of
+ * the owner of the project (docs/SECURITE.md). Two locks: the NAME (the words of `neverUnderFullPowers`, plus restore and the switches) and the RIGHT the tool declares.
  */
 const NEVER_FOR_PERSONAL = /(^|_)(restore|restores|backup_restore|mcp_enabled|mcp_switch|assistants_switch)(_|$)/;
 export const PERSONAL_FORBIDDEN_RIGHTS: ReadonlySet<string> = new Set(["core:mcp.tokens", "core:team", "core:roles", "core:security"]);
@@ -112,8 +113,8 @@ export const ALWAYS_LISTED: ReadonlySet<string> = new Set(["maintenance_my_acces
 /** Le jeton peut-il voir et appeler cette action ? */
 export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
   if (ALWAYS_LISTED.has(tool.name) && tool.readOnly) return true;
+  if (token.oauth === true && neverForPersonal(tool)) return false;
   if (token.personal !== undefined) {
-    if (neverForPersonal(tool)) return false;
     // A personal AI: the owner's CURRENT rights are a ceiling on top of the ordinary rules, and full powers apply only to an access that already held them before owners were mandatory (`coarse`; fullPowers.ts never sets them on another one): even then the ceiling comes first.
     return ownerCeilingAllows(tool, token.personal, { coarse: token.coarse }) && ((token.coarse === true && grantedByFullPowers(tool, token)) || (withinCeiling(tool, token.scope) && isGranted(tool, token.grants)));
   }

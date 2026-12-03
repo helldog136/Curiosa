@@ -229,16 +229,23 @@ export async function executeSiteSettings(plan: Plan, actorLabel: string): Promi
     else if (c.to) await setSetting(KEYS[c.field]!, c.to, c.locale);
     else await deleteSetting(KEYS[c.field]!, c.locale);
   }
-  // (T-022, condition C7) The contact address receives the site's notices: when an assistant changes it, the OLD address and the site owner's ACCOUNT address are told,
-  // with both addresses (the request the owner approved showed "old → new" too, in `names`). Never blocks the change; a site without e-mail sends nothing.
+  // (T-022, condition C7, restricted by the decision "option A") The contact address receives the site's notices: when an assistant connected through OAuth changes it,
+  // the OLD address and the site owner's ACCOUNT address are told, with both addresses (the request showed "old → new" too, in `names`). A key keeps its behaviour of
+  // before (no new mail). Never blocks the change; a site without e-mail sends nothing.
   const contact = wanted.find((c) => c.field === "contactEmail");
-  if (contact) await tellContactChange(now.contactEmail, contact.to, actorLabel).catch(() => {});
+  if (contact && (await isOAuthActor(actorLabel))) await tellContactChange(now.contactEmail, contact.to, actorLabel).catch(() => {});
   // The journal keeps the OLD values (cut at 200 characters each): the owner can put them back in Admin > Settings.
   const old = wanted.map((c) => `${label(c)}: was ${c.from ? JSON.stringify(c.from.length >= 200 ? `${c.from}… (cut)` : c.from) : "(empty)"}`).join("; ");
   // Text values were masked when the plan was made; logo addresses are public paths and must stay readable.
   await audit(actorLabel, "settings.update", `${wanted.length} change${wanted.length > 1 ? "s" : ""} by an assistant. ${old}`.slice(0, 4000));
   try { (await import("next/cache")).revalidatePath("/", "layout"); } catch { /* outside a request: nothing to refresh */ }
   return { ok: true, message: `Site settings updated (${plan.site!.names}). The owner can put the old values back in Admin > Settings; they are in the journal.` };
+}
+
+/** Is `mcp:<name>` an access connected through OAuth? (names are never reused, tokens.ts) */
+async function isOAuthActor(actorLabel: string): Promise<boolean> {
+  if (!actorLabel.startsWith("mcp:")) return false;
+  return !!(await prisma.apiToken.findFirst({ where: { name: actorLabel.slice(4), kind: "oauth" }, select: { id: true } }));
 }
 
 /** C7: one mail to the old contact address and one to the site owner's account address (never to the NEW contact address, which the assistant chose). */

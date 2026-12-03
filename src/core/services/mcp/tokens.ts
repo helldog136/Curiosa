@@ -105,6 +105,7 @@ export type AuthedToken = {
   id: string; name: string; scope: TokenScope; grants: Grants; /** Full powers (fullPowers.ts): read from the database on every request, like the grants. */ fullPowers: boolean;
   /** (0.46.0) Only for a personal AI: its owner as seen on THIS request (rights, policy, paused...). Absent for an independent access. */
   personal?: OwnerState; ownerId?: string; /** (0.47.0) Coarse ceiling for undeclared module tools (an access that existed before owners were mandatory). */ coarse?: boolean;
+  /** (T-022 part 2) Only for an OAuth access: the refusal of access-management tools applies (access.ts, `neverForPersonal`). */ oauth?: boolean;
 };
 
 /** Is this access a personal AI (does it belong to a user)? */
@@ -231,7 +232,7 @@ export async function authenticateOAuth(value: string): Promise<AuthedToken | nu
   if (!row || row.revokedAt || row.kind !== OAUTH_KIND || row.grantId !== grant.id || !row.ownerId || row.ownerId !== grant.userId) return null;
   prisma.apiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date(now) } }).catch(() => {});
   const scope: TokenScope = row.scope === "write" ? "write" : "read";
-  return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: false, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }) };
+  return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: false, oauth: true, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }) };
 }
 
 // Limitation de débit en mémoire : 120 requêtes / minute / jeton.
@@ -246,13 +247,13 @@ export function rateLimited(tokenId: string): boolean {
   return recent.length > 120;
 }
 
-export async function getTokenGrants(id: string): Promise<{ scope: TokenScope; grants: Grants; fullPowers: boolean; personal?: OwnerState; ownerId?: string; coarse?: boolean } | null> {
+export async function getTokenGrants(id: string): Promise<{ scope: TokenScope; grants: Grants; fullPowers: boolean; personal?: OwnerState; ownerId?: string; coarse?: boolean; oauth?: boolean } | null> {
   const row = await prisma.apiToken.findUnique({ where: { id } });
   if (!row || row.revokedAt) return null;
   // (T-022) Every re-read during a tool call, and a request approved later, goes through here: an OAuth row counts only while OAuth is on and its grant is live.
   if (row.kind !== KEY_KIND && !(await oauthRowLive(row))) return null;
   const scope: TokenScope = row.scope === "write" ? "write" : "read";
-  if (row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }) };
+  if (row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }), ...(row.kind === OAUTH_KIND ? { oauth: true } : {}) };
   return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(id) };
 }
 

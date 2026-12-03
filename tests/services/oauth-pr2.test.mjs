@@ -567,20 +567,35 @@ test("life cycle: losing the right (per-person override, a role's rights) REVOKE
 
 // ── C6, C7 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test("C6: a hard refusal common to EVERY personal access (key or OAuth) for restore, access management, oauth.* and mcp.enabled tools, by name and by declared right; independent accesses unchanged", () => {
-  const personal = { scope: "write", grants: {}, personal: { ownerId: "o", active: true, tier: "owner", rights: new Set(), fingerprint: "f" } };
-  const independent = { scope: "write", grants: {} };
+test("C6 (option A): a hard refusal for an OAUTH access of restore, access management, oauth.* and mcp.enabled tools, by name and by declared right", () => {
+  const owner = { ownerId: "o", active: true, tier: "owner", rights: new Set(), fingerprint: "f" };
+  const oauth = { scope: "write", grants: {}, personal: owner, oauth: true };
   const forged = [
     { name: "maintenance_backup_restore" }, { name: "site_restore" }, { name: "oauth_enable" }, { name: "mcp_enabled_set" }, { name: "access_create" }, { name: "tokens_list" },
     { name: "mymod__grant_rights" }, { name: "team_add", requires: { right: "core:team" } }, { name: "x_set", requires: { right: "core:mcp.tokens" } }, { name: "roles_edit", requires: { right: "core:roles" } },
   ].map((t) => ({ readOnly: false, default: true, requires: { none: true }, ...t }));
   for (const t of forged) {
-    assert.equal(A.canUse(t, personal), false, t.name);
-    assert.equal(A.canUse(t, { ...personal, grants: { [t.name]: true } }), false, `${t.name}: even ticked`);
-    assert.equal(A.canUse(t, { ...personal, coarse: true, fullPowers: true }), false, `${t.name}: even a legacy access with full powers`);
+    assert.equal(A.canUse(t, oauth), false, t.name);
+    assert.equal(A.canUse(t, { ...oauth, grants: { [t.name]: true } }), false, `${t.name}: even ticked`);
   }
-  assert.equal(A.canUse(forged[0], independent), true, "an access without owner keeps its behaviour");
   assert.equal(A.neverForPersonal({ name: "maintenance_my_access" }), false);
+  assert.match(fs.readFileSync("src/core/services/mcp/tokens.ts", "utf8"), /coarse: false, oauth: true, personal:/, "authenticateOAuth marks the access");
+});
+
+test("C6 (option A): a personal KEY ticked for an access-management tool stays allowed, exactly as before; keys and independent accesses never get the OAuth refusal", async () => {
+  const owner = { ownerId: "o", active: true, tier: "owner", rights: new Set(), fingerprint: "f" };
+  const tool = { name: "token_create", readOnly: false, default: false, requires: { tier: "owner" } };
+  assert.equal(A.canUse(tool, { scope: "write", grants: { token_create: true }, personal: owner }), true, "personal key, ticked: allowed as before");
+  assert.equal(A.canUse(tool, { scope: "write", grants: { token_create: true } }), true, "independent access: allowed as before");
+  assert.equal(A.canUse({ ...tool, name: "site_restore", requires: { none: true } }, { scope: "write", grants: { site_restore: true }, personal: owner }), true);
+  // The flag comes only from an OAuth row: a key read back by id has none.
+  const u = await person("lune@example.org", "admin", "Lune");
+  const created = await P.createPersonalAccess(u.id, { password: PASSWORD, name: "Ma clé" });
+  assert.equal((await T.getTokenGrants(created.id)).oauth, undefined);
+  assert.equal((await T.authenticateHeaders(new Headers({ authorization: `Bearer ${created.code}` }))).oauth, undefined);
+  await connected(u);
+  const row = await db.prisma.apiToken.findFirst({ where: { kind: "oauth" } });
+  assert.equal((await T.getTokenGrants(row.id)).oauth, true);
 });
 
 test("C6: NO tool known today is refused by the new rule — every core tool, every content tool, every module tool of the test catalogue and of curiosa-extras when present", async () => {
@@ -602,22 +617,29 @@ test("C6: NO tool known today is refused by the new rule — every core tool, ev
   assert.ok(n > 0, "module tools were looked at");
 });
 
-test("C7: the request shows 'old → new' for the contact address, and the change tells the OLD address and the site owner's ACCOUNT address (never only the new one)", async () => {
+test("C7 (option A): the request shows 'old → new'; a change by an OAUTH access tells the OLD address and the owner's ACCOUNT address; a change by a KEY sends no new mail", async () => {
   const M = await import("@/core/services/mail");
   const outbox = [];
   M.setMailTransportFactory(() => ({ sendMail: async (msg) => { outbox.push(msg); } }));
   M.resetMailLimits();
   try {
     await M.saveMailConfig({ host: "smtp.example.com", port: 587, secure: false, user: "u", pass: "p", from: "Site <site@example.org>" });
-    await person("owner@example.org", "owner", "Owner");
-    await setSetting("site.contactEmail", "old@example.org");
+    const u = await person("owner@example.org", "owner", "Owner");
     const SS = await import("@/core/maintenance/siteSettings");
-    const plan = await SS.prepareSiteSettings({ contactEmail: "new@example.net" });
-    assert.match(plan.site.names, /contact e-mail: "old@example\.org" → "new@example\.net"/, "the request shows both addresses");
-    const out = await SS.executeSiteSettings(plan, "mcp:claude.ai · Camille · abc");
-    assert.equal(out.ok, true);
-    assert.deepEqual(outbox.map((m) => m.to).sort(), ["old@example.org", "owner@example.org"]);
-    assert.ok(outbox.every((m) => m.text.includes("old@example.org") && m.text.includes("new@example.net")));
+    // A key (personal): exactly as before, no mail.
+    const key = await P.createPersonalAccess(u.id, { password: PASSWORD, name: "Ma clé" });
+    await setSetting("site.contactEmail", "old@example.org");
+    const byKey = await SS.prepareSiteSettings({ contactEmail: "new@example.net" });
+    assert.match(byKey.site.names, /contact e-mail: "old@example\.org" → "new@example\.net"/, "the request shows both addresses");
+    assert.equal((await SS.executeSiteSettings(byKey, `mcp:${key.name}`)).ok, true);
+    assert.deepEqual(outbox, [], "a key: no new mail");
+    // An OAuth access: both mails.
+    await connected(u);
+    const row = await db.prisma.apiToken.findFirst({ where: { kind: "oauth" } });
+    const byOAuth = await SS.prepareSiteSettings({ contactEmail: "other@example.net" });
+    assert.equal((await SS.executeSiteSettings(byOAuth, `mcp:${row.name}`)).ok, true);
+    assert.deepEqual(outbox.map((m) => m.to).sort(), ["new@example.net", "owner@example.org"], "the OLD address (here the one set before) and the owner's account");
+    assert.ok(outbox.every((m) => m.text.includes("new@example.net") && m.text.includes("other@example.net")));
   } finally { M.setMailTransportFactory(); }
 });
 
