@@ -80,7 +80,7 @@ test("approval screen: each level says what it allows in its own \"?\", read is 
     assert.match(html, /<input type="radio"[^>]*name="level"[^>]*checked=""[^>]*value="read"/, "read preselected (C1)");
     assert.ok(!/name="tool/.test(html), "never tool by tool");
   }
-  assert.match(en("connect.level.maintenance"), /You approve each request/);
+  assert.match(en("connect.level.maintenance"), /Changes nothing/); assert.ok(!/install|remove|publish/i.test(en("connect.level.maintenance") + fr("connect.level.maintenance")), "the maintenance level only looks and diagnoses");
 });
 
 test("approval screen: the deciding sentence is written next to the button, not hidden in a bubble", () => {
@@ -97,7 +97,7 @@ test("approval screen: the deciding sentence is written next to the button, not 
 test("approval screen: the pill \"you approve every risky action\" is shown for every level, read only included, with what risky means", () => {
   for (const levels of [["read"], ["read", "assistant"], ["read", "assistant", "maintenance"]]) {
     const html = renderToStaticMarkup(React.createElement(ApprovalView, { t: en, view: { ...VIEW, levels }, personName: "Camille", approve: noop, refuse: noop }));
-    assert.ok(html.includes('data-testid="connect-human"') && html.includes("You approve every risky action"), `pill with ${levels.join(",")}`);
+    assert.ok(html.includes('data-testid="connect-human"') && html.includes("Some actions wait for your approval"), `pill with ${levels.join(",")}`);
     assert.ok(html.includes(en("connect.approve.humanTip").replace(/'/g, "&#x27;")) || text(html).includes(en("connect.approve.humanTip")));
   }
 });
@@ -250,7 +250,7 @@ test("journal: the lines of a connection read in plain words, in the reader's la
   // a line written by another version keeps its words
   const { describeOAuthTarget } = await import("@/core/journal/oauthTarget");
   assert.equal(describeOAuthTarget(fr, "oauth.revoke", "something else"), "something else");
-  assert.equal(describeOAuthTarget(fr, "oauth.reset", "switched off by etoile_nord@example.org; 2 accesses removed, 1 application forgotten"), "par etoile_nord@example.org ; accès retirés : 2 ; applications oubliées : 1");
+  assert.equal(describeOAuthTarget(fr, "oauth.reset", "switched off by etoile_nord@example.org; 2 accesses removed, 1 application forgotten"), "par etoile_nord@example.org ; accès retirés : 2 ; assistants supprimés : 1");
   assert.equal(describeOAuthTarget(fr, "oauth.limit", "token requests: limit per address reached"), "demandes de connexion depuis une même adresse");
   assert.equal(describeOAuthTarget(en, "oauth.client.register", 'loopback: "Claude Code"'), 'A program on this computer · "Claude Code"');
 });
