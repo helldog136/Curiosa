@@ -32,6 +32,8 @@ const { resetOAuthLimits } = await import("@/core/oauth/limits");
 const { MyAccessesCard } = await import("../../src/app/admin/(panel)/account/MyAccessesCard.tsx");
 const { assistantMembers } = await import("../../src/app/admin/(panel)/users/assistantMembers.tsx");
 const crypto = await import("node:crypto");
+const { JournalView } = await import("../../src/components/admin/JournalView.tsx");
+const { revokeSessions } = await import("@/core/auth/sessions");
 
 const LOOP = "http://127.0.0.1:43123/callback";
 const HOST = { host: "site.example", "x-forwarded-for": "203.0.113.7" };
@@ -221,4 +223,30 @@ test("Team list: a connection shows the written pill, the end, and its removal s
   const actions = renderToStaticMarkup(React.createElement(React.Fragment, null, cRow.actions));
   assert.ok(text(actions).includes("Retirer la connexion"));
   assert.ok(text(renderToStaticMarkup(React.createElement(React.Fragment, null, kRow.actions))).includes("Retirer l'accès"), "a key keeps its words");
+});
+
+/* ───────────── The journal ───────────── */
+
+test("journal: the lines of a connection read in plain words, in the reader's language: \"assistant X, pour <personne>\", the level and the end, why it was removed", async () => {
+  const u = await person();
+  const { row } = await connect(u, { level: "assistant", days: "30" });
+  await P.revokeOwnPersonalAccess(u.id, row.id);
+  await connect(u);
+  await revokeSessions(u.id);   // sign out everywhere: the connection is revoked (lifecycle.ts)
+  const html = await renderAsync(React.createElement(JournalView, { t: fr, locale: "fr", defaultLocale: "fr", advanced: false, sp: {}, path: "/admin/audit" }));
+  const plain = text(html);
+  assert.ok(plain.includes("Connexion d'un assistant ouverte pour 10 minutes"), "the sentence");
+  assert.ok(plain.includes("assistant Un programme sur cet ordinateur, pour Camille"), "who, in French, from the allow-list and the row");
+  assert.ok(plain.includes("Lire et préparer, fin dans 30 jours"), "level and end");
+  assert.ok(plain.includes("Assistant connecté") && plain.includes("Connexion d'un assistant approuvée"));
+  assert.ok(plain.includes("sessions fermées ou mot de passe changé"), "why it was removed");
+  for (const english of ["for Camille", "connected (level", "connection window", "access removed", "sessions cut"]) assert.ok(!plain.includes(english), `no English left: ${english}`);
+  const htmlEn = text(await renderAsync(React.createElement(JournalView, { t: en, locale: "en", defaultLocale: "en", advanced: false, sp: {}, path: "/admin/audit" })));
+  assert.ok(htmlEn.includes("assistant A program on this computer, for Camille") && htmlEn.includes("Look and prepare, ends in 30 days"));
+  // a line written by another version keeps its words
+  const { describeOAuthTarget } = await import("@/core/journal/oauthTarget");
+  assert.equal(describeOAuthTarget(fr, "oauth.revoke", "something else"), "something else");
+  assert.equal(describeOAuthTarget(fr, "oauth.reset", "switched off by etoile_nord@example.org; 2 accesses removed, 1 application forgotten"), "par etoile_nord@example.org ; accès retirés : 2 ; applications oubliées : 1");
+  assert.equal(describeOAuthTarget(fr, "oauth.limit", "token requests: limit per address reached"), "demandes de connexion depuis une même adresse");
+  assert.equal(describeOAuthTarget(en, "oauth.client.register", 'loopback: "Claude Code"'), 'A program on this computer · "Claude Code"');
 });
