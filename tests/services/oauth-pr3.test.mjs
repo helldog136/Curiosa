@@ -34,6 +34,7 @@ const { assistantMembers } = await import("../../src/app/admin/(panel)/users/ass
 const crypto = await import("node:crypto");
 const { JournalView } = await import("../../src/components/admin/JournalView.tsx");
 const { revokeSessions } = await import("@/core/auth/sessions");
+const { McpConnectGuide, GUIDE_KEYS } = await import("../../src/components/admin/McpConnectGuide.tsx");
 
 const LOOP = "http://127.0.0.1:43123/callback";
 const HOST = { host: "site.example", "x-forwarded-for": "203.0.113.7" };
@@ -249,4 +250,22 @@ test("journal: the lines of a connection read in plain words, in the reader's la
   assert.equal(describeOAuthTarget(fr, "oauth.reset", "switched off by etoile_nord@example.org; 2 accesses removed, 1 application forgotten"), "par etoile_nord@example.org ; accès retirés : 2 ; applications oubliées : 1");
   assert.equal(describeOAuthTarget(fr, "oauth.limit", "token requests: limit per address reached"), "demandes de connexion depuis une même adresse");
   assert.equal(describeOAuthTarget(en, "oauth.client.register", 'loopback: "Claude Code"'), 'A program on this computer · "Claude Code"');
+});
+
+/* ───────────── The guide ───────────── */
+
+test("guide (FR and EN): with the connection on, claude.ai and ChatGPT connect without an access code from My account; Claude Code and current accesses keep their code; off, the guide is as before", () => {
+  for (const [t, words] of [[fr, ["claude.ai et ChatGPT", "sans code d'accès", "Connecter un assistant", "Ouvrir Mon compte", "Claude Code et vos accès actuels gardent leur code d'accès."]], [en, ["claude.ai and ChatGPT", "without an access code", "Connect an assistant", "Open My account", "Claude Code and your current accesses keep their access code."]]]) {
+    const texts = Object.fromEntries(GUIDE_KEYS.map((k) => [k, t(k)]));
+    const on = renderToStaticMarkup(React.createElement(McpConnectGuide, { texts, baseUrl: SITE, oauth: { accountHref: "/admin/account#connect-assistant" } }));
+    for (const w of words) assert.ok(text(on).includes(w), w);
+    assert.match(on, /href="\/admin\/account#connect-assistant"/);
+    assert.ok(!on.includes("mcp-guide-claude-none"), "no 'a new access has no secret address' when claude.ai has a better way");
+    assert.ok(on.includes(`claude mcp add --transport http curiosa ${SITE}/api/mcp --header &quot;Authorization: Bearer`), "Claude Code keeps the key command");
+    const off = renderToStaticMarkup(React.createElement(McpConnectGuide, { texts, baseUrl: SITE }));
+    assert.ok(!off.includes("mcp-guide-oauth") && !off.includes("mcp-guide-keep") && off.includes("mcp-guide-claude"), "off: the guide of before");
+    assert.ok(!/oauth/i.test(text(on)), "the word is never shown");
+  }
+  const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
+  assert.match(tab, /const oauthOn = OAUTH_CARD_READY && \(await isOAuthOn\(\)\);/, "only when on AND usable (https address, assistants not paused)");
 });
