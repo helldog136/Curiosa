@@ -496,6 +496,19 @@ test("N6: a vio_ with any other credential is refused (400); a vio_ outside Auth
   assert.equal((await mcp({ "x-api-key": key })).status, 200);
 });
 
+test("a key that CONTAINS 'vio_' (middle or end) stays a key, authenticated exactly as before, in every header (review of the code: prefix, never substring)", async () => {
+  await on();
+  const sha256 = (v) => crypto.createHash("sha256").update(v).digest("hex");
+  const owner = await person();
+  for (const key of [`vit_${"a".repeat(20)}vio_${"b".repeat(19)}`, `vit_${"c".repeat(39)}vio_`, `vit_vio_${"d".repeat(39)}`]) {
+    await db.prisma.apiToken.create({ data: { name: key.slice(-12), hash: sha256(key), prefix: key.slice(0, 8), scope: "read", createdBy: owner.email } });
+    T.resetRateLimits();
+    assert.deepEqual(T.oauthCredential(new Headers({ authorization: `Bearer ${key}`, "x-api-key": key })), { kind: "none" }, key);
+    for (const headers of [{ authorization: `Bearer ${key}` }, { "x-api-key": key }, { "x-auth-token": key }, { "x-api-key": `Bearer ${key}` }]) assert.equal((await mcp(headers)).status, 200, `${key} ${Object.keys(headers)[0]}`);
+  }
+  assert.equal(T.oauthCredential(new Headers({ "x-api-key": "Bearer vio_xxxxxxxxxxxxxxxxxxxxxxxx" })).kind, "misplaced");
+});
+
 test("switch off: every OAuth endpoint is 404 again and OAuth accesses stop at once; keys keep working; switching on again does not bring them back after revokeAllOAuth", async () => {
   const u = await person();
   const { clientId, tokens: tk } = await connected(u);

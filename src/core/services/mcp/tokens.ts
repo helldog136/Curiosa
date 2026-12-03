@@ -200,9 +200,11 @@ async function authenticateValue(token: string, byUrl: boolean): Promise<AuthedT
  */
 export const OAUTH_ACCESS_FORMAT = /^vio_[A-Za-z0-9_-]{20,200}$/;
 export type OAuthCredential = { kind: "none" } | { kind: "oauth"; value: string } | { kind: "mixed" } | { kind: "misplaced" };
+/** Does this header value CARRY an OAuth access token: "vio_" at the very start of the value, or right after "Bearer " (never as a substring: a key `vit_` may contain "vio_"). */
+const startsAsOAuth = (value: string): boolean => /^(?:Bearer\s+)?vio_/i.test(value);
 export function oauthCredential(headers: Headers): OAuthCredential {
   const values = KEY_HEADERS.map((name) => (headers.get(name) ?? "").trim());
-  if (!values.some((v) => v.includes("vio_"))) return { kind: "none" };
+  if (!values.some(startsAsOAuth)) return { kind: "none" };
   const present = values.filter((v) => v.length > 0).length;
   if (present > 1) return { kind: "mixed" };
   const match = /^Bearer (vio_[A-Za-z0-9_-]{20,200})$/.exec(values[0]!);
