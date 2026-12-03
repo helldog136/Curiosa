@@ -100,6 +100,7 @@ test("switch: only oauthSwitch.ts writes oauth.enabled (and the SSH exit); only 
   assert.equal((actions.match(/adminCtx\("owner"\)/g) ?? []).length, 2, "both actions are the owner's alone");
   assert.match(actions, /verifyPassword\(user\.email/, "turning on asks the password again");
   assert.match(actions, /if \(!oauthOrigin\(\)\)/, "refused without an https site address");
+  assert.match(actions, /if \(!OAUTH_CARD_READY\) return \{ error: t\("connect\.err\.off"\) \};\s*\n\s*if \(!oauthOrigin\(\)\)/, "while the card is hidden, a hand-made request cannot turn OAuth on either");
   const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
   assert.match(tab, /\{owner && OAUTH_CARD_READY && <OAuthSwitch /, "the setting is shown to the owner only, and only once the approval page exists");
   assert.match(tab, /import \{ OAUTH_CARD_READY \} from "@\/core\/oauth\/ready";/, "(part 2) the one constant of src/core/oauth/ready.ts");

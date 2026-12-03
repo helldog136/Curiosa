@@ -140,7 +140,7 @@ export async function authenticate(header: string | null): Promise<AuthedToken |
 }
 
 /**
- * (0.53.1) The same key, read from the headers the AI products offer for a fixed credential: `Authorization: Bearer vit_…` first, then `x-api-key` and `x-auth-token`
+ * (0.54.0) The same key, read from the headers the AI products offer for a fixed credential: `Authorization: Bearer vit_…` first, then `x-api-key` and `x-auth-token`
  * (the standard names of the "Request headers" of claude.ai). The value may carry "Bearer " (the product sends it exactly as typed). It is the SAME token: same owner ceiling,
  * pause, revocation and journal. A header that is absent or malformed is ignored (no lookup, nothing said about it); the first well-formed one that is a known token wins.
  * The key is never compared in JavaScript (only its hash is looked up) and never written anywhere.

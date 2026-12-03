@@ -24,7 +24,7 @@ export type CreatorLabels = {
   url: { label: string; help: string; keyLabel: string; keyHelp: string };
   /** Mode simple : ce qu'on dit après la création, sans les blocs de configuration techniques. */
   simpleGuide: { claudeTitle: string; claudeText: string; warn: string };
-  /** (0.53.1) "Copy the configuration": what to paste per product, with the code already in it. */
+  /** (0.54.0) "Copy the configuration": what to paste per product, with the code already in it. */
   config: CopyConfigTexts;
   /** Mode compact (page Équipe) : titre et résumé de « Plus d'options ». */
   more?: { title: string; summary: string };

@@ -1,5 +1,5 @@
 {
-  "catalogueVersion": "1.115.1",
+  "catalogueVersion": "1.117.0",
   "modules": {
     "alerts-overlay": {
       "offers": [
@@ -511,6 +511,24 @@
         "planning.slot"
       ]
     },
+    "streamerbot": {
+      "offers": [
+        "streamerbot.bridge"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "twitch.live",
+        "youtube.live"
+      ],
+      "provides": [
+        "streamerbot.result",
+        "streamerbot.signal",
+        "streamerbot.state"
+      ],
+      "consumes": [
+        "streamerbot.actions"
+      ]
+    },
     "supporters": {
       "offers": [
         "privacy.subject",
@@ -593,17 +611,20 @@
       "requiresOptional": [
         "alerts.show",
         "audience.draw",
-        "home-assistant.bridge"
+        "home-assistant.bridge",
+        "streamerbot.bridge"
       ],
       "provides": [
-        "home.actions"
+        "home.actions",
+        "streamerbot.actions"
       ],
       "consumes": [
         "ha.result",
         "ha.state",
         "planning.slot",
         "social.link",
-        "social.stat"
+        "social.stat",
+        "streamerbot.result"
       ]
     },
     "twitch-channel": {
