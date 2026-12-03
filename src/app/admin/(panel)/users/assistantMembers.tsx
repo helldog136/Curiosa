@@ -10,7 +10,7 @@ import { fullPowersIds } from "@/core/services/mcp/fullPowers";
 import { getApprovalModes } from "@/core/maintenance/settings";
 import { listRequests } from "@/core/maintenance/requests";
 import type { Translator } from "@/core/i18n/dictionary";
-import { Badge } from "@/components/admin/Badge";
+import { BADGE, Badge } from "@/components/admin/Badge";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { RowMenu } from "@/components/admin/RowMenu";
 import type { TableRow } from "@/components/admin/RowTable";
@@ -65,7 +65,7 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
       cells: {
         person: <><span className="block break-words font-medium">{k.name}</span>{ownerName && <span className="block truncate text-muted">{ownerName}</span>}{c && <time dateTime={c.endsIso} className="block text-xs text-muted" data-testid="assistant-ends">{c.ends}</time>}</>,
         type: c
-          ? <span className="flex flex-wrap gap-1.5"><Badge tone="accent" testid="member-type">{t("team.type.assistant")}</Badge><Badge tone="info" testid="assistant-connection">{c.pill}</Badge></span>
+          ? <span className="flex flex-col items-start gap-1.5"><Badge tone="accent" testid="member-type">{t("team.type.assistant")}</Badge><span data-testid="assistant-connection" className={`inline-flex max-w-full rounded-lg px-2.5 py-0.5 text-xs font-medium leading-5 ${BADGE.info}`}>{c.pill}</span></span>
           : <Badge tone="accent" testid="member-type">{t("team.type.assistant")}</Badge>,
         role: <span data-testid="assistant-rights" className="block">{rightsText}</span>,
         state: flags.length === 0 && !direct && !full && !noOwner ? null : (

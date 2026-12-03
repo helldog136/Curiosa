@@ -106,10 +106,10 @@ function AccessRow({ row, pause, resume, remove, setLevel, levels, labels }: { r
     <li className="space-y-2 px-4 py-3" data-testid="my-access-row" data-state={row.state} data-kind={c ? "connection" : "key"} data-live-item="my-accesses"
       data-search={searchText([c?.assistant ?? row.name, row.name, c?.pill, row.levelLabel, row.state !== "active" && row.stateLabel, c?.ends])}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
-          {/* A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
+        <div className={c ? "min-w-[14rem] flex-1" : "min-w-0 flex-1"}>
+          {/* (390 px) the switch and the menu of a connection go under its details rather than cut its name. A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
           <p className="truncate font-medium" title={row.name}>{c ? c.assistant : row.name}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{c && <time dateTime={c.endsIso} className="text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={labels.ceiling} name={row.name} always /></p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{c && <time dateTime={c.endsIso} className="whitespace-nowrap text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={labels.ceiling} name={row.name} always /></p>
         </div>
         <div className="flex items-center gap-2">
           {row.state === "inert" ? null : (
