@@ -15,6 +15,9 @@ import { TrustedSources } from "./TrustedSources";
 import { UploadLiftBanner, UploadLimits } from "./UploadLimits";
 import { OAuthSwitch } from "./OAuthSwitch";
 
+/** (T-022) The card is not shown until `/api/oauth/authorize` exists (part 2): a switch that opens registration with no way to connect would be a false promise. Part 2 turns this on. */
+const OAUTH_CARD_READY = false;
+
 /**
  * "Settings" tab: what is common to all AI assistants (pause them all, the upload limits (owner only), the trusted image sources, technical details in advanced mode).
  * The assistants themselves (list, add, remove, rights) live in the Team page, with the people.
@@ -45,7 +48,7 @@ export async function AccessTab({ t, locale, advanced, owner }: { t: Translator;
 
       {owner && <UploadLimits t={t} locale={locale} />}
 
-      {owner && <OAuthSwitch t={t} />}
+      {owner && OAUTH_CARD_READY && <OAuthSwitch t={t} />}
 
       <TrustedSources t={t} />
 

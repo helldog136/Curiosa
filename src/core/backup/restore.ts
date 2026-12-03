@@ -229,6 +229,14 @@ function migrationItems(outcomes: MigrationOutcome[], moduleId: string, path: st
  * transaction qui revérifie les comptes avant de valider. Un cliché complet (base, images, polices, modules) est gardé avant. Ce qui ne marche pas n'arrête pas le reste :
  * c'est dit dans le bilan (`report`), avec le chemin exact du fichier lisible. Les modules présents ici mais absents de la sauvegarde restent installés.
  */
+/** (T-022) A restore puts OAuth back OFF and removes its accesses. A failure is not swallowed: it is in the report (`failed`), so the person knows the switch may still be on. `revoke` is injectable for the test. */
+export async function resetOAuthAfterRestore(rep: { failed: ReportItem[] }, actor: string, revoke: (actor: string) => Promise<unknown> = revokeAllOAuth): Promise<void> {
+  try { await revoke(actor); } catch (e) {
+    console.error("[backup] OAuth reset failed:", (e as Error)?.message);
+    rep.failed.push({ id: "core.oauthReset", note: "oauthResetFailed" });
+  }
+}
+
 export async function applyRestore(backup: ParsedBackup, opts: { confirmCustom: string[]; actor: string; installers?: Installers; dataDir?: string }): Promise<RestoreReport> {
   const rep = emptyReport();
   // Contrôles d'abord : un schéma plus récent est refusé AVANT que quoi que ce soit soit installé.
@@ -367,7 +375,7 @@ export async function applyRestore(backup: ParsedBackup, opts: { confirmCustom: 
   } catch (e) { console.error("[backup] AI access sweep failed:", (e as Error)?.message); }
   // (T-022) OAuth: a restore puts the switch back OFF (a backup may carry `oauth.enabled`) and removes every OAuth access and application. The owner turns it on again,
   // knowingly; keys are untouched. Never fails the restore.
-  try { await revokeAllOAuth(opts.actor); } catch (e) { console.error("[backup] OAuth reset failed:", (e as Error)?.message); }
+  await resetOAuthAfterRestore(rep, opts.actor);
 
   // Données des modules : chacun converti avec le code de sa version ; les erreurs sont toutes dans le bilan.
   const migrations: MigrationOutcome[] = [];

@@ -100,7 +100,9 @@ test("switch: only oauthSwitch.ts writes oauth.enabled (and the SSH exit); only 
   assert.equal((actions.match(/adminCtx\("owner"\)/g) ?? []).length, 2, "both actions are the owner's alone");
   assert.match(actions, /verifyPassword\(user\.email/, "turning on asks the password again");
   assert.match(actions, /if \(!oauthOrigin\(\)\)/, "refused without an https site address");
-  assert.match(fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8"), /\{owner && <OAuthSwitch /, "the setting is shown to the owner only");
+  const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
+  assert.match(tab, /\{owner && OAUTH_CARD_READY && <OAuthSwitch /, "the setting is shown to the owner only, and only once the approval page exists");
+  assert.match(tab, /const OAUTH_CARD_READY = false;/, "part 1 does not show the card: nothing can connect before part 2");
 });
 
 // ── /api/mcp unchanged ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -482,7 +484,28 @@ test("emergency exit on the site (restore of a backup): OAuth off, OAuth accesse
   assert.deepEqual(r, { accesses: 1, wasOn: true });
   await afterExit(s);
   assert.equal(await db.prisma.auditLog.count({ where: { action: "oauth.reset" } }), 1);
-  assert.match(fs.readFileSync("src/core/backup/restore.ts", "utf8"), /await revokeAllOAuth\(opts\.actor\)/, "a restore calls it");
+});
+
+test("restore: the OAuth reset runs after a restore (switch back off, accesses removed) and its failure is in the report, never swallowed", async () => {
+  const { resetOAuthAfterRestore } = await import("@/core/backup/restore");
+  const s = await scene();   // the switch is on and one OAuth access exists, as a backup carrying oauth.enabled would leave it
+  assert.equal(await S.oauthSwitchedOn(), true);
+  const ok = { failed: [] };
+  await resetOAuthAfterRestore(ok, "camille@example.org");
+  assert.deepEqual(ok.failed, [], "nothing to report when it works");
+  assert.equal(await S.oauthSwitchedOn(), false, "the switch is back off");
+  await afterExit(s);
+  const bad = { failed: [] };
+  const seen = console.error; console.error = () => {};
+  try { await resetOAuthAfterRestore(bad, "camille@example.org", async () => { throw new Error("db down"); }); } finally { console.error = seen; }
+  assert.deepEqual(bad.failed.map((f) => [f.id, f.note]), [["core.oauthReset", "oauthResetFailed"]], "the failure is in the report");
+});
+
+test("register journal: one line per address and window (the base journal is never purged, so an anonymous visitor cannot grow it), the clients are still all written", async () => {
+  await S.setOAuthEnabled(true);
+  for (let i = 0; i < 5; i++) assert.equal((await register({ redirect_uris: [CLAUDE], client_name: `Claude ${i}` })).status, 201);
+  assert.equal(await db.prisma.oAuthClient.count(), 5);
+  assert.equal(await db.prisma.auditLog.count({ where: { action: "oauth.client.register" } }), 1);
 });
 
 test("emergency exit over SSH (scripts/oauth-revoke.mjs revoke-all), to run before any downgrade: same result, idempotent", async () => {

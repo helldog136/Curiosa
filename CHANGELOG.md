@@ -13,8 +13,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 - **Brancher Claude Code ou claude.ai se fait en copiant et collant.** Juste après la création d'un accès, un bloc « Copier la configuration » donne la commande de Claude Code et, pour claude.ai, l'adresse, le nom de l'en-tête et la valeur, avec votre code déjà dedans.
 - **(English) Connecting Claude Code or claude.ai is copy and paste.** Right after an access is created, a “Copy the configuration” block gives the Claude Code command and, for claude.ai, the address, the header name and the value, with your access code already in it.
-- **Préparation de la connexion des assistants sans code d'accès.** Un nouveau réglage réservé à la personne propriétaire, éteint par défaut, dans Assistants IA › Réglages ; vos accès actuels ne changent pas.
-- **(English) Groundwork for connecting assistants without an access code.** A new owner-only setting, off by default, in AI assistants › Settings; your current accesses do not change.
+- **Préparation de la connexion des assistants sans code d'accès.** Les adresses, les tables et le retrait général des accès sont posés, éteints : aucun réglage visible tant que la page d'approbation n'existe pas.
+- **(English) Groundwork for connecting assistants without an access code.** The addresses, the tables and the removal of all such accesses are in place, off: no visible setting until the approval page exists.
 
 ## 0.53.0 — 2026-12-01
 

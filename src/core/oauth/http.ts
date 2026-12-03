@@ -126,7 +126,7 @@ export async function registerEndpoint(request: Request): Promise<Response> {
   const { meta } = checked;
   const { id, issuedAt, evicted } = await registerClient(meta);
   if (evicted > 0) await oauthJournal("oauth.client.evict", `too many applications never approved: the oldest ${evicted === 1 ? "one was" : `${evicted} were`} forgotten`, "evict");
-  await oauthJournal("oauth.client.register", `${meta.identity}${meta.name ? `: "${meta.name}"` : ""}`);
+  await oauthJournal("oauth.client.register", `${meta.identity}${meta.name ? `: "${meta.name}"` : ""}`, `register:${ip}`);   // one line per address and per window: the journal is never purged, so an anonymous visitor cannot grow it
   return jsonAnswer({
     client_id: id,
     client_id_issued_at: issuedAt,
