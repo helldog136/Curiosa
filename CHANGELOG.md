@@ -15,12 +15,16 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Nouveautés
 
-- **Connexion des assistants sans code d'accès, éteinte par défaut.** Vous l'allumez dans Assistants IA, Réglages, site par site ; il faut une adresse en https. Puis « Connecter un assistant » apparaît dans Mon compte.
-- **(English) Connecting assistants without an access code, off by default.** You turn it on in AI assistants, Settings, site by site; it needs an https address. Then “Connect an assistant” appears in My account.
-- **L'écran d'approbation explique chaque niveau.** Chaque niveau a sa bulle d'aide. Ce qui attend votre accord est écrit à côté du bouton « Autoriser l'assistant ».
-- **(English) The approval screen explains each level.** Each level has its help bubble. What waits for your approval is written next to the “Allow the assistant” button.
+- **Connexion des assistants sans code d'accès, éteinte par défaut.** La personne propriétaire l'allume dans Assistants IA, Réglages, site par site ; il faut une adresse en https. Puis « Connecter un assistant » apparaît dans Mon compte.
+- **(English) Connecting assistants without an access code, off by default.** The owner turns it on in AI assistants, Settings, site by site; it needs an https address. Then “Connect an assistant” appears in My account.
+- **L'écran d'approbation explique chaque niveau.** Chaque niveau a sa bulle d'aide, et la phrase qui compte, « N'autorisez que si vous venez de lancer la connexion », est écrite à côté du bouton « Autoriser l'assistant ».
+- **(English) The approval screen explains each level.** Each level has its help bubble, and the sentence that matters, “Allow only if you have just started the connection”, is written next to the “Allow the assistant” button.
 - **Vos connexions sont listées avec vos accès.** Dans Mon compte et dans l'Équipe : l'assistant, le niveau, la date de fin, et « Retirer la connexion ». Le journal les écrit en clair.
 - **(English) Your connections are listed with your accesses.** In My account and in the Team list: the assistant, the level, the end date, and “Remove the connection”. The journal writes them in plain words.
+- **Une connexion finit à la date choisie, ou plus tôt.** Elle s'arrête si vous la retirez, vous déconnectez partout, changez de mot de passe ou perdez le droit aux assistants : il faut alors reconnecter l'assistant.
+- **(English) A connection ends on the chosen date, or sooner.** It stops if you remove it, sign out everywhere, change your password or lose the right to assistants: you then connect the assistant again.
+- **Un courriel prévient quand un assistant connecté ainsi change l'adresse de contact du site.** Il part à l'ancienne adresse et à la personne propriétaire.
+- **(English) An e-mail warns you when an assistant connected this way changes the contact address of the site.** It goes to the old address and to the owner.
 
 ### Pour les développeurs
 
