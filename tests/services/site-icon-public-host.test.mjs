@@ -125,5 +125,6 @@ test("redirects that were built from request.url: none left (the proxy and the b
     const code = fs.readFileSync(f, "utf8");
     assert.ok(!/NextResponse\.redirect\(|Response\.redirect\(|new URL\([^)]*request\.url\)\.toString/.test(code), f);
   }
-  assert.match(fs.readFileSync("src/proxy.ts", "utf8"), /relativeLocation\(`\$\{clean\.pathname\}\$\{clean\.search\}`\)/);
+  // The proxy hands Next an absolute Location on the request's own origin (a path-only one makes Next's adapter throw, HTTP 500); Next turns it path-only again. tests/core/proxy-vl-default.test.mjs checks it.
+  assert.match(fs.readFileSync("src/proxy.ts", "utf8"), /NextResponse\.redirect\(clean, 307\)/);
 });
