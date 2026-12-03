@@ -132,8 +132,8 @@ export async function handleMcpRequest(request: Request, listTools: ListTools, v
   // (T-022 part 2) A request with an OAuth access token (`vio_`) takes its own way; a request without one goes the key way below, exactly as before.
   const oauth = oauthCredential(request.headers);
   if (oauth.kind === "mixed") return json(rpcError(null, -32001, "Send one credential only: the access token in Authorization: Bearer."), 400, { "WWW-Authenticate": await mcpChallenge(undefined, "invalid_request") });
-  if (oauth.kind === "oauth") {
-    const authed = await authenticateOAuth(oauth.value);
+  if (oauth.kind === "oauth" || oauth.kind === "misplaced") {
+    const authed = oauth.kind === "oauth" ? await authenticateOAuth(oauth.value) : null;
     if (!authed) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": await mcpChallenge(undefined, "invalid_token") });
     return run(request, authed, listTools, serverIcons);
   }

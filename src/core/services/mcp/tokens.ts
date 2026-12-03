@@ -194,18 +194,19 @@ async function authenticateValue(token: string, byUrl: boolean): Promise<AuthedT
  * OAuth access token (`vio_`) anywhere is looked at.
  *  - "none": no `vio_` at all: the request goes the key way, exactly as before (several keys keep their behaviour: the first known one wins);
  *  - "oauth": exactly `Authorization: Bearer vio_…` and nothing in `x-api-key` / `x-auth-token` (MCP 2025-11-25, "Token Requirements": the header form only);
- *  - "mixed" (review N6): a `vio_` together with any other credential header, or a `vio_` outside `Authorization: Bearer`: refused (RFC 6750 §3.1 `invalid_request`,
- *    "uses more than one method to include an access token").
+ *  - "mixed" (review N6): a `vio_` together with any other credential header: refused (RFC 6750 §3.1 `invalid_request`, "uses more than one method to include an access token");
+ *  - "misplaced": a lone `vio_` outside `Authorization: Bearer`: never accepted, answered 401 like an unknown token.
  */
 export const OAUTH_ACCESS_FORMAT = /^vio_[A-Za-z0-9_-]{20,200}$/;
-export type OAuthCredential = { kind: "none" } | { kind: "oauth"; value: string } | { kind: "mixed" };
+export type OAuthCredential = { kind: "none" } | { kind: "oauth"; value: string } | { kind: "mixed" } | { kind: "misplaced" };
 export function oauthCredential(headers: Headers): OAuthCredential {
-  const values = KEY_HEADERS.map((name) => [name, (headers.get(name) ?? "").trim()] as const);
-  if (!values.some(([, v]) => v.includes("vio_"))) return { kind: "none" };
-  const [, auth] = values[0]!;
-  const match = /^Bearer (vio_[A-Za-z0-9_-]{20,200})$/.exec(auth);
-  const others = values.slice(1).some(([, v]) => v.length > 0);
-  return match && !others ? { kind: "oauth", value: match[1]! } : { kind: "mixed" };
+  const values = KEY_HEADERS.map((name) => (headers.get(name) ?? "").trim());
+  if (!values.some((v) => v.includes("vio_"))) return { kind: "none" };
+  const present = values.filter((v) => v.length > 0).length;
+  if (present > 1) return { kind: "mixed" };
+  const match = /^Bearer (vio_[A-Za-z0-9_-]{20,200})$/.exec(values[0]!);
+  // A lone `vio_` in x-api-key / x-auth-token, or without the word Bearer: never accepted, answered like an unknown token (401).
+  return match ? { kind: "oauth", value: match[1]! } : { kind: "misplaced" };
 }
 
 /**
