@@ -113,7 +113,7 @@ export async function registerEndpoint(request: Request): Promise<Response> {
   if (!(await gate(request))) return notFound();
   const ip = ipOf(request);
   if (overLimit(`register:${ip}`, LIMITS.register)) {
-    await oauthJournal("oauth.limit", "registrations: limit per address reached", `limit:register:${ip}`);
+    await oauthJournal("oauth.limit", "registrations: limit per address reached", "limit:register", 60 * 60_000);   // one line an hour for the whole site: the journal is never purged
     return oauthError(429, "temporarily_unavailable", "Too many registrations from this address. Try again later.", { "Retry-After": "3600" });
   }
   if (!isType(request, "application/json")) return oauthError(400, "invalid_client_metadata", "Send the client metadata as application/json.");
@@ -149,7 +149,7 @@ export async function tokenEndpoint(request: Request): Promise<Response> {
   if (!(await gate(request))) return notFound();
   const ip = ipOf(request);
   if (overLimit(`token:${ip}`, LIMITS.token)) {
-    await oauthJournal("oauth.limit", "token requests: limit per address reached", `limit:token:${ip}`);
+    await oauthJournal("oauth.limit", "token requests: limit per address reached", "limit:token", 60 * 60_000);   // one line an hour for the whole site: the journal is never purged
     return oauthError(429, "temporarily_unavailable", "Too many requests. Try again later.", { "Retry-After": "60" });
   }
   if (!isType(request, "application/x-www-form-urlencoded")) return oauthError(400, "invalid_request", "Send the parameters as application/x-www-form-urlencoded.");
@@ -169,7 +169,7 @@ export async function revokeEndpoint(request: Request): Promise<Response> {
   if (!(await gate(request))) return notFound();
   const ip = ipOf(request);
   if (overLimit(`revoke:${ip}`, LIMITS.revoke)) {
-    await oauthJournal("oauth.limit", "revocations: limit per address reached", `limit:revoke:${ip}`);
+    await oauthJournal("oauth.limit", "revocations: limit per address reached", "limit:revoke", 60 * 60_000);   // one line an hour for the whole site: the journal is never purged
     return oauthError(429, "temporarily_unavailable", "Too many requests. Try again later.", { "Retry-After": "60" });
   }
   if (!isType(request, "application/x-www-form-urlencoded")) return oauthError(400, "invalid_request", "Send the parameters as application/x-www-form-urlencoded.");

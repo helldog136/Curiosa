@@ -8,11 +8,11 @@ import { record } from "@/core/auditRecord";
 const THROTTLE_MS = 10 * 60_000;
 const seen = ((globalThis as unknown as { curiosaOAuthJournal?: Map<string, number> }).curiosaOAuthJournal ??= new Map<string, number>());
 
-export async function oauthJournal(action: string, target: string, throttle?: string): Promise<void> {
+export async function oauthJournal(action: string, target: string, throttle?: string, throttleMs = THROTTLE_MS): Promise<void> {
   if (throttle) {
     const now = Date.now();
     const last = seen.get(throttle);
-    if (last !== undefined && now - last < THROTTLE_MS) return;
+    if (last !== undefined && now - last < throttleMs) return;
     seen.set(throttle, now);
     if (seen.size > 5_000) seen.delete(seen.keys().next().value!);
   }
