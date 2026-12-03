@@ -19,7 +19,7 @@ export const AUDIT_ACTIONS = [
   "mcp.maintenance.module_install", "mcp.maintenance.module_configure", "mcp.maintenance.module_configure_advanced",
   "skin.install", "skin.update", "skin.remove", "skin.refused", "skin.activate", "skin.reset", "skin.undo", "skin.options", "skin.custom", "appearance.update", "appearance.font.add", "appearance.font.remove",
   "content.check", "media.upload", "media.import", "media.alt", "mcp.trusted.add", "mcp.trusted.remove", "mcp.limits.reset", "mcp.limits.set", "mcp.limits.lift", "mcp.limits.lift.stop", "mcp.media.quota.reset",
-  "oauth.enable", "oauth.disable", "oauth.client.register", "oauth.client.evict", "oauth.limit", "oauth.token.refused", "oauth.revoke", "oauth.reset",
+  "oauth.enable", "oauth.client.register", "oauth.client.evict", "oauth.limit", "oauth.token.refused", "oauth.revoke", "oauth.reset",
   "mail.sent", "file.claim", "file.remove", "file.erase",
   "setting.fromText", "overlay.create", "overlay.update", "overlay.rename", "overlay.duplicate", "overlay.delete", "overlay.activate", "overlay.deactivate", "overlay.secret", "overlay.test.start", "overlay.test.extend", "overlay.test.stop", "stats.on", "stats.off", "stats.send", "overlay.restore",
   "module.reinstall", "overlay.skin", "overlay.skin.context", "overlay.skin.context.on", "overlay.skin.context.off", "overlay.skin.rule", "overlay.skin.rule.remove", "social.move", "social.show", "social.hide", "file.upload", "core.legacy.keep", "core.legacy.keep.undo", "git.access.failed", "git.access.set", "git.access.remove",

@@ -9,6 +9,8 @@ const store = ((globalThis as unknown as { curiosaOAuthHits?: Map<string, number
 export const LIMITS = {
   /** /register: per address and hour. The users of claude.ai share 160.79.104.0/21, so this is not lower. */
   register: { max: 60, windowMs: 60 * 60_000 },
+  /** Registration journal lines, for the whole site and per hour: the base journal is never purged. */
+  registerJournal: { max: 30, windowMs: 60 * 60_000 },
   /** /token: per address and minute. */
   token: { max: 30, windowMs: 60_000 },
   /** /revoke: per address and minute. */

@@ -501,6 +501,15 @@ test("restore: the OAuth reset runs after a restore (switch back off, accesses r
   assert.deepEqual(bad.failed.map((f) => [f.id, f.note]), [["core.oauthReset", "oauthResetFailed"]], "the failure is in the report");
 });
 
+test("register journal: a site-wide hourly cap too (many addresses cannot grow the never-purged journal), the clients are still all written", async () => {
+  await S.setOAuthEnabled(true);
+  const { LIMITS } = await import("@/core/oauth/limits");
+  const n = LIMITS.registerJournal.max + 5;
+  for (let i = 0; i < n; i++) assert.equal((await register({ redirect_uris: [CLAUDE], client_name: `C${i}` }, { ...HOST, "x-forwarded-for": `203.0.113.${i + 1}` })).status, 201);
+  assert.equal(await db.prisma.oAuthClient.count() >= LIMITS.registerJournal.max, true);
+  assert.equal(await db.prisma.auditLog.count({ where: { action: "oauth.client.register" } }) <= LIMITS.registerJournal.max, true, "never more lines than the cap");
+});
+
 test("register journal: one line per address and window (the base journal is never purged, so an anonymous visitor cannot grow it), the clients are still all written", async () => {
   await S.setOAuthEnabled(true);
   for (let i = 0; i < 5; i++) assert.equal((await register({ redirect_uris: [CLAUDE], client_name: `Claude ${i}` })).status, 201);
