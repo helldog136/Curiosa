@@ -2068,7 +2068,7 @@
   "oauth.title": "Connection without an access code",
   "oauth.summary.on": "On",
   "oauth.summary.off": "Off",
-  "oauth.help": "For claude.ai, Claude Code and ChatGPT: the assistant asks you to approve the connection, with no code to copy. When on, the site's connection address becomes public; your content and your accesses stay private. Technical name: OAuth.",
+  "oauth.help": "For claude.ai, Claude Code and ChatGPT: the assistant asks you to approve the connection, with no code to copy. When on, the site's connection address becomes public; your content and your accesses stay private.",
   "oauth.password": "Your password",
   "oauth.on": "Turn on connection without a code",
   "oauth.off": "Turn off connection without a code",

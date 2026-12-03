@@ -494,7 +494,7 @@ test("emergency exit over SSH (scripts/oauth-revoke.mjs revoke-all), to run befo
   (await import("@/core/settings")).resetSettingsCache();
   await afterExit(s);
   assert.equal(await oauthRevoke(["revoke-all"], { prisma: db.prisma, out: (l) => out.push(l) }), 0);
-  assert.match(out.at(-2), /0 OAuth access\(es\) revoked, 0 pending request\(s\) expired/);
+  assert.match(out.at(-2), /OAuth accesses revoked: 0\. Pending requests expired: 0\./);
   assert.equal(await oauthRevoke(["nope"], { prisma: db.prisma, out: () => {} }), 1);
 });
 

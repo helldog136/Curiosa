@@ -2068,7 +2068,7 @@
   "oauth.title": "Connexion sans code d'accès",
   "oauth.summary.on": "Allumée",
   "oauth.summary.off": "Éteinte",
-  "oauth.help": "Pour claude.ai, Claude Code et ChatGPT : l'assistant vous demande d'approuver la connexion, sans code à copier. Allumée, l'adresse de connexion du site devient publique ; vos contenus et vos accès restent privés. Nom technique : OAuth.",
+  "oauth.help": "Pour claude.ai, Claude Code et ChatGPT : l'assistant vous demande d'approuver la connexion, sans code à copier. Allumée, l'adresse de connexion du site devient publique ; vos contenus et vos accès restent privés.",
   "oauth.password": "Votre mot de passe",
   "oauth.on": "Allumer la connexion sans code",
   "oauth.off": "Éteindre la connexion sans code",

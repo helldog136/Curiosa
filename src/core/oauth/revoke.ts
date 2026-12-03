@@ -42,7 +42,8 @@ export async function revokePresentedToken(token: string, clientId: string | nul
 
 export async function revokeAllOAuth(actor: string): Promise<{ accesses: number; wasOn: boolean }> {
   const wasOn = await oauthSwitchedOn();
-  await setOAuthEnabled(false);
+  // Written only when it was on: an absent setting already means off (a restore keeps the settings of the backup otherwise unchanged).
+  if (wasOn) await setOAuthEnabled(false);
   const rows = await prisma.apiToken.findMany({ where: { kind: { not: KEY_KIND } }, select: { id: true, revokedAt: true } });
   let accesses = 0;
   for (const row of rows) {
