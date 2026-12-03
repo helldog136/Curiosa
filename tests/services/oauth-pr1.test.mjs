@@ -103,7 +103,7 @@ test("switch: only oauthSwitch.ts writes oauth.enabled (and the SSH exit); only 
   const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
   assert.match(tab, /\{owner && OAUTH_CARD_READY && <OAuthSwitch /, "the setting is shown to the owner only, and only once the approval page exists");
   assert.match(tab, /import \{ OAUTH_CARD_READY \} from "@\/core\/oauth\/ready";/, "(part 2) the one constant of src/core/oauth/ready.ts");
-  assert.match(fs.readFileSync("src/core/oauth/ready.ts", "utf8"), /export const OAUTH_CARD_READY = false;/, "the card stays hidden until part 3");
+  assert.match(fs.readFileSync("src/core/oauth/ready.ts", "utf8"), /export const OAUTH_CARD_READY = true;/, "(part 3) the card is shown to the owner; the connection itself stays off until the owner turns it on");
 });
 
 // ── /api/mcp unchanged ─────────────────────────────────────────────────────────────────────────────────────────────────────
