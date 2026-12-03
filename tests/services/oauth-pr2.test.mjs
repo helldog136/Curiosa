@@ -327,7 +327,7 @@ test("/authorize: a client_id off the list or a hijacked redirect address is NEV
   assert.equal(await db.prisma.oAuthCode.count(), 0);
 });
 
-test("/authorize: never in a frame, no referrer, never cached; 404 when off, under a forged Host, and while OAUTH_CARD_READY is false (the route)", async () => {
+test("/authorize: never in a frame, no referrer, never cached; 404 when off and under a forged Host; (part 3) the route answers exactly like the core function", async () => {
   const u = await person();
   await on();
   const clientId = await registerLoopback();
@@ -338,9 +338,14 @@ test("/authorize: never in a frame, no referrer, never cached; 404 when off, und
   assert.equal(r.headers.get("referrer-policy"), "no-referrer");
   assert.equal(r.headers.get("cache-control"), "no-store");
   assert.equal((await authorize(authorizeUrl(clientId, pkce().challenge), cookie, { host: "evil.example" })).r.status, 404, "forged Host");
-  assert.equal((await H.authorizeEndpoint(new Request(`http://127.0.0.1:3000${authorizeUrl(clientId, pkce().challenge)}`, { headers: HOST }))).status, 404, "the route: not shown before part 3");
+  const viaRoute = await H.authorizeEndpoint(new Request(`http://127.0.0.1:3000${authorizeUrl(clientId, pkce().challenge)}`, { headers: { ...HOST, cookie } }));
+  assert.equal(viaRoute.status, 303, "(part 3) the route is the core function: the approval page");
+  assert.match(viaRoute.headers.get("location") ?? "", /^https:\/\/site\.example\/admin\/account\/connect\?/);
+  assert.equal(viaRoute.headers.get("x-frame-options"), "DENY");
+  assert.equal((await H.authorizeEndpoint(new Request(`http://127.0.0.1:3000${authorizeUrl(clientId, pkce().challenge)}`, { headers: { host: "evil.example", cookie } }))).status, 404, "the route: forged Host");
   await S.setOAuthEnabled(false);
   assert.equal((await authorize(authorizeUrl(clientId, pkce().challenge), cookie)).r.status, 404);
+  assert.equal((await H.authorizeEndpoint(new Request(`http://127.0.0.1:3000${authorizeUrl(clientId, pkce().challenge)}`, { headers: { ...HOST, cookie } }))).status, 404, "the route: 404 while the owner has not turned it on");
   const config = fs.readFileSync("next.config.mjs", "utf8");
   assert.match(config, /source: "\/admin\/account\/connect", headers: \[\{ key: "X-Frame-Options", value: "DENY" \}, \{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" \}, \{ key: "Referrer-Policy", value: "no-referrer" \}/);
   assert.ok(config.indexOf('source: "/admin/account/connect"') > config.indexOf('value: "SAMEORIGIN"'), "after the general rule, so that DENY wins");
@@ -687,13 +692,13 @@ test("C7 (option A): the request shows 'old → new'; a change by an OAUTH acces
 
 // ── What stays hidden, what stays unchanged ────────────────────────────────────────────────────────────────────────────────
 
-test("one constant hides every visible part: OAUTH_CARD_READY is false, defined once, and read by the switch card and its action, the account button, the approval page and /authorize", () => {
+test("one constant commands every visible part: OAUTH_CARD_READY (true since part 3) is defined once, and read by the switch card, the account button, the approval page and /authorize", () => {
   const files = [];
   const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name)) files.push(p.split(path.sep).join("/")); } };
   walk("src");
   const defining = files.filter((f) => /OAUTH_CARD_READY\s*=/.test(fs.readFileSync(f, "utf8")));
   assert.deepEqual(defining, ["src/core/oauth/ready.ts"]);
-  assert.match(fs.readFileSync("src/core/oauth/ready.ts", "utf8"), /export const OAUTH_CARD_READY = false;/);
+  assert.match(fs.readFileSync("src/core/oauth/ready.ts", "utf8"), /export const OAUTH_CARD_READY = true;/, "(part 3) shown; the switch itself stays off by default (oauth-pr1)");
   const readers = files.filter((f) => fs.readFileSync(f, "utf8").includes("OAUTH_CARD_READY") && f !== "src/core/oauth/ready.ts").sort();
   assert.deepEqual(readers, ["src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "src/app/admin/(panel)/account/actions.ts", "src/app/admin/(panel)/account/connect/actions.ts", "src/app/admin/(panel)/account/connect/page.tsx", "src/app/admin/(panel)/assistants/AccessTab.tsx", "src/app/admin/(panel)/assistants/oauthActions.ts", "src/core/oauth/http.ts"]);
   assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8"), /if \(!OAUTH_CARD_READY\) notFound\(\);/);
