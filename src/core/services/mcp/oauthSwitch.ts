@@ -101,8 +101,10 @@ export async function setOAuthEnabled(enabled: boolean): Promise<void> {
  * `WWW-Authenticate` of a 401 from /api/mcp. Switch off: exactly the answer of the core before OAuth (`Bearer`). Switch on: `Bearer resource_metadata="…"`,
  * the address built from SITE_URL only.
  */
-export async function mcpChallenge(env?: Record<string, string | undefined>): Promise<string> {
+export async function mcpChallenge(env?: Record<string, string | undefined>, error?: "invalid_token" | "invalid_request"): Promise<string> {
   if (!(await isOAuthOn(env))) return "Bearer";
   const urls = oauthUrls(env);
-  return urls ? `Bearer resource_metadata="${urls.resourceMetadata}"` : "Bearer";
+  if (!urls) return "Bearer";
+  // (T-022 part 2) RFC 6750 §3.1: the error code, only for a request that carried an OAuth access token (a key request keeps the answer of part 1).
+  return error ? `Bearer error="${error}", resource_metadata="${urls.resourceMetadata}"` : `Bearer resource_metadata="${urls.resourceMetadata}"`;
 }

@@ -21,3 +21,10 @@ export async function oauthJournal(action: string, target: string, throttle?: st
 
 /** Tests only. */
 export function resetOAuthJournalThrottle(): void { seen.clear(); }
+
+/** (T-022 part 2) How the journal names an OAuth access: "assistant <identity>, for <person>" (the identity comes from the allow-list, never from the client's own name). */
+export function assistantFor(identity: string, personName: string): string {
+  const label = identity === "loopback" ? "a program on this computer" : identity;
+  const name = String(personName ?? "").replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 60) || "?";
+  return `assistant ${label}, for ${name}`;
+}

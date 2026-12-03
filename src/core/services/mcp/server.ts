@@ -3,7 +3,7 @@ import { record } from "@/core/auditRecord";
 import { getSiteConfig } from "@/core/settings";
 import { canUse, dangerousUnderFullPowers } from "./access";
 import { recordListSeen, revisionNow } from "./listSeen";
-import { authenticateByUrl, authenticateHeaders, isMcpEnabled, rateLimited, type AuthedToken } from "./tokens";
+import { authenticateByUrl, authenticateHeaders, authenticateOAuth, isMcpEnabled, oauthCredential, rateLimited, type AuthedToken } from "./tokens";
 import { mcpChallenge } from "./oauthSwitch";
 import type { McpTool } from "./types";
 
@@ -128,6 +128,14 @@ export async function handleMcpRequest(request: Request, listTools: ListTools, v
     const token = await authenticateByUrl(viaUrl.token);
     if (!token) return json(rpcError(null, -32001, "Not found."), 404);
     return run(request, token, listTools, serverIcons);
+  }
+  // (T-022 part 2) A request with an OAuth access token (`vio_`) takes its own way; a request without one goes the key way below, exactly as before.
+  const oauth = oauthCredential(request.headers);
+  if (oauth.kind === "mixed") return json(rpcError(null, -32001, "Send one credential only: the access token in Authorization: Bearer."), 400, { "WWW-Authenticate": await mcpChallenge(undefined, "invalid_request") });
+  if (oauth.kind === "oauth") {
+    const authed = await authenticateOAuth(oauth.value);
+    if (!authed) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": await mcpChallenge(undefined, "invalid_token") });
+    return run(request, authed, listTools, serverIcons);
   }
   const token = await authenticateHeaders(request.headers);
   // (T-022) `WWW-Authenticate`: exactly "Bearer" while OAuth is off (as before); with OAuth on, the `resource_metadata` address, built from SITE_URL only (oauthSwitch.ts).
