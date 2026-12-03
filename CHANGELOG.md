@@ -15,6 +15,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) Connecting Claude Code or claude.ai is copy and paste.** Right after an access is created, a “Copy the configuration” block gives the Claude Code command and, for claude.ai, the address, the header name and the value, with your access code already in it.
 - **Préparation de la connexion des assistants sans code d'accès.** Éteinte et sans réglage visible, avec le retrait général des accès. La page d'approbation arrive ensuite.
 - **(English) Groundwork for connecting assistants without an access code.** Off and with no visible setting, with the removal of all such accesses. The approval page comes next.
+- **Connexion des assistants sans code d'accès : l'approbation est prête, toujours éteinte et sans réglage visible.** Vos accès actuels restent tels quels.
+- **(English) Connecting assistants without an access code: the approval is ready, still off and with no visible setting.** Your current accesses stay as they are.
 
 ### Corrections
 
