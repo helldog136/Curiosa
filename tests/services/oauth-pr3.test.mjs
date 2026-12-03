@@ -34,6 +34,9 @@ const { assistantMembers } = await import("../../src/app/admin/(panel)/users/ass
 const crypto = await import("node:crypto");
 const { JournalView } = await import("../../src/components/admin/JournalView.tsx");
 const { revokeSessions } = await import("@/core/auth/sessions");
+const { OAuthSwitch } = await import("../../src/app/admin/(panel)/assistants/OAuthSwitch.tsx");
+const { ConnectAssistantCard } = await import("../../src/app/admin/(panel)/account/ConnectAssistantCard.tsx");
+const { setSetting } = await import("@/core/settings");
 const { McpConnectGuide, GUIDE_KEYS } = await import("../../src/components/admin/McpConnectGuide.tsx");
 
 const LOOP = "http://127.0.0.1:43123/callback";
@@ -268,4 +271,49 @@ test("guide (FR and EN): with the connection on, claude.ai and ChatGPT connect w
   }
   const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
   assert.match(tab, /const oauthOn = OAUTH_CARD_READY && \(await isOAuthOn\(\)\);/, "only when on AND usable (https address, assistants not paused)");
+});
+
+/* ───────────── The switch card and the "Connect an assistant" button ───────────── */
+
+test("switch card (owner): off by default with one password field and one button; on: one button to turn it off; without an https address: the reason, no button", async () => {
+  const off = await renderAsync(React.createElement(OAuthSwitch, { t: fr }));
+  assert.match(off, /data-testid="oauth-switch" data-state="off"/, "off by default: nothing was ever written");
+  assert.equal(await db.prisma.setting.count({ where: { key: "oauth.enabled" } }), 0);
+  assert.ok(text(off).includes("Connexion sans code d'accès") && text(off).includes("Désactivée"));
+  assert.equal((off.match(/<input[^>]*type="password"/g) ?? []).length, 1);
+  assert.ok(text(off).includes("Activer la connexion sans code d'accès"));
+  assert.ok(!/oauth/i.test(text(off)), "the word is never shown");
+  await S.setOAuthEnabled(true);
+  const on = await renderAsync(React.createElement(OAuthSwitch, { t: fr }));
+  assert.match(on, /data-state="on"/);
+  assert.ok(text(on).includes("Activée") && text(on).includes("Désactiver la connexion sans code d'accès"));
+  assert.ok(!/<input[^>]*type="password"/.test(on), "turning off needs no password");
+  for (const bad of ["http://site.example", "https://localhost", "https://site.example:8443", "https://192.168.1.10"]) {
+    process.env.SITE_URL = bad;
+    const html = await renderAsync(React.createElement(OAuthSwitch, { t: en }));
+    assert.match(html, /data-testid="oauth-unavailable"/, bad);
+    assert.ok(text(html).includes("must start with https://"), bad);
+    assert.ok(!/<button[^>]*type="submit"/.test(html) && !/type="password"/.test(html), `${bad}: no button, no field`);
+  }
+  const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
+  assert.match(tab, /\{owner && OAUTH_CARD_READY && <OAuthSwitch /, "the owner only");
+});
+
+test("\"Connect an assistant\" on My account: shown only when the connection is on AND usable, and only to a person who may own an access", async () => {
+  const u = await person();
+  const render = () => renderAsync(React.createElement(ConnectAssistantCard, { t: en, userId: u.id }));
+  assert.equal(await render(), "", "off by default: nothing");
+  await S.setOAuthEnabled(true);
+  const shown = await render();
+  assert.match(shown, /data-testid="connect-assistant-card"/);
+  assert.ok(text(shown).includes("Open the connection") && (shown.match(/type="password"/g) ?? []).length === 1);
+  process.env.SITE_URL = "http://site.example";
+  assert.equal(await render(), "", "not usable without an https address");
+  process.env.SITE_URL = SITE;
+  await setSetting("mcp.enabled", false);
+  assert.equal(await render(), "", "not usable while every assistant is paused");
+  await setSetting("mcp.enabled", true);
+  const editor = await person("lune@example.org", "editor", "Lune");
+  await db.prisma.user.update({ where: { id: editor.id }, data: { personalAi: "deny" } });
+  assert.equal(await renderAsync(React.createElement(ConnectAssistantCard, { t: en, userId: editor.id })), "", "a person who may not own an access sees nothing");
 });
