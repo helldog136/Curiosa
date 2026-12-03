@@ -27,7 +27,7 @@ export type AccessRowView = { id: string; name: string; level: string; levelLabe
 export type MyAccessesLabels = {
   name: string; example: string; password: string; level: string; submit: string; new: string; levelReplaces: string; pending: string; createdTitle: string; secret: string; createdOnce: string; copy: string; copied: string;
   active: string; paused: string; switchLabel: string; resumeNeed: string; resume: string; resumeWith: string;
-  /** (0.53.1) "Copy the configuration" (what to paste per product, with the code already in it). */ config: CopyConfigTexts;
+  /** (0.54.0) "Copy the configuration" (what to paste per product, with the code already in it). */ config: CopyConfigTexts;
   menu: string; changeLevel: string; saveLevel: string; remove: string; removeConfirm: string; removeAction: string; ceiling: string;
 };
 

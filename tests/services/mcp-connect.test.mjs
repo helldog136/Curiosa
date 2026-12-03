@@ -321,7 +321,7 @@ test("guide : l'adresse secrète n'est montrée que pour un accès qui en a une 
   assert.doesNotMatch(fr["mcp.guide.claude.need"] + en["mcp.guide.claude.need"], /ne se branche que|connects only/, "no claim about what claude.ai accepts: only what this site does");
 });
 
-// ── (0.53.1) The key in the headers the AI products offer: `x-api-key`, `x-auth-token` ──────────────────────────────────────────
+// ── (0.54.0) The key in the headers the AI products offer: `x-api-key`, `x-auth-token` ──────────────────────────────────────────
 
 const listBody = { jsonrpc: "2.0", id: 1, method: "tools/list" };
 const withHeaders = (headers) => handleMcpRequest(post(listBody, headers), async () => [tool()]);
@@ -367,7 +367,7 @@ test("en-têtes de clé : la liste des en-têtes lus est fermée (rien d'autre n
   assert.deepEqual(T.credentialsFrom(new Headers({ "x-api-key": "vit_" + "a".repeat(30), "x-auth-token": "vit_" + "a".repeat(30) })), ["vit_" + "a".repeat(30)], "deux fois la même clé : une seule recherche");
 });
 
-// ── (0.53.1) "Copy the configuration": only what is verified, the code already in it, shown where the code is shown ─────────────────────
+// ── (0.54.0) "Copy the configuration": only what is verified, the code already in it, shown where the code is shown ─────────────────────
 
 test("copier la configuration : Claude Code (commande) et claude.ai (adresse, nom d'en-tête, valeur), le code déjà dedans, rien d'autre", async () => {
   const React = (await import("react")).default;

@@ -9,13 +9,13 @@ The core does not know any module by name. Modules talk to each other through tw
 - a **service** is something a module *offers* (`offers`) and another *requires* (`requires`, optional or not): a module asks for a service, never for another module by name;
 - a **topic** is a list of items a module *provides* (`provides`) and others *consume* (`consumes`).
 
-This map lists what the modules of the catalogue declare, as of catalogue version 1.115.1. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
+This map lists what the modules of the catalogue declare, as of catalogue version 1.117.0. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
 
 *Required by* lists the modules that cannot work without the service; *Used if present* lists those that use it when it is there and do without it otherwise; *Consumed by* lists the modules that read the items of a topic.
 
 A dash in *Offered by* or *Provided by* means the core itself provides it (the topics whose name starts with `core.`) or that no module of the catalogue does.
 
-63 modules take part, through 25 services and 19 topics.
+64 modules take part, through 26 services and 23 topics.
 
 ## Services
 
@@ -37,15 +37,16 @@ A dash in *Offered by* or *Provided by* means the core itself provides it (the t
 | `game.played` | `game-suggestions` | — | `planning` |
 | `home-assistant.bridge` | `home-assistant` | — | `twitch-bot`, `youtube-live-actions` |
 | `privacy.subject` | `commissions`, `directory`, `partnerships`, `stream-story`, `supporters`, `thanks-wall`, `twitch-raid` | — | `contacts` |
+| `streamerbot.bridge` | `streamerbot` | — | `twitch-bot` |
 | `supporters.public` | `supporters` | — | — |
 | `twitch.api` | `twitch-connector` | `twitch-bot`, `twitch-channel`, `twitch-events`, `twitch-raid` | `alerts-overlay`, `contacts`, `game-covers` |
 | `twitch.events.handover` | `twitch-events` | — | `alerts-overlay` |
 | `twitch.journal` | `alerts-overlay` | — | — |
-| `twitch.live` | `twitch-channel` | `twitch-bot`, `twitch-events`, `twitch-raid` | `alerts-overlay`, `home-assistant`, `live-status`, `mascot`, `stream-goals` |
+| `twitch.live` | `twitch-channel` | `twitch-bot`, `twitch-events`, `twitch-raid` | `alerts-overlay`, `home-assistant`, `live-status`, `mascot`, `stream-goals`, `streamerbot` |
 | `twitch.rewards` | `twitch-bot` | — | `alerts-overlay`, `twitch-events` |
 | `videos.library` | `videos` | — | `events` |
 | `youtube.api` | `youtube-connector` | — | `contacts`, `youtube-channel`, `youtube-live-actions` |
-| `youtube.live` | `youtube-channel` | — | `discord-announcer`, `home-assistant`, `live-status`, `mascot`, `youtube-live-actions` |
+| `youtube.live` | `youtube-channel` | — | `discord-announcer`, `home-assistant`, `live-status`, `mascot`, `streamerbot`, `youtube-live-actions` |
 
 ## Topics
 
@@ -69,4 +70,8 @@ A dash in *Offered by* or *Provided by* means the core itself provides it (the t
 | `social.stat` | `bluesky`, `discord`, `github`, `mastodon`, `reddit`, `twitch-channel`, `youtube-channel` | `community-stats`, `stream-goals`, `twitch-bot` |
 | `sponsor.card` | `sponsors` | `sponsor-ticker` |
 | `stream.live` | `twitch-channel` | `discord-announcer` |
+| `streamerbot.actions` | `twitch-bot` | `streamerbot` |
+| `streamerbot.result` | `streamerbot` | `twitch-bot` |
+| `streamerbot.signal` | `streamerbot` | — |
+| `streamerbot.state` | `streamerbot` | — |
 | `twitch.event` | `alerts-overlay`, `twitch-events` | `alerts-overlay`, `stream-goals` |

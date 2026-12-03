@@ -685,7 +685,7 @@ test("C7 (option A): the request shows 'old → new'; a change by an OAUTH acces
 
 // ── What stays hidden, what stays unchanged ────────────────────────────────────────────────────────────────────────────────
 
-test("one constant hides every visible part: OAUTH_CARD_READY is false, defined once, and read by the switch card, the account button, the approval page and /authorize", () => {
+test("one constant hides every visible part: OAUTH_CARD_READY is false, defined once, and read by the switch card and its action, the account button, the approval page and /authorize", () => {
   const files = [];
   const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name)) files.push(p.split(path.sep).join("/")); } };
   walk("src");
@@ -693,7 +693,7 @@ test("one constant hides every visible part: OAUTH_CARD_READY is false, defined 
   assert.deepEqual(defining, ["src/core/oauth/ready.ts"]);
   assert.match(fs.readFileSync("src/core/oauth/ready.ts", "utf8"), /export const OAUTH_CARD_READY = false;/);
   const readers = files.filter((f) => fs.readFileSync(f, "utf8").includes("OAUTH_CARD_READY") && f !== "src/core/oauth/ready.ts").sort();
-  assert.deepEqual(readers, ["src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "src/app/admin/(panel)/account/actions.ts", "src/app/admin/(panel)/account/connect/actions.ts", "src/app/admin/(panel)/account/connect/page.tsx", "src/app/admin/(panel)/assistants/AccessTab.tsx", "src/core/oauth/http.ts"]);
+  assert.deepEqual(readers, ["src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "src/app/admin/(panel)/account/actions.ts", "src/app/admin/(panel)/account/connect/actions.ts", "src/app/admin/(panel)/account/connect/page.tsx", "src/app/admin/(panel)/assistants/AccessTab.tsx", "src/app/admin/(panel)/assistants/oauthActions.ts", "src/core/oauth/http.ts"]);
   assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8"), /if \(!OAUTH_CARD_READY\) notFound\(\);/);
   assert.match(fs.readFileSync("src/app/admin/(panel)/account/ConnectAssistantCard.tsx", "utf8"), /if \(!OAUTH_CARD_READY \|\|/);
   assert.match(fs.readFileSync("src/core/oauth/http.ts", "utf8"), /if \(!OAUTH_CARD_READY\) return notFound\(\);/);

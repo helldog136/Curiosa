@@ -7,6 +7,7 @@ import { verifyPassword } from "@/core/auth/password";
 import { ASSISTANTS_HREF } from "@/core/services/mcp/assistantsLinks";
 import { oauthOrigin, setOAuthEnabled } from "@/core/services/mcp/oauthSwitch";
 import { revokeAllOAuth } from "@/core/oauth/revoke";
+import { OAUTH_CARD_READY } from "@/core/oauth/ready";
 import type { ActionState } from "@/components/admin/ActionForm";
 
 /**
@@ -20,6 +21,8 @@ const wrong = ((globalThis as unknown as { curiosaOAuthWrong?: Map<string, numbe
 
 export async function turnOAuthOnAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user, t } = await adminCtx("owner");
+  // Not available in this version: the card is not mounted, and a hand-made request must not turn it on either (the same flag as the card).
+  if (!OAUTH_CARD_READY) return { error: t("connect.err.off") };
   if (!oauthOrigin()) return { error: t("oauth.siteUrl") };
   const now = Date.now();
   const recent = (wrong.get(user.id) ?? []).filter((at) => now - at < WINDOW);
