@@ -273,7 +273,7 @@ test("page Assistants IA : étapes en tête du formulaire, un bloc par assistant
   assert.match(guide, /"initialize"|method":"initialize"/);
   assert.match(guide, /tools\/list/);
   assert.match(guide, /CopyBlock/);
-  assert.match(page, /<McpConnectGuide texts=\{guide\} baseUrl=\{siteUrl\} advanced=\{advanced\} \/>/, "sur la page : le marqueur, jamais de jeton");
+  assert.match(page, /<McpConnectGuide texts=\{guide\} baseUrl=\{siteUrl\} advanced=\{advanced\} oauth=\{oauthOn \? \{ accountHref: `\$\{ACCOUNT_HREF\}#connect-assistant` \} : undefined\} \/>/, "sur la page : le marqueur, jamais de jeton (T-022 part 3 : et le chemin sans code d'accès quand il est allumé)");
   assert.ok(!/token=/.test(page), "la page ne passe aucun jeton au guide");
   assert.ok(!guide.includes("prisma") && !guide.includes("@/core"), "le guide ne lit rien en base");
   assert.match(creator, /token=\{created\.token\}/, "le jeton réel n'est inséré que dans l'écran de création");
