@@ -5,7 +5,6 @@ import { TIMED_OUT, withDeadline } from "@/core/deadline";
 import { isRedirectEnded } from "@/core/redirectGate";
 import { geolocationOpen, policyValue } from "@/core/permissionsPolicy";
 import { PREVIEW_HEADER, PREVIEW_PARAM, PREVIEW_TOKEN_RE } from "@/core/skins/previewToken";
-import { relativeLocation } from "@/core/publicOrigin";
 import { legacyConfig, legacyRedirectTarget, requestHost } from "@/core/siteAddress";
 
 const LOCALE_HEADER = "x-curiosa-locale";
@@ -93,8 +92,9 @@ export async function proxy(request: NextRequest) {
   if (searchParams.get("vl") === "default") {
     const clean = request.nextUrl.clone();
     clean.searchParams.delete("vl");
-    // Path-only Location: an absolute one would carry the INTERNAL origin behind the reverse proxy (https://localhost:300x/...).
-    const res = new NextResponse(null, { status: 307, headers: { Location: relativeLocation(`${clean.pathname}${clean.search}`) } });
+    // Next's proxy adapter reads the Location with `new NextURL(location)` and no base: a path-only value throws "Invalid URL" and the visitor gets a 500.
+    // So the Location is absolute here; the adapter turns it back into a path-only one (same host as the request), which keeps the INTERNAL origin behind the reverse proxy (https://localhost:300x/...) out of the response.
+    const res = NextResponse.redirect(clean, 307);
     res.cookies.set(COOKIE, "default", { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
     return res;
   }
