@@ -4,6 +4,7 @@ import { getSiteConfig } from "@/core/settings";
 import { canUse, dangerousUnderFullPowers } from "./access";
 import { recordListSeen, revisionNow } from "./listSeen";
 import { authenticateByUrl, authenticateHeaders, isMcpEnabled, rateLimited, type AuthedToken } from "./tokens";
+import { mcpChallenge } from "./oauthSwitch";
 import type { McpTool } from "./types";
 
 /** The source of the tools. `hint.name`: the tool being called, so that a source can avoid computing tools that cannot be it (see platform.ts). */
@@ -129,7 +130,8 @@ export async function handleMcpRequest(request: Request, listTools: ListTools, v
     return run(request, token, listTools, serverIcons);
   }
   const token = await authenticateHeaders(request.headers);
-  if (!token) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": "Bearer" });
+  // (T-022) `WWW-Authenticate`: exactly "Bearer" while OAuth is off (as before); with OAuth on, the `resource_metadata` address, built from SITE_URL only (oauthSwitch.ts).
+  if (!token) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": await mcpChallenge() });
   return run(request, token, listTools, serverIcons);
 }
 
@@ -137,7 +139,7 @@ export async function handleMcpRequest(request: Request, listTools: ListTools, v
 const inertSeen = ((globalThis as unknown as { curiosaInertSeen?: Map<string, string> }).curiosaInertSeen ??= new Map<string, string>());
 
 /** An access that cannot answer: say why to its owner, without revealing anything about anyone else. A missing owner looks like an unknown access. */
-function inertAnswer(token: AuthedToken): Response | null {
+async function inertAnswer(token: AuthedToken): Promise<Response | null> {
   const personal = token.personal;
   if (!personal) return null;
   if (personal.active) { inertSeen.delete(token.id); return null; }
@@ -146,7 +148,7 @@ function inertAnswer(token: AuthedToken): Response | null {
     inertSeen.set(token.id, why);
     void record({ actor: `mcp:${token.name}`, kind: "assistant", action: "mcp.personal.inert", target: why });
   }
-  if (why === "owner_missing" || why === "unavailable" || why === undefined) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": "Bearer" });
+  if (why === "owner_missing" || why === "unavailable" || why === undefined) return json(rpcError(null, -32001, "Missing or invalid token."), 401, { "WWW-Authenticate": await mcpChallenge() });
   const message = why === "paused" ? "This access is paused. Its owner can resume it from the account page."
     : why === "owner_locked" ? "This access waits until its owner has finished securing the account."
     : "This access is switched off: its owner may no longer have an AI access.";
@@ -154,7 +156,7 @@ function inertAnswer(token: AuthedToken): Response | null {
 }
 
 async function run(request: Request, token: AuthedToken, listTools: ListTools, serverIcons?: ServerIcons): Promise<Response> {
-  const inert = inertAnswer(token);
+  const inert = await inertAnswer(token);
   if (inert) return inert;
   if (rateLimited(token.id)) return json(rpcError(null, -32002, "Too many requests."), 429);
 

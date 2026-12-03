@@ -446,12 +446,12 @@ test("backup : la garde HTTP exige le droit core:backup", async () => {
 /* ───────────── Ce qui reste au propriétaire seul ───────────── */
 
 // Owner-only exceptions, each decided by the owner: the e-mail settings; (0.28.0) lifting or resetting the upload limits of the AI assistants (uploadLimitsActions.ts);
-// (0.35.0) giving or removing "Full powers" on an AI access (fullPowersActions.ts).
+// (0.35.0) giving or removing "Full powers" on an AI access (fullPowersActions.ts); (T-022) the OAuth switch, "Connection without an access code" (oauthActions.ts).
 test("inventory: the only pages or actions that still require \"owner\" are the e-mail settings, the upload limits and the full powers of an AI access", () => {
   const found = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name) && /adminCtx\("owner"/.test(read(p))) found.push(p); } };
   walk("src/app");
-  assert.deepEqual(found.sort(), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/app/admin/(panel)/assistants/uploadLimitsActions.ts", "src/app/admin/(panel)/settings/mail-actions.ts"]);
+  assert.deepEqual(found.sort(), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/app/admin/(panel)/assistants/oauthActions.ts", "src/app/admin/(panel)/assistants/uploadLimitsActions.ts", "src/app/admin/(panel)/settings/mail-actions.ts"]);
 });
 
 /* ───────────── Migration depuis 0.3.1 ───────────── */
@@ -494,7 +494,7 @@ test("migration : texte SQL purement additif ; migration postérieure à toutes 
   const sql = read(path.join("prisma/migrations", MIGRATION, "migration.sql")).replace(/--.*$/gm, "");
   assert.ok(!/\bDROP\b|\bRENAME\b|DELETE\s+FROM|UPDATE\s+"/i.test(sql));
   assert.match(sql, /ALTER TABLE "User" ADD COLUMN "coordinator" BOOLEAN NOT NULL DEFAULT false/);
-  const all = fs.readdirSync("prisma/migrations").filter((d) => /^\d{8,}_/.test(d) && d !== "20261111090000_overlay_skins" && d !== "20261116090000_overlay_page_versions" && d !== "20261118090000_drop_enabled_columns" && d !== "20261120090000_entry_skin" && d !== "20261121090000_personal_ai" && d !== "20261123090000_access_owner" && d !== "20261125090000_onboarding_invitations").sort();   // 0.8.0, 0.20.0, 0.32.0, 0.45.0, 0.46.0 and the access owners add more, after all of these
+  const all = fs.readdirSync("prisma/migrations").filter((d) => /^\d{8,}_/.test(d) && d !== "20261111090000_overlay_skins" && d !== "20261116090000_overlay_page_versions" && d !== "20261118090000_drop_enabled_columns" && d !== "20261120090000_entry_skin" && d !== "20261121090000_personal_ai" && d !== "20261123090000_access_owner" && d !== "20261125090000_onboarding_invitations" && d !== "20261202090000_oauth").sort();   // 0.8.0, 0.20.0, 0.32.0, 0.45.0, 0.46.0 and the access owners add more, after all of these
   // Les pages d'overlay (0.5.0) ont ajouté la migration suivante : celle-ci est l'avant-dernière, rien ne s'intercale avant elle.
   assert.equal(all.at(-4), MIGRATION);
   assert.equal(all.at(-3), "20261030090000_overlay_pages");

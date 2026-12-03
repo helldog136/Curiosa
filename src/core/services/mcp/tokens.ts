@@ -6,6 +6,7 @@ import { parseGrants, type Grants, type Scope } from "./access";
 import { fullPowersIds, setFullPowers } from "./fullPowers";
 import { INERT_STATE, type OwnerState } from "./ownerCeiling";
 import { resolveOwner } from "./ownerResolver";
+import { isOAuthOn } from "./oauthSwitch";
 
 export type TokenScope = Scope;
 
@@ -48,16 +49,56 @@ export async function createToken(name: string, scope: TokenScope, createdBy: st
   return token;
 }
 
+/** (T-022) Kinds of access rows: "key" (an access code made in the admin, every row before OAuth) and "oauth" (one row per OAuth grant). */
+export const KEY_KIND = "key";
+export const OAUTH_KIND = "oauth";
+
+/**
+ * (T-022) Creates THE access row of one OAuth grant (one row per grant, never per access token). Like a key it carries the owner, the level, the per-action grants and the pause,
+ * so the owner's ceiling and every existing check apply unchanged. What makes it NOT a key:
+ *  - its `hash` is the SHA-256 of 32 random bytes that are thrown away here: no value exists that `authenticateValue` could ever find (and it refuses kind "oauth" anyway);
+ *  - `kind` "oauth", with its `grantId` and `clientId`; the OAuth access tokens (`vio_`) live in their own table (OAuthAccessToken) and are checked by their own function.
+ * Name (N5): identity of the client (from the redirect allow-list, never the name the client sent) + owner + a short id of the grant, so that two grants never share a name.
+ * The row is CREATED here and never looked up or updated by its name. Returns the row id.
+ */
+export async function createGrantAccessRow(input: { grantId: string; clientId: string; identity: string; ownerId: string; ownerName: string; scope: TokenScope; grants: Grants; createdBy: string }): Promise<string> {
+  const short = input.grantId.replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
+  const clean = (text: string, max: number) => text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+  let name = `${clean(input.identity, 40)} · ${clean(input.ownerName, 30) || "?"} · ${short}`;
+  // A name is never reused (the journal attributes by name): on the rare clash, the full grant id makes it unique.
+  if (await prisma.apiToken.findFirst({ where: { name }, select: { id: true } })) name = `${name}-${input.grantId.replace(/[^A-Za-z0-9]/g, "").slice(8, 32)}`;
+  const thrownAway = crypto.randomBytes(32);
+  const row = await prisma.apiToken.create({
+    data: {
+      name: name.slice(0, 120), hash: crypto.createHash("sha256").update(thrownAway).digest("hex"), prefix: "oauth", scope: input.scope, createdBy: input.createdBy,
+      ownerId: input.ownerId, grants: JSON.stringify(input.grants), kind: OAUTH_KIND, grantId: input.grantId, clientId: input.clientId,
+    },
+  });
+  thrownAway.fill(0);
+  return row.id;
+}
+
 /** Identifiant d'un jeton à partir de son texte (juste après sa création). */
 export async function findTokenId(token: string): Promise<string | null> {
   return (await prisma.apiToken.findUnique({ where: { hash: hashOf(token) }, select: { id: true } }))?.id ?? null;
 }
 
 export async function revokeToken(id: string): Promise<void> {
-  await prisma.apiToken.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: new Date() } });
+  const now = new Date();
+  await prisma.apiToken.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: now } });
+  // (T-022) An OAuth access row takes its grant (the refresh family) and every token of it along. Nothing to do for a key (no such rows).
+  await revokeOAuthOfAccessRow(id, now);
   await setUrlAccess(id, false);
   await setFullPowers(id, false);
   await forgetListSeen(id);
+}
+
+/** (T-022) Revokes the grant of an OAuth access row and all its access and refresh tokens. Idempotent. */
+export async function revokeOAuthOfAccessRow(apiTokenId: string, now = new Date(), reason = "revoked"): Promise<void> {
+  const grants = await prisma.oAuthGrant.findMany({ where: { apiTokenId }, select: { id: true } });
+  await prisma.oAuthGrant.updateMany({ where: { apiTokenId, revokedAt: null }, data: { revokedAt: now, revokedReason: reason } });
+  await prisma.oAuthAccessToken.updateMany({ where: { apiTokenId, revokedAt: null }, data: { revokedAt: now } });
+  if (grants.length) await prisma.oAuthRefreshToken.updateMany({ where: { grantId: { in: grants.map((g) => g.id) }, revokedAt: null }, data: { revokedAt: now } });
 }
 
 export type AuthedToken = {
@@ -135,7 +176,8 @@ export async function authenticateByUrl(value: string | null): Promise<AuthedTok
 
 async function authenticateValue(token: string, byUrl: boolean): Promise<AuthedToken | null> {
   const row = await prisma.apiToken.findUnique({ where: { hash: hashOf(token) } });
-  if (!row || row.revokedAt) return null;
+  // (T-022) Only a KEY is found by its value. An OAuth row has a thrown-away hash anyway; this is the second lock.
+  if (!row || row.revokedAt || row.kind !== KEY_KIND) return null;
   // A secret address works only for an access that existed before owners were mandatory (coarseCeiling) or has no owner yet; a new access never has one.
   if (byUrl && ((row.ownerId && !row.coarseCeiling) || !(await isUrlAccessEnabled(row.id)))) return null;
   // Mise à jour discrète : une erreur ici ne doit jamais empêcher la requête.
@@ -160,9 +202,19 @@ export function rateLimited(tokenId: string): boolean {
 export async function getTokenGrants(id: string): Promise<{ scope: TokenScope; grants: Grants; fullPowers: boolean; personal?: OwnerState; ownerId?: string; coarse?: boolean } | null> {
   const row = await prisma.apiToken.findUnique({ where: { id } });
   if (!row || row.revokedAt) return null;
+  // (T-022) Every re-read during a tool call, and a request approved later, goes through here: an OAuth row counts only while OAuth is on and its grant is live.
+  if (row.kind !== KEY_KIND && !(await oauthRowLive(row))) return null;
   const scope: TokenScope = row.scope === "write" ? "write" : "read";
   if (row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }) };
   return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(id) };
+}
+
+/** (T-022) An OAuth access row is usable only when: it is kind "oauth" with an owner and a grant, OAuth is on, and that grant is not revoked nor past its absolute end. */
+async function oauthRowLive(row: { id: string; kind: string; ownerId: string | null; grantId: string | null }): Promise<boolean> {
+  if (row.kind !== OAUTH_KIND || !row.ownerId || !row.grantId) return false;
+  if (!(await isOAuthOn())) return false;
+  const grant = await prisma.oAuthGrant.findUnique({ where: { id: row.grantId }, select: { apiTokenId: true, revokedAt: true, absoluteExpiresAt: true } });
+  return !!grant && grant.apiTokenId === row.id && !grant.revokedAt && grant.absoluteExpiresAt.getTime() > Date.now();
 }
 
 /** Sets the LEVEL of an access (scope and grants together). Any level change also turns full powers off: a level is a fresh start, never a level plus leftover powers. */
