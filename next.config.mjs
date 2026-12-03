@@ -69,6 +69,8 @@ const nextConfig = {
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // (T-022 part 2) The approval screen of an assistant connection: never inside a frame (clickjacking), no referrer, never cached. After the rule of every address,
       // so that its X-Frame-Options (DENY) replaces SAMEORIGIN there. /api/oauth/* sets the same headers itself (src/core/oauth/http.ts).
+      // The same for the OAuth endpoints: a header that a route sets itself is replaced by the rule of every address above, so it is repeated here (a real run showed it).
+      { source: "/api/oauth/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Content-Security-Policy", value: "frame-ancestors 'none'" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/admin/account/connect", headers: [{ key: "X-Frame-Options", value: "DENY" }, { key: "Content-Security-Policy", value: "frame-ancestors 'none'" }, { key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "no-store, max-age=0" }] },
       // Recherche dans le site (core/search/) : la page de résultats ne s'indexe pas, quelle que soit la langue (la balise de la page dit la même chose). Aucun cache partagé : Next répond « private, no-store » à une page dynamique.
       { source: "/search", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },

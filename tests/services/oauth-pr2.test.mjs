@@ -342,6 +342,8 @@ test("/authorize: never in a frame, no referrer, never cached; 404 when off, und
   const config = fs.readFileSync("next.config.mjs", "utf8");
   assert.match(config, /source: "\/admin\/account\/connect", headers: \[\{ key: "X-Frame-Options", value: "DENY" \}, \{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" \}, \{ key: "Referrer-Policy", value: "no-referrer" \}/);
   assert.ok(config.indexOf('source: "/admin/account/connect"') > config.indexOf('value: "SAMEORIGIN"'), "after the general rule, so that DENY wins");
+  assert.match(config, /source: "\/api\/oauth\/:path\*", headers: \[\{ key: "X-Frame-Options", value: "DENY" \}, \{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" \}, \{ key: "Referrer-Policy", value: "no-referrer" \}\] \}/, "a route's own header is replaced by the general rule: repeated in the config");
+  assert.ok(config.indexOf('source: "/api/oauth/:path*"') > config.indexOf('value: "SAMEORIGIN"'));
 });
 
 // ── /token: code ───────────────────────────────────────────────────────────────────────────────────────────────────────────
