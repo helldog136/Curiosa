@@ -7,6 +7,22 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.54.1 — 2026-12-03
+
+**En bref.** Une correction : le lien de langue par défaut du sélecteur de langue ne renvoie plus d'erreur.
+
+**In short.** One fix: the default-language link of the language switcher no longer returns an error.
+
+### Corrections
+
+- **Le lien de langue par défaut du sélecteur renvoyait une erreur 500.** Il ouvre de nouveau la page dans la langue par défaut et s'en souvient pour vos prochaines visites.
+- **(English) The default-language link of the switcher returned a 500 error.** It opens the page in the default language again and remembers it for your next visits.
+
+### Pour les développeurs
+
+- Le proxy (`src/proxy.ts`) répond à `?vl=default` par `NextResponse.redirect(clean, 307)` : l'adaptateur de Next lit le `Location` sans base et un chemin seul y échouait. Test : `tests/core/proxy-vl-default.test.mjs`.
+- **(English)** The proxy (`src/proxy.ts`) answers `?vl=default` with `NextResponse.redirect(clean, 307)`: Next's adapter reads the `Location` without a base and a path-only value failed there. Test: `tests/core/proxy-vl-default.test.mjs`.
+
 ## 0.54.0 — 2026-12-03
 
 **En bref.** Brancher un assistant IA se fait en copiant et collant, et votre code d'accès peut passer par un en-tête fixe, que la documentation de claude.ai accepte. La connexion sans code d'accès est préparée mais **pas activable** dans cette version. Vos accès actuels continuent de fonctionner comme avant.
