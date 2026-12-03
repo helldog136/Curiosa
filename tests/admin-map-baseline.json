@@ -21,6 +21,11 @@
    "shell": "panel",
    "guard": "member (before 2-step enrolment)"
   },
+  "/admin/account/connect": {
+   "kind": "page",
+   "shell": "panel",
+   "guard": "member"
+  },
   "/admin/ai-visibility": {
    "kind": "redirect",
    "shell": "panel",

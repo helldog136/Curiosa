@@ -164,5 +164,8 @@ test("the full-powers exclusion list is only a default: a personal AI never gets
   const owner = { ownerId: "u", active: true, tier: "owner", rights: new Set(), fingerprint: "f" };
   const secretTool = { name: "token_create", readOnly: false, default: false, requires: { tier: "owner" } };
   assert.equal(A.canUse(secretTool, { scope: "write", grants: {}, fullPowers: true, personal: owner }), false, "full powers do not apply to a personal AI");
-  assert.equal(A.canUse(secretTool, { scope: "write", grants: { token_create: true }, personal: owner }), true, "an explicit tick of the owner's own tool is the only way (the owner can do it)");
+  // (T-022 part 2, condition C6) Changed on purpose: a tool that would manage accesses is now a HARD refusal for every personal access, even ticked (no such tool exists:
+  // oauth-pr2.test.mjs lists every known tool). An access without owner keeps the tick.
+  assert.equal(A.canUse(secretTool, { scope: "write", grants: { token_create: true }, personal: owner }), false, "a tick never opens access management to a personal AI");
+  assert.equal(A.canUse(secretTool, { scope: "write", grants: { token_create: true } }), true, "an independent access: unchanged");
 });
