@@ -17,6 +17,8 @@ import type { TableRow } from "@/components/admin/RowTable";
 import { ui } from "@/components/admin/ui";
 import { ownerNames } from "@/core/personalAi/owners";
 import { revokeTokenAction } from "../assistants/actions";
+import { connectionsOf } from "@/core/oauth/connections";
+import { connectionView } from "../account/connectionView";
 
 /**
  * Les assistants IA, mis en forme comme des lignes de l'Équipe (même tableau que les personnes, voir RowTable). La présentation est celle des personnes ;
@@ -27,7 +29,9 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
   const now = new Date();
   await sweepOrphanedAccesses().catch(() => []); // an access whose owner disappeared is revoked before the list is read (0.47.1)
   const [enabled, rows, catalogue, requests, modes, fullIds] = await Promise.all([isMcpEnabled(), prisma.apiToken.findMany({ orderBy: { createdAt: "asc" } }), listMcpToolCatalogue(), listRequests(), getApprovalModes(), fullPowersIds()]);
-  const { active, inactive } = splitAccesses(rows, now);
+  // (T-022 part 3) A connection made without an access code ends with its grant: past that end (or once its grant is revoked) it is listed with the stopped accesses.
+  const connections = await connectionsOf(rows, now);
+  const { active, inactive } = splitAccesses(rows.map((r) => { const c = connections.get(r.id); return c && !c.live && !r.revokedAt ? { ...r, expiresAt: c.endsAt.getTime() <= now.getTime() ? c.endsAt : now } : r; }), now);
   const people = await ownerNames();
   // Dernière activité : la plus récente entre l'usage de l'accès et une ligne du Journal central signée de son nom (une seule requête groupée, aucun minuteur).
   const journal = active.length === 0 ? [] : await prisma.auditLog.groupBy({ by: ["actor"], where: { actor: { in: active.map((k) => `mcp:${k.name}`) } }, _max: { createdAt: true } });
@@ -50,15 +54,19 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
     const noOwner = !ownerName;
     const flags = assistantFlags({ enabled, pending: waiting });
     const historyHref = canHistory ? assistantHistoryHref(k.name) : assistantsTabHref("history");
+    const info = connections.get(k.id);
+    const c = info ? connectionView(t, locale, info) : null;
     return {
       key: `ai:${k.id}`,
       testid: "assistant-row",
-      search: [k.name, ownerName, noOwner && t("owners.state.none"), t("team.type.assistant"), rightsText, direct && t("assistants.chip.direct"), full && t("fullpowers.chip"), ...flags.map((f) => t(`team.flag.${f}`))],
+      search: [k.name, ownerName, noOwner && t("owners.state.none"), t("team.type.assistant"), c?.pill, c?.assistant, c?.ends, rightsText, direct && t("assistants.chip.direct"), full && t("fullpowers.chip"), ...flags.map((f) => t(`team.flag.${f}`))],
       filters: { who: memberFilter("assistant") },
       titles: { person: k.name, role: can.map((a) => t(`assistants.can.${a}`)).join(" ") },
       cells: {
-        person: <><span className="block break-words font-medium">{k.name}</span>{ownerName && <span className="block truncate text-muted">{ownerName}</span>}</>,
-        type: <Badge tone="accent" testid="member-type">{t("team.type.assistant")}</Badge>,
+        person: <><span className="block break-words font-medium">{k.name}</span>{ownerName && <span className="block truncate text-muted">{ownerName}</span>}{c && <time dateTime={c.endsIso} className="block text-xs text-muted" data-testid="assistant-ends">{c.ends}</time>}</>,
+        type: c
+          ? <span className="flex flex-wrap gap-1.5"><Badge tone="accent" testid="member-type">{t("team.type.assistant")}</Badge><Badge tone="info" testid="assistant-connection">{c.pill}</Badge></span>
+          : <Badge tone="accent" testid="member-type">{t("team.type.assistant")}</Badge>,
         role: <span data-testid="assistant-rights" className="block">{rightsText}</span>,
         state: flags.length === 0 && !direct && !full && !noOwner ? null : (
           <span className="flex flex-wrap gap-1.5" data-testid="assistant-flags">
@@ -80,7 +88,7 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
         <>
           <a href={accessHref(k.id)} className={ui.btn} data-testid="assistant-settings">{t("team.ai.settings")}<span className="sr-only"> {k.name}</span></a>
           <RowMenu label={t("users.menu.open", { name: k.name })}>
-            <form action={revokeTokenAction.bind(null, k.id)}><ConfirmButton menu message={t("assistants.revokeConfirm", { name: k.name })} confirmLabel={t("assistants.revoke")} dangerConfirm>{t("assistants.revoke")}</ConfirmButton></form>
+            <form action={revokeTokenAction.bind(null, k.id)}><ConfirmButton menu message={c ? t("myai.oauth.removeConfirm", { name: k.name }) : t("assistants.revokeConfirm", { name: k.name })} confirmLabel={c ? c.remove : t("assistants.revoke")} dangerConfirm>{c ? c.remove : t("assistants.revoke")}</ConfirmButton></form>
           </RowMenu>
         </>
       ),

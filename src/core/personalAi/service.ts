@@ -5,7 +5,8 @@ import { applyProfile, type AccessProfile } from "@/core/services/mcp/profiles";
 import { MAINTENANCE_PROFILE } from "@/core/services/mcp/access";
 import { isGranted, parseGrants, withinCeiling, type Grants } from "@/core/services/mcp/access";
 import { ownerCeilingAllows } from "@/core/services/mcp/ownerCeiling";
-import { createToken, findTokenId, saveTokenGrants, saveTokenLevel } from "@/core/services/mcp/tokens";
+import { createToken, findTokenId, KEY_KIND, saveTokenGrants, saveTokenLevel } from "@/core/services/mcp/tokens";
+import { connectionsOf } from "@/core/oauth/connections";
 import { setApprovalMode } from "@/core/maintenance/settings";
 import { resolvePersonalOwner } from "./owner";
 import { revokeAccess } from "./revoke";
@@ -224,11 +225,24 @@ export async function setOwnPersonalApproval(userId: string, tokenId: string, mo
   return { ok: true };
 }
 
-/** What a person's accesses are, for a screen or a test: no secret. `state`: the plain-word state (paused, inert when the owner may no longer have one, or active). */
+/**
+ * What a person's accesses are, for a screen or a test: no secret. `state`: the plain-word state (paused, inert when the owner may no longer have one, or active).
+ * (T-022 part 3) A connection made without an access code (kind "oauth") also carries `connection` (the assistant from the allow-list, the end at the latest); one that
+ * can no longer be used (its grant revoked or past its end) is not listed: nothing can bring it back, the person connects the assistant again. Keys are listed as before.
+ */
 export async function ownAccessStates(userId: string) {
   const rows = await ownedAccesses(userId);
   const owner = await resolvePersonalOwner(userId);
-  return rows.map((row) => ({ id: row.id, name: row.name, level: levelOfRow(row), paused: !!row.pausedAt, active: owner.active && !row.pausedAt, state: row.pausedAt ? ("paused" as const) : owner.active ? ("active" as const) : ("inert" as const), lastUsedAt: row.lastUsedAt, createdAt: row.createdAt }));
+  const connections = await connectionsOf(rows);
+  return rows
+    .filter((row) => row.kind === KEY_KIND || connections.get(row.id)?.live === true)
+    .map((row) => {
+      const c = connections.get(row.id);
+      return {
+        id: row.id, name: row.name, level: levelOfRow(row), paused: !!row.pausedAt, active: owner.active && !row.pausedAt, state: row.pausedAt ? ("paused" as const) : owner.active ? ("active" as const) : ("inert" as const), lastUsedAt: row.lastUsedAt, createdAt: row.createdAt,
+        ...(c ? { connection: { identity: c.identity, endsAt: c.endsAt } } : {}),
+      };
+    });
 }
 
 /** A grant is "on" for the tool by default or explicitly (used by tests and screens to list what the AI really has). */

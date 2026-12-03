@@ -22,6 +22,25 @@ const HASH = await bcrypt.hash(PASSWORD, 4);
 const en = makeTranslator("en", "en");
 const fr = makeTranslator("fr", "fr");
 const noop = async () => null;
+const H = await import("@/core/oauth/http");
+const F = await import("@/core/oauth/flow");
+const T = await import("@/core/services/mcp/tokens");
+const P = await import("@/core/personalAi/service");
+const RQ = await import("@/core/maintenance/requests");
+const { handleMcpRequest } = await import("@/core/services/mcp/server");
+const { resetOAuthLimits } = await import("@/core/oauth/limits");
+const { MyAccessesCard } = await import("../../src/app/admin/(panel)/account/MyAccessesCard.tsx");
+const { assistantMembers } = await import("../../src/app/admin/(panel)/users/assistantMembers.tsx");
+const crypto = await import("node:crypto");
+
+const LOOP = "http://127.0.0.1:43123/callback";
+const HOST = { host: "site.example", "x-forwarded-for": "203.0.113.7" };
+const RESOURCE = `${SITE}/api/mcp`;
+const sv = async (u) => (await db.prisma.user.findUnique({ where: { id: u.id } })).sessionVersion;
+const pkce = () => { const verifier = crypto.randomBytes(32).toString("base64url"); return { verifier, challenge: crypto.createHash("sha256").update(verifier).digest("base64url") }; };
+const tools = async () => [{ name: "lire", title: "Lire", description: "d", readOnly: true, default: true, destructive: false, requires: { none: true }, input: { type: "object", properties: {} }, source: "core", call: async () => ({ ok: 1 }) }];
+const mcp = (headers = {}) => handleMcpRequest(new Request("http://127.0.0.1:3000/api/mcp", { method: "POST", headers: { "content-type": "application/json", host: "site.example", ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), tools);
+
 
 async function renderAsync(element) {
   const stream = await renderToReadableStream(element);
@@ -86,4 +105,120 @@ test("approval screen: a replaced request says what happened, with no instructio
   assert.ok(text(html).includes("il y a 9 min"), "540 s is written in minutes");
   const fresh = renderToStaticMarkup(React.createElement(ApprovalView, { t: en, view: VIEW, personName: "Camille", approve: noop, refuse: noop }));
   assert.ok(!fresh.includes("connect-replaced") && text(fresh).includes("12 s ago"));
+});
+
+/* ───────────── The connections in the lists of accesses ───────────── */
+
+/** The whole path of part 2, as the tests of part 2 do it: arm, authorize, approve, exchange the code. */
+async function connect(user, { level, days } = {}) {
+  resetOAuthLimits();
+  await S.setOAuthEnabled(true);
+  const reg = await H.registerEndpoint(new Request("http://127.0.0.1:3000/api/oauth/register", { method: "POST", headers: { "content-type": "application/json", ...HOST }, body: JSON.stringify({ redirect_uris: [LOOP], client_name: "Claude Code", grant_types: ["authorization_code", "refresh_token"] }) }));
+  const clientId = (await reg.json()).client_id;
+  const armed = await F.armWindow({ userId: user.id, sessionVersion: await sv(user), identity: "loopback", password: PASSWORD });
+  assert.ok(armed.ok);
+  const { verifier, challenge } = pkce();
+  const q = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: LOOP, code_challenge: challenge, code_challenge_method: "S256", state: "s", resource: RESOURCE });
+  const r = await H.authorizeEndpoint(new Request(`http://127.0.0.1:3000/api/oauth/authorize?${q}`, { headers: { ...HOST, cookie: `${F.ARM_COOKIE}=${armed.cookie}` } }));
+  const req = new URL(r.headers.get("location")).searchParams.get("req");
+  const pending = await F.pendingApproval({ userId: user.id, sessionVersion: await sv(user), cookie: armed.cookie, requestId: req });
+  const d = await F.decideRequest({ userId: user.id, sessionVersion: await sv(user), cookie: armed.cookie, requestId: req, csrf: pending.view.csrf, allow: true, level, days });
+  assert.ok(d.ok);
+  const code = new URL(d.redirect).searchParams.get("code");
+  const tr = await H.tokenEndpoint(new Request("http://127.0.0.1:3000/api/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...HOST }, body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: LOOP, client_id: clientId, code_verifier: verifier, resource: RESOURCE }).toString() }));
+  assert.equal(tr.status, 200);
+  const row = await db.prisma.apiToken.findFirst({ where: { kind: "oauth", ownerId: user.id }, orderBy: { createdAt: "desc" } });
+  return { tokens: await tr.json(), row };
+}
+
+test("Mon compte: a key and a connection in the SAME list; the connection has its written pill, its assistant (allow-list), its level and its end; the key row is unchanged", async () => {
+  const u = await person();
+  const key = await P.createPersonalAccess(u.id, { password: PASSWORD, name: "Claude Code", level: "read" });
+  const before = await renderAsync(React.createElement(MyAccessesCard, { t: en, userId: u.id, locale: "en" }));
+  const { row } = await connect(u, { level: "assistant", days: "30" });
+  const html = await renderAsync(React.createElement(MyAccessesCard, { t: en, userId: u.id, locale: "en" }));
+  const rows = html.match(/<li[^>]*data-testid="my-access-row"[^]*?<\/li>/g) ?? [];
+  assert.equal(rows.length, 2, "one list for both");
+  const [k, c] = [rows.find((r) => r.includes('data-kind="key"')), rows.find((r) => r.includes('data-kind="connection"'))];
+  assert.ok(k && c);
+  // the key: exactly as before the connection existed
+  const ids = (h) => h.replace(/_R_[A-Za-z0-9]+_/g, "_R_");   // React's generated ids depend on the position in the tree
+  assert.equal(ids(k), ids((before.match(/<li[^>]*data-testid="my-access-row"[^]*?<\/li>/g) ?? [])[0]), "the key row renders the same, byte for byte (but React's ids)");
+  assert.ok(text(k).includes("Claude Code") && !k.includes("my-access-connection") && !k.includes("my-access-ends"));
+  // the connection
+  assert.match(c, /data-testid="my-access-connection"[^>]*>Without an access code</);
+  assert.ok(text(c).includes("A program on this computer"), "the assistant as the allow-list recognised it, never the name the application sent");
+  assert.ok(!text(c).includes("Claude Code"), "the client's own name is not the title");
+  assert.ok(c.includes(row.name), "the row name stays in the tooltip, for the journal");
+  assert.match(c, /data-testid="my-access-level"[^>]*>Look and prepare</);
+  const grant = await db.prisma.oAuthGrant.findFirst({ where: { apiTokenId: row.id } });
+  assert.ok(c.includes(`dateTime="${grant.absoluteExpiresAt.toISOString()}"`) || c.includes(`datetime="${grant.absoluteExpiresAt.toISOString()}"`), "the end at the latest");
+  assert.match(text(c), /Ends on .+ at the latest/);
+  assert.ok(c.includes("Remove the connection"), "its own removal, named");
+  // live search above the list (R15), present as soon as there is a row
+  assert.equal((html.match(/data-testid="live-search"/g) ?? []).length, 1);
+  assert.ok(html.indexOf('data-testid="live-search"') < html.indexOf('data-testid="my-access-list"'));
+  assert.match(c, /data-search="[^"]*without an access code[^"]*"/i);
+  // French: the same words as the glossary
+  const htmlFr = await renderAsync(React.createElement(MyAccessesCard, { t: fr, userId: u.id, locale: "fr" }));
+  assert.ok(text(htmlFr).includes("Sans code d'accès") && text(htmlFr).includes("Un programme sur cet ordinateur") && /Fin au plus tard le \d+ \S+ \d{4}/.test(text(htmlFr)));
+  assert.ok(key.ok);
+});
+
+test("removing a connection: the grant, its tokens and its pending requests go; /api/mcp answers 401; the key keeps working; the confirmation says what is lost", async () => {
+  const u = await person();
+  const key = await P.createPersonalAccess(u.id, { password: PASSWORD, name: "Claude Code", level: "read" });
+  const { tokens, row } = await connect(u, { level: "maintenance" });
+  assert.equal((await mcp({ authorization: `Bearer ${tokens.access_token}` })).status, 200);
+  await RQ.createRequest({ action: "module_update", plan: { module: "m1", from: "1.0.0", to: "1.0.1" }, tokenId: row.id, tokenName: row.name, ownerId: u.id });
+  await RQ.createRequest({ action: "module_update", plan: { module: "m2", from: "1.0.0", to: "1.0.1" }, tokenId: key.id, tokenName: key.name, ownerId: u.id });
+  const r = await P.revokeOwnPersonalAccess(u.id, row.id);   // what "Remove the connection" calls (removeMyAccessAction)
+  assert.ok(r.ok);
+  assert.ok((await db.prisma.apiToken.findUnique({ where: { id: row.id } })).revokedAt);
+  assert.ok((await db.prisma.oAuthGrant.findFirst({ where: { apiTokenId: row.id } })).revokedAt, "grant");
+  assert.equal(await db.prisma.oAuthAccessToken.count({ where: { apiTokenId: row.id, revokedAt: null } }), 0, "access tokens");
+  assert.equal(await db.prisma.oAuthRefreshToken.count({ where: { revokedAt: null } }), 0, "refresh tokens");
+  const reqs = await RQ.listRequests();
+  assert.equal(reqs.find((q) => q.tokenId === row.id).status, "expired", "its pending request");
+  assert.equal(reqs.find((q) => q.tokenId === key.id).status, "pending", "the key's request is untouched");
+  assert.equal((await mcp({ authorization: `Bearer ${tokens.access_token}` })).status, 401);
+  assert.equal((await mcp({ authorization: `Bearer ${key.code}` })).status, 200, "the key keeps working");
+  const html = await renderAsync(React.createElement(MyAccessesCard, { t: en, userId: u.id, locale: "en" }));
+  assert.equal((html.match(/data-testid="my-access-row"/g) ?? []).length, 1, "the removed connection is gone from the list");
+  // what is lost, said before removing (FR and EN, same variable)
+  assert.equal(fr("myai.oauth.removeConfirm", { name: "claude.ai" }), "Retirer la connexion « claude.ai » ? L'assistant est déconnecté aussitôt et ses demandes en attente expirent. Pour le reconnecter, il faudra l'autoriser de nouveau.");
+  assert.match(en("myai.oauth.removeConfirm", { name: "claude.ai" }), /disconnected at once and its pending requests expire/);
+  const src = fs.readFileSync("src/components/admin/MyAccesses.tsx", "utf8");
+  assert.match(src, /message=\{c \? c\.removeConfirm : labels\.removeConfirm\.replace\("\{name\}", row\.name\)\}/, "the connection's own message; a key keeps its own");
+});
+
+test("a connection that can no longer be used (past its end) leaves the person's list and joins the stopped accesses of the Team list", async () => {
+  const u = await person();
+  await P.createPersonalAccess(u.id, { password: PASSWORD, name: "Claude Code", level: "read" });
+  const { row } = await connect(u);
+  assert.equal((await P.ownAccessStates(u.id)).length, 2);
+  assert.ok((await P.ownAccessStates(u.id)).find((a) => a.id === row.id).connection.identity === "loopback");
+  await db.prisma.oAuthGrant.updateMany({ where: { apiTokenId: row.id }, data: { absoluteExpiresAt: new Date(Date.now() - 1000) } });
+  const left = await P.ownAccessStates(u.id);
+  assert.deepEqual(left.map((a) => a.name), ["Claude Code"], "the key stays, the ended connection goes");
+  const team = await assistantMembers({ t: en, locale: "en", canHistory: true });
+  assert.equal(team.rows.length, 1);
+  assert.ok(team.stopped.some((s) => s.id === row.id), "listed with the stopped accesses");
+});
+
+test("Team list: a connection shows the written pill, the end, and its removal says what is lost; a key row is unchanged; the search covers it", async () => {
+  const u = await person();
+  await P.createPersonalAccess(u.id, { password: PASSWORD, name: "Claude Code", level: "read" });
+  const { row } = await connect(u);
+  const team = await assistantMembers({ t: fr, locale: "fr", canHistory: true });
+  const cRow = team.rows.find((r) => r.key === `ai:${row.id}`);
+  const kRow = team.rows.find((r) => r.key !== `ai:${row.id}`);
+  const cell = (r, k) => renderToStaticMarkup(React.createElement(React.Fragment, null, r.cells[k]));
+  assert.match(cell(cRow, "type"), /data-testid="assistant-connection"[^>]*>Sans code d&#x27;accès</);
+  assert.match(text(cell(cRow, "person")), /Fin au plus tard le/);
+  assert.ok(!cell(kRow, "type").includes("assistant-connection") && !cell(kRow, "person").includes("assistant-ends"));
+  assert.ok(cRow.search.includes("Sans code d'accès") && cRow.search.includes("Un programme sur cet ordinateur"));
+  const actions = renderToStaticMarkup(React.createElement(React.Fragment, null, cRow.actions));
+  assert.ok(text(actions).includes("Retirer la connexion"));
+  assert.ok(text(renderToStaticMarkup(React.createElement(React.Fragment, null, kRow.actions))).includes("Retirer l'accès"), "a key keeps its words");
 });
