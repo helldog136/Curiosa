@@ -207,7 +207,8 @@ export function oauthCredential(headers: Headers): OAuthCredential {
   if (!values.some(startsAsOAuth)) return { kind: "none" };
   const present = values.filter((v) => v.length > 0).length;
   if (present > 1) return { kind: "mixed" };
-  const match = /^Bearer (vio_[A-Za-z0-9_-]{20,200})$/.exec(values[0]!);
+  // The scheme name is case-insensitive (RFC 9110 §11.1): "bearer vio_…" is accepted. Keys (`vit_`) keep their strict form of before (credentialsFrom).
+  const match = /^Bearer (vio_[A-Za-z0-9_-]{20,200})$/i.exec(values[0]!);
   // A lone `vio_` in x-api-key / x-auth-token, or without the word Bearer: never accepted, answered like an unknown token (401).
   return match ? { kind: "oauth", value: match[1]! } : { kind: "misplaced" };
 }

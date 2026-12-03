@@ -217,7 +217,7 @@ export function prepare(action: Level3Action, args: Params, opts: { patient?: bo
 }
 
 /** Les conditions sont relues maintenant (la demande a pu attendre des heures) : `executeLevel3` revérifie le plan, puis seulement exécute. */
-const execute = (action: Level3Action, plan: Plan, actorLabel: string, ctx?: RunContext): Promise<Outcome> => executeLevel3(action, plan, actorLabel, ctx);
+const execute = (action: Level3Action, plan: Plan, actorLabel: string, ctx?: RunContext, tokenId?: string): Promise<Outcome> => executeLevel3(action, plan, actorLabel, ctx, tokenId);
 
 /** What the journal and the owner's notice keep of a plan: short, no secret (defined by the action). */
 const paramsText = (action: Level3Action, plan: Plan): string => level3Def(action).audit(plan);
@@ -235,7 +235,7 @@ async function runGuarded(action: Level3Action, plan: Plan, who: { tokenName: st
     await notifyOwner({ kind: "executed", tokenName: who.tokenName, actionKey: action, detail: paramsText(action, plan), ok: outcome.ok });
   };
   const work = async (ctx?: RunContext): Promise<Outcome> => {
-    try { return await execute(action, plan, executedBy(who), ctx); } catch (error) {
+    try { return await execute(action, plan, executedBy(who), ctx, who.tokenId); } catch (error) {
       console.error(`[maintenance] ${action} failed:`, (error as Error)?.message);
       return { ok: false, message: "The action failed unexpectedly. Check maintenance_health." };
     }
@@ -266,7 +266,7 @@ async function callDirectInBackground(action: Level3Action, args: Params, actor:
         throw error;
       }
       ctx.setPlan(plan);
-      try { return await execute(action, plan, executedBy({ tokenName: actor.name }), ctx); } catch (error) {
+      try { return await execute(action, plan, executedBy({ tokenName: actor.name }), ctx, actor.tokenId); } catch (error) {
         console.error(`[maintenance] ${action} failed:`, (error as Error)?.message);
         return { ok: false, message: "The action failed unexpectedly. Check maintenance_health." };
       }

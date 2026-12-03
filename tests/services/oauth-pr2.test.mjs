@@ -509,6 +509,16 @@ test("a key that CONTAINS 'vio_' (middle or end) stays a key, authenticated exac
   assert.equal(T.oauthCredential(new Headers({ "x-api-key": "Bearer vio_xxxxxxxxxxxxxxxxxxxxxxxx" })).kind, "misplaced");
 });
 
+test("'bearer' in lower case: accepted for an OAuth token (RFC 9110 §11.1), still refused for a key as before", async () => {
+  const u = await person();
+  const { tokens: tk } = await connected(u);
+  const key = await T.createToken("Clé", "read", "o");
+  assert.equal((await mcp({ authorization: `bearer ${tk.access_token}` })).status, 200);
+  assert.equal((await mcp({ authorization: `BEARER ${tk.access_token}` })).status, 200);
+  assert.equal((await mcp({ authorization: `bearer ${key}` })).status, 401, "a key keeps the strict form of before");
+  assert.equal((await mcp({ authorization: `Bearer ${key}` })).status, 200);
+});
+
 test("switch off: every OAuth endpoint is 404 again and OAuth accesses stop at once; keys keep working; switching on again does not bring them back after revokeAllOAuth", async () => {
   const u = await person();
   const { clientId, tokens: tk } = await connected(u);
@@ -644,15 +654,32 @@ test("C7 (option A): the request shows 'old → new'; a change by an OAUTH acces
     await setSetting("site.contactEmail", "old@example.org");
     const byKey = await SS.prepareSiteSettings({ contactEmail: "new@example.net" });
     assert.match(byKey.site.names, /contact e-mail: "old@example\.org" → "new@example\.net"/, "the request shows both addresses");
-    assert.equal((await SS.executeSiteSettings(byKey, `mcp:${key.name}`)).ok, true);
+    assert.equal((await SS.executeSiteSettings(byKey, `mcp:${key.name}`, key.id)).ok, true);
     assert.deepEqual(outbox, [], "a key: no new mail");
     // An OAuth access: both mails.
     await connected(u);
     const row = await db.prisma.apiToken.findFirst({ where: { kind: "oauth" } });
     const byOAuth = await SS.prepareSiteSettings({ contactEmail: "other@example.net" });
-    assert.equal((await SS.executeSiteSettings(byOAuth, `mcp:${row.name}`)).ok, true);
+    assert.equal((await SS.executeSiteSettings(byOAuth, `mcp:${row.name}`, row.id)).ok, true);
     assert.deepEqual(outbox.map((m) => m.to).sort(), ["new@example.net", "owner@example.org"], "the OLD address (here the one set before) and the owner's account");
     assert.ok(outbox.every((m) => m.text.includes("new@example.net") && m.text.includes("other@example.net")));
+    // A KEY named exactly like the OAuth access: found by id, so no mail.
+    outbox.length = 0;
+    const twin = await T.createToken(row.name, "write", "owner@example.org", { ownerId: u.id });
+    const byTwin = await SS.prepareSiteSettings({ contactEmail: "third@example.net" });
+    assert.equal((await SS.executeSiteSettings(byTwin, `mcp:${row.name}`, await T.findTokenId(twin))).ok, true);
+    assert.deepEqual(outbox, [], "a key with the same name as an OAuth access: no mail");
+    // The level 3 executor hands the id over (never the name alone).
+    assert.match(fs.readFileSync("src/core/maintenance/siteSettings.ts", "utf8"), /execute: \(\{ plan, by, tokenId \}\) => executeSiteSettings\(plan, by, tokenId\)/);
+    assert.match(fs.readFileSync("src/core/maintenance/level3Registry.ts", "utf8"), /return def\.execute\(\{ plan, fresh, by, ctx, tokenId \}\);/);
+    // A failure of the warning never stops the journal line nor the answer.
+    const realFind = db.prisma.apiToken.findFirst;
+    db.prisma.apiToken.findFirst = async () => { throw new Error("database down"); };
+    let out;
+    try { out = await SS.executeSiteSettings(await SS.prepareSiteSettings({ contactEmail: "fourth@example.net" }), `mcp:${row.name}`, row.id); } finally { db.prisma.apiToken.findFirst = realFind; }
+    assert.equal(out.ok, true);
+    const lines = await db.prisma.auditLog.findMany({ where: { action: "settings.update" } });
+    assert.equal(lines.length, 4, "every change has its journal line, the failed warning included");
   } finally { M.setMailTransportFactory(); }
 });
 
