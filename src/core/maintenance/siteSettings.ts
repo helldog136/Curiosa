@@ -13,6 +13,11 @@ import { McpToolError, validateArgs } from "@/core/services/mcp/validate";
 import type { Outcome } from "./background";
 import { defineLevel3 } from "./level3";
 import { redactSecrets } from "./redact";
+import { prisma } from "@/core/db";
+import { siteUrl } from "@/core/config";
+import { SETTINGS_SITE_HREF } from "@/core/adminLinks";
+import { makeTranslator } from "@/core/i18n/dictionary";
+import { isValidEmail, sendCoreMail } from "@/core/services/mail";
 import type { Plan } from "./requests";
 
 /**
@@ -224,12 +229,31 @@ export async function executeSiteSettings(plan: Plan, actorLabel: string): Promi
     else if (c.to) await setSetting(KEYS[c.field]!, c.to, c.locale);
     else await deleteSetting(KEYS[c.field]!, c.locale);
   }
+  // (T-022, condition C7) The contact address receives the site's notices: when an assistant changes it, the OLD address and the site owner's ACCOUNT address are told,
+  // with both addresses (the request the owner approved showed "old → new" too, in `names`). Never blocks the change; a site without e-mail sends nothing.
+  const contact = wanted.find((c) => c.field === "contactEmail");
+  if (contact) await tellContactChange(now.contactEmail, contact.to, actorLabel).catch(() => {});
   // The journal keeps the OLD values (cut at 200 characters each): the owner can put them back in Admin > Settings.
   const old = wanted.map((c) => `${label(c)}: was ${c.from ? JSON.stringify(c.from.length >= 200 ? `${c.from}… (cut)` : c.from) : "(empty)"}`).join("; ");
   // Text values were masked when the plan was made; logo addresses are public paths and must stay readable.
   await audit(actorLabel, "settings.update", `${wanted.length} change${wanted.length > 1 ? "s" : ""} by an assistant. ${old}`.slice(0, 4000));
   try { (await import("next/cache")).revalidatePath("/", "layout"); } catch { /* outside a request: nothing to refresh */ }
   return { ok: true, message: `Site settings updated (${plan.site!.names}). The owner can put the old values back in Admin > Settings; they are in the journal.` };
+}
+
+/** C7: one mail to the old contact address and one to the site owner's account address (never to the NEW contact address, which the assistant chose). */
+export async function tellContactChange(from: string, to: string, actorLabel: string): Promise<number> {
+  const config = await getSiteConfig();
+  const t = makeTranslator(config.defaultLocale);
+  const owner = await prisma.user.findFirst({ where: { role: "owner" }, orderBy: { createdAt: "asc" }, select: { email: true } });
+  const recipients = [...new Set([from.trim(), owner?.email ?? ""].filter((a) => a && isValidEmail(a) && a !== to.trim()))];
+  const assistant = actorLabel.replace(/^mcp:/, "").slice(0, 120);
+  let sent = 0;
+  for (const address of recipients) {
+    const r = await sendCoreMail({ to: address, subject: t("site.contactChanged.subject"), text: t("site.contactChanged.body", { site: config.name, assistant, from: from || "-", to: to || "-", url: `${siteUrl}${SETTINGS_SITE_HREF}` }) }, "notice");
+    if (r.ok) sent++;
+  }
+  return sent;
 }
 
 export const siteSettingsSet = defineLevel3({

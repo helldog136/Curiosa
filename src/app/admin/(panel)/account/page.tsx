@@ -13,6 +13,7 @@ import { listPasskeys } from "@/core/auth/passkeys";
 import { remainingRecoveryCodes } from "@/core/auth/twoFactor";
 import { getSetting } from "@/core/settings";
 import { MyAccessesCard } from "./MyAccessesCard";
+import { ConnectAssistantCard } from "./ConnectAssistantCard";
 import { mayOwnAccess } from "@/core/personalAi/owners";
 import { ownAccessStates } from "@/core/personalAi/service";
 import { AdminPreferences } from "@/components/admin/AdminPreferences";
@@ -87,6 +88,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </section>
 
       <MyAccessesCard t={t} userId={user.id} />
+      <ConnectAssistantCard t={t} userId={user.id} />
 
       <Panel title={t("account.devicesTitle")} help={t("account.sessionsHelp")} id="devices" testid="sessions-card">
         <DangerZone title={t("account.sessionsZone")}>
