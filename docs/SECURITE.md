@@ -372,7 +372,7 @@ OAuth 2.1 is another way for claude.ai, Claude Code and ChatGPT to obtain an acc
 
 **The contact address (C7).** It receives the site's notices, so an assistant (key or OAuth) still changes it only through a request the owner approves, which shows "old → new"; when it changes, a mail goes to the OLD address and to the site owner's ACCOUNT address. Password resets go to the account address, never to the contact address.
 
-**Journal.** On and off (the owner), a registration (identity and cleaned name), an eviction, a limit reached, a refused token request (one line per address and kind every 10 minutes), the reset; and, named "assistant <identity>, for <person>": a window armed, an approval or refusal, a connection, a renewal (one line per access and day), a code or refresh token used twice, a revocation. Never a body, code, verifier or token. Keep request bodies out of your proxy logs for `/api/oauth/*` (the configurations of install.sh log no bodies).
+**Journal.** On and off (the owner), a registration (identity and cleaned name), an eviction, a limit reached, a refused token request (one line per address and kind every 10 minutes), the reset; and, named "assistant <identity>, for <person>": a window armed, an approval or refusal, a connection, a renewal (one line per access and day), a code or refresh token used twice, a revocation. Never a body, code, verifier or token. Keep request bodies out of your proxy logs for `/api/oauth/*` (install.sh sets no log format of its own: the default access logs of nginx, Apache and Caddy carry no body).
 
 **Going back to an older core.** There is no down-migration: an older core would ignore `kind`. Run first, from the application folder:
 
