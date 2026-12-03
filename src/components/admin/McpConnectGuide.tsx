@@ -41,15 +41,15 @@ export function McpConnectGuide({ texts, baseUrl, token, byUrl, advanced }: { te
       <details className={card} open data-testid="mcp-guide-claude">
         <summary className={summary}>{texts["mcp.guide.claude.title"]}</summary>
         <div className="mt-3 space-y-3">
-          <p className="text-sm leading-6">{texts["mcp.guide.claude.text"]}</p>
-          {byUrl === false ? (
-            <Callout tone="warn">{texts["mcp.guide.claude.need"]}</Callout>
-          ) : (
+          {/* A secret address exists only for an access made before every access had an owner (0.47.0); a new access has none, and the page says so instead of showing an address that would be refused. */}
+          {byUrl === true ? (
             <>
+              <p className="text-sm leading-6">{texts["mcp.guide.claude.text"]}</p>
               <CopyBlock text={secretUrl} {...copy} />
-              {byUrl === undefined && <p className="text-[13px] leading-5 text-muted">{texts["mcp.guide.claude.need"]}</p>}
               <Callout tone="warn">{texts["mcp.guide.secretWarn"]}</Callout>
             </>
+          ) : (
+            <p className="text-sm leading-6" data-testid="mcp-guide-claude-none">{texts["mcp.guide.claude.need"]}</p>
           )}
         </div>
       </details>

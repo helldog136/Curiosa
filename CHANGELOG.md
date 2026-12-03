@@ -14,6 +14,11 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **Brancher Claude Code ou claude.ai se fait en copiant et collant.** Juste après la création d'un accès, un bloc « Copier la configuration » donne la commande de Claude Code et, pour claude.ai, l'adresse, le nom de l'en-tête et la valeur, avec votre code déjà dedans.
 - **(English) Connecting Claude Code or claude.ai is copy and paste.** Right after an access is created, a “Copy the configuration” block gives the Claude Code command and, for claude.ai, the address, the header name and the value, with your access code already in it.
 
+### Corrections
+
+- **Le guide de branchement ne parle plus d'une case qui n'existe plus.** Un nouvel accès n'a pas d'adresse secrète : le guide le dit et ne montre plus une adresse qui serait refusée. Les accès plus anciens gardent la leur.
+- **(English) The connection guide no longer mentions a checkbox that is gone.** A new access has no secret address: the guide says so and no longer shows an address that would be refused. Older accesses keep theirs.
+
 ## 0.53.0 — 2026-12-01
 
 ### Nouveautés
