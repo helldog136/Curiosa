@@ -8,9 +8,8 @@ import { IDENTITIES } from "@/core/oauth/flow";
 import { mayOwnAccess } from "@/core/personalAi/owners";
 import { isOAuthOn } from "@/core/services/mcp/oauthSwitch";
 import { armConnectionAction } from "./actions";
+import { identityKey } from "./identity";
 
-/** The label of an identity of the allow-list (claude.ai, chatgpt.com, a program on this computer): the same words on the account page and on the approval screen. */
-export const identityKey = (identity: string): string => `connect.identity.${identity === "claude.ai" ? "claude" : identity === "chatgpt.com" ? "chatgpt" : "loopback"}`;
 
 /**
  * (T-022 part 2) "Connect an assistant" on the account page: arms the 10-minute window of ONE connection (src/core/oauth/flow.ts). Shown only when part 3 shows OAuth

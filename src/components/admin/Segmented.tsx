@@ -14,7 +14,9 @@ export const fitsSegmented = (count: number): boolean => count >= SEGMENTED_MIN 
  * le bouton entier qui passe à la ligne quand la place manque. Chaque bouton fait au moins 44 px.
  */
 export function Segmented({ label, name, options, defaultValue, help, example, error, required }: {
-  label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; help?: string; example?: string; error?: string; required?: boolean;
+  label: string; name: string; defaultValue?: string; help?: string; example?: string; error?: string; required?: boolean;
+  /** `tip` (optional): what this one choice means, in the "?" bubble right after its button (R32), never inside the button (a button in a label would pick the choice). */
+  options: { value: string; label: string; tip?: string }[];
 }) {
   const current = options.some((o) => o.value === defaultValue) ? defaultValue : options[0]?.value;
   const tip = isLongHelp(help) ? help : undefined;
@@ -23,12 +25,15 @@ export function Segmented({ label, name, options, defaultValue, help, example, e
     <fieldset id={`${name}__group`} tabIndex={-1} data-segmented="" aria-describedby={[note ? `${name}__note` : "", error ? `err-${name}` : ""].filter(Boolean).join(" ") || undefined} className="min-w-0">
       <legend className={`${ui.label} max-w-full`}>{label}<HelpTip help={tip} name={label} /></legend>
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-line-strong bg-bg p-1" role="presentation">
-        {options.map((o) => (
-          <label key={o.value} className="relative flex min-h-11 min-w-fit max-w-full flex-auto cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
-            <input type="radio" name={name} value={o.value} defaultChecked={o.value === current} required={required} className="peer sr-only" />
-            <span className="[overflow-wrap:break-word] [hyphens:none]">{o.label}</span>
-          </label>
-        ))}
+        {options.map((o) => {
+          const choice = (
+            <label key={o.value} className="relative flex min-h-11 min-w-fit max-w-full flex-auto cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+              <input type="radio" name={name} value={o.value} defaultChecked={o.value === current} required={required} className="peer sr-only" />
+              <span className="[overflow-wrap:break-word] [hyphens:none]">{o.label}</span>
+            </label>
+          );
+          return o.tip ? <span key={o.value} className="flex min-w-fit max-w-full flex-auto items-center gap-0.5" data-segmented-tip="">{choice}<HelpTip help={o.tip} name={o.label} always /></span> : choice;
+        })}
       </div>
       {note && <p id={`${name}__note`} className={ui.help}>{note}</p>}
       <HelpBelow help={tip} className={ui.help} />
