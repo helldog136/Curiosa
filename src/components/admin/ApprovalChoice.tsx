@@ -27,7 +27,13 @@ export function ApprovalChoice({ current, onChange, labels }: { current: "human"
     setMode(next);
     setNote(null);
     start(async () => {
-      try { await onChange(next); setNote({ tone: "ok", text: labels.saved }); }
+      try {
+        const r = await onChange(next);
+        // An action may answer with a refusal in words (`{ error }`) instead of throwing: it is shown as it is and the earlier choice comes back.
+        const refusal = r && typeof r === "object" && "error" in r && typeof (r as { error?: unknown }).error === "string" ? (r as { error: string }).error : null;
+        if (refusal) { setMode(before); setNote({ tone: "error", text: refusal }); return; }
+        setNote({ tone: "ok", text: labels.saved });
+      }
       catch { setMode(before); setNote({ tone: "error", text: labels.failed }); }
     });
   }

@@ -5,7 +5,9 @@ import { COPY_CONFIG_KEYS, type CopyConfigTexts } from "@/components/admin/McpCo
 import { siteUrl } from "@/core/config";
 import { mayOwnAccess } from "@/core/personalAi/owners";
 import { levelsFor, ownAccessStates } from "@/core/personalAi/service";
-import { createMyAccessAction, pauseMyAccessAction, removeMyAccessAction, resumeMyAccessAction, setMyAccessLevelAction } from "./actions";
+import { createMyAccessAction, pauseMyAccessAction, removeMyAccessAction, resumeMyAccessAction, setMyAccessApprovalAction, setMyAccessLevelAction } from "./actions";
+import { getPersonalPolicy } from "@/core/personalAi/policy";
+import { personalApprovalLabels } from "../assistants/[id]/grantsLabels";
 import type { MyAccessState } from "./actions";
 import { connectionView, searchLabels } from "./connectionView";
 
@@ -20,14 +22,18 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
   const owned = await ownAccessStates(userId);
   if (!mayOwn && owned.length === 0) return null;
   const levels = (await levelsFor(userId)).map((l) => ({ value: l, label: t(`myai.level.${l}`) }));
+  // (T-038) The choice exists only while the owner of the site allows it, and only for a key that can use it: never a connection, never an access that holds full powers (R33: no control that does nothing).
+  const allowDirect = (await getPersonalPolicy()).allowDirect;
   const rows = owned.map((o) => ({
     id: o.id, name: o.name, level: o.level, levelLabel: t(`myai.level.${o.level}`), state: o.state, stateLabel: t(`myai.state.${o.state}`), stateWhy: o.state === "inert" ? t("myai.state.inertWhy") : undefined,
     ...(o.connection ? { connection: connectionView(t, locale, o.connection) } : {}),
+    ...(allowDirect && o.key && o.strict && !o.fullPowers && o.state !== "inert" ? { approval: { current: o.approval, labels: personalApprovalLabels(t, o.name) } } : {}),
+    ...(o.fullPowers ? { fullPowers: { pill: t("myai.fullpowers.pill"), why: t("myai.fullpowers.why") } } : {}),
   }));
   const labels = { ...(Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`myai.${k}`)])) as Omit<MyAccessesLabels, "config">), config: Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, t(k)])) as CopyConfigTexts } as MyAccessesLabels;
   return (
     <Panel title={t("myai.title")} help={t("myai.help")} id="my-accesses" testid="my-accesses-card">
-      <MyAccesses search={searchLabels(t)} rows={rows} levels={levels} canCreate={mayOwn} create={createMyAccessAction} pause={pauseMyAccessAction} resume={resumeMyAccessAction} remove={removeMyAccessAction} setLevel={setMyAccessLevelAction} labels={labels} baseUrl={siteUrl} initial={initial} />
+      <MyAccesses search={searchLabels(t)} rows={rows} levels={levels} canCreate={mayOwn} create={createMyAccessAction} pause={pauseMyAccessAction} resume={resumeMyAccessAction} remove={removeMyAccessAction} setLevel={setMyAccessLevelAction} setApproval={setMyAccessApprovalAction} labels={labels} baseUrl={siteUrl} initial={initial} />
     </Panel>
   );
 }

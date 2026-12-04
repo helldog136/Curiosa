@@ -21,16 +21,20 @@ import { LiveSearch } from "@/components/admin/LiveSearch";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { searchText } from "@/core/adminkit/search";
 import { approvalLabels } from "./[id]/grantsLabels";
+import { ActAloneSwitch } from "@/components/admin/ActAloneSwitch";
+import { getPersonalPolicy } from "@/core/personalAi/policy";
+import { setActAloneAction } from "./directActions";
 
 /**
  * Onglet « Demandes à valider » : ce que vos IA veulent faire et qui attend votre accord, puis les réglages de cette validation
  * (qui décide pour chaque assistant d'entretien, comment être prévenu). Propriétaire seulement (la page l'exige).
  */
-export async function RequestsTab({ t, locale, defaultLocale, notice }: { t: Translator; locale: string; defaultLocale: string; notice?: string }) {
+export async function RequestsTab({ t, locale, defaultLocale, notice, owner = false }: { t: Translator; locale: string; defaultLocale: string; notice?: string; /** The signed-in person is the OWNER of the site: only then is the site switch drawn (R35: nobody sees a control they cannot use). */ owner?: boolean }) {
   const [requests, names, notify, mailOk, approval, catalogue, tokens, fullIds] = await Promise.all([
     listRequests(), moduleNames(locale, defaultLocale), getNotifyMode(), isMailConfigured(), getApprovalModes(),
     listMcpToolCatalogue(), prisma.apiToken.findMany({ where: { revokedAt: null, ownerId: null }, orderBy: { createdAt: "desc" } }), fullPowersIds(),
   ]);
+  const actAlone = owner ? (await getPersonalPolicy()).allowDirect : false;
   const name = (id: string) => names.get(id) ?? id;
   const when = (ms: number) => new Date(ms).toLocaleString(locale);
   const pending = requests.filter((r) => r.status === "pending");
@@ -70,6 +74,12 @@ export async function RequestsTab({ t, locale, defaultLocale, notice }: { t: Tra
       </Panel>
 
       <Panel title={t("assistants.approval.title")} help={t("assistants.approval.help")} testid="ai-tokens">
+        {owner && (
+          <div className="mb-4 border-b border-line pb-3">
+            <ActAloneSwitch initial={actAlone} change={setActAloneAction}
+              labels={{ label: t("actalone.label"), help: t("actalone.help"), title: t("actalone.dialog.title"), body: t("actalone.dialog.body"), password: t("actalone.dialog.password"), submit: t("actalone.dialog.submit"), cancel: t("actalone.dialog.cancel"), close: t("actalone.dialog.close"), failed: t("grants.failed") }} />
+          </div>
+        )}
         {mine.length === 0 ? (
           <EmptyState icon="🛠️" title={t("assistants.approval.none")} action={<a href={newAccessHref(true)} className={ui.btnPrimary}>{t("assistants.approval.create")}</a>} />
         ) : (

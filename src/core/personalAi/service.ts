@@ -255,7 +255,7 @@ export async function ownAccessStates(userId: string) {
       return {
         id: row.id, name: row.name, level: levelOfRow(row), paused: !!row.pausedAt, active: owner.active && !row.pausedAt, state: row.pausedAt ? ("paused" as const) : owner.active ? ("active" as const) : ("inert" as const), lastUsedAt: row.lastUsedAt, createdAt: row.createdAt,
         // (T-038) What the screens need to draw the choice and the full powers pill: only a KEY that is not a legacy access can choose, and full powers are shown to the person they belong to.
-        key: row.kind === KEY_KIND, strict: !row.coarseCeiling, fullPowers: row.kind === KEY_KIND && row.scope === "write" && powers.has(row.id), approval: modes[row.id] === "direct" ? ("direct" as const) : ("human" as const),
+        key: row.kind === KEY_KIND, strict: !row.coarseCeiling, fullPowers: row.kind === KEY_KIND && row.scope === "write" && powers.has(row.coarseCeiling ? row.id : `pk:${row.id}`), approval: modes[row.id] === "direct" ? ("direct" as const) : ("human" as const),
         ...(c ? { connection: { identity: c.identity, endsAt: c.endsAt } } : {}),
       };
     });
