@@ -7,7 +7,11 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
-## Prochaine version (non publiée)
+## 0.57.0 — 2026-12-04
+
+**En bref.** Les modules peuvent proposer un champ pour répartir un total de 100 % entre plusieurs éléments. Rien ne change pour vos réglages actuels.
+
+**In short.** Modules can offer a field to split a total of 100% between several items. Nothing changes for your current settings.
 
 ### Nouveautés
 
