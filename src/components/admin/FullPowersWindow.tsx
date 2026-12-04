@@ -1,7 +1,7 @@
 "use client";
 
 import { PLAIN_INPUT } from "./managerHints";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { ModalWindow } from "./ModalWindow";
 import { PendingButton } from "./PendingButton";
 import { removalConfirmed } from "./removalConfirm";
@@ -23,6 +23,8 @@ export type FullPowersLabels = {
   /** The field: the person types the name of the access. */
   typeName: string;
   example: string;
+  /** (T-038) Only for a personal key: the owner types their own password again. Absent for every other access (nothing changes for them). */
+  password?: string;
   submit: string;
   cancel: string;
   close: string;
@@ -33,18 +35,23 @@ export type FullPowersLabels = {
  * the person has typed the name of the access (a deliberate gesture, like erasing a module); Enter in the field never submits; Esc and "Cancel" leave without any change.
  * The server asks for the typed name again and refuses without it: this window decides nothing.
  */
-export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLabels; name: string; grant: (typedName: string) => Promise<ActionState> }) {
+export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLabels; name: string; grant: (typedName: string, password?: string) => Promise<ActionState> }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const [secret, setSecret] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const id = useId();
-  const ok = removalConfirmed("erase", { checked: false, typed, name });
-  const reset = () => { setOpen(false); setTyped(""); setError(null); };
+  // The error under the password must be seen above the bar of the window (390 px): it scrolls into view as soon as it exists.
+  useEffect(() => { if (pwError) document.getElementById(`${id}-pwerr`)?.scrollIntoView({ block: "nearest" }); }, [pwError, id]);
+  const ok = removalConfirmed("erase", { checked: false, typed, name }) && (labels.password === undefined || secret.length > 0);
+  const reset = () => { setOpen(false); setTyped(""); setSecret(""); setError(null); setPwError(null); };
   const submit = () => {
     if (!ok || pending) return;
     start(async () => {
-      const r = await grant(typed);
+      const r = await grant(typed, labels.password === undefined ? undefined : secret);
+      if (r?.errors?.password) { setPwError(r.errors.password); requestAnimationFrame(() => document.getElementById(`${id}-pw`)?.focus()); return; }
       if (r?.errors) { setError(Object.values(r.errors)[0] ?? null); return; }
       reset();
     });
@@ -81,6 +88,14 @@ export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLa
               <p id={`${id}-ex`} className={ui.help}>{labels.example}</p>
               {error && <p role="alert" className="mt-1 text-sm text-danger" data-testid="fullpowers-error">{error}</p>}
             </div>
+            {labels.password !== undefined && (
+              <div>
+                <label htmlFor={`${id}-pw`} className={ui.label}>{labels.password}</label>
+                <input id={`${id}-pw`} type="password" value={secret} onChange={(e) => { setSecret(e.target.value); setPwError(null); }} autoComplete="current-password"
+                  onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} data-testid="fullpowers-password" aria-invalid={pwError ? true : undefined} aria-describedby={pwError ? `${id}-pwerr` : undefined} className={ui.input} />
+                {pwError && <p id={`${id}-pwerr`} role="alert" className="mt-1 scroll-mb-36 text-sm text-danger" data-testid="fullpowers-password-error">{pwError}</p>}
+              </div>
+            )}
           </div>
         </ModalWindow>
       )}

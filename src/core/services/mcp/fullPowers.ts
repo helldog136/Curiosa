@@ -5,6 +5,7 @@ import { prisma } from "@/core/db";
  * FULL POWERS of an AI access (core 0.35.0). A flag per access, kept as a core setting (a list of access ids, like the secret-address list in tokens.ts):
  * no column, so no migration, and it is part of the access settings, not of the rights (`grants`), which a rights page edit can never touch.
  *
+ *  - (T-038) A personal KEY can hold them too, given by the owner with the owner's password (`setPersonalKeyFullPowers`); an OAuth connection never can.
  *  - WHO SETS IT: only the owner, in the admin (`setFullPowersAction`, which checks `adminCtx("owner")`). THIS FILE'S SETTER IS IMPORTED BY NOTHING ELSE that an assistant can
  *    reach: no MCP tool, no module action, no import. A test reads the source tree and fails if another file imports `setFullPowers`.
  *  - EFFECT: `canUse` (access.ts) grants every tool of the catalogue at the moment of the request. Nothing is copied into `grants`.
@@ -24,7 +25,19 @@ export async function fullPowersIds(): Promise<string[]> {
 }
 
 export async function hasFullPowers(id: string): Promise<boolean> {
-  return (await fullPowersIds()).includes(id);
+  const ids = await fullPowersIds();
+  return ids.includes(id) || ids.includes(personalKeyEntry(id));
+}
+
+/**
+ * (T-038) Full powers of a personal KEY are written in the same list under their own entry, `pk:<id>`, so that the flag a legacy or independent access has (a plain id) can never be
+ * mistaken for it: a plain id on a personal key is still ignored, exactly as before. Backups and the restore treat the whole list, so this entry follows the same rules (never in a
+ * backup, switched off by a restore).
+ */
+const personalKeyEntry = (id: string): string => `pk:${id}`;
+/** The ids of the personal keys that hold full powers (not yet checked against the access row). */
+export async function personalKeyPowerIds(): Promise<Set<string>> {
+  return new Set((await fullPowersIds()).filter((x) => x.startsWith("pk:")).map((x) => x.slice(3)));
 }
 
 /**
@@ -34,8 +47,8 @@ export async function hasFullPowers(id: string): Promise<boolean> {
 export async function setFullPowers(id: string, on: boolean): Promise<boolean> {
   const ids = await fullPowersIds();
   if (!on) {
-    if (!ids.includes(id)) return true;
-    await setSetting(FULL_POWERS_KEY, ids.filter((x) => x !== id));
+    if (!ids.includes(id) && !ids.includes(personalKeyEntry(id))) return true;
+    await setSetting(FULL_POWERS_KEY, ids.filter((x) => x !== id && x !== personalKeyEntry(id)));
     return true;
   }
   const row = await prisma.apiToken.findUnique({ where: { id }, select: { scope: true, revokedAt: true, ownerId: true, coarseCeiling: true } });
@@ -45,10 +58,28 @@ export async function setFullPowers(id: string, on: boolean): Promise<boolean> {
   return true;
 }
 
+/**
+ * (T-038) Turns full powers on for ONE personal KEY (an access that belongs to a person and is not a legacy one) that is active and can write. Never an OAuth connection (its
+ * level is its consent), never a read-only or revoked access. The caller is the owner-only admin action, which has checked the owner AND asked for the owner's password again.
+ * `setFullPowers` above keeps refusing such an access, exactly as before: the two doors are separate so that nothing written before this change moves.
+ * What the key then holds is still bounded by the person's ceiling and by `neverForPersonal` (access.ts), and "act without asking" is forced off for it (maintenance/approval.ts).
+ */
+export async function setPersonalKeyFullPowers(id: string): Promise<boolean> {
+  const row = await prisma.apiToken.findUnique({ where: { id }, select: { scope: true, revokedAt: true, ownerId: true, coarseCeiling: true, kind: true } });
+  if (!row || row.revokedAt || row.scope !== "write" || !row.ownerId || row.coarseCeiling || row.kind !== "key") return false;
+  const ids = await fullPowersIds();
+  if (!ids.includes(personalKeyEntry(id))) await setSetting(FULL_POWERS_KEY, [...ids, personalKeyEntry(id)]);
+  return true;
+}
+
 /** The active accesses that hold full powers (for the badges and the banner). A revoked or read-only access never shows. */
 export async function accessesWithFullPowers(): Promise<{ id: string; name: string }[]> {
   const ids = await fullPowersIds();
   if (!ids.length) return [];
-  const rows = await prisma.apiToken.findMany({ where: { id: { in: ids }, revokedAt: null, scope: "write", OR: [{ ownerId: null }, { coarseCeiling: true }] }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
+  const keys = [...(await personalKeyPowerIds())];
+  const rows = await prisma.apiToken.findMany({
+    where: { revokedAt: null, scope: "write", OR: [{ id: { in: ids }, OR: [{ ownerId: null }, { coarseCeiling: true }] }, { id: { in: keys }, kind: "key", ownerId: { not: null }, coarseCeiling: false }] },
+    select: { id: true, name: true }, orderBy: { createdAt: "asc" },
+  });
   return rows;
 }

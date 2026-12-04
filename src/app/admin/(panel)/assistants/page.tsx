@@ -73,7 +73,7 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
       <AssistantTabs t={t} current={tab} pending={pending} />
       {tab === "access" && <AccessTab t={t} locale={locale} advanced={advanced} owner={isOwner(user)} />}
       {tab === "owners" && <OwnersTab t={t} />}
-      {tab === "requests" && <RequestsTab t={t} locale={locale} defaultLocale={config.defaultLocale} notice={notice} />}
+      {tab === "requests" && <RequestsTab t={t} locale={locale} defaultLocale={config.defaultLocale} notice={notice} owner={owner} />}
       {tab === "history" && <HistoryTab t={t} locale={locale} defaultLocale={config.defaultLocale} advanced={advanced} />}
 
       <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">

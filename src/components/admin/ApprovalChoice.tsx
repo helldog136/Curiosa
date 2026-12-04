@@ -2,9 +2,11 @@
 
 import { useId, useRef, useState, useTransition } from "react";
 import { askConfirm } from "./confirmDialog";
+import { HelpTip } from "./HelpTip";
 
 export type ApprovalLabels = {
   group: string; ask: string; act: string; askHelp: string; actHelp: string; installNote: string; saved: string; failed: string; actConfirm: string; confirmLabel: string;
+  /** (T-038) The helps identical on every row go in the "?" of the group label instead of two visible paragraphs (R14, R32). */ compact?: boolean;
 };
 
 /**
@@ -27,7 +29,13 @@ export function ApprovalChoice({ current, onChange, labels }: { current: "human"
     setMode(next);
     setNote(null);
     start(async () => {
-      try { await onChange(next); setNote({ tone: "ok", text: labels.saved }); }
+      try {
+        const r = await onChange(next);
+        // An action may answer with a refusal in words (`{ error }`) instead of throwing: it is shown as it is and the earlier choice comes back.
+        const refusal = r && typeof r === "object" && "error" in r && typeof (r as { error?: unknown }).error === "string" ? (r as { error: string }).error : null;
+        if (refusal) { setMode(before); setNote({ tone: "error", text: refusal }); return; }
+        setNote({ tone: "ok", text: labels.saved });
+      }
       catch { setMode(before); setNote({ tone: "error", text: labels.failed }); }
     });
   }
@@ -42,8 +50,8 @@ export function ApprovalChoice({ current, onChange, labels }: { current: "human"
 
   return (
     <div className="space-y-2" data-testid="approval-choice">
-      <p id={`${id}-l`} className="text-sm font-medium">{labels.group}</p>
-      <div role="radiogroup" aria-labelledby={`${id}-l`} aria-describedby={`${id}-h`} className="flex flex-wrap gap-1.5 rounded-2xl border border-line bg-bg p-1">
+      <p id={`${id}-l`} className="flex items-center gap-1.5 text-sm font-medium">{labels.group}{labels.compact && <HelpTip always help={`${labels.askHelp} ${labels.actHelp} ${labels.installNote}`} name={labels.group} />}</p>
+      <div role="radiogroup" aria-labelledby={`${id}-l`} aria-describedby={labels.compact ? undefined : `${id}-h`} className="flex flex-wrap gap-1.5 rounded-2xl border border-line bg-bg p-1">
         {options.map((o, i) => {
           const on = mode === o.value;
           return (
@@ -55,8 +63,8 @@ export function ApprovalChoice({ current, onChange, labels }: { current: "human"
           );
         })}
       </div>
-      <p id={`${id}-h`} className="text-sm leading-6 text-muted" data-testid="approval-help">{options.find((o) => o.value === mode)?.help}</p>
-      <p className="text-sm leading-6" data-testid="approval-install-note">{labels.installNote}</p>
+      {!labels.compact && <p id={`${id}-h`} className="text-sm leading-6 text-muted" data-testid="approval-help">{options.find((o) => o.value === mode)?.help}</p>}
+      {!labels.compact && <p className="text-sm leading-6" data-testid="approval-install-note">{labels.installNote}</p>}
       <p role={note?.tone === "error" ? "alert" : "status"} className={`min-h-5 text-sm ${note?.tone === "error" ? "font-medium text-red-700" : "text-emerald-700"}`}>{note ? `${note.tone === "ok" ? "✓" : "⚠"} ${note.text}` : ""}</p>
     </div>
   );

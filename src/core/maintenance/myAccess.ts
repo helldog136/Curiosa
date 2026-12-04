@@ -5,7 +5,7 @@ import { getTokenGrants } from "@/core/services/mcp/tokens";
 import type { McpTool } from "@/core/services/mcp/types";
 import { getSiteConfig } from "@/core/settings";
 import { approvalOf, plainTool } from "./operations";
-import { ALWAYS_HUMAN } from "./actions";
+import { alwaysAskedTools, isStrictPersonal } from "./approval";
 import { reconnectView } from "./reconnect";
 import { remainingSlots } from "./slots";
 import { prisma } from "@/core/db";
@@ -66,7 +66,7 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
     approvalSetting: {
       value: approval === "direct" ? "act_without_asking" : "ask_first",
       meaning: t(approval === "direct" ? "aim.my.approval.direct" : "aim.my.approval.ask"),
-      alwaysAskedWhateverTheSetting: ALWAYS_HUMAN.map((a) => `maintenance_${a}`),
+      alwaysAskedWhateverTheSetting: alwaysAskedTools(isStrictPersonal(token)),
     },
     hourlyLimits: {
       meaning: t("aim.my.limits.meaning"),
@@ -90,7 +90,7 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
     granted,
     notGranted: notGranted.slice(0, 300),
     // (0.35.0) Present only when the owner gave this access full powers: every tool of the catalogue is granted, now and later, except what is kept out (accesses, secrets).
-    ...(token.fullPowers ? { fullPowers: { on: true, meaning: t("aim.my.fullPowers"), keptOut: t("aim.my.fullPowers.out") } } : {}),
+    ...(token.fullPowers || token.keyPowers ? { fullPowers: { on: true, meaning: t(token.keyPowers ? "aim.my.fullPowers.personal" : "aim.my.fullPowers"), keptOut: t("aim.my.fullPowers.out") } } : {}),
     ...(token.personal ? { personalAssistant: { meaning: t("aim.my.personal"), ownerRightsFingerprint: token.personal.fingerprint } } : {}),
     howToGetMore: notGranted.length ? t(token.personal ? "aim.my.howToGetMore.personal" : "aim.my.howToGetMore") : t("aim.my.nothingMissing"),
     ...(inEnglish.length ? { textsNotInYourLanguage: { count: inEnglish.length, tools: inEnglish.slice(0, 10), note: t("aim.my.lang.gap", { n: inEnglish.length, lang: wanted }) } } : {}),
