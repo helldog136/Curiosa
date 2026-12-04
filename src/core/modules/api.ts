@@ -1,4 +1,5 @@
 import { isDarkBackground, pickLogo } from "../logos";
+import { normalizeShares } from "../shares";
 import { placementOf } from "../overlays/presence";
 import type { AdminUser } from "../auth/access";
 import { getBrand } from "@/core/brand";
@@ -115,6 +116,9 @@ export function makeApi(instance: InstanceView, locale: string, permissions: rea
 
     // Adresse mesurée d'un bouton (réglage « Compter les clics sur mes liens ») : un simple relais, sans permission ; sans le réglage, l'adresse revient telle quelle.
     links: { measured: (url, opts) => measuredHref(String(url ?? ""), { absolute: opts?.absolute === true }) },
+
+    // (core 0.57.0) The rule of the `shares` field, pure: no permission.
+    shares: { normalize: (ids, raw) => normalizeShares(Array.isArray(ids) ? ids.map(String).slice(0, 200) : [], raw) },
 
     seo: { jsonLd: (data) => { const ld = moduleJsonLd(data); return ld ? { tag: "script", jsonLd: ld } : null; } },
 

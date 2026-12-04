@@ -43,3 +43,9 @@ export async function loadSearchKit() {
   try { return (await import("@/core/modules/searchKit")).searchKit; } catch { /* the alias hooks are not registered yet */ }
   try { register("./alias-hooks.mjs", here); return (await import("@/core/modules/searchKit")).searchKit; } catch { return null; }
 }
+
+/** (core 0.57.0) `normalizeShares`, the rule of the `shares` field (pure), for `fakeCtx().api.shares`. Null when it cannot be loaded (an older core). */
+export async function loadSharesKit() {
+  try { return (await import("@/core/shares")).normalizeShares; } catch { /* the alias hooks are not registered yet */ }
+  try { register("./alias-hooks.mjs", here); return (await import("@/core/shares")).normalizeShares; } catch { return null; }
+}
