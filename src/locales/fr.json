@@ -5556,5 +5556,6 @@
   "myai.fullpowers.why": "Le propriétaire du site a donné à cet accès tous les droits que vous avez, y compris ceux ajoutés plus tard. Les mises à jour, les retraits et les installations attendent toujours un accord.",
   "fullpowers.err.oauth": "Une connexion ne peut pas avoir tous les pouvoirs.",
   "fullpowers.dialog.password": "Votre mot de passe",
-  "audit.action.mcp.personal.approval": "Choix d'approbation d'un assistant IA personnel modifié"
+  "audit.action.mcp.personal.approval": "Choix d'approbation d'un assistant IA personnel modifié",
+  "fullpowers.allGrantedPersonal": "Tous les droits de la personne sont accordés, y compris pour les outils ajoutés plus tard."
 }

@@ -5556,5 +5556,6 @@
   "myai.fullpowers.why": "The owner of the site gave this access every right you hold, including rights added later. Updates, removals and installs still wait for approval.",
   "fullpowers.err.oauth": "A connection cannot hold full powers.",
   "fullpowers.dialog.password": "Your password",
-  "audit.action.mcp.personal.approval": "Approval choice of a personal AI assistant changed"
+  "audit.action.mcp.personal.approval": "Approval choice of a personal AI assistant changed",
+  "fullpowers.allGrantedPersonal": "Every right the person holds is granted, including for tools added later."
 }

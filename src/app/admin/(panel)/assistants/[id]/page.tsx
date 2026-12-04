@@ -177,7 +177,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
               ? <form action={turnOffFullPowersAction.bind(null, id)}><PendingButton testid="fullpowers-off">{t("fullpowers.turnOff")}</PendingButton></form>
               : <FullPowersWindow name={row.name} labels={fullPowersLabels(t, row.name, { password: personalKey })} grant={setFullPowersAction.bind(null, id, true)} />)}
           </div>
-          {fullPowers && <p className="text-[15px]" data-testid="fullpowers-all">{t("fullpowers.allGranted")}</p>}
+          {fullPowers && <p className="text-[15px]" data-testid="fullpowers-all">{t(personalKey ? "fullpowers.allGrantedPersonal" : "fullpowers.allGranted")}</p>}
         </section>
       )}
 

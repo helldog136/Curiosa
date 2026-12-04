@@ -49,7 +49,7 @@ export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLa
     if (!ok || pending) return;
     start(async () => {
       const r = await grant(typed, labels.password === undefined ? undefined : secret);
-      if (r?.errors?.password) { setPwError(r.errors.password); return; }
+      if (r?.errors?.password) { setPwError(r.errors.password); requestAnimationFrame(() => document.getElementById(`${id}-pw`)?.focus()); return; }
       if (r?.errors) { setError(Object.values(r.errors)[0] ?? null); return; }
       reset();
     });

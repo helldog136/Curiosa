@@ -45,7 +45,7 @@ export function ActAloneSwitch({ initial, labels, change }: { initial: boolean; 
     start(async () => {
       try {
         const r = await change(true, password);
-        if (r.errors?.password) { setProblem(r.errors.password); return; }
+        if (r.errors?.password) { setProblem(r.errors.password); requestAnimationFrame(() => document.getElementById(`${id}-pw`)?.focus()); return; }
         if (r.error) { setProblem(r.error); return; }
         setOn(true);
         close();
