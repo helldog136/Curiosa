@@ -18,7 +18,7 @@
 
 - **Right `core:ai.personal`** ("Have an AI access"): a delegable right. Held by the owner, the coordinator and administrators, **not by editors**; a custom role can carry it.
 - **Per-person override** `User.personalAi` = `inherit` | `allow` | `deny`, changed only by a holder of `core:mcp.tokens` (`setPersonAiOverrideAction`). `allow` never raises the person's own rights: the ceiling still applies.
-- **No master switch any more (0.47.0).** The old setting `mcp.personalPolicy.enabled` is ignored and always read as true; the global AI switch is `mcp.enabled` ("Pause all assistants"). `allowDirect` (default off) is kept: a person may choose "act without asking" for an access only when it is on. It has no screen yet (the service function `setOwnPersonalApproval` exists). Installs and new instances always wait for a human.
+- **No master switch any more (0.47.0).** The old setting `mcp.personalPolicy.enabled` is ignored and always read as true; the global AI switch is `mcp.enabled` ("Pause all assistants"). `allowDirect` (default off) is kept: a person may choose "act without asking" for an access only when it is on. Since 0.56.0 it has its screens: the switch "Let an assistant act without asking" (owner only, password to turn it on, one click to turn it off, which puts every personal access back on "ask first"), then the choice of each personal key on its owner's account page. See SECURITE.md, "Acting without asking and full powers of a personal key (0.56.0)". Installs and new instances always wait for a human.
 
 ## The ceiling
 
