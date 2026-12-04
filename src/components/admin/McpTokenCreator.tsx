@@ -101,13 +101,6 @@ export function McpTokenCreator({ action, baseUrl, labels, guide, advanced, defa
               <ul className="space-y-1 leading-6">{labels.profile.levels.map((l, i) => <li key={l}>{i === 0 ? "✅" : "⛔"} {l}</li>)}</ul>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-medium" htmlFor="mcp-approval">{labels.profile.approval}</label>
-                  <select id="mcp-approval" name="approval" defaultValue="human" className={ui.input}>
-                    <option value="human">{labels.profile.approvalHuman}</option>
-                    <option value="direct">{labels.profile.approvalDirect}</option>
-                  </select>
-                </div>
-                <div>
                   <label className="mb-1 block font-medium" htmlFor="mcp-notify">{labels.profile.notify}</label>
                   <select id="mcp-notify" name="notify" defaultValue="admin" className={ui.input}>
                     <option value="admin">{labels.profile.notifyAdmin}</option>

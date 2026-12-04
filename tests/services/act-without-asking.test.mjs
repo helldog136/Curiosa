@@ -482,3 +482,11 @@ test("review of #402: through the action every holder of core:mcp.tokens can rea
   assert.match(src, /const next: ApprovalMode = mode === "direct" && !strict \? "direct" : "human";/);
   assert.doesNotMatch(src, /directRefusal|approvalSubject/, "no second copy of the rule here");
 });
+
+test("review of #402 (option A of the chef): creating an access never stores \"act without asking\", and the creation form has no such menu", () => {
+  const act = fs.readFileSync("src/app/admin/(panel)/assistants/actions.ts", "utf8");
+  assert.doesNotMatch(act, /setApprovalMode|getPersonalPolicy|formData\.get\("approval"\)/, "no way to store a mode at creation");
+  const form = fs.readFileSync("src/components/admin/McpTokenCreator.tsx", "utf8");
+  assert.doesNotMatch(form, /name="approval"|mcp-approval/, "no menu to choose it at creation");
+  assert.match(form, /name="notify"/, "the rest of the maintenance options stays");
+});
