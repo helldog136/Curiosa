@@ -17,12 +17,12 @@ import { ui } from "./ui";
 /** Ce que renvoie l'appel : `error` (texte) fait revenir en arrière ; `ok` est le message de réussite. Rien du tout (ou `{}`) = réussi sans message. */
 export type SwitchResult = { ok?: string; error?: string } | void | null;
 
-const TRACK = "relative inline-block h-6 w-11 shrink-0 rounded-full border transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-surface after:shadow after:transition-transform after:content-['']";
-const TRACK_ON = "bg-accent border-accent after:translate-x-5";
-const TRACK_OFF = "bg-line/60 border-line-strong";
+export const TRACK = "relative inline-block h-6 w-11 shrink-0 rounded-full border transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-surface after:shadow after:transition-transform after:content-['']";
+export const TRACK_ON = "bg-accent border-accent after:translate-x-5";
+export const TRACK_OFF = "bg-line/60 border-line-strong";
 
 /** L'indice qui ne dépend pas de la couleur (R28, R37) : une coche à gauche quand c'est activé, un tiret à droite quand ce ne l'est pas (la poignée occupe l'autre moitié). */
-function TrackCue({ on }: { on: boolean }) {
+export function TrackCue({ on }: { on: boolean }) {
   return on
     ? <svg aria-hidden="true" viewBox="0 0 16 16" className="absolute left-1 top-1 h-3.5 w-3.5 text-accent-fg" data-switch-cue="on"><path d="M3 8.5l3.2 3L13 4.8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
     : <svg aria-hidden="true" viewBox="0 0 16 16" className="absolute right-1 top-1 h-3.5 w-3.5 text-muted" data-switch-cue="off"><path d="M4 8h8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>;

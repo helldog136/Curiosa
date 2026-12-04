@@ -12,6 +12,8 @@ import { PendingButton } from "./PendingButton";
 import { RowMenu } from "./RowMenu";
 import { Segmented } from "./Segmented";
 import { Switch } from "./Switch";
+import { ApprovalChoice, type ApprovalLabels } from "./ApprovalChoice";
+import { StatusPill } from "./StatusPill";
 import { FieldErrorText } from "./FieldErrors";
 import { PLAIN_INPUT, MANAGER_IGNORE } from "./managerHints";
 import { submitKeepingValues } from "./keepValues";
@@ -29,6 +31,10 @@ export type AccessRowView = {
   id: string; name: string; level: string; levelLabel: string; state: "active" | "paused" | "inert"; stateLabel: string; stateWhy?: string;
   /** (T-022 part 3) Only for a connection made without an access code: its written pill, the assistant (from the allow-list), the end at the latest, and what removing it loses. */
   connection?: ConnectionView;
+  /** (T-038) Only when the owner of the site allowed acting without asking AND this access can choose (a key, not holding full powers): the choice of the person for this access. */
+  approval?: { current: "human" | "direct"; labels: ApprovalLabels };
+  /** (T-038) The owner of the site gave this access full powers: a pill with its explanation in a tooltip, shown to the person it belongs to. */
+  fullPowers?: { pill: string; why: string };
 };
 export type ConnectionView = { pill: string; assistant: string; ends: string; endsIso: string; remove: string; removeConfirm: string };
 /** The live search above the list (R15): one more connection is one more row, so the list can grow. */
@@ -40,7 +46,7 @@ export type MyAccessesLabels = {
   menu: string; changeLevel: string; saveLevel: string; remove: string; removeConfirm: string; removeAction: string; ceiling: string;
 };
 
-export function MyAccesses({ rows, levels, create, pause, resume, remove, setLevel, labels, canCreate, baseUrl, initial = null, search }: {
+export function MyAccesses({ rows, levels, create, pause, resume, remove, setLevel, setApproval, labels, canCreate, baseUrl, initial = null, search }: {
   /** (T-022 part 3) The live search above the list; absent: no search (tests of the earlier screens). */ search?: AccessSearchLabels;
   /** The address of the site (for the configuration to paste). */ baseUrl: string;
   /** The state the form starts from (tests and captures: the "created" and "error" screens). */ initial?: MyAccessState;
@@ -48,6 +54,7 @@ export function MyAccesses({ rows, levels, create, pause, resume, remove, setLev
   create: (prev: MyAccessState, form: FormData) => Promise<MyAccessState>;
   pause: (id: string) => Promise<{ error?: string }>; resume: (id: string, password: string) => Promise<{ ok?: boolean; error?: string }>;
   remove: (id: string) => Promise<void>; setLevel: (id: string, level: string) => Promise<{ ok?: boolean; error?: string }>;
+  /** (T-038) "Ask first" / "act without asking" for one access; absent: the choice is never drawn. */ setApproval?: (id: string, mode: string) => Promise<{ ok?: boolean; error?: string }>;
   labels: MyAccessesLabels;
 }) {
   const [gate] = useState(createGate);
@@ -67,7 +74,7 @@ export function MyAccesses({ rows, levels, create, pause, resume, remove, setLev
       {rows.length > 0 && search && <LiveSearch scope="my-accesses" placeholder={search.placeholder} noneLabel={search.none} clearLabel={search.clear} countLabel={search.count} />}
       {rows.length > 0 && (
         <ul className="divide-y divide-line rounded-xl border border-line" data-testid="my-access-list">
-          {rows.map((r) => <AccessRow key={r.id} row={r} pause={pause} resume={resume} remove={remove} setLevel={setLevel} levels={levels} labels={labels} />)}
+          {rows.map((r) => <AccessRow key={r.id} row={r} pause={pause} resume={resume} remove={remove} setLevel={setLevel} setApproval={setApproval} levels={levels} labels={labels} />)}
         </ul>
       )}
       {canCreate && (
@@ -96,7 +103,7 @@ export function MyAccesses({ rows, levels, create, pause, resume, remove, setLev
   );
 }
 
-function AccessRow({ row, pause, resume, remove, setLevel, levels, labels }: { row: AccessRowView; pause: (id: string) => Promise<{ error?: string }>; resume: (id: string, password: string) => Promise<{ ok?: boolean; error?: string }>; remove: (id: string) => Promise<void>; setLevel: (id: string, level: string) => Promise<{ ok?: boolean; error?: string }>; levels: { value: string; label: string }[]; labels: MyAccessesLabels }) {
+function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, labels }: { setApproval?: (id: string, mode: string) => Promise<{ ok?: boolean; error?: string }>; row: AccessRowView; pause: (id: string) => Promise<{ error?: string }>; resume: (id: string, password: string) => Promise<{ ok?: boolean; error?: string }>; remove: (id: string) => Promise<void>; setLevel: (id: string, level: string) => Promise<{ ok?: boolean; error?: string }>; levels: { value: string; label: string }[]; labels: MyAccessesLabels }) {
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -109,7 +116,7 @@ function AccessRow({ row, pause, resume, remove, setLevel, levels, labels }: { r
         <div className={c ? "min-w-[14rem] flex-1" : "min-w-0 flex-1"}>
           {/* (390 px) the switch and the menu of a connection go under its details rather than cut its name. A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
           <p className="truncate font-medium" title={row.name}>{c ? c.assistant : row.name}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{c && <time dateTime={c.endsIso} className="whitespace-nowrap text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={labels.ceiling} name={row.name} always /></p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{row.fullPowers && <StatusPill tone="danger" testid="my-access-fullpowers">{row.fullPowers.pill}</StatusPill>}{c && <time dateTime={c.endsIso} className="whitespace-nowrap text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={row.fullPowers ? row.fullPowers.why : labels.ceiling} name={row.fullPowers ? row.fullPowers.pill : row.name} always /></p>
         </div>
         <div className="flex items-center gap-2">
           {row.state === "inert" ? null : (
@@ -128,6 +135,7 @@ function AccessRow({ row, pause, resume, remove, setLevel, levels, labels }: { r
           </RowMenu>
         </div>
       </div>
+      {row.approval && setApproval && <ApprovalChoice current={row.approval.current} labels={row.approval.labels} onChange={(mode) => setApproval(row.id, mode)} />}
       {asking && row.state === "paused" && (
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => {
           e.preventDefault();

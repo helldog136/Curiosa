@@ -7,6 +7,34 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.56.0 — 2026-12-04
+
+**En bref.** La personne propriétaire du site peut laisser un assistant IA personnel agir sans demander pour quelques changements, accès par accès. C'est éteint tant qu'elle ne l'allume pas, et vos accès actuels ne changent pas.
+
+**In short.** The owner of the site can let a personal AI assistant act without asking for a few changes, access by access. It is off until the owner turns it on, and your current accesses do not change.
+
+### Nouveautés
+
+- **Un interrupteur « Laisser un assistant agir sans demander ».** Seule la personne propriétaire l'allume, avec son mot de passe. L'éteindre tient en un clic et remet les accès personnels sur « Demander d'abord » (un accès d'avant la 0.47.0 garde son réglage).
+- **(English) A “Let an assistant act without asking” switch.** Only the owner turns it on, with their password. Turning it off takes one click and puts personal accesses back on “Ask me first” (an access from before 0.47.0 keeps its setting).
+- **Chaque personne choisit pour ses propres accès.** Une clé sur « Agir sans demander » modifie sans votre accord le nom du site, le courriel de contact, le menu et la page d'accueil. La publication, l'apparence, les mises à jour, les retraits et les installations attendent toujours votre accord.
+- **(English) Each person chooses for their own accesses.** A key set to “Act without asking” changes the site name, contact e-mail, menu and home page without asking you. Publishing, the look, updates, removals and installs always wait for your approval.
+- **La personne propriétaire peut donner tous les pouvoirs à la clé d'une personne.** La clé reçoit tous les droits de cette personne, y compris ceux ajoutés plus tard, sauf gérer les accès, les rôles, l'équipe et la sécurité, et restaurer une sauvegarde. Elle ne dépasse jamais ce que la personne peut faire.
+- **(English) The owner can give full powers to a person's key.** The key gets all the rights of that person, including rights added later, except managing accesses, roles, the team and security, and restoring a backup. It never goes beyond what the person can do.
+- **Les deux réglages vont ensemble.** Une clé aux pleins pouvoirs peut aussi agir sans demander, pour les mêmes quatre changements seulement.
+- **(English) The two settings go together.** A key with full powers can also act without asking, for the same four changes only.
+- **Pour l'accès d'une personne, l'administration ne peut que remettre « Demander d'abord ».** Créer un accès ne propose plus « Agir sans demander » : la personne le choisit ensuite elle-même. Une connexion sans code d'accès demande toujours.
+- **(English) For a person's access, the administration can only put “Ask me first” back.** Creating an access no longer offers “Act without asking”: the person chooses it afterwards. A connection without an access code always asks.
+
+### Pour les développeurs
+
+- Règle unique `src/core/maintenance/approval.ts`, lue par `callLevel3` et `approvalOf` : pour un accès personnel strict, seuls `site_settings_set`, `navigation_set` et `home_sections_set` partent sans demande (liste blanche, futurs outils de niveau 3 compris). Accès indépendants et anciens (`coarse`) : mode stocké inchangé.
+- **(English)** One rule, `src/core/maintenance/approval.ts`, read by `callLevel3` and `approvalOf`: for a strict personal access only `site_settings_set`, `navigation_set` and `home_sections_set` go without asking (whitelist, future level 3 tools included). Independent and legacy (`coarse`) accesses keep their stored mode.
+- Pleins pouvoirs d'une clé personnelle : entrée `pk:<id>` de la liste `mcp.fullPowers` (`setPersonalKeyFullPowers`, propriétaire seul + mot de passe), `keyPowers` dans `canUse` (plafond de la personne d'abord, `neverForPersonal` appliqué). `setFullPowers` est inchangé.
+- **(English)** Full powers of a personal key: entry `pk:<id>` of the `mcp.fullPowers` list (`setPersonalKeyFullPowers`, owner only + password), `keyPowers` in `canUse` (the person's ceiling first, `neverForPersonal` applied). `setFullPowers` is unchanged.
+- Interrupteur du site : `src/core/personalAi/direct.ts`, action propriétaire seul ; `setPersonalPolicyAction` supprimée ; `setApprovalAction` refuse « direct » pour une clé stricte ; la création n'écrit plus de mode. Voir `docs/SECURITE.md`, `docs/PERSONAL-AI.md`.
+- **(English)** Site switch: `src/core/personalAi/direct.ts`, owner-only action; `setPersonalPolicyAction` removed; `setApprovalAction` refuses “direct” for a strict key; creation no longer writes a mode. See `docs/SECURITE.md`, `docs/PERSONAL-AI.md`.
+
 ## 0.55.0 — 2026-12-03
 
 **En bref.** Vous pouvez connecter claude.ai ou ChatGPT à votre site sans code d'accès. C'est éteint tant que vous ne l'allumez pas, et vos accès actuels ne changent pas. Cela n'a pas encore été essayé avec les vrais claude.ai, ChatGPT et Claude Code.

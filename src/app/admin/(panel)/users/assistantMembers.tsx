@@ -41,7 +41,7 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
   const date = (d: Date) => d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 
   const tableRows: TableRow[] = active.map((k) => {
-    const full = k.scope === "write" && fullIds.includes(k.id);
+    const full = k.scope === "write" && (fullIds.includes(k.id) || fullIds.includes(`pk:${k.id}`));
     const token = { scope: k.scope === "write" ? ("write" as const) : ("read" as const), grants: parseGrants(k.grants), fullPowers: full };
     const can = abilities(catalogue.filter((x) => !x.instanceOptedOut && canUse(x, token)).map((x) => ({ readOnly: x.readOnly, destructive: x.destructive, source: x.source })));
     const summary = summarizeRights(can);

@@ -7,10 +7,12 @@ import { isGranted, parseGrants, withinCeiling, type Grants } from "@/core/servi
 import { ownerCeilingAllows } from "@/core/services/mcp/ownerCeiling";
 import { createToken, findTokenId, KEY_KIND, saveTokenGrants, saveTokenLevel } from "@/core/services/mcp/tokens";
 import { connectionsOf } from "@/core/oauth/connections";
-import { setApprovalMode } from "@/core/maintenance/settings";
+import { getApprovalModes, setApprovalMode } from "@/core/maintenance/settings";
+import { fullPowersIds } from "@/core/services/mcp/fullPowers";
 import { resolvePersonalOwner } from "./owner";
 import { revokeAccess } from "./revoke";
 import { getPersonalPolicy } from "./policy";
+import { approvalSubject, directRefusal } from "@/core/maintenance/approval";
 import { record } from "../auditRecord";
 
 /**
@@ -21,7 +23,7 @@ import { record } from "../auditRecord";
  *   - never a secret address, never full powers; the grants are always clipped to what the owner can do now (the runtime ceiling is the real gate, canUse in access.ts);
  *   - the journal gets names and counts, never a code.
  */
-export type PersonalFailure = "not_allowed" | "password" | "limited" | "missing" | "direct_off";
+export type PersonalFailure = "not_allowed" | "password" | "limited" | "missing" | "direct_off" | "direct_oauth";
 export type PersonalResult<T = object> = ({ ok: true } & T) | { ok: false; reason: PersonalFailure };
 
 async function journal(actor: string, action: string, target: string): Promise<void> {
@@ -216,12 +218,22 @@ export async function setOwnPersonalGrants(userId: string, tokenId: string, gran
   return { ok: true, on: Object.values(clipped).filter(Boolean).length };
 }
 
-/** "Ask me first" (default) or "act without asking": the second only when the site policy allows it. */
+/**
+ * "Ask me first" (default) or "act without asking" for one of the person's own accesses. "Act without asking" needs ALL of: the site switch is on (`allowDirect`, set only by the
+ * owner of the site: ./direct.ts), the access is a KEY (an OAuth connection always asks: `direct_oauth`), and the person is
+ * still allowed to have one (an inert access changes nothing). "Ask first" is always possible for an active access.
+ */
 export async function setOwnPersonalApproval(userId: string, tokenId: string, mode: "human" | "direct"): Promise<PersonalResult> {
-  const row = await ownAccess(userId, tokenId);
-  if (!row) return { ok: false, reason: "missing" };
-  if (mode === "direct" && !(await getPersonalPolicy()).allowDirect) return { ok: false, reason: "direct_off" };
+  const user = await prisma.user.findUnique({ where: { id: String(userId ?? "") }, select: { id: true, name: true, email: true } });
+  const row = user ? await ownAccess(user.id, tokenId) : null;
+  if (!user || !row) return { ok: false, reason: "missing" };
+  if (!(await resolvePersonalOwner(user.id)).active) return { ok: false, reason: "not_allowed" };
+  if (mode === "direct") {
+    const refusal = directRefusal(await approvalSubject(row.id), (await getPersonalPolicy()).allowDirect);
+    if (refusal) return { ok: false, reason: refusal };
+  }
   await setApprovalMode(row.id, mode === "direct" ? "direct" : "human");
+  await journal(user.email, "mcp.personal.approval", `${user.name}: ${row.name} ${mode === "direct" ? "now acts without asking" : "now asks first"}`);
   return { ok: true };
 }
 
@@ -234,12 +246,16 @@ export async function ownAccessStates(userId: string) {
   const rows = await ownedAccesses(userId);
   const owner = await resolvePersonalOwner(userId);
   const connections = await connectionsOf(rows);
+  const powers = new Set(await fullPowersIds());
+  const modes = await getApprovalModes();
   return rows
     .filter((row) => row.kind === KEY_KIND || connections.get(row.id)?.live === true)
     .map((row) => {
       const c = connections.get(row.id);
       return {
         id: row.id, name: row.name, level: levelOfRow(row), paused: !!row.pausedAt, active: owner.active && !row.pausedAt, state: row.pausedAt ? ("paused" as const) : owner.active ? ("active" as const) : ("inert" as const), lastUsedAt: row.lastUsedAt, createdAt: row.createdAt,
+        // (T-038) What the screens need to draw the choice and the full powers pill: only a KEY that is not a legacy access can choose, and full powers are shown to the person they belong to.
+        key: row.kind === KEY_KIND, strict: !row.coarseCeiling, fullPowers: row.kind === KEY_KIND && row.scope === "write" && powers.has(row.coarseCeiling ? row.id : `pk:${row.id}`), approval: modes[row.id] === "direct" ? ("direct" as const) : ("human" as const),
         ...(c ? { connection: { identity: c.identity, endsAt: c.endsAt } } : {}),
       };
     });

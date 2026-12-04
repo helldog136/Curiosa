@@ -9,7 +9,7 @@ The core does not know any module by name. Modules talk to each other through tw
 - a **service** is something a module *offers* (`offers`) and another *requires* (`requires`, optional or not): a module asks for a service, never for another module by name;
 - a **topic** is a list of items a module *provides* (`provides`) and others *consume* (`consumes`).
 
-This map lists what the modules of the catalogue declare, as of catalogue version 1.117.0. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
+This map lists what the modules of the catalogue declare, as of catalogue version 1.118.0. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
 
 *Required by* lists the modules that cannot work without the service; *Used if present* lists those that use it when it is there and do without it otherwise; *Consumed by* lists the modules that read the items of a topic.
 

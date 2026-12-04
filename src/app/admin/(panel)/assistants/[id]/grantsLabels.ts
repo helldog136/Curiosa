@@ -28,3 +28,14 @@ export function approvalLabels(t: Translator, name: string): ApprovalLabels {
     confirmLabel: t("aim.approval.act"),
   };
 }
+
+/**
+ * (T-038) The texts of the choice for a PERSONAL access: what "act without asking" changes for it is the identity of the site (name, contact e-mail, menu, home page),
+ * and the confirmation names exactly that list. Never the list of what already needs no approval (redirects, images, module settings).
+ */
+export function personalApprovalLabels(t: Translator, name: string): ApprovalLabels {
+  return {
+    group: t("myai.approval.group"), ask: t("aim.approval.ask"), act: t("myai.approval.act"), askHelp: t("myai.approval.askHelp"), actHelp: t("myai.approval.actHelp"),
+    installNote: t("myai.approval.installNote"), saved: t("aim.approval.saved"), failed: t("grants.failed"), actConfirm: t("myai.approval.confirm", { name }), confirmLabel: t("myai.approval.act"), compact: true,
+  };
+}

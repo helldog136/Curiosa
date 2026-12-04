@@ -20,7 +20,7 @@ import type { ActionState } from "@/components/admin/ActionForm";
 import { cookies } from "next/headers";
 import { ARM_COOKIE, WINDOW_MS, armWindow, mcpAddress } from "@/core/oauth/flow";
 import { OAUTH_CARD_READY } from "@/core/oauth/ready";
-import { createPersonalAccess, pauseOwnPersonalAccess, renameOwnPersonalAccess, resumeOwnPersonalAccess, revokeOwnPersonalAccess, setOwnAccessLevel, type PersonalFailure } from "@/core/personalAi/service";
+import { createPersonalAccess, pauseOwnPersonalAccess, renameOwnPersonalAccess, resumeOwnPersonalAccess, revokeOwnPersonalAccess, setOwnAccessLevel, setOwnPersonalApproval, type PersonalFailure } from "@/core/personalAi/service";
 
 export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { user, t } = await adminCtx("member", { allowUnenrolled: true });
@@ -149,7 +149,7 @@ export async function removeMyPasskey(id: string, password: string): Promise<Pas
 export type MyAccessState = { error?: string; errors?: { name?: string; password?: string }; created?: { name: string; token: string; byUrl: false } } | null;
 
 function failureText(t: (k: string) => string, reason: PersonalFailure): string {
-  return t(reason === "password" ? "account.wrongPassword" : reason === "limited" ? "myai.error.limited" : reason === "not_allowed" ? "myai.error.notAllowed" : "myai.error.missing");
+  return t(reason === "password" ? "account.wrongPassword" : reason === "limited" ? "myai.error.limited" : reason === "not_allowed" ? "myai.error.notAllowed" : reason === "direct_off" ? "myai.approval.err.off" : reason === "direct_oauth" ? "myai.approval.err.oauth" : "myai.error.missing");
 }
 
 /** Creates an access OWNED by the signed-in person (the owner is read from the session, never from the form). The password is asked again. */
@@ -194,6 +194,15 @@ export async function setMyAccessLevelAction(tokenId: string, level: string): Pr
   const { user, t } = await adminCtx("member");
   const r = await setOwnAccessLevel(user.id, String(tokenId), level);
   revalidatePath(ACCOUNT_HREF);
+  return r.ok ? { ok: true } : { error: failureText(t, r.reason) };
+}
+
+/** (T-038) "Ask me first" or "act without asking" for one of the person's own accesses. The site switch, the kind of access and its full powers are checked in the service, not here. */
+export async function setMyAccessApprovalAction(tokenId: string, mode: string): Promise<{ ok?: boolean; error?: string }> {
+  const { user, t } = await adminCtx("member");
+  const r = await setOwnPersonalApproval(user.id, String(tokenId), mode === "direct" ? "direct" : "human");
+  revalidatePath(ACCOUNT_HREF);
+  // The control shows the refusal under itself and goes back to its earlier choice.
   return r.ok ? { ok: true } : { error: failureText(t, r.reason) };
 }
 
