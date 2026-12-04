@@ -1,7 +1,7 @@
 "use client";
 
 import { PLAIN_INPUT } from "./managerHints";
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { ModalWindow } from "./ModalWindow";
 import { PendingButton } from "./PendingButton";
 import { removalConfirmed } from "./removalConfirm";
@@ -43,6 +43,8 @@ export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLa
   const [pwError, setPwError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const id = useId();
+  // The error under the password must be seen above the bar of the window (390 px): it scrolls into view as soon as it exists.
+  useEffect(() => { if (pwError) document.getElementById(`${id}-pwerr`)?.scrollIntoView({ block: "nearest" }); }, [pwError, id]);
   const ok = removalConfirmed("erase", { checked: false, typed, name }) && (labels.password === undefined || secret.length > 0);
   const reset = () => { setOpen(false); setTyped(""); setSecret(""); setError(null); setPwError(null); };
   const submit = () => {
@@ -91,7 +93,7 @@ export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLa
                 <label htmlFor={`${id}-pw`} className={ui.label}>{labels.password}</label>
                 <input id={`${id}-pw`} type="password" value={secret} onChange={(e) => { setSecret(e.target.value); setPwError(null); }} autoComplete="current-password"
                   onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} data-testid="fullpowers-password" aria-invalid={pwError ? true : undefined} aria-describedby={pwError ? `${id}-pwerr` : undefined} className={ui.input} />
-                {pwError && <p id={`${id}-pwerr`} role="alert" className="mt-1 text-sm text-danger" data-testid="fullpowers-password-error">{pwError}</p>}
+                {pwError && <p id={`${id}-pwerr`} role="alert" className="mt-1 scroll-mb-36 text-sm text-danger" data-testid="fullpowers-password-error">{pwError}</p>}
               </div>
             )}
           </div>
