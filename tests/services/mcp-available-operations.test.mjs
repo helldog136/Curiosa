@@ -109,7 +109,9 @@ test("statuses: allowed, needs approval (a request while the owner asks first), 
   assert.equal((await call(full.token, OPS)).value.access.approvalSetting, "ask_first", "a personal access acts without asking only when the site policy allows it");
   await db.prisma.setting.upsert({ where: { key_locale: { key: POL.PERSONAL_POLICY_KEY, locale: "" } }, create: { key: POL.PERSONAL_POLICY_KEY, locale: "", value: JSON.stringify({ enabled: true, allowDirect: true }) }, update: { value: JSON.stringify({ enabled: true, allowDirect: true }) } });
   const d = flat((await call(full.token, OPS)).value);
-  assert.equal(d.news__publish.status, "allowed");
+  // T-038 review: "act without asking" is a white list for a personal access (identity, menu, home page): publishing still waits
+  assert.equal(d.news__publish.status, "needs_approval");
+  assert.equal(d.navigation_set.status, "allowed");
   assert.equal(d.maintenance_module_install.status, "needs_approval", "installing code always waits for the owner");
 });
 

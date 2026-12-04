@@ -388,3 +388,82 @@ test("the personal accesses list tells the screens what to draw: key or connecti
   row = (await PA.ownAccessStates(U.admin.id)).find((r) => r.id === k.id);
   assert.equal(row.fullPowers, true);
 });
+
+/* ───────────── Review of #401 ───────────── */
+
+test("R1: a personal key with full powers leaves its journal line for a dangerous action, and maintenance_my_access tells the truth", async () => {
+  const k = await key(U.owner, "Claude", "assistant");
+  await FP.setPersonalKeyFullPowers(k.id);
+  const before = (await audits("mcp.fullpowers.action")).length;
+  await call(k.code, "site_settings_set", { name: { en: "Aube" } });
+  const lines = await audits("mcp.fullpowers.action");
+  assert.equal(lines.length, before + 1, "the line is written before the action runs");
+  assert.equal(lines.at(-1).target, "site_settings_set");
+  assert.equal(lines.at(-1).actor, `mcp:${k.name}`);
+  const mine = (await call(k.code, "maintenance_my_access")).value;
+  assert.equal(mine.fullPowers.on, true);
+  assert.match(mine.fullPowers.meaning, /except managing accesses, roles, the team and security, and restoring a backup/);
+  // a key without full powers: no line, and no claim
+  const plain = await key(U.owner, "Mistral", "assistant");
+  const n = (await audits("mcp.fullpowers.action")).length;
+  await call(plain.code, "site_settings_set", { name: { en: "Brume" } });
+  assert.equal((await audits("mcp.fullpowers.action")).length, n);
+  assert.equal((await call(plain.code, "maintenance_my_access")).value.fullPowers, undefined);
+  // the revision an assistant compares changes when the powers are given
+  const L = await import("@/core/services/mcp/listSeen");
+  const t0 = { scope: "write", grants: {}, personal: { fingerprint: "f" } };
+  assert.notEqual(L.accessRevision({ ...t0, keyPowers: true }, []), L.accessRevision(t0, []));
+  const src = (f) => fs.readFileSync(f, "utf8");
+  assert.match(src("src/core/services/mcp/server.ts"), /token\.keyPowers && dangerousUnderFullPowers\(tool\)/);
+  assert.match(src("src/core/maintenance/moduleTools.ts"), /access\?\.keyPowers === true/);
+});
+
+test("R2: 'act without asking' is a white list for a strict personal key: only the identity, the menu and the home page go; everything else, and any future action, waits", async () => {
+  const { LEVEL3 } = await import("@/core/maintenance/level3Registry");
+  const allowed = ["site_settings_set", "navigation_set", "home_sections_set"];
+  assert.deepEqual([...AP.PERSONAL_DIRECT_ALLOWED].sort(), allowed.sort());
+  for (const d of LEVEL3) assert.equal(AP.alwaysAsksFirst(d.name, true), !allowed.includes(d.name), d.name);
+  for (const a of ["entry_publish", "entry_unpublish", "font_set", "skin_activate", "skin_set_options", "skin_customize", "core_update", "module_uninstall"]) assert.equal(AP.alwaysAsksFirst(a, true), true, a);
+  assert.equal(AP.alwaysAsksFirst("some_future_level3_action", true), true, "closed by default");
+  assert.equal(AP.toolAlwaysAsks("blog__publish", true), true);
+  assert.equal(AP.toolAlwaysAsks("maintenance_font_set", true), true);
+  assert.equal(AP.toolAlwaysAsks("site_settings_set", true), false);
+  // independent and legacy accesses are unchanged
+  for (const d of LEVEL3) assert.equal(AP.alwaysAsksFirst(d.name, false), ["module_install", "skin_install", "instance_add"].includes(d.name), d.name);
+  assert.equal(AP.toolAlwaysAsks("blog__publish", false), false);
+  // real calls: the three go, a direct strict key still waits for the others (the operations list says the same)
+  await allow();
+  const k = await key(U.owner, "Claude", "assistant");
+  await PA.setOwnPersonalApproval(U.owner.id, k.id, "direct");
+  assert.notEqual((await call(k.code, "site_settings_set", { name: { en: "Aube" } })).value?.status, "pending_approval");
+  assert.notEqual((await call(k.code, "navigation_set", { items: [] })).value?.status, "pending_approval");
+  const ops = (await call(k.code, "maintenance_available_operations", { status: "needs_approval" })).value.modules.flatMap((g) => g.operations.map((o) => o.tool));
+  assert.ok(!ops.includes("site_settings_set") && !ops.includes("navigation_set"));
+  const mine = (await call(k.code, "maintenance_my_access")).value.approvalSetting.alwaysAskedWhateverTheSetting;
+  for (const n of ["maintenance_font_set", "maintenance_skin_activate", "maintenance_core_update"]) assert.ok(mine.includes(n), n);
+  assert.ok(!mine.includes("maintenance_site_settings_set"));
+});
+
+test("R3/R4/R5/R7: honest texts in both languages, one 'help' mark on the full powers pill, identical lines folded into the group's tooltip", () => {
+  for (const f of ["src/locales/en.json", "src/locales/fr.json"]) {
+    const d = JSON.parse(fs.readFileSync(f, "utf8"));
+    for (const k of ["actalone.dialog.body", "myai.approval.actHelp", "myai.approval.confirm"]) {
+      assert.match(d[k], /journal/i, `${f} ${k}`);
+      assert.doesNotMatch(d[k], /afterwards|ensuite|told/i, `${f} ${k}`);
+    }
+    for (const k of ["myai.fullpowers.why", "fullpowers.allGrantedPersonal", "fullpowers.dialog.allows.personal", "aim.my.fullPowers.personal"]) assert.doesNotMatch(d[k], /every right you hold|tous les droits que vous avez/i, k);
+    assert.match(d["myai.fullpowers.why"], /backup|sauvegarde/);
+    assert.match(d["fullpowers.dialog.allows.personal"], /backup|sauvegarde/);
+  }
+  const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
+  assert.match(en["myai.approval.group"], /^Changes to /);
+  const rows = fs.readFileSync("src/components/admin/MyAccesses.tsx", "utf8");
+  assert.equal((rows.match(/<HelpTip/g) ?? []).length, 2, "the full powers pill has no mark of its own: its text replaces the ceiling one");
+  assert.match(rows, /row\.fullPowers \? row\.fullPowers\.why : labels\.ceiling/);
+  const labels = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/grantsLabels.ts", "utf8");
+  assert.match(labels, /compact: true/);
+  const choice = fs.readFileSync("src/components/admin/ApprovalChoice.tsx", "utf8");
+  assert.match(choice, /\{!labels\.compact && <p id=\{`\$\{id\}-h`\}/);
+  const win = fs.readFileSync("src/app/admin/(panel)/assistants/fullPowersLabels.ts", "utf8");
+  assert.match(win, /opts\.password \? t\("fullpowers\.dialog\.allows\.personal"\)/);
+});

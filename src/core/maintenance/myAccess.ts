@@ -90,7 +90,7 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
     granted,
     notGranted: notGranted.slice(0, 300),
     // (0.35.0) Present only when the owner gave this access full powers: every tool of the catalogue is granted, now and later, except what is kept out (accesses, secrets).
-    ...(token.fullPowers ? { fullPowers: { on: true, meaning: t("aim.my.fullPowers"), keptOut: t("aim.my.fullPowers.out") } } : {}),
+    ...(token.fullPowers || token.keyPowers ? { fullPowers: { on: true, meaning: t(token.keyPowers ? "aim.my.fullPowers.personal" : "aim.my.fullPowers"), keptOut: t("aim.my.fullPowers.out") } } : {}),
     ...(token.personal ? { personalAssistant: { meaning: t("aim.my.personal"), ownerRightsFingerprint: token.personal.fingerprint } } : {}),
     howToGetMore: notGranted.length ? t(token.personal ? "aim.my.howToGetMore.personal" : "aim.my.howToGetMore") : t("aim.my.nothingMissing"),
     ...(inEnglish.length ? { textsNotInYourLanguage: { count: inEnglish.length, tools: inEnglish.slice(0, 10), note: t("aim.my.lang.gap", { n: inEnglish.length, lang: wanted }) } } : {}),

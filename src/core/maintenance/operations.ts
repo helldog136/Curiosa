@@ -8,7 +8,7 @@ import { validateArgs } from "@/core/services/mcp/validate";
 import { moduleNames } from "@/core/modules/updateStatus";
 import { getActiveInstances } from "@/core/modules/registry";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
-import { alwaysAskedTools, approvalSubject, isStrictPersonal, resolveApproval } from "./approval";
+import { toolAlwaysAsks, approvalSubject, isStrictPersonal, resolveApproval } from "./approval";
 import { getSiteConfig } from "@/core/settings";
 import { getApprovalMode } from "./settings";
 
@@ -103,7 +103,7 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   const statusOf = (tool: McpTool): { status: OperationStatus; why?: string } => {
     if (canUse(tool, token)) {
       // A request (level 3, publishing) waits for the owner unless the access acts without asking; installing code or adding an instance always waits.
-      const asks = tool.request === true && (approval === "human" || alwaysAskedTools(isStrictPersonal(token)).includes(tool.name));
+      const asks = tool.request === true && (approval === "human" || toolAlwaysAsks(tool.name, isStrictPersonal(token)));
       return { status: asks ? "needs_approval" : "allowed" };
     }
     if (token.personal && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) return { status: "above_owner_ceiling", ...(requirementOf(tool) === undefined && !token.coarse ? { why: "module_declares_no_right" } : {}) };

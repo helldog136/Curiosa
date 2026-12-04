@@ -36,6 +36,6 @@ export function approvalLabels(t: Translator, name: string): ApprovalLabels {
 export function personalApprovalLabels(t: Translator, name: string): ApprovalLabels {
   return {
     group: t("myai.approval.group"), ask: t("aim.approval.ask"), act: t("myai.approval.act"), askHelp: t("myai.approval.askHelp"), actHelp: t("myai.approval.actHelp"),
-    installNote: t("myai.approval.installNote"), saved: t("aim.approval.saved"), failed: t("grants.failed"), actConfirm: t("myai.approval.confirm", { name }), confirmLabel: t("myai.approval.act"),
+    installNote: t("myai.approval.installNote"), saved: t("aim.approval.saved"), failed: t("grants.failed"), actConfirm: t("myai.approval.confirm", { name }), confirmLabel: t("myai.approval.act"), compact: true,
   };
 }

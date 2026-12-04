@@ -8,7 +8,7 @@ export function fullPowersLabels(t: Translator, name: string, opts: { password?:
     title: t("fullpowers.dialog.title", { name }),
     warning: t("fullpowers.dialog.warning"),
     allowsTitle: t("fullpowers.dialog.allowsTitle"),
-    allows: [1, 2, 3, 4].map((n) => t(`fullpowers.dialog.allows.${n}`)),
+    allows: [1, 2, 3, 4].map((n) => (n === 4 && opts.password ? t("fullpowers.dialog.allows.personal") : t(`fullpowers.dialog.allows.${n}`))),
     outsideTitle: t("fullpowers.dialog.outsideTitle"),
     outside: [1, 2, 3, 4, 5].map((n) => t(`fullpowers.dialog.outside.${n}`)),
     typeName: t("fullpowers.dialog.typeName"),

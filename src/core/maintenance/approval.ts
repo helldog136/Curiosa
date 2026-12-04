@@ -2,7 +2,7 @@ import { prisma } from "@/core/db";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { personalKeyPowerIds } from "@/core/services/mcp/fullPowers";
 import { OAUTH_KIND } from "@/core/services/mcp/tokens";
-import { ALWAYS_HUMAN } from "./level3Registry";
+import { ALWAYS_HUMAN, LEVEL3 } from "./level3Registry";
 import { getApprovalMode, type ApprovalMode } from "./settings";
 import type { Level3Action } from "./requests";
 
@@ -17,6 +17,7 @@ import type { Level3Action } from "./requests";
  *   - the site does not let assistants act without asking (the switch is off, the default);
  *   - it is an OAuth connection (a consent screen promised "with your approval"; a connection never acts alone);
  *   - it holds full powers (full powers plus "act without asking" would update the core or uninstall modules with nobody present).
+ * Even when it may act without asking, only the white list below goes without a person.
  */
 export type ApprovalSubject = { /** An access that belongs to a person. */ personal?: unknown; coarse?: boolean; oauth?: boolean; /** It holds full powers now. */ powers?: boolean };
 
@@ -38,18 +39,26 @@ export function directRefusal(s: ApprovalSubject, allowDirect: boolean): "direct
 }
 
 /**
- * Level 3 actions that ALWAYS wait for a person when the access is a strict personal one, whatever its mode: they replace the code of the site or remove something that
- * cannot be brought back. (`ALWAYS_HUMAN` itself, which every access reads, is not touched: an independent or `coarse` access keeps what it had.)
+ * "Act without asking" is a WHITE LIST for a strict personal access (T-038): only the three actions that the confirmation names (the site name and contact e-mail, the menu, the home
+ * page) may go without a person. Every other level 3 action (publishing, the look, updates, removals, installs, and any action added later) waits for a person, even when the
+ * access is set to "act without asking". `ALWAYS_HUMAN` itself, which every access reads, is not touched: an independent or `coarse` access keeps what it had.
  */
-export const PERSONAL_ALWAYS_HUMAN: readonly Level3Action[] = ["core_update", "module_update", "modules_update_all", "module_uninstall", "skin_remove"];
+export const PERSONAL_DIRECT_ALLOWED: ReadonlySet<Level3Action> = new Set<Level3Action>(["site_settings_set", "navigation_set", "home_sections_set"]);
 
 /** Does this action wait for a person whatever the access is set to? */
 export function alwaysAsksFirst(action: Level3Action, strictPersonal: boolean): boolean {
-  return ALWAYS_HUMAN.includes(action) || (strictPersonal && PERSONAL_ALWAYS_HUMAN.includes(action));
+  return ALWAYS_HUMAN.includes(action) || (strictPersonal && !PERSONAL_DIRECT_ALLOWED.has(action));
 }
 
-/** The tool names (`maintenance_<action>`) that wait for a person whatever the mode: what an assistant is told in `maintenance_my_access`. Not strict: exactly `ALWAYS_HUMAN`, as before. */
-export const alwaysAskedTools = (strictPersonal: boolean): string[] => [...ALWAYS_HUMAN, ...(strictPersonal ? PERSONAL_ALWAYS_HUMAN.filter((a) => !ALWAYS_HUMAN.includes(a)) : [])].map((a) => `maintenance_${a}`);
+/** The same question for a tool by name (core tools `site_settings_set`, upkeep tools `maintenance_<action>`, content tools `<instance>__publish`): used to describe what waits. */
+export function toolAlwaysAsks(toolName: string, strictPersonal: boolean): boolean {
+  if (strictPersonal) return !(PERSONAL_DIRECT_ALLOWED as ReadonlySet<string>).has(toolName.replace(/^maintenance_/, ""));
+  return ALWAYS_HUMAN.some((a) => toolName === `maintenance_${a}`);
+}
+
+/** The upkeep tool names (`maintenance_<action>`) that wait for a person whatever the mode, as `maintenance_my_access` tells an assistant. Not strict: exactly `ALWAYS_HUMAN`, as before. */
+export const alwaysAskedTools = (strictPersonal: boolean): string[] =>
+  (strictPersonal ? LEVEL3.map((d) => d.name).filter((a) => !PERSONAL_DIRECT_ALLOWED.has(a) && !a.startsWith("entry_")) : [...ALWAYS_HUMAN]).map((a) => `maintenance_${a}`);
 
 /** The facts the rule needs about one access, read now from the row and the settings (a change is effective on the next request, in any process). */
 export async function approvalSubject(tokenId: string | undefined): Promise<ApprovalSubject> {
