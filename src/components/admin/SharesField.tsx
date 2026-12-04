@@ -84,13 +84,13 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
   }, [changed]);
 
   const w = words ?? {};
-  const t = (key: string, vars: Record<string, string | number> = {}) => say(labels, key, vars, w);
+  const tr = (key: string, vars: Record<string, string | number> = {}) => say(labels, key, vars, w);
   const val = (id: string): number => values[id] ?? 0;
-  const pct = (v: number) => t("valuetext", { v });
+  const pct = (v: number) => tr("valuetext", { v });
   /** "Shares: A 40%, B 35%, …": the whole split, from the values just written (the first ANNOUNCE_MAX items, then the count of the others). */
   const said = (v: ShareValues): string => {
     const part = items.slice(0, ANNOUNCE_MAX).map((it) => `${it.label} ${pct(v[it.id] ?? 0)}`).join(", ");
-    return t("bar", { list: items.length > ANNOUNCE_MAX ? `${part}, ${t("more", { n: items.length - ANNOUNCE_MAX })}` : part });
+    return tr("bar", { list: items.length > ANNOUNCE_MAX ? `${part}, ${tr("more", { n: items.length - ANNOUNCE_MAX })}` : part });
   };
   const apply = (next: ShareValues, movedId?: string) => {
     const moved = ids.filter((id) => id !== movedId && (next[id] ?? 0) !== val(id));
@@ -126,8 +126,8 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
   const needle = fold(query.trim());
   const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => !needle || fold(item.label).includes(needle));
   const writtenList = items.map((it) => `${it.label} ${pct(val(it.id))}`);
-  const barLabel = t("bar", { list: writtenList.join(", ") });
-  const tip = help?.trim() || t("tip");
+  const barLabel = tr("bar", { list: writtenList.join(", ") });
+  const tip = help?.trim() || tr("tip");
   const live = items.filter((it) => val(it.id) > 0);
   const safeAdd = addHref && /^\/(?!\/)[^\s\\]*$/.test(addHref) ? addHref : undefined;
   const style = (i: number) => { const s = shareStyle(i); return { color: `var(--shares-s${s.hue})`, pattern: s.pattern === 1 ? "shares-pat1" : s.pattern === 2 ? "shares-pat2" : "" }; };
@@ -148,19 +148,19 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:items-start">
         <div className="min-w-0">
           <h3 id={`${uid}-t`} className="flex items-center gap-2 text-lg font-semibold leading-tight">{label}<HelpTip help={tip} name={label} always /></h3>
-          {n > 1 && <p className="mt-0.5 text-[13px] text-muted">{t(isEven(values, locks) ? "equalState" : "customState")}</p>}
+          {n > 1 && <p className="mt-0.5 text-[13px] text-muted">{tr(isEven(values, locks) ? "equalState" : "customState")}</p>}
         </div>
         {n > 1 && (
           <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-            <button type="button" className={`${ui.btn} min-h-11 max-sm:flex-1`} onClick={equalize} data-shares-equalize="">{t("equalize")}</button>
+            <button type="button" className={`${ui.btn} min-h-11 max-sm:flex-1`} onClick={equalize} data-shares-equalize="">{tr("equalize")}</button>
           </div>
         )}
       </div>
 
       {n === 0 && (
         <div className="mt-4 rounded-2xl border border-dashed border-line-strong p-5 text-center" data-shares-empty="">
-          <p>{t("zeroT")}</p>
-          {safeAdd && <a href={safeAdd} className={`${ui.btnPrimary} mt-3 min-h-11`}>{t("zeroB")}</a>}
+          <p>{tr("zeroT")}</p>
+          {safeAdd && <a href={safeAdd} className={`${ui.btnPrimary} mt-3 min-h-11`}>{tr("zeroB")}</a>}
         </div>
       )}
 
@@ -182,13 +182,13 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
         </div>
       )}
       {n > 1 && (n > LEGEND_OPEN_MAX
-        ? <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-accent-text">{t("legendOpen")}</summary>{legend}</details>
+        ? <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-accent-text">{tr("legendOpen")}</summary>{legend}</details>
         : legend)}
 
       {n > 1 && (
         <div className="mt-3">
-          <label htmlFor={`${uid}-q`} className="sr-only">{t("search")}</label>
-          <input {...PLAIN_INPUT} id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} autoComplete="off" form={`${uid}-detached`}
+          <label htmlFor={`${uid}-q`} className="sr-only">{tr("search")}</label>
+          <input {...PLAIN_INPUT} id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("search")} autoComplete="off" form={`${uid}-detached`}
             onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} className={`${ui.input} min-h-11`} data-shares-search="" />
         </div>
       )}
@@ -197,8 +197,8 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
         <ul className="mt-2 list-none p-0" data-shares-rows="">
           {shown.length === 0 && (
             <li className="flex flex-wrap items-center gap-3 p-4 text-sm text-muted">
-              {t("noMatch")}
-              <button type="button" className={`${ui.btn} min-h-11`} onClick={() => setQuery("")}>{t("search.clear")}</button>
+              {tr("noMatch")}
+              <button type="button" className={`${ui.btn} min-h-11`} onClick={() => setQuery("")}>{tr("search.clear")}</button>
             </li>
           )}
           {shown.map(({ item, i }) => {
@@ -213,8 +213,8 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
             const bad = problem?.id === id;
             const typed = draft?.id === id ? draft.text : String(v);
             const read = bad ? readPercent(problem.text, cap) : null;
-            const msg = bad && read && !read.ok ? t(read.reason === "range" ? "errRange" : "errCap", { max: cap, example: Math.min(cap, 25), locked: 100 - cap }) : "";
-            const lockLabel = t("lock", { n: item.label });
+            const msg = bad && read && !read.ok ? tr(read.reason === "range" ? "errRange" : "errCap", { max: cap, example: Math.min(cap, 25), locked: 100 - cap }) : "";
+            const lockLabel = tr("lock", { n: item.label });
             return (
               <li key={id} className="shares-row" data-share-row={id} data-changed={changed.includes(id) ? "" : undefined}>
                 <div data-area="logo" className={`grid size-10 place-items-center overflow-hidden rounded-xl border border-line bg-bg text-[13px] font-bold text-muted ${v === 0 ? "opacity-65" : ""}`}>
@@ -227,19 +227,19 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
                   <b className="flex flex-nowrap items-center gap-x-2 text-[15px] font-semibold leading-snug">
                     <span className={`shares-swatch ${st.pattern}`} style={{ "--c": st.color } as React.CSSProperties} aria-hidden="true" />
                     <span className={`min-w-0 flex-1 truncate ${v === 0 ? "text-muted" : ""}`} title={item.label}>{item.label}</span>
-                    {v === 0 && <span className="min-w-0 max-w-[55%] flex-none overflow-hidden whitespace-nowrap" data-shares-zero=""><Badge tone="warn"><span aria-hidden="true" className="mr-1">⊘</span>{pct(0)} · {t("never")}</Badge></span>}
+                    {v === 0 && <span className="min-w-0 max-w-[55%] flex-none overflow-hidden whitespace-nowrap" data-shares-zero=""><Badge tone="warn"><span aria-hidden="true" className="mr-1">⊘</span>{pct(0)} · {tr("never")}</Badge></span>}
                   </b>
                 </div>
                 <div data-area="sl">
                   <input type="range" min={0} max={100} step={1} value={v} disabled={off} form={`${uid}-detached`} className="shares-range"
                     style={{ "--c": st.color, "--p": `${v}%` } as React.CSSProperties}
-                    aria-label={t("slider", { n: item.label })} aria-valuetext={`${pct(v)}${isLocked ? ` · ${t("locked")}` : ""}`}
+                    aria-label={tr("slider", { n: item.label })} aria-valuetext={`${pct(v)}${isLocked ? ` · ${tr("locked")}` : ""}`}
                     aria-describedby={lastFree ? `${uid}-rest-${i}` : undefined} data-share-slider={id}
                     onChange={(e) => slide(id, Number(e.target.value))} onKeyDown={(e) => onSliderKey(e, id)} />
                 </div>
                 <div data-area="pct">
                   <label className="relative block">
-                    <span className="sr-only">{t("pct", { n: item.label })}</span>
+                    <span className="sr-only">{tr("pct", { n: item.label })}</span>
                     <input type="number" inputMode="numeric" min={0} max={cap} step={1} value={typed} disabled={off} form={`${uid}-detached`} data-share-percent={id}
                       aria-invalid={bad ? true : undefined} aria-describedby={bad ? `${uid}-err-${i}` : undefined}
                       onChange={(e) => setDraft({ id, text: e.target.value })}
@@ -260,10 +260,10 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
                 {v > SHARES_DOMINANT && n > 1 && (
                   <p className="col-span-full my-0.5 flex items-center gap-2 rounded-xl bg-warn-soft px-3 py-1.5 text-[13px] font-medium text-warn-text" data-shares-warn="">
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-none"><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18h.01" /></svg>
-                    {t("warn")}
+                    {tr("warn")}
                   </p>
                 )}
-                {lastFree && <p id={`${uid}-rest-${i}`} className="col-span-full mb-1 text-[13px] text-muted">{t("restHint")}</p>}
+                {lastFree && <p id={`${uid}-rest-${i}`} className="col-span-full mb-1 text-[13px] text-muted">{tr("restHint")}</p>}
                 {bad && msg && <p id={`${uid}-err-${i}`} role="alert" data-field-error="" className="col-span-full mb-1 text-[13px] text-danger-text">{msg}</p>}
               </li>
             );
@@ -273,8 +273,8 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
 
       {n === 1 && (
         <div className="mt-3 rounded-2xl border border-dashed border-line-strong p-5 text-center" data-shares-empty="">
-          <p>{t("oneT")}</p>
-          {safeAdd && <a href={safeAdd} className={`${ui.btn} mt-3 min-h-11`}>{t("oneB")}</a>}
+          <p>{tr("oneT")}</p>
+          {safeAdd && <a href={safeAdd} className={`${ui.btn} mt-3 min-h-11`}>{tr("oneB")}</a>}
         </div>
       )}
 

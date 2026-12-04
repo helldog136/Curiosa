@@ -358,7 +358,7 @@ test("the lock: one fixed label and aria-pressed, the state by the padlock shape
   for (const b of locks) assert.match(b, /aria-pressed="false"/);
   const src = fs.readFileSync("src/components/admin/SharesField.tsx", "utf8");
   assert.match(src, /aria-pressed=\{isLocked\} aria-label=\{lockLabel\}/);
-  assert.match(src, /t\("lock", \{ n: item\.label \}\)/);
+  assert.match(src, /tr\("lock", \{ n: item\.label \}\)/);
   assert.match(src, /<LockIcon closed=\{isLocked\}/);
 });
 
@@ -367,7 +367,7 @@ test("the status region: polite, hidden, empty at the first display; the message
   assert.match(src, /role="status" aria-live="polite"/);
   assert.match(src, /useState\(""\)/);
   assert.match(src, /ANNOUNCE_MAX = 12/);
-  assert.match(src, /t\("more", \{ n: items\.length - ANNOUNCE_MAX \}\)/);
+  assert.match(src, /tr\("more", \{ n: items\.length - ANNOUNCE_MAX \}\)/);
   assert.equal(en["shares.bar"].replace("{list}", "A 40%, B 35%"), "Shares: A 40%, B 35%");
   assert.equal(fr["shares.bar"].replace("{list}", "A 40 %"), "Parts : A 40 %");
   assert.equal(fr["shares.more"].replace("{n}", "48"), "… et 48 autres");
