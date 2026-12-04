@@ -39,10 +39,10 @@ test("splitEvenly: three equal shares are 34/33/33, seven are 15/15/14 x5, locks
   assert.deepEqual(list(S.splitEvenly(vals(60, 30, 10, 0), new Set(["s0"]))), [60, 14, 13, 13], "100 - locks shared by the unlocked, earlier first");
 });
 
-test("moveShare: every other share locked -> the item takes what is left; locks summing to 100 -> the others are 0; a locked item does not move", () => {
+test("moveShare: every other share locked -> the item takes what is left; locks summing to 100 -> the others are 0; a locked item moved by a tool obeys the other locks", () => {
   assert.deepEqual(list(S.moveShare(vals(40, 35, 25), ["s1", "s2"], "s0", 10)), [40, 35, 25], "nothing to give or take: the slider is disabled in the screen");
   assert.deepEqual(list(S.moveShare(vals(60, 40, 0), ["s0", "s1"], "s2", 50)), [60, 40, 0]);
-  assert.deepEqual(list(S.moveShare(vals(40, 30, 30), ["s0"], "s0", 90)), [40, 30, 30], "a locked item stays");
+  assert.deepEqual(list(S.moveShare(vals(40, 30, 30), ["s0"], "s0", 90)), [90, 5, 5], "a locked item set by a tool moves (the screen disables its slider)");
   assert.deepEqual(list(S.moveShare(vals(0, 0, 100), [], "s2", 40)), [30, 30, 40], "all the others at 0: equal shares");
   assert.deepEqual(list(S.moveShare(vals(100), [], "s0", 20)), [100], "a single item always has 100");
   assert.equal(S.maxShare(vals(40, 30, 20, 10), ["s1"], "s0"), 70);
@@ -81,6 +81,7 @@ test("6000 random operations: whole numbers, 0 to 100, total 100, locks intact, 
     let locks = new Set();
     for (let k = 0; k < 40 && ops < 6000; k++, ops++) {
       const before = values;
+      let movedId = null;
       const r = rnd();
       if (r < 0.2) {
         const id = ids[int(0, n - 1)];
@@ -94,17 +95,16 @@ test("6000 random operations: whole numbers, 0 to 100, total 100, locks intact, 
       } else {
         const id = ids[int(0, n - 1)];
         const v = int(-20, 130);
+        movedId = id;
         const cap = S.maxShare(before, locks, id);
         values = S.moveShare(before, locks, id, v, ids);
-        if (!locks.has(id)) {
-          const others = ids.filter((x) => x !== id && !locks.has(x));
-          assert.equal(values[id], others.length ? Math.max(0, Math.min(cap, v)) : cap, `moved value ${id} -> ${v} (cap ${cap})`);
-        }
+        const others = ids.filter((x) => x !== id && !locks.has(x));
+        assert.equal(values[id], others.length ? Math.max(0, Math.min(cap, v)) : cap, `moved value ${id} -> ${v} (cap ${cap})`);
       }
       assert.ok(S.isValidSplit(values), `${JSON.stringify(values)} after ${JSON.stringify([...locks])}`);
       assert.equal(sum(values), 100);
       assert.deepEqual(Object.keys(values), ids, "same ids, same order");
-      for (const id of locks) assert.equal(values[id], before[id], `lock ${id} intact`);
+      for (const id of locks) if (id !== movedId) assert.equal(values[id], before[id], `lock ${id} intact`);
     }
   }
   assert.equal(ops, 6000);

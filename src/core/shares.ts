@@ -58,7 +58,7 @@ export function maxShare(values: ShareValues, locks: ShareLocks | undefined, id:
 const orderOf = (values: ShareValues, order?: readonly string[]): string[] => (order ? order.filter((id) => has(values, id)) : Object.keys(values));
 
 /**
- * Moves the share of `id` to `v` and spreads the rest over the unlocked others. Returns NEW values (same order); `values` is not changed. A locked `id` does not move. When every
+ * Moves the share of `id` to `v` and spreads the rest over the unlocked others. Returns NEW values (same order); `values` is not changed. The moved `id` is subject to the OTHER locks only (the screen disables a locked slider, but the rule stays usable by a tool that sets a share and locks it). When every
  * other item is locked, `id` takes everything that is left (its slider has nothing to give or take).
  * `order`: the display order of the ids (the tie-breaker of the largest remainder); `Object.keys(values)` by default.
  */
@@ -66,7 +66,6 @@ export function moveShare(values: ShareValues, locks: ShareLocks | undefined, id
   const ids = orderOf(values, order);
   if (!has(values, id)) return { ...values };
   const l = locked(locks);
-  if (l.has(id)) return Object.fromEntries(ids.map((k) => [k, at(values, k)]));
   const free = ids.filter((k) => k !== id && !l.has(k));
   const fixed = lockedTotal(values, l, id);
   const cap = Math.max(0, SHARES_TOTAL - fixed);
