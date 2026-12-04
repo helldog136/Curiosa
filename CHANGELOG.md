@@ -15,10 +15,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Nouveautés
 
-- **Un interrupteur « Laisser un assistant agir sans demander ».** Seule la personne propriétaire l'allume, avec son mot de passe. L'éteindre tient en un clic et remet tous les accès personnels sur « Demander d'abord ».
-- **(English) A “Let an assistant act without asking” switch.** Only the owner turns it on, with their password. Turning it off takes one click and puts every personal access back on “Ask me first”.
-- **Chaque personne choisit pour ses propres accès.** Une clé sur « Agir sans demander » modifie sans votre accord le nom du site, le courriel de contact, le menu et la page d'accueil. Les mises à jour, les retraits, les installations et la publication attendent toujours votre accord.
-- **(English) Each person chooses for their own accesses.** A key set to “Act without asking” changes the site name, contact e-mail, menu and home page without asking you. Updates, removals, installs and publishing always wait for your approval.
+- **Un interrupteur « Laisser un assistant agir sans demander ».** Seule la personne propriétaire l'allume, avec son mot de passe. L'éteindre tient en un clic et remet les accès personnels sur « Demander d'abord » (un accès d'avant la 0.47.0 garde son réglage).
+- **(English) A “Let an assistant act without asking” switch.** Only the owner turns it on, with their password. Turning it off takes one click and puts personal accesses back on “Ask me first” (an access from before 0.47.0 keeps its setting).
+- **Chaque personne choisit pour ses propres accès.** Une clé sur « Agir sans demander » modifie sans votre accord le nom du site, le courriel de contact, le menu et la page d'accueil. La publication, l'apparence, les mises à jour, les retraits et les installations attendent toujours votre accord.
+- **(English) Each person chooses for their own accesses.** A key set to “Act without asking” changes the site name, contact e-mail, menu and home page without asking you. Publishing, the look, updates, removals and installs always wait for your approval.
 - **La personne propriétaire peut donner tous les pouvoirs à la clé d'une personne.** La clé reçoit tous les droits de cette personne, y compris ceux ajoutés plus tard, sauf gérer les accès, les rôles, l'équipe et la sécurité, et restaurer une sauvegarde. Elle ne dépasse jamais ce que la personne peut faire.
 - **(English) The owner can give full powers to a person's key.** The key gets all the rights of that person, including rights added later, except managing accesses, roles, the team and security, and restoring a backup. It never goes beyond what the person can do.
 - **Les deux réglages vont ensemble.** Une clé aux pleins pouvoirs peut aussi agir sans demander, pour les mêmes quatre changements seulement.
