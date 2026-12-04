@@ -116,7 +116,7 @@ function Field({ f, labels }: { f: AdminField; labels?: FormLabels }) {
   }
   if (f.kind === "gallery" && labels?.gallery) return <GalleryField name={f.name} label={f.label} defaultValue={f.value} accept={f.accept} max={f.max} min={f.min} itemLabel={f.itemLabel === true} library={galleryLibrary(f.library, f.accept)} required={f.required} help={f.help} example={example} labels={labels.gallery}
     compose={labels.compose ? composeOption(f.compose) : null} composeLabels={labels.compose} testRun={run ?? undefined} />;
-  if (f.kind === "shares" && labels?.shares) return <SharesField name={f.name} label={f.label} items={f.shares ?? []} defaultValue={f.value} addHref={f.addHref} help={f.help} labels={labels.shares} />;
+  if (f.kind === "shares" && labels?.shares) return <SharesField name={f.name} label={f.label} items={f.shares ?? []} defaultValue={f.value} addHref={f.addHref} help={f.help} labels={labels.shares} words={f.words} />;
   if (f.kind === "image") return <ImageField name={f.name} label={f.label} defaultValue={f.value} uploadLabel="↑" />;
   if (f.kind === "audio") return <ImageField name={f.name} label={f.label} defaultValue={f.value} uploadLabel="↑" kind="audio" required={f.required} />;
   // Case à cocher : `value` « on », « 1 » ou « true » = cochée ; décochée, le champ est absent des `values` reçus par le module.

@@ -8,13 +8,14 @@ import type { ShareItem } from "@/core/adminkit/shares";
 import { ui } from "./ui";
 import { PLAIN_INPUT } from "./managerHints";
 import { Badge } from "./Badge";
-import { StatusPill } from "./StatusPill";
 import { HelpTip } from "./HelpTip";
 
 /** The texts of the field, already translated by the server (`shares.*` of the locale files, plus `search.clear`); `{n}`, `{v}`, `{max}`… are filled here. */
 export type SharesLabels = Record<string, string>;
-const say = (labels: SharesLabels, key: string, vars: Record<string, string | number> = {}): string => {
-  let out = labels[`shares.${key}`] ?? labels[key] ?? key;
+/** The optional words of the module (`words` of the field, already translated and cleaned on the server): they replace the neutral texts of the same key. */
+export type SharesWords = Partial<Record<string, string>>;
+const say = (labels: SharesLabels, key: string, vars: Record<string, string | number> = {}, words: SharesWords = {}): string => {
+  let out = words[key] ?? labels[`shares.${key}`] ?? labels[key] ?? key;
   for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
   return out;
 };
@@ -26,6 +27,8 @@ const initials = (name: string): string => Array.from(name.split(/[\s'’-]+/).f
 const LEGEND_OPEN_MAX = 12;
 /** The flash of the rows that moved, in ms (no movement under `prefers-reduced-motion`: the global rule removes the transition). */
 const FLASH_MS = 600;
+/** The status message names this many items, then "… and N more" (a split of 60 items would be read for a minute). */
+const ANNOUNCE_MAX = 12;
 
 const LockIcon = ({ closed }: { closed: boolean }) => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -35,14 +38,14 @@ const LockIcon = ({ closed }: { closed: boolean }) => (
 );
 
 /**
- * `kind: "shares"` of an `adminForm` (core 0.57.0): a split in whole percents over a list of items, the total always 100, linked sliders. One card: the title and its "?" bubble, the
- * state ("Equal shares" / "Custom split"), the "Total 100 %" pill and "Split evenly"; a sticky bar of the split (a label, a pattern AND a colour per item: the colour is never alone) with
+ * `kind: "shares"` of an `adminForm` (core 0.57.0): a split in whole percents over a list of items, the total always 100, linked sliders. One card: the title (the label the module gives) and its "?" bubble, the
+ * state ("Equal shares" / "Custom shares") and "Split evenly"; a sticky bar of the split (a label, a pattern AND a colour per item: the colour is never alone) with
  * its written legend; a live search from two items (R15); one row per item (logo or initials, name, slider, percent field, lock). The rules live in `@/core/shares` (pure, tested without a DOM).
  * The value posted under `name` is the JSON text `{"<id>": <integer>}` (read it with `normalizeShares`). The form's own button saves; nothing here writes by itself.
  * Keyboard: arrows +-1, PageUp/PageDown +-10, Home 0, End the highest possible share. Every target is 44 px tall. Under `prefers-reduced-motion` nothing moves.
  */
-export function SharesField({ name, label, items, defaultValue, addHref, help, labels }: {
-  name: string; label: string; items: ShareItem[]; defaultValue?: string; addHref?: string; help?: string; labels: SharesLabels;
+export function SharesField({ name, label, items, defaultValue, addHref, help, labels, words }: {
+  name: string; label: string; items: ShareItem[]; defaultValue?: string; addHref?: string; help?: string; labels: SharesLabels; words?: SharesWords;
 }) {
   const uid = useId();
   const ids = items.map((i) => i.id);
@@ -55,6 +58,7 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
   const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
   const [barWidth, setBarWidth] = useState(0);
   const [seen, setSeen] = useState(idsKey);
+  const [announce, setAnnounce] = useState("");
   const bar = useRef<HTMLDivElement>(null);
   const n = items.length;
 
@@ -79,11 +83,21 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
     return () => clearTimeout(t);
   }, [changed]);
 
+  const w = words ?? {};
+  const t = (key: string, vars: Record<string, string | number> = {}) => say(labels, key, vars, w);
   const val = (id: string): number => values[id] ?? 0;
-  const pct = (v: number) => say(labels, "valuetext", { v });
+  const pct = (v: number) => t("valuetext", { v });
+  /** "Shares: A 40%, B 35%, …": the whole split, from the values just written (the first ANNOUNCE_MAX items, then the count of the others). */
+  const said = (v: ShareValues): string => {
+    const part = items.slice(0, ANNOUNCE_MAX).map((it) => `${it.label} ${pct(v[it.id] ?? 0)}`).join(", ");
+    return t("bar", { list: items.length > ANNOUNCE_MAX ? `${part}, ${t("more", { n: items.length - ANNOUNCE_MAX })}` : part });
+  };
   const apply = (next: ShareValues, movedId?: string) => {
-    setChanged(ids.filter((id) => id !== movedId && (next[id] ?? 0) !== val(id)));
+    const moved = ids.filter((id) => id !== movedId && (next[id] ?? 0) !== val(id));
+    setChanged(moved);
     setValues(next);
+    // A moved item changes the others without taking the focus: a polite status says where the split stands (WCAG 4.1.3). Nothing changed: nothing said.
+    if (moved.length || (movedId !== undefined && (next[movedId] ?? 0) !== val(movedId))) setAnnounce(said(next));
   };
   const clearTyped = () => { setProblem(null); setDraft(null); };
   const slide = (id: string, v: number) => { clearTyped(); apply(moveShare(values, locks, id, v, ids), id); };
@@ -112,8 +126,8 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
   const needle = fold(query.trim());
   const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => !needle || fold(item.label).includes(needle));
   const writtenList = items.map((it) => `${it.label} ${pct(val(it.id))}`);
-  const barLabel = say(labels, "bar", { list: writtenList.join(", ") });
-  const tip = help?.trim() || say(labels, "tip");
+  const barLabel = t("bar", { list: writtenList.join(", ") });
+  const tip = help?.trim() || t("tip");
   const live = items.filter((it) => val(it.id) > 0);
   const safeAdd = addHref && /^\/(?!\/)[^\s\\]*$/.test(addHref) ? addHref : undefined;
   const style = (i: number) => { const s = shareStyle(i); return { color: `var(--shares-s${s.hue})`, pattern: s.pattern === 1 ? "shares-pat1" : s.pattern === 2 ? "shares-pat2" : "" }; };
@@ -134,20 +148,19 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:items-start">
         <div className="min-w-0">
           <h3 id={`${uid}-t`} className="flex items-center gap-2 text-lg font-semibold leading-tight">{label}<HelpTip help={tip} name={label} always /></h3>
-          {n > 1 && <p className="mt-0.5 text-[13px] text-muted">{say(labels, isEven(values, locks) ? "equalState" : "customState")}</p>}
+          {n > 1 && <p className="mt-0.5 text-[13px] text-muted">{t(isEven(values, locks) ? "equalState" : "customState")}</p>}
         </div>
         {n > 1 && (
           <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-            <StatusPill tone="ok">{say(labels, "total")}</StatusPill>
-            <button type="button" className={`${ui.btn} min-h-11 max-sm:flex-1`} onClick={equalize} data-shares-equalize="">{say(labels, "equalize")}</button>
+            <button type="button" className={`${ui.btn} min-h-11 max-sm:flex-1`} onClick={equalize} data-shares-equalize="">{t("equalize")}</button>
           </div>
         )}
       </div>
 
       {n === 0 && (
         <div className="mt-4 rounded-2xl border border-dashed border-line-strong p-5 text-center" data-shares-empty="">
-          <p>{say(labels, "zeroT")}</p>
-          {safeAdd && <a href={safeAdd} className={`${ui.btnPrimary} mt-3 min-h-11`}>{say(labels, "zeroB")}</a>}
+          <p>{t("zeroT")}</p>
+          {safeAdd && <a href={safeAdd} className={`${ui.btnPrimary} mt-3 min-h-11`}>{t("zeroB")}</a>}
         </div>
       )}
 
@@ -169,13 +182,13 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
         </div>
       )}
       {n > 1 && (n > LEGEND_OPEN_MAX
-        ? <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-accent-text">{say(labels, "legendOpen")}</summary>{legend}</details>
+        ? <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-accent-text">{t("legendOpen")}</summary>{legend}</details>
         : legend)}
 
       {n > 1 && (
         <div className="mt-3">
-          <label htmlFor={`${uid}-q`} className="sr-only">{say(labels, "search")}</label>
-          <input {...PLAIN_INPUT} id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={say(labels, "search")} autoComplete="off" form={`${uid}-detached`}
+          <label htmlFor={`${uid}-q`} className="sr-only">{t("search")}</label>
+          <input {...PLAIN_INPUT} id={`${uid}-q`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} autoComplete="off" form={`${uid}-detached`}
             onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} className={`${ui.input} min-h-11`} data-shares-search="" />
         </div>
       )}
@@ -184,8 +197,8 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
         <ul className="mt-2 list-none p-0" data-shares-rows="">
           {shown.length === 0 && (
             <li className="flex flex-wrap items-center gap-3 p-4 text-sm text-muted">
-              {say(labels, "noMatch")}
-              <button type="button" className={`${ui.btn} min-h-11`} onClick={() => setQuery("")}>{say(labels, "search.clear")}</button>
+              {t("noMatch")}
+              <button type="button" className={`${ui.btn} min-h-11`} onClick={() => setQuery("")}>{t("search.clear")}</button>
             </li>
           )}
           {shown.map(({ item, i }) => {
@@ -200,8 +213,8 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
             const bad = problem?.id === id;
             const typed = draft?.id === id ? draft.text : String(v);
             const read = bad ? readPercent(problem.text, cap) : null;
-            const msg = bad && read && !read.ok ? say(labels, read.reason === "range" ? "errRange" : "errCap", { max: cap, locked: 100 - cap }) : "";
-            const lockLabel = say(labels, isLocked ? "lockOff" : "lockOn", { n: item.label });
+            const msg = bad && read && !read.ok ? t(read.reason === "range" ? "errRange" : "errCap", { max: cap, example: Math.min(cap, 25), locked: 100 - cap }) : "";
+            const lockLabel = t("lock", { n: item.label });
             return (
               <li key={id} className="shares-row" data-share-row={id} data-changed={changed.includes(id) ? "" : undefined}>
                 <div data-area="logo" className={`grid size-10 place-items-center overflow-hidden rounded-xl border border-line bg-bg text-[13px] font-bold text-muted ${v === 0 ? "opacity-65" : ""}`}>
@@ -211,22 +224,22 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
                     : <span aria-hidden="true">{initials(item.label)}</span>}
                 </div>
                 <div data-area="who" className="min-w-0">
-                  <b className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15px] font-semibold leading-snug">
+                  <b className="flex flex-nowrap items-center gap-x-2 text-[15px] font-semibold leading-snug">
                     <span className={`shares-swatch ${st.pattern}`} style={{ "--c": st.color } as React.CSSProperties} aria-hidden="true" />
-                    <span className={`min-w-0 max-w-[calc(100%-1.4rem)] truncate ${v === 0 ? "text-muted" : ""}`} title={item.label}>{item.label}</span>
-                    {v === 0 && <Badge tone="warn"><span aria-hidden="true" className="mr-1">⊘</span>{say(labels, "never")}</Badge>}
+                    <span className={`min-w-0 flex-1 truncate ${v === 0 ? "text-muted" : ""}`} title={item.label}>{item.label}</span>
+                    {v === 0 && <span className="min-w-0 max-w-[55%] flex-none overflow-hidden whitespace-nowrap" data-shares-zero=""><Badge tone="warn"><span aria-hidden="true" className="mr-1">⊘</span>{pct(0)} · {t("never")}</Badge></span>}
                   </b>
                 </div>
                 <div data-area="sl">
                   <input type="range" min={0} max={100} step={1} value={v} disabled={off} form={`${uid}-detached`} className="shares-range"
                     style={{ "--c": st.color, "--p": `${v}%` } as React.CSSProperties}
-                    aria-label={say(labels, "slider", { n: item.label })} aria-valuetext={`${pct(v)}${isLocked ? ` · ${say(labels, "locked")}` : ""}`}
+                    aria-label={t("slider", { n: item.label })} aria-valuetext={`${pct(v)}${isLocked ? ` · ${t("locked")}` : ""}`}
                     aria-describedby={lastFree ? `${uid}-rest-${i}` : undefined} data-share-slider={id}
                     onChange={(e) => slide(id, Number(e.target.value))} onKeyDown={(e) => onSliderKey(e, id)} />
                 </div>
                 <div data-area="pct">
                   <label className="relative block">
-                    <span className="sr-only">{say(labels, "pct", { n: item.label })}</span>
+                    <span className="sr-only">{t("pct", { n: item.label })}</span>
                     <input type="number" inputMode="numeric" min={0} max={cap} step={1} value={typed} disabled={off} form={`${uid}-detached`} data-share-percent={id}
                       aria-invalid={bad ? true : undefined} aria-describedby={bad ? `${uid}-err-${i}` : undefined}
                       onChange={(e) => setDraft({ id, text: e.target.value })}
@@ -247,10 +260,10 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
                 {v > SHARES_DOMINANT && n > 1 && (
                   <p className="col-span-full my-0.5 flex items-center gap-2 rounded-xl bg-warn-soft px-3 py-1.5 text-[13px] font-medium text-warn-text" data-shares-warn="">
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="flex-none"><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18h.01" /></svg>
-                    {say(labels, "warn")}
+                    {t("warn")}
                   </p>
                 )}
-                {lastFree && <p id={`${uid}-rest-${i}`} className="col-span-full mb-1 text-[13px] text-muted">{say(labels, "restHint")}</p>}
+                {lastFree && <p id={`${uid}-rest-${i}`} className="col-span-full mb-1 text-[13px] text-muted">{t("restHint")}</p>}
                 {bad && msg && <p id={`${uid}-err-${i}`} role="alert" data-field-error="" className="col-span-full mb-1 text-[13px] text-danger-text">{msg}</p>}
               </li>
             );
@@ -260,11 +273,12 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
 
       {n === 1 && (
         <div className="mt-3 rounded-2xl border border-dashed border-line-strong p-5 text-center" data-shares-empty="">
-          <p>{say(labels, "oneT")}</p>
-          {safeAdd && <a href={safeAdd} className={`${ui.btn} mt-3 min-h-11`}>{say(labels, "oneB")}</a>}
+          <p>{t("oneT")}</p>
+          {safeAdd && <a href={safeAdd} className={`${ui.btn} mt-3 min-h-11`}>{t("oneB")}</a>}
         </div>
       )}
 
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-shares-status="">{announce}</div>
       <input type="hidden" name={name} value={writeShares(values, ids)} />
     </section>
   );

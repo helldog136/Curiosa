@@ -1067,28 +1067,30 @@ Uploading goes through `/api/admin/upload` with the declared kinds (`kind=galler
 
 ### Shares field (`kind: "shares"`, core 0.57.0)
 
-One control for a split in whole percents over a list of items (sponsors, partners, prizes...): the total is always 100 and the sliders are linked, so that moving one adjusts the others. It exists for `adminForm` (in the page and in an edit dialog). Declare `"minCore": "0.57.0"`: an older core shows a plain text field holding the JSON below.
+One control for a split in whole percents over a list of items (sponsors, partners, prizes...; the texts of the field say "item" until you give your own words): the total is always 100 and the sliders are linked, so that moving one adjusts the others. It exists for `adminForm` (in the page and in an edit dialog). Declare `"minCore": "0.57.0"`: an older core shows a plain text field holding the JSON below.
 
 ```js
-{ name: "split", label: "Appearance frequency", kind: "shares",
+{ name: "split", label: "Share of each sponsor", kind: "shares",
   shares: sponsors.map((s) => ({ id: s.id, label: s.name, image: s.logo ? { src: s.logo, alt: s.name } : undefined })),
   value: JSON.stringify(saved),            // {"a": 50, "b": 30, "c": 20}; absent or invalid: equal shares
-  addHref: "/admin/..." }                  // optional: the "Add a sponsor" button of the empty and one-item states
+  addHref: "/admin/...",                   // optional: the "Add an item" button of the empty and one-item states
+  words: { search: "Find a sponsor", never: "Not shown" } }   // optional: your own words, already translated
 ```
 
 | Key | Role |
 |---|---|
 | `shares` | The items, 60 at most: `{ id, label, image? }`. `id` (text, 1 to 64 characters, no repeat) is the key in the value; `label` the name; `image` an optional logo `{ src, alt }`: a page of the site (`/uploads/...`) or an `https://` host declared in `imageHosts`, `alt` required (like a table thumbnail; anything else is dropped on the server). Without a logo the initials are shown. |
-| `label` | The title of the card (and the name of its "?" bubble). |
+| `label` | The title of the card (and the name of its "?" bubble); write it with the word "share", for example "Share of each sponsor". |
 | `help` | Optional: replaces the sentence of the "?" bubble. Nothing else is written on the card (R32). |
+| `words` | Optional. Your own words instead of the neutral ones, **already translated** by the module (the core does not translate them). Keys, all optional: `tip` (the "?" bubble), `search`, `noMatch`, `zeroT` and `zeroB` (no item: sentence and button), `oneT` and `oneB` (one item), `restHint`, `never` (the short word next to "0 %", default "Excluded"), `warn` (above 50 %, default "More than all the others combined."). Plain text of 120 characters at most; another key or a value that is not text is dropped. Without `words` nothing changes. |
 | `value` | The saved split as JSON text `{"<id>": <integer>}`. Absent, invalid, with unknown ids or new items: read by `normalizeShares` (below). |
-| `addHref` | Optional: a page of the site (starts with `/`). It gives the "Add a sponsor" and "Add a second sponsor" buttons; without it no button is drawn. |
+| `addHref` | Optional: a page of the site (starts with `/`). It gives the "Add an item" and "Add a second item" buttons; without it no button is drawn. |
 
-**What the person sees.** A card with the state ("Equal shares" or "Custom split"), the "Total 100 %" pill, "Split evenly", a sticky bar of the split (a label, a pattern AND a colour per item: the colour is never alone) and its written legend, a live search from two items, then one row per item: logo or initials, name, slider, percent field, lock. Keyboard: arrows +-1, PageUp / PageDown +-10, Home 0, End the highest possible share; every target is 44 px. The form's own button saves; the field has none.
+**What the person sees.** A card with the state ("Equal shares" or "Custom shares"), "Split evenly", a sticky bar of the split (a label, a pattern AND a colour per item: the colour is never alone) and its written legend, a live search from two items, then one row per item: logo or initials, name, slider, percent field, lock (a fixed label "Lock the share of X", pressed or not: the closed or open padlock and the colour show the state). One word for one notion: "Share of X" names the slider and the field. After each change a polite status (visually hidden) reads the split ("Shares: A 40 %, B 35 %, ..."; the first 12 items, then "... and N more"); nothing is read at the first display. Keyboard: arrows +-1, PageUp / PageDown +-10, Home 0, End the highest possible share; every target is 44 px. The form's own button saves; the field has none.
 
-**The rules.** Whole numbers from 0 to 100, total always 100. Moving a share to `v` is capped at `100 - (sum of the locked shares of the others)`; the rest is spread over the unlocked others in proportion to their values (all at 0: equal shares), by the largest remainder. A locked share never moves when others change (the screen disables its own slider; a tool that sets a locked share still obeys the other locks); when every other share is locked the slider is disabled and says why. "Split evenly" shares `100 - locks` between the unlocked items (34/33/33; 15/15/14 x5). An item at 0 % is flagged "Never shown".
+**The rules.** Whole numbers from 0 to 100, total always 100. Moving a share to `v` is capped at `100 - (sum of the locked shares of the others)`; the rest is spread over the unlocked others in proportion to their values (all at 0: equal shares), by the largest remainder. A locked share never moves when others change (the screen disables its own slider; a tool that sets a locked share still obeys the other locks); when every other share is locked the slider is disabled and says why. "Split evenly" shares `100 - locks` between the unlocked items (34/33/33; 15/15/14 x5). An item at 0 % is flagged "0 % · Excluded" (the badge never changes the height of the row).
 
-**The guard rail "more than 50 %".** An item above 50 % gets, under its row, the warning "Appears more often than all the others combined." It is a warning only: the split is saved as is. With one item there is no warning.
+**The guard rail "more than 50 %".** An item above 50 % gets, under its row, the warning "More than all the others combined." It is a warning only: the split is saved as is. With one item there is no warning.
 
 **What the module receives.** `values[name]` is the JSON text the form posted, `{"a":50,"b":30,"c":20}`. The core does not rebuild it for you (the items can change between the page and the save): read it with `ctx.api.shares.normalize(ids, values.split)`, which always returns whole numbers that sum to 100, in the order of `ids`:
 

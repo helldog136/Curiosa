@@ -20,8 +20,8 @@ const GALLERY_KEYS = [
 
 /** (core 0.57.0) The `shares.*` texts of the shares field, with their `{vars}` left for the field to fill; the "Clear the search" button reuses `search.clear`. */
 const SHARES_KEYS = [
-  "tip", "equalize", "total", "equalState", "customState", "lockOn", "lockOff", "locked", "never", "pct", "slider", "valuetext", "search", "noMatch", "zeroT", "zeroB", "oneT", "oneB",
-  "bar", "errRange", "errCap", "restHint", "warn", "legendOpen",
+  "tip", "equalize", "equalState", "customState", "lock", "locked", "never", "pct", "slider", "valuetext", "search", "noMatch", "zeroT", "zeroB", "oneT", "oneB",
+  "bar", "more", "errRange", "errCap", "restHint", "warn", "legendOpen",
 ].map((k) => `shares.${k}`);
 
 /** Les textes (traduits côté serveur) du bloc `table` enrichi. */

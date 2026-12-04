@@ -9,7 +9,7 @@ const React = (await import("react")).default;
 const { renderToStaticMarkup } = await import("react-dom/server");
 const h = React.createElement;
 const S = await import("@/core/shares");
-const { cleanShareItems, sanitizeFormShares, SHARES_MAX_ITEMS } = await import("@/core/adminkit/shares");
+const { cleanShareItems, cleanShareWords, sanitizeFormShares, SHARES_MAX_ITEMS } = await import("@/core/adminkit/shares");
 const { AdminBlockForm } = await import("@/components/admin/AdminBlocks");
 const { formLabels } = await import("@/components/admin/kitLabels");
 const { makeTranslator } = await import("@/core/i18n/dictionary");
@@ -206,49 +206,52 @@ test("sanitizeFormShares: a form without a shares field is returned as is; addHr
 
 /* ───────────── the markup ───────────── */
 
-const block = (extra = {}, items) => ({ type: "adminForm", action: "save", submitLabel: "Save the split", fields: [{ name: "split", label: "Appearance frequency", kind: "shares", shares: items ?? [{ id: "a", label: "Atelier Lune" }, { id: "b", label: "Café Étoile" }, { id: "c", label: "Studio Brume" }, { id: "d", label: "Maison Aurore" }], ...extra }] });
+const block = (extra = {}, items) => ({ type: "adminForm", action: "save", submitLabel: "Save the split", fields: [{ name: "split", label: "Share of each partner", kind: "shares", shares: items ?? [{ id: "a", label: "Atelier Lune" }, { id: "b", label: "Café Étoile" }, { id: "c", label: "Studio Brume" }, { id: "d", label: "Maison Aurore" }], ...extra }] });
 const render = (b, lang = "en") => renderToStaticMarkup(h(AdminBlockForm, { instanceId: "i1", block: b, labels: formLabels(makeTranslator(lang), lang, b) }));
 
 test("component: 4 items, equal shares at the start: card, total pill, split button, bar, written legend, search, one row each, hidden value", () => {
   const html = render(block());
   assert.match(html, /data-shares=""/);
-  assert.match(html, /<h3[^>]*>Appearance frequency/);
+  assert.match(html, /<h3[^>]*>Share of each partner/);
   assert.match(html, /Equal shares/);
-  assert.match(html, /Total 100%/);
+  assert.doesNotMatch(html, /Total 100/, "no constant pill");
   assert.match(html, />Split evenly</);
-  assert.match(html, /role="img" aria-label="Split: Atelier Lune 25%, Café Étoile 25%, Studio Brume 25%, Maison Aurore 25%"/);
+  assert.match(html, /role="img" aria-label="Shares: Atelier Lune 25%, Café Étoile 25%, Studio Brume 25%, Maison Aurore 25%"/);
   assert.equal((html.match(/data-share-row=/g) ?? []).length, 4);
-  assert.match(html, /type="search"[^>]*placeholder="Find a sponsor"/);
-  assert.match(html, /<label[^>]*class="sr-only"[^>]*>Find a sponsor<\/label>/);
+  assert.match(html, /type="search"[^>]*placeholder="Find an item"/);
+  assert.match(html, /<label[^>]*class="sr-only"[^>]*>Find an item<\/label>/);
   assert.match(html, /<input type="hidden" name="split" value="\{&quot;a&quot;:25,&quot;b&quot;:25,&quot;c&quot;:25,&quot;d&quot;:25\}"\/>/);
-  assert.match(html, /aria-label="Frequency of Atelier Lune"[^>]*aria-valuetext="25%"/);
-  assert.match(html, /<span class="sr-only">Share of Atelier Lune, in percent<\/span>/);
+  assert.match(html, /aria-label="Share of Atelier Lune"[^>]*aria-valuetext="25%"/);
+  assert.match(html, /<span class="sr-only">Share of Atelier Lune<\/span>/);
   assert.match(html, /aria-pressed="false"[^>]*aria-label="Lock the share of Atelier Lune"/);
+  assert.doesNotMatch(html, /Unlock the share|Frequency|Répartition/);
+  assert.match(html, /<div role="status" aria-live="polite"[^>]*class="sr-only"[^>]*data-shares-status="">\s*<\/div>/, "a polite status region, empty at the first display");
   assert.match(html, /aria-label="Aide : Appearance frequency"|data-helptip/);
-  assert.doesNotMatch(html, /Appears more often|Never shown|data-shares-empty/);
+  assert.doesNotMatch(html, /More than all|Excluded|data-shares-empty/);
   // the sliders and percent fields are detached from the form: never posted, never validated by the browser
   for (const input of html.match(/<input type="(range|number|search)"[^>]*>/g)) { assert.match(input, /form="/); assert.doesNotMatch(input, / name=/); }
 });
 
-test("component: the saved split is used; 0 % is 'Never shown'; more than 50 % warns; the written legend names every item", () => {
+test("component: the saved split is used; 0 % is flagged Excluded; more than 50 % warns; the written legend names every item", () => {
   const html = render(block({ value: JSON.stringify({ a: 62, b: 38, c: 0, d: 0 }) }));
-  assert.match(html, /Custom split/);
+  assert.match(html, /Custom shares/);
   assert.equal((html.match(/data-shares-warn=/g) ?? []).length, 1);
-  assert.match(html, /Appears more often than all the others combined\./);
-  assert.equal((html.match(/Never shown/g) ?? []).length, 2);
+  assert.match(html, /More than all the others combined\./);
+  assert.equal((html.match(/data-shares-zero=""/g) ?? []).length, 2);
+  assert.equal((html.match(/0% · Excluded/g) ?? []).length, 2);
   assert.match(html, /Studio Brume 0%/);
-  assert.match(html, /Split: Atelier Lune 62%, Café Étoile 38%, Studio Brume 0%, Maison Aurore 0%/);
+  assert.match(html, /Shares: Atelier Lune 62%, Café Étoile 38%, Studio Brume 0%, Maison Aurore 0%/);
   assert.equal((html.match(/class="shares-seg/g) ?? []).length, 2, "an item at 0 % has no segment");
 });
 
 test("component: no item -> a sentence (and the button only with addHref); one item -> 100 %, disabled, no lock, no warning", () => {
   const none = render(block({}, []));
-  assert.match(none, /No sponsor to show\./);
-  assert.doesNotMatch(none, /Add a sponsor|Split evenly|type="search"/);
-  assert.match(render(block({ addHref: "/admin/x" }, [])), /<a href="\/admin\/x"[^>]*>Add a sponsor<\/a>/);
+  assert.match(none, /No item to share\./);
+  assert.doesNotMatch(none, /Add an item|Split evenly|type="search"/);
+  assert.match(render(block({ addHref: "/admin/x" }, [])), /<a href="\/admin\/x"[^>]*>Add an item<\/a>/);
   const one = render(block({ addHref: "/admin/x" }, [{ id: "a", label: "Atelier Lune" }]));
-  assert.match(one, /Only one sponsor: it appears all the time\./);
-  assert.match(one, /<a href="\/admin\/x"[^>]*>Add a second sponsor<\/a>/);
+  assert.match(one, /Only one item: it takes 100%\./);
+  assert.match(one, /<a href="\/admin\/x"[^>]*>Add a second item<\/a>/);
   assert.doesNotMatch(one, /aria-pressed|data-shares-warn|type="search"|Total 100%/);
   assert.match(one, /type="range"[^>]*disabled=""/);
   assert.match(one, /value="\{&quot;a&quot;:100\}"/);
@@ -257,14 +260,15 @@ test("component: no item -> a sentence (and the button only with addHref); one i
 test("component: French texts; the logo is an image with its alt, the initials otherwise; 13+ items fold the legend", () => {
   const html = render(block({}, [{ id: "a", label: "Atelier Lune", image: { src: "/uploads/x.png", alt: "Logo Atelier Lune" } }, { id: "b", label: "Café Étoile" }]), "fr");
   assert.match(html, /Parts égales/);
-  assert.match(html, /Total 100 %/);
+  assert.doesNotMatch(html, /Total 100/);
   assert.match(html, /Répartir également/);
   assert.match(html, /<img src="\/uploads\/x\.png" alt="Logo Atelier Lune"/);
   assert.match(html, /<span aria-hidden="true">CÉ<\/span>/);
   assert.match(html, /Verrouiller la part de Café Étoile/);
   assert.match(html, /aria-valuetext="50 %"/);
+  assert.match(html, /aria-label="Part de Café Étoile"/);
   const many = Array.from({ length: 13 }, (_, i) => ({ id: `i${i}`, label: `Item ${i}` }));
-  assert.match(render(block({}, many)), /<details[^>]*><summary[^>]*>Show the written split<\/summary>/);
+  assert.match(render(block({}, many)), /<details[^>]*><summary[^>]*>Show the shares in writing<\/summary>/);
   assert.doesNotMatch(render(block({}, many.slice(0, 12))), /<details/);
 });
 
@@ -296,7 +300,7 @@ test("texts: the same shares.* keys and the same {variables} in English and Fren
 test("texts: every text the component reads exists, and none is left unused", () => {
   const src = fs.readFileSync("src/components/admin/SharesField.tsx", "utf8");
   const used = new Set([...src.matchAll(/say\(labels, "([\w.]+)"/g)].map((m) => `shares.${m[1]}`).concat([...src.matchAll(/"(\w+)" : "(\w+)"/g)].flatMap((m) => [`shares.${m[1]}`, `shares.${m[2]}`])));
-  for (const k of ["equalState", "customState", "errRange", "errCap", "lockOn", "lockOff", "noMatch", "restHint"]) used.add(`shares.${k}`);
+  for (const k of ["equalState", "customState", "errRange", "errCap", "noMatch", "restHint"]) used.add(`shares.${k}`);
   const labelKeys = fs.readFileSync("src/components/admin/kitLabels.ts", "utf8");
   for (const k of keysOf(en)) assert.ok(labelKeys.includes(`"${k.slice(7)}"`), `${k} is sent to the field`);
   for (const k of keysOf(en)) assert.ok(used.has(k) || src.includes(`"${k.slice(7)}"`), `${k} is used`);
@@ -313,6 +317,86 @@ test("texts: no forbidden word (R9), no exclamation mark, no reassurance, short 
     }
   }
   for (const k of keysOf(fr)) assert.doesNotMatch(fr[k], /\d%/, `fr ${k}: the percent sign follows a space`);
+});
+
+test("texts: neutral words by default (no sponsor, no display), one notion 'Part de {n}', no constant pill, no changing lock label", () => {
+  for (const [lang, dict] of [["en", en], ["fr", fr]]) {
+    for (const k of keysOf(dict)) {
+      assert.doesNotMatch(dict[k], /sponsor|affich|display|shown|appear|apparaît|fréquence|frequency|répartition/i, `${lang} ${k}`);
+    }
+    assert.equal("shares.lockOff" in dict || "shares.lockOn" in dict || "shares.total" in dict, false, lang);
+  }
+  assert.equal(en["shares.lock"], "Lock the share of {n}");
+  assert.equal(fr["shares.lock"], "Verrouiller la part de {n}");
+  assert.equal(fr["shares.slider"], "Part de {n}");
+  assert.equal(fr["shares.pct"], fr["shares.slider"]);
+  assert.equal(fr["shares.warn"], "Plus que tous les autres ensemble.");
+  assert.equal(en["shares.warn"], "More than all the others combined.");
+  assert.match(fr["shares.never"], /^Exclu$/);
+});
+
+test("errRange: the example is never above the bound (max 10 -> 10; max 100 -> 25; max 0 -> 0)", () => {
+  const html = (max) => {
+    const items = [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }];
+    // Locked shares make the cap: the typed text is checked in the browser, here the sentence is built from the same call as the component.
+    const t = en["shares.errRange"];
+    return t.replace("{max}", String(max)).replace("{example}", String(Math.min(max, 25)));
+  };
+  assert.equal(html(10), "Enter a whole number between 0 and 10, for example 10.");
+  assert.equal(html(100), "Enter a whole number between 0 and 100, for example 25.");
+  assert.equal(html(0), "Enter a whole number between 0 and 0, for example 0.");
+  const src = fs.readFileSync("src/components/admin/SharesField.tsx", "utf8");
+  assert.match(src, /example: Math\.min\(cap, 25\)/);
+  assert.match(fr["shares.errRange"], /par exemple \{example\}/);
+  assert.doesNotMatch(en["shares.errRange"] + fr["shares.errRange"], /\b25\b/, "no fixed example in the text");
+});
+
+test("the lock: one fixed label and aria-pressed, the state by the padlock shape (closed or open)", () => {
+  const html = render(block({ value: JSON.stringify({ a: 40, b: 30, c: 20, d: 10 }) }));
+  const locks = html.match(/<button[^>]*data-share-lock="[^"]+"[^>]*>/g) ?? [];
+  assert.equal(locks.length, 4);
+  for (const b of locks) assert.match(b, /aria-pressed="false"/);
+  const src = fs.readFileSync("src/components/admin/SharesField.tsx", "utf8");
+  assert.match(src, /aria-pressed=\{isLocked\} aria-label=\{lockLabel\}/);
+  assert.match(src, /t\("lock", \{ n: item\.label \}\)/);
+  assert.match(src, /<LockIcon closed=\{isLocked\}/);
+});
+
+test("the status region: polite, hidden, empty at the first display; the message is the 'bar' string, 12 items then '... and N more'", () => {
+  const src = fs.readFileSync("src/components/admin/SharesField.tsx", "utf8");
+  assert.match(src, /role="status" aria-live="polite"/);
+  assert.match(src, /useState\(""\)/);
+  assert.match(src, /ANNOUNCE_MAX = 12/);
+  assert.match(src, /t\("more", \{ n: items\.length - ANNOUNCE_MAX \}\)/);
+  assert.equal(en["shares.bar"].replace("{list}", "A 40%, B 35%"), "Shares: A 40%, B 35%");
+  assert.equal(fr["shares.bar"].replace("{list}", "A 40 %"), "Parts : A 40 %");
+  assert.equal(fr["shares.more"].replace("{n}", "48"), "… et 48 autres");
+  const html = render(block({}, Array.from({ length: 60 }, (_, i) => ({ id: `i${i}`, label: `Item ${i}` }))));
+  assert.equal((html.match(/data-shares-status=""/g) ?? []).length, 1);
+  assert.match(html, /data-shares-status="">\s*<\/div>/);
+});
+
+test("words: the module's own words replace the neutral ones; without words nothing changes; cleaned on the server", () => {
+  const items = [{ id: "a", label: "Atelier Lune" }];
+  const words = { search: "Find a partner", zeroT: "No partner.", oneT: "Only one partner.", oneB: "Add another partner", never: "Paused", warn: "Dominant", restHint: "Free another partner" };
+  const withWords = render(block({ words, addHref: "/admin/x" }, items));
+  assert.match(withWords, /Only one partner\./);
+  assert.match(withWords, />Add another partner</);
+  assert.doesNotMatch(withWords, /Only one item/);
+  const two = render(block({ words, value: JSON.stringify({ a: 70, b: 30, c: 0 }) }, [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }]));
+  assert.match(two, /placeholder="Find a partner"/);
+  assert.match(two, /0% · Paused/);
+  assert.match(two, /Dominant/);
+  assert.doesNotMatch(two, /Excluded|More than all/);
+  assert.equal(render(block({ words: undefined }, items)), render(block({}, items)));
+  assert.deepEqual(cleanShareWords({ search: "  Find \n a   partner ", bogus: "x", never: 5, warn: "", tip: "x".repeat(500), noMatch: "<b>None</b>" }), { search: "Find a partner", tip: "x".repeat(120), noMatch: "<b>None</b>" });
+  assert.deepEqual(cleanShareWords("nope"), {});
+  assert.deepEqual(cleanShareWords(["a"]), {});
+  assert.deepEqual(cleanShareWords({ constructor: "x", __proto__: "y" }), {});
+  const plain = { type: "adminForm", action: "a", submitLabel: "Save", fields: [{ name: "s", label: "Share", kind: "shares", shares: [{ id: "a", label: "A" }], words: { zeroB: "Add", evil: "x" } }] };
+  assert.deepEqual(sanitizeFormShares(plain).fields[0].words, { zeroB: "Add" });
+  assert.equal("words" in sanitizeFormShares({ ...plain, fields: [{ ...plain.fields[0], words: { evil: "x" } }] }).fields[0], false);
+  assert.match(render(block({ words: { search: "<b>x</b>" } }, [{ id: "a", label: "A" }, { id: "b", label: "B" }])), /placeholder="&lt;b&gt;x&lt;\/b&gt;"/, "escaped by React");
 });
 
 /* ───────────── nothing else changed ───────────── */

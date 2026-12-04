@@ -100,6 +100,11 @@ export type AdminField = {
   shares?: { id: string; label: string; image?: { src: string; alt: string } }[];
   /** (core 0.57.0) `kind: "shares"`: an address of the site (`/admin/…`) where an item is added; it gives the "Add …" button of the empty and the one-item states. Without it, no button is drawn. */
   addHref?: string;
+  /**
+   * (core 0.57.0) `kind: "shares"`: optional words of the module that replace the neutral texts of the field (which say "item"). Keys: `tip`, `search`, `noMatch`, `zeroT`, `zeroB`, `oneT`, `oneB`,
+   * `restHint`, `never`, `warn`; every one optional, short texts (120 characters at most) ALREADY translated by the module. Any other key, or a value that is not text, is dropped. Without `words`, nothing changes.
+   */
+  words?: Record<string, string>;
   /** (0.6.0) Champ rare : rangé sous « Plus d'options » (replié, avec un résumé de ce qui y est réglé, ouvert d'office si une valeur y est déjà). Il ne compte plus dans le budget de champs visibles. */
   folded?: boolean;
 };
