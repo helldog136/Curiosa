@@ -11,7 +11,7 @@ import { audit } from "@/core/permissions";
 import { setApprovalMode, setNotifyMode } from "@/core/maintenance/settings";
 import { setSetting } from "@/core/settings";
 import { prisma } from "@/core/db";
-import { getPersonalPolicy, setPersonalPolicy, setPersonOverride, isOverride } from "@/core/personalAi/policy";
+import { getPersonalPolicy, setPersonOverride, isOverride } from "@/core/personalAi/policy";
 import { revokeAccess } from "@/core/personalAi/revoke";
 import { pausePersonalAccessById, revokePersonalAccessById } from "@/core/personalAi/service";
 import { actorMayGiveTo, mayOwnAccess } from "@/core/personalAi/owners";
@@ -168,18 +168,6 @@ export async function removeTrustedSourceAction(label: string): Promise<void> {
   revalidatePath(ASSISTANTS_HREF);
 }
 
-
-/**
- * (core 0.46.0) Policy of personal AI assistants: the master switch (off by default) and "may people choose to act without asking". Only holders of `core:mcp.tokens`.
- * The screen comes with 0.46.1; until then these are the entry points (and the setting `mcp.personalPolicy` itself). Journal: what changed, never a value that is a secret.
- */
-export async function setPersonalPolicyAction(patch: { enabled?: boolean; allowDirect?: boolean }): Promise<{ enabled: boolean; allowDirect: boolean }> {
-  const { user } = await adminCtx({ right: "core:mcp.tokens" });
-  const next = await setPersonalPolicy({ ...(typeof patch?.enabled === "boolean" ? { enabled: patch.enabled } : {}), ...(typeof patch?.allowDirect === "boolean" ? { allowDirect: patch.allowDirect } : {}) });
-  await audit(user.email, "mcp.personal.policy", `enabled: ${next.enabled}, allowDirect: ${next.allowDirect}`);
-  revalidatePath(ASSISTANTS_HREF);
-  return next;
-}
 
 /** Per-person override (inherit, allow, deny): `core:mcp.tokens` only, never a person for themselves through a form field (the target id is checked against the team). */
 export async function setPersonAiOverrideAction(userId: string, value: string): Promise<boolean> {

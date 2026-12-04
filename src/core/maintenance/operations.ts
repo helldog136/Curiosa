@@ -8,8 +8,8 @@ import { validateArgs } from "@/core/services/mcp/validate";
 import { moduleNames } from "@/core/modules/updateStatus";
 import { getActiveInstances } from "@/core/modules/registry";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
+import { alwaysAskedTools, approvalSubject, isStrictPersonal, resolveApproval } from "./approval";
 import { getSiteConfig } from "@/core/settings";
-import { ALWAYS_HUMAN } from "./actions";
 import { getApprovalMode } from "./settings";
 
 /**
@@ -71,8 +71,9 @@ export function needsOf(tool: McpTool): { needs: string; assumed: boolean } {
 }
 
 /** "ask_first" unless the owner chose "act without asking" for this access AND the site policy lets a personal access do so (the same rule as callLevel3). */
-export async function approvalOf(token: { personal?: unknown; coarse?: boolean }, tokenId: string | undefined): Promise<"human" | "direct"> {
-  return token.personal && !token.coarse && !(await getPersonalPolicy()).allowDirect ? "human" : await getApprovalMode(tokenId);
+export async function approvalOf(token: { personal?: unknown; coarse?: boolean; oauth?: boolean }, tokenId: string | undefined): Promise<"human" | "direct"> {
+  // The same rule as the run (approval.ts): the facts come from the access row and the settings, not from what the caller passed.
+  return resolveApproval(tokenId ? await approvalSubject(tokenId) : token, (await getPersonalPolicy()).allowDirect, await getApprovalMode(tokenId));
 }
 
 type Operation = { tool: string; kind: OperationKind; status: OperationStatus; needs: string; needsAssumed?: true; why?: string; what: string };
@@ -102,7 +103,7 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   const statusOf = (tool: McpTool): { status: OperationStatus; why?: string } => {
     if (canUse(tool, token)) {
       // A request (level 3, publishing) waits for the owner unless the access acts without asking; installing code or adding an instance always waits.
-      const asks = tool.request === true && (approval === "human" || ALWAYS_HUMAN.some((a) => tool.name === `maintenance_${a}`));
+      const asks = tool.request === true && (approval === "human" || alwaysAskedTools(isStrictPersonal(token)).includes(tool.name));
       return { status: asks ? "needs_approval" : "allowed" };
     }
     if (token.personal && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) return { status: "above_owner_ceiling", ...(requirementOf(tool) === undefined && !token.coarse ? { why: "module_declares_no_right" } : {}) };

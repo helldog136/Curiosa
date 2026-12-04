@@ -66,6 +66,8 @@ export type AccessToken = {
   coarse?: boolean;
   /** (T-022 part 2) An access connected through OAuth (a row of kind "oauth"): `neverForPersonal` applies to it. Absent for every key. */
   oauth?: boolean;
+  /** (T-038) A personal KEY (never an OAuth connection) whose owner gave it full powers: every right the person's ceiling allows, minus `neverForPersonal`. Absent for every other access. */
+  keyPowers?: boolean;
 };
 
 /**
@@ -115,8 +117,14 @@ export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
   if (ALWAYS_LISTED.has(tool.name) && tool.readOnly) return true;
   if (token.oauth === true && neverForPersonal(tool)) return false;
   if (token.personal !== undefined) {
-    // A personal AI: the owner's CURRENT rights are a ceiling on top of the ordinary rules, and full powers apply only to an access that already held them before owners were mandatory (`coarse`; fullPowers.ts never sets them on another one): even then the ceiling comes first.
-    return ownerCeilingAllows(tool, token.personal, { coarse: token.coarse }) && ((token.coarse === true && grantedByFullPowers(tool, token)) || (withinCeiling(tool, token.scope) && isGranted(tool, token.grants)));
+    // A personal AI: the owner's CURRENT rights are a ceiling on top of the ordinary rules, and full powers apply to a legacy access (`coarse`) and, since T-038, to a personal key that the owner gave them (`keyPowers`): in both cases the ceiling comes first.
+    if (!ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) return false;
+    // A legacy (`coarse`) access: its full powers work exactly as they always did.
+    if (token.coarse === true && grantedByFullPowers(tool, token)) return true;
+    // (T-038) A personal KEY that the owner gave full powers (`keyPowers`, set only by tokens.ts for a strict, active, writing key; never an OAuth connection). The owner's ceiling above came
+    // first; what an assistant must never reach (`neverForPersonal`, which includes the full powers exclusions) is left out. The flag `fullPowers` alone still changes nothing here.
+    if (token.keyPowers === true && token.coarse !== true && token.oauth !== true && withinCeiling(tool, token.scope) && !neverForPersonal(tool)) return true;
+    return withinCeiling(tool, token.scope) && isGranted(tool, token.grants);
   }
   return grantedByFullPowers(tool, token) || (withinCeiling(tool, token.scope) && isGranted(tool, token.grants));
 }
