@@ -18,6 +18,12 @@ const GALLERY_KEYS = [
   "added.one", "error.limit.one", "library", "libSearch", "libNone", "libClear", "libAdd", "libTaken", "libMore", "libClose", "busy", "error.type", "error.size", "error.network", "error.limit",
 ].map((k) => `gallery.${k}`);
 
+/** (core 0.57.0) The `shares.*` texts of the shares field, with their `{vars}` left for the field to fill; the "Clear the search" button reuses `search.clear`. */
+const SHARES_KEYS = [
+  "tip", "equalize", "equalState", "customState", "lock", "locked", "never", "pct", "slider", "valuetext", "search", "noMatch", "zeroT", "zeroB", "oneT", "oneB",
+  "bar", "more", "errRange", "errCap", "restHint", "warn", "legendOpen",
+].map((k) => `shares.${k}`);
+
 /** Les textes (traduits côté serveur) du bloc `table` enrichi. */
 export function tableLabels(t: Translator): TableLabels {
   return {
@@ -58,6 +64,7 @@ export function formLabels(t: Translator, locale: string, block: Extract<Block, 
     hints, invalid, fold,
     ...(block.fields.some((f) => f.valueHint) ? { valueHint: { kept: t("field.kept"), carried: t("field.carried", { source: "{source}" }) } } : {}),
     ...(block.fields.some((f) => f.kind === "gallery") ? { gallery: Object.fromEntries(GALLERY_KEYS.map((k) => [k, t(k)])) } : {}),
+    ...(block.fields.some((f) => f.kind === "shares") ? { shares: { ...Object.fromEntries(SHARES_KEYS.map((k) => [k, t(k)])), "search.clear": t("search.clear") } } : {}),
     ...(block.fields.some((f) => f.kind === "gallery" && f.compose) ? { compose: Object.fromEntries(COMPOSE_KEYS.map((k) => [k, t(k)])) } : {}),
     dialog: { close: t("modal.close"), cancel: t("editDialog.cancel"), saved: t("action.saved"), discard: { message: t("editDialog.message"), discard: t("editDialog.discard"), keep: t("editDialog.keep") } },
   };
