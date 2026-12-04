@@ -84,6 +84,25 @@ export function useFieldErrorsDom(form: RefObject<HTMLElement | null>, errors: F
         undo.push(clear);
         continue;
       }
+      // Répartition (`shares`, 0.57.0) : le message va sous la carte, le focus sur le premier champ libre ; l'erreur s'efface dès qu'une part change.
+      const shares = found && !(found instanceof RadioNodeList) ? (found as HTMLElement).closest<HTMLElement>("[data-shares]") : null;
+      if (shares) {
+        const target = shares.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled)");
+        const id = `err-${key.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+        const p = document.createElement("p");
+        p.id = id; p.setAttribute("data-field-error", "");
+        p.className = "mt-1.5 flex items-start gap-1.5 text-sm font-medium text-red-700";
+        const icon = document.createElement("span"); icon.setAttribute("aria-hidden", "true"); icon.textContent = ICON;
+        const text = document.createElement("span"); text.className = "min-w-0 [overflow-wrap:anywhere]"; text.textContent = message;
+        p.append(icon, text);
+        shares.after(p);
+        target?.setAttribute("aria-invalid", "true");
+        target?.setAttribute("aria-describedby", [target.getAttribute("aria-describedby"), id].filter(Boolean).join(" "));
+        const clear = () => { p.remove(); target?.removeAttribute("aria-invalid"); shares.removeEventListener("input", clear); };
+        shares.addEventListener("input", clear);
+        undo.push(clear);
+        continue;
+      }
       let el = found instanceof RadioNodeList ? (found[0] as HTMLElement | undefined) : (found as HTMLElement | null);
       // Valeur portée par un champ caché (image, choix parmi…) : le message va sous la saisie visible du même réglage.
       if (el && (el as HTMLInputElement).type === "hidden") el = el.closest("[data-setting], [data-choice]")?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, select') ?? null;

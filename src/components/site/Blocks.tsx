@@ -27,6 +27,7 @@ import { floatingLabels } from "../admin/floating";
 import { mayShowDownload } from "@/core/modules/downloadAccess";
 import { isEnhancedTable } from "@/core/adminkit/table";
 import { sanitizeTableImages } from "@/core/adminkit/image";
+import { sanitizeFormShares } from "@/core/adminkit/shares";
 import { imageHostsOfInstance } from "@/core/modules/imageHosts";
 import { connectionLabels, formLabels, tableLabels } from "../admin/kitLabels";
 
@@ -234,7 +235,9 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
           const fileLabels: FileLabels | undefined = block.fields.some((f) => f.kind === "file")
             ? { tooBig: t("transfer.file.tooLarge"), sending: t("transfer.sending"), failed: t("transfer.failed"), done: t("transfer.done") }
             : undefined;
-          out.push(<AdminBlockForm key={i} instanceId={adminInstanceId} block={block} entry={entryScope} fileLabels={fileLabels} labels={formLabels(t, locale, block)} />);
+          // (core 0.57.0) The items (and logos) of a `shares` field are checked here, on the server, like the thumbnails of a table.
+          const safeBlock = block.fields.some((f) => f.kind === "shares") ? sanitizeFormShares(block, await imageHostsOfInstance(adminInstanceId)) : block;
+          out.push(<AdminBlockForm key={i} instanceId={adminInstanceId} block={safeBlock} entry={entryScope} fileLabels={fileLabels} labels={formLabels(t, locale, safeBlock)} />);
         }
         break;
       case "download":

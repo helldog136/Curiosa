@@ -454,6 +454,15 @@ export type ModuleApi = {
      */
     jsonLd(data: Record<string, unknown>): { tag: "script"; jsonLd: Record<string, unknown> } | null;
   };
+  /** (core 0.57.0, `minCore` 0.57.0) The rule of the `shares` field, for the action that receives its value. See docs/MODULES.md, "Shares field". */
+  shares: {
+    /**
+     * `ids`: the ids of the items now (in order); `raw`: the text received in `values[name]` (or the split saved earlier). Returns `{ id: whole number }`, 0 to 100 each, 100 in total:
+     * absent or invalid = equal shares, an id no longer in `ids` is dropped and its share goes to the others in proportion, a new id arrives at `floor(100 / (n + 1))` taken from the others in proportion.
+     * Pure; never throws.
+     */
+    normalize(ids: readonly string[], raw?: unknown): Record<string, number>;
+  };
   /** Génère un QR code (SVG, fond transparent) pour un texte ou une URL. */
   qr(text: string): Promise<string>;
   /**

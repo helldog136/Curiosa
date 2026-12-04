@@ -7,6 +7,24 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Répartir un total de 100 % entre plusieurs éléments.** Les curseurs sont liés : en bouger un ajuste les autres, et le total reste toujours à 100 %. Un élément peut être verrouillé pour garder sa part, et « Répartir également » remet tout à égalité.
+- **(English) Split a total of 100% between several items.** The sliders are linked: moving one adjusts the others, and the total always stays at 100%. An item can be locked to keep its share, and “Split evenly” makes everything equal again.
+- **Un avertissement quand un élément prend plus de la moitié.** Un élément à 0 % est signalé « Jamais affiché ». Une barre colorée, avec motifs et légende écrite, montre la répartition d'un coup d'œil.
+- **(English) A warning when one item takes more than half.** An item at 0% is flagged “Never shown”. A coloured bar, with patterns and a written legend, shows the split at a glance.
+
+### Pour les développeurs
+
+- Nouveau champ `kind: "shares"` d'un `adminForm` (cœur 0.57.0, `minCore` 0.57.0) : `shares: [{ id, label, image? }]`, valeur JSON `{ "<id>": entier }` reçue dans `values[name]`. Voir `docs/MODULES.md`, « Shares field ».
+- **(English)** New `kind: "shares"` field of an `adminForm` (core 0.57.0, `minCore` 0.57.0): `shares: [{ id, label, image? }]`, JSON value `{ "<id>": integer }` received in `values[name]`. See `docs/MODULES.md`, “Shares field”.
+- `ctx.api.shares.normalize(ids, raw)` (sans permission) et `normalizeShares` de `src/core/shares.ts` : total 100, plus fort reste, éléments nouveaux et retirés. La logique de liaison (`moveShare`, `splitEvenly`) est pure et testée sans navigateur.
+- **(English)** `ctx.api.shares.normalize(ids, raw)` (no permission) and `normalizeShares` of `src/core/shares.ts`: total 100, largest remainder, new and removed items. The linking logic (`moveShare`, `splitEvenly`) is pure and tested without a browser.
+- Aucun champ existant ne change ; un cœur plus ancien montre un champ texte contenant le JSON.
+- **(English)** No existing field changes; an older core shows a text field holding the JSON.
+
 ## 0.56.0 — 2026-12-04
 
 **En bref.** La personne propriétaire du site peut laisser un assistant IA personnel agir sans demander pour quelques changements, accès par accès. C'est éteint tant qu'elle ne l'allume pas, et vos accès actuels ne changent pas.

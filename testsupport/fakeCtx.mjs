@@ -1,10 +1,11 @@
 import { makeNetClient } from "./fakeNet.mjs";
 import { createHash } from "node:crypto";
-import { loadCore, loadComposeKit, loadSearchKit } from "./core.mjs";
+import { loadCore, loadComposeKit, loadSearchKit, loadSharesKit } from "./core.mjs";
 // (core 0.19.0) `ctx.overlay`: the REAL composition kit of the core (pure functions, no database), never a stand-in, so a module test sees what the site does.
 // (core 0.25.0) option `uploadsDir`: the folder `ctx.overlay.preview` reads files from (the drawing with sharp is the real one).
 const composeKit = await loadComposeKit();
 const searchKit = await loadSearchKit();
+const normalizeShares = await loadSharesKit();
 
 /**
  * FAUX CONTEXTE DE MODULE — API publique du kit de test (testsupport/). Voir docs/TESTSUPPORT.md.
@@ -36,6 +37,7 @@ const searchKit = await loadSearchKit();
  *   (défaut `{ status: "none", candidates: [] }` ; un candidat est `{ id, name, year, platforms, url }`, 6 au plus dans le vrai cœur)
  * - `ctx.api.visitor.fingerprint(request, scope?)` (cœur 0.2.6) : même règle que le cœur (DERNIÈRE entrée de `X-Forwarded-For`, sinon `X-Real-IP`, sinon « local »), empreinte de 22 caractères avec un sel fixe de test (jamais l'adresse) ; propre à `scope` et au module
  * - `ctx.api.adminTheme({ scheme? })` (cœur après 0.6.6) : `{ css, scheme, wordmark }` d'exemple ; les appels sont dans `ctx.calls.adminTheme`.
+ * - `ctx.api.shares.normalize(ids, raw)` (core 0.57.0): the split of a `shares` field, whole numbers, total 100 (the core's own code).
  * - `ctx.api.links.measured(url, opts?)` (cœur après 0.5.0) : renvoie l'adresse telle quelle (il n'y a pas de lien court hors d'un vrai site).
  * - `ctx.api.privacy.declarations()` (permission « privacy », cœur 0.2.6) : renvoie `privacyDeclarations` (option ; défaut `{ modules: [], truncated: false }`) ; sans la permission déclarée : `{ modules: [], truncated: false }`
  * - `ctx.api.files` (permission « files », cœur 0.2.13) : `claim(url)`, `remove(url)`, `owns(url)`, `usage()` avec les MÊMES règles et les mêmes codes de refus que le cœur.
@@ -352,6 +354,8 @@ export function fakeCtx(opts = {}) {
     dumpFiles: () => [...fileRows].map(([name, r]) => ({ url: `/uploads/${name}`, bytes: r.bytes, owner: r.owner })),
     api: Object.defineProperties({
       siteUrl,
+      // (core 0.57.0) The rule of the `shares` field: the same code as the core (absent on an older core, like the real `ctx.api.shares`).
+      ...(normalizeShares ? { shares: { normalize: (ids, raw) => normalizeShares(ids, raw) } } : {}),
       seo: { jsonLd: (data) => (data && typeof data["@type"] === "string" ? { tag: "script", jsonLd: { "@context": "https://schema.org", ...data } } : null) },
       qr: async (text) => { calls.qr.push(text); return `<svg data-qr="${String(text).replace(/"/g, "&quot;")}"></svg>`; },
       png: async (spec) => { calls.png.push(spec); return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), { headers: { "content-type": "image/png" } }); },

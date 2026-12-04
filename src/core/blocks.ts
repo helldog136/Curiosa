@@ -36,6 +36,12 @@ export type AdminField = {
      */
     | "gallery"
     /**
+     * (core 0.57.0, `minCore` 0.57.0; an older core shows a text field holding the JSON) A SPLIT in whole percents, the total always 100, over the items of `shares`: one card with linked sliders,
+     * a bar of the split, a lock per item, "Split evenly", a search box. `value`: the saved split as JSON text `{"<id>": <integer>}` (absent or invalid: equal shares). The module receives
+     * `values[name]` as the same JSON text, to be read with `normalizeShares` (`ctx.api.shares.normalize`). The field's `label` is the title of the card. See docs/MODULES.md, "Shares field".
+     */
+    | "shares"
+    /**
      * (core 0.36.0, `minCore` 0.36.0; an older core shows a text field) A SECRET (a password, an access code): the characters are hidden and no password manager offers to fill it
      * (use it for a secret of a service, never for the password of a person). `value` is never sent back to the page: leave it empty and say that a value is set with `valueHint`.
      */
@@ -87,6 +93,13 @@ export type AdminField = {
   valueSource?: string;
   /** (core 0.36.0) `valueHint` on a `text` / `url` field: the last 1 to 4 characters of the value, shown as "…a1b2" (never for a secret). */
   valueTail?: string;
+  /**
+   * (core 0.57.0) `kind: "shares"`: the items that share the 100 %, at most 60: `{ id, label, image? }`. `id` is the key of the item in the value (1 to 64 characters, no repeat), `label` its name,
+   * `image` an optional logo `{ src, alt }` (same rules as a table thumbnail: a page of the site or a host declared in `imageHosts`; `alt` is required). No logo: the initials are shown.
+   */
+  shares?: { id: string; label: string; image?: { src: string; alt: string } }[];
+  /** (core 0.57.0) `kind: "shares"`: an address of the site (`/admin/…`) where an item is added; it gives the "Add …" button of the empty and the one-item states. Without it, no button is drawn. */
+  addHref?: string;
   /** (0.6.0) Champ rare : rangé sous « Plus d'options » (replié, avec un résumé de ce qui y est réglé, ouvert d'office si une valeur y est déjà). Il ne compte plus dans le budget de champs visibles. */
   folded?: boolean;
 };

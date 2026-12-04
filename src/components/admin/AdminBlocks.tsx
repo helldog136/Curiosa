@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import type { AdminField, Block } from "@/core/blocks";
 import { ImageField } from "./ImageField";
 import { FileField } from "./FileField";
+import { SharesField, type SharesLabels } from "./SharesField";
 import { GalleryField, type ComposeTestRun, type GalleryLabels } from "./GalleryField";
 import type { ComposeLabels } from "./ComposeEditor";
 import { composeOption } from "@/core/compose/option";
@@ -87,6 +88,8 @@ export type FormLabels = {
   dialog?: DialogLabels;
   /** (core 0.14.0) Texts of the `gallery` field (the `gallery.*` keys); present only when the form has one. Absent: the field falls back to a text field. */
   gallery?: GalleryLabels;
+  /** (core 0.57.0) Texts of the `shares` field (the `shares.*` keys); present only when the form has one. Absent: the field falls back to a text field. */
+  shares?: SharesLabels;
   /** (core 0.19.0) Texts of the composition editor (`compose.*`); present only when a gallery declares `compose`. */
   compose?: ComposeLabels;
 };
@@ -113,6 +116,7 @@ function Field({ f, labels }: { f: AdminField; labels?: FormLabels }) {
   }
   if (f.kind === "gallery" && labels?.gallery) return <GalleryField name={f.name} label={f.label} defaultValue={f.value} accept={f.accept} max={f.max} min={f.min} itemLabel={f.itemLabel === true} library={galleryLibrary(f.library, f.accept)} required={f.required} help={f.help} example={example} labels={labels.gallery}
     compose={labels.compose ? composeOption(f.compose) : null} composeLabels={labels.compose} testRun={run ?? undefined} />;
+  if (f.kind === "shares" && labels?.shares) return <SharesField name={f.name} label={f.label} items={f.shares ?? []} defaultValue={f.value} addHref={f.addHref} help={f.help} labels={labels.shares} />;
   if (f.kind === "image") return <ImageField name={f.name} label={f.label} defaultValue={f.value} uploadLabel="↑" />;
   if (f.kind === "audio") return <ImageField name={f.name} label={f.label} defaultValue={f.value} uploadLabel="↑" kind="audio" required={f.required} />;
   // Case à cocher : `value` « on », « 1 » ou « true » = cochée ; décochée, le champ est absent des `values` reçus par le module.
@@ -131,7 +135,7 @@ function Field({ f, labels }: { f: AdminField; labels?: FormLabels }) {
   }
   const common = { id: `f_${f.name}`, name: f.name, required: f.required, defaultValue: f.value ?? "", className: ui.input, ...(example ? { "aria-describedby": `ex-${f.name}` } : {}) };
   // Un nouveau genre de champ sur un cœur qui ne le connaît pas (autre appelant) : un champ texte.
-  const kind = f.kind === "segmented" || f.kind === "period" || f.kind === "datetime" || f.kind === "duration" || f.kind === "gallery" ? "text" : f.kind;
+  const kind = f.kind === "segmented" || f.kind === "period" || f.kind === "datetime" || f.kind === "duration" || f.kind === "gallery" || f.kind === "shares" ? "text" : f.kind;
   return (
     <div>
       <FieldLabel id={common.id} className={ui.label} help={f.help} text={f.label}>{f.label}</FieldLabel>
@@ -150,7 +154,7 @@ function Field({ f, labels }: { f: AdminField; labels?: FormLabels }) {
 
 /** Les champs d'un formulaire : les champs cachés, les champs visibles en grille, puis (0.6.0) les champs `folded` sous « Plus d'options » (ouvert d'office si l'un d'eux a déjà une valeur). */
 function FormFields({ fields, labels }: { fields: AdminField[]; labels?: FormLabels }) {
-  const wide = (f: AdminField) => f.kind === "textarea" || f.kind === "image" || f.kind === "audio" || f.kind === "gallery" || f.kind === "file" || f.kind === "period" || f.kind === "datetime";
+  const wide = (f: AdminField) => f.kind === "textarea" || f.kind === "image" || f.kind === "audio" || f.kind === "gallery" || f.kind === "shares" || f.kind === "file" || f.kind === "period" || f.kind === "datetime";
   const grid = (list: AdminField[]) => (
     <div className="grid gap-4 sm:grid-cols-2">
       {list.map((f) => <div key={f.name} className={wide(f) ? "sm:col-span-2" : ""}><Field f={f} labels={labels} /></div>)}

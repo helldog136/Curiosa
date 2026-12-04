@@ -1065,6 +1065,49 @@ async savePictures(ctx, values) {
 
 Uploading goes through `/api/admin/upload` with the declared kinds (`kind=gallery&accept=image,video`): the server refuses any other kind even if the browser was bypassed, and answers `format` or `size` which the tile turns into a message. A file that is not claimed stays unowned (forgotten from the registry after 30 minutes, like any upload). When the action belongs to ANOTHER module (a service), see "Keeping an uploaded file through a service". Tests: `fakeCtx({ permissions: ["files"], uploads: [...] })`; the kit checks the options (`blocks.valid`) and counts the field once (R4).
 
+### Shares field (`kind: "shares"`, core 0.57.0)
+
+One control for a split in whole percents over a list of items (sponsors, partners, prizes...): the total is always 100 and the sliders are linked, so that moving one adjusts the others. It exists for `adminForm` (in the page and in an edit dialog). Declare `"minCore": "0.57.0"`: an older core shows a plain text field holding the JSON below.
+
+```js
+{ name: "split", label: "Appearance frequency", kind: "shares",
+  shares: sponsors.map((s) => ({ id: s.id, label: s.name, image: s.logo ? { src: s.logo, alt: s.name } : undefined })),
+  value: JSON.stringify(saved),            // {"a": 50, "b": 30, "c": 20}; absent or invalid: equal shares
+  addHref: "/admin/..." }                  // optional: the "Add a sponsor" button of the empty and one-item states
+```
+
+| Key | Role |
+|---|---|
+| `shares` | The items, 60 at most: `{ id, label, image? }`. `id` (text, 1 to 64 characters, no repeat) is the key in the value; `label` the name; `image` an optional logo `{ src, alt }`: a page of the site (`/uploads/...`) or an `https://` host declared in `imageHosts`, `alt` required (like a table thumbnail; anything else is dropped on the server). Without a logo the initials are shown. |
+| `label` | The title of the card (and the name of its "?" bubble). |
+| `help` | Optional: replaces the sentence of the "?" bubble. Nothing else is written on the card (R32). |
+| `value` | The saved split as JSON text `{"<id>": <integer>}`. Absent, invalid, with unknown ids or new items: read by `normalizeShares` (below). |
+| `addHref` | Optional: a page of the site (starts with `/`). It gives the "Add a sponsor" and "Add a second sponsor" buttons; without it no button is drawn. |
+
+**What the person sees.** A card with the state ("Equal shares" or "Custom split"), the "Total 100 %" pill, "Split evenly", a sticky bar of the split (a label, a pattern AND a colour per item: the colour is never alone) and its written legend, a live search from two items, then one row per item: logo or initials, name, slider, percent field, lock. Keyboard: arrows +-1, PageUp / PageDown +-10, Home 0, End the highest possible share; every target is 44 px. The form's own button saves; the field has none.
+
+**The rules.** Whole numbers from 0 to 100, total always 100. Moving a share to `v` is capped at `100 - (sum of the locked shares of the others)`; the rest is spread over the unlocked others in proportion to their values (all at 0: equal shares), by the largest remainder. A locked share never moves; when every other share is locked the slider is disabled and says why. "Split evenly" shares `100 - locks` between the unlocked items (34/33/33; 15/15/14 x5). An item at 0 % is flagged "Never shown".
+
+**The guard rail "more than 50 %".** An item above 50 % gets, under its row, the warning "Appears more often than all the others combined." It is a warning only: the split is saved as is. With one item there is no warning.
+
+**What the module receives.** `values[name]` is the JSON text the form posted, `{"a":50,"b":30,"c":20}`. The core does not rebuild it for you (the items can change between the page and the save): read it with `ctx.api.shares.normalize(ids, values.split)`, which always returns whole numbers that sum to 100, in the order of `ids`:
+
+- absent, empty, not JSON or without any known id: equal shares;
+- an id that is no longer in `ids` is dropped and its share goes to the others in proportion;
+- a new id (in `ids`, not in the text) arrives at `floor(100 / (n + 1))`, `n` being how many there were before it, taken from the others in proportion;
+- a bad value (negative, not a number) counts as absent; other totals are scaled to 100.
+
+```js
+async saveSplit(ctx, values) {
+  const sponsors = await ctx.api.store.list("sponsors");
+  const split = ctx.api.shares.normalize(sponsors.map((s) => s.id), values.split);   // { "<id>": integer }, total 100
+  await ctx.api.store.add("splits", { split }, { key: "main" });
+  return { ok: ctx.t("saved") };
+}
+```
+
+The same code exists as `normalizeShares` in `src/core/shares.ts`, next to `moveShare(values, locks, id, v)` and `splitEvenly(values, locks)` (pure, no DOM). Tests: `fakeCtx().api.shares.normalize` is the core's own code; the kit counts the field once (R4).
+
 ### Compositions: "Place the text" on a picture (`compose` option of a gallery, core 0.19.0)
 
 A **composition** is a backdrop (a picture or a GIF of the gallery; a video since 0.21.0, see "Videos" below) with 1 to 4 **text boxes** placed on it. The core gives the whole editor; the module declares what its texts may say and keeps the result. Words of the interface: see the glossary in [TRANSLATING.md](TRANSLATING.md) (composition, Place the text, backdrop, text box, automatic value).
