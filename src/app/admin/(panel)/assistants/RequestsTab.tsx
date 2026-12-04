@@ -23,7 +23,7 @@ import { searchText } from "@/core/adminkit/search";
 import { approvalLabels } from "./[id]/grantsLabels";
 import { ActAloneSwitch } from "@/components/admin/ActAloneSwitch";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
-import { setActAloneAction } from "./directActions";
+import { setActAloneAction } from "./fullPowersActions";
 
 /**
  * Onglet « Demandes à valider » : ce que vos IA veulent faire et qui attend votre accord, puis les réglages de cette validation

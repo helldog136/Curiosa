@@ -342,16 +342,16 @@ const code = (f) => fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").
 const holders = (re) => files.filter((f) => re.test(code(f))).map((f) => f.split(path.sep).join("/")).sort();
 
 test("C-T38-10: no MCP tool, module or assistant-reachable file reaches the switch, the policy setter, the personal full powers setter or the approval setter", () => {
-  assert.deepEqual(holders(/\bturnActWithoutAskingOn\b|\bturnActWithoutAskingOff\b/), ["src/app/admin/(panel)/assistants/directActions.ts", "src/core/personalAi/direct.ts"]);
+  assert.deepEqual(holders(/\bturnActWithoutAskingOn\b|\bturnActWithoutAskingOff\b/), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/core/personalAi/direct.ts"]);
   assert.deepEqual(holders(/\bsetPersonalPolicy\b/), ["src/core/personalAi/direct.ts", "src/core/personalAi/policy.ts"]);
   assert.deepEqual(holders(/\bsetPersonalKeyFullPowers\b/), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/core/services/mcp/fullPowers.ts"]);
   assert.deepEqual(holders(/\bsetOwnPersonalApproval\b/), ["src/app/admin/(panel)/account/actions.ts", "src/core/personalAi/service.ts"]);
   assert.deepEqual(holders(/setPersonalPolicyAction/), [], "the old action, open to every holder of core:mcp.tokens, is gone");
   for (const f of holders(/personalAi\/direct|personalAi\/policy|setPersonalKeyFullPowers/)) assert.ok(!/src\/core\/(services\/mcp|modules|platform)|\/api\//.test(f.replace("src/core/services/mcp/fullPowers.ts", "")), f);
   // the owner-only actions
-  const act = fs.readFileSync("src/app/admin/(panel)/assistants/directActions.ts", "utf8");
+  const act = fs.readFileSync("src/app/admin/(panel)/assistants/fullPowersActions.ts", "utf8");
   assert.match(act, /^"use server";/);
-  assert.match(act, /adminCtx\("owner"\)/);
+  assert.match(act, /export async function setActAloneAction\(on: boolean, password\?: string\): Promise<ActAloneState> \{\n  const \{ user, t \} = await adminCtx\("owner"\);/);
   assert.ok(!/core:mcp\.tokens/.test(act.replace(/\/\*\*[\s\S]*?\*\//g, "")));
   const full = fs.readFileSync("src/app/admin/(panel)/assistants/fullPowersActions.ts", "utf8");
   assert.match(full, /checkPersonalPassword\(user\.id, password\)/);
