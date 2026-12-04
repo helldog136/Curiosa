@@ -130,7 +130,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         id: `maintenance-${level}`, group: title, title: t(`aim.level.${level}`), help: t(`aim.level.${level}.help`), risky: level === 3, tools: here.map(toGrantTool),
         header: level === 3 ? (
           <div className="space-y-3 rounded-xl border border-line bg-bg p-4 text-sm" data-testid="maintenance-approval">
-            {revoked || askOnly ? <p className="text-muted">{askOnly || approval === "human" ? t("aim.approval.askHelp") : t("aim.approval.actHelp")} {t("aim.approval.installNote")}</p> : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalKey ? personalApprovalLabels(t, row.name) : approvalLabels(t, row.name)} />}
+            {revoked || askOnly || personalKey ? <p className="text-muted" data-testid={personalKey ? "personal-approval-state" : undefined}>{personalKey ? t(approval === "direct" && !askOnly ? "aim.approval.personalAct" : "aim.approval.personalAsk") : `${askOnly || approval === "human" ? t("aim.approval.askHelp") : t("aim.approval.actHelp")} ${t("aim.approval.installNote")}`}</p> : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalKey ? personalApprovalLabels(t, row.name) : approvalLabels(t, row.name)} />}
             {advanced && token.grants[MAINTENANCE_PROFILE] === true && <p className="text-muted">{t("mcp.profile.maintenance")}</p>}
           </div>
         ) : level === 1 ? <>{reset}{optedOut}</> : undefined,
@@ -181,9 +181,13 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         </section>
       )}
 
-      {/* The rights editor (where the choice normally sits) is hidden under full powers: the choice of a personal key is drawn here, so that both can be held together. */}
+      {/* The rights editor (where the choice normally sits) is hidden under full powers: the choice is drawn here (an independent or legacy access) or its state is told (a personal key: only the person it belongs to chooses, on their own screen), so that both can be held together. */}
       {fullPowers && !revoked && !askOnly && (
-        <section className={ui.card} data-testid="maintenance-approval-fullpowers"><ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalApprovalLabels(t, row.name)} /></section>
+        <section className={ui.card} data-testid="maintenance-approval-fullpowers">
+          {personalKey
+            ? <p className="text-muted" data-testid="personal-approval-state">{t(approval === "direct" ? "aim.approval.personalAct" : "aim.approval.personalAsk")}</p>
+            : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalApprovalLabels(t, row.name)} />}
+        </section>
       )}
 
       {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}

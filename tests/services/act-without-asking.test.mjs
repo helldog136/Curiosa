@@ -479,7 +479,7 @@ test("R3/R4/R5/R7: honest texts in both languages, one 'help' mark on the full p
 
 test("review of #402: through the action every holder of core:mcp.tokens can reach, a strict personal access only accepts \"ask first\"; \"act without asking\" is the person's own choice", () => {
   const src = fs.readFileSync("src/app/admin/(panel)/assistants/requestsActions.ts", "utf8");
-  assert.match(src, /const next: ApprovalMode = mode === "direct" && !strict \? "direct" : "human";/);
+  assert.match(src, /if \(mode === "direct" && strict\) throw new Error\(/, "refused in words, never a silent ask-first");
   assert.doesNotMatch(src, /directRefusal|approvalSubject/, "no second copy of the rule here");
 });
 
@@ -489,4 +489,13 @@ test("review of #402 (option A of the chef): creating an access never stores \"a
   const form = fs.readFileSync("src/components/admin/McpTokenCreator.tsx", "utf8");
   assert.doesNotMatch(form, /name="approval"|mcp-approval/, "no menu to choose it at creation");
   assert.match(form, /name="notify"/, "the rest of the maintenance options stays");
+});
+
+test("review of #402: the access sheet does not offer a choice that the server refuses (a personal key shows its state; the choice is made by the person, on their own screen)", () => {
+  const page = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
+  assert.match(page, /data-testid="personal-approval-state"/);
+  assert.match(page, /revoked \|\| askOnly \|\| personalKey \?/, "no ApprovalChoice for a personal key in the rights editor");
+  assert.match(page, /personalKey\s*\? <p className="text-muted" data-testid="personal-approval-state">/, "nor under full powers");
+  const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8")), fr = JSON.parse(fs.readFileSync("src/locales/fr.json", "utf8"));
+  for (const k of ["aim.approval.personalAsk", "aim.approval.personalAct"]) assert.ok(en[k] && fr[k], k);
 });

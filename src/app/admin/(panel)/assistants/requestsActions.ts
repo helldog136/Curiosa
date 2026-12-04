@@ -42,7 +42,9 @@ export async function setApprovalAction(tokenId: string, mode: ApprovalMode): Pr
   // (T-038 review) "Act without asking" for a strict personal access is the choice of the person it belongs to (with the confirmation of their own screen, `setOwnPersonalApproval`): through
   // this action, which any holder of `core:mcp.tokens` can reach, only "ask first" is accepted for such an access. Independent and legacy accesses keep what they had.
   const strict = await isStrictPersonalToken(row.id);
-  const next: ApprovalMode = mode === "direct" && !strict ? "direct" : "human";
+  // Asking for "act without asking" here for such an access is refused in words (the screens do not offer it; this is for a forged call): never a silent "ask first".
+  if (mode === "direct" && strict) throw new Error("Only the person this access belongs to can let it act without asking, from their own account.");
+  const next: ApprovalMode = mode === "direct" ? "direct" : "human";
   await setApprovalMode(row.id, next);
   await audit(user.email, "mcp.maintenance.mode", `${row.name}: ${next}`);
   revalidatePath(ASSISTANTS_HREF);
