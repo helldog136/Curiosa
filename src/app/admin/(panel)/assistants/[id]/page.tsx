@@ -63,7 +63,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
   const approval = await getApprovalMode(id);
   // A newer personal access acts without asking only if the site policy allows it: otherwise the choice is not offered (it would do nothing).
   // (T-038) Also when the access is an OAuth connection (it always asks) or holds full powers (forced to ask first): the choice would do nothing there.
-  const askOnly = !!row.ownerId && !row.coarseCeiling && (!(await getPersonalPolicy()).allowDirect || row.kind !== "key" || fullPowers);
+  const askOnly = !!row.ownerId && !row.coarseCeiling && (!(await getPersonalPolicy()).allowDirect || row.kind !== "key");
   // (T-038) The owner may give full powers to a personal KEY (not to an OAuth connection): with the owner's password.
   const personalKey = !!row.ownerId && !row.coarseCeiling && row.kind === "key";
   const ownedNow = !!row.ownerId;

@@ -7,7 +7,7 @@ import { useTestDb } from "../helpers/db.mjs";
 import { makeTempDir } from "../helpers/tmp.mjs";
 
 // T-038 "Act without asking": the owner-only site switch (password to turn on, turning off sends everything back to asking first), the choice per personal key (never an OAuth
-// connection, never a key with full powers), full powers for a personal key (owner + password, ceiling first, neverForPersonal), updates and removals that always wait,
+// connection, also for a key with full powers), full powers for a personal key (owner + password, ceiling first, neverForPersonal), updates and removals that always wait,
 // and the firm rule: nothing changes for independent, legacy (coarse) and earlier personal accesses. Real tools, real database.
 // eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
 const db = await useTestDb();
@@ -182,20 +182,31 @@ test("C-T38-6: core update, module update(s), uninstall and skin removal wait fo
   assert.deepEqual(AP.alwaysAskedTools(false), ["maintenance_module_install", "maintenance_skin_install", "maintenance_instance_add"]);
 });
 
-test("P1: full powers + 'direct' on a strict personal key = 'human', by ONE rule used by the run and by the description; tested on a real level 3 call", async () => {
+test("P1 (coexistence): full powers + 'direct' on a strict personal key: the white list goes without a person, everything else waits, by ONE rule used by the run and by the description", async () => {
   await allow();
   const k = await key(U.owner, "Claude", "assistant");
-  assert.deepEqual(await PA.setOwnPersonalApproval(U.owner.id, k.id, "direct"), { ok: true });
-  assert.equal((await call(k.code, "site_settings_set", { name: { en: "Aube" } })).value?.status === "pending_approval", false, "before: it acts without asking");
   assert.equal(await FP.setPersonalKeyFullPowers(k.id), true);
-  const after1 = await call(k.code, "site_settings_set", { name: { en: "Brume" } });
-  assert.equal(after1.value?.status, "pending_approval", "with full powers the same call waits for a person");
-  assert.equal(await S.getApprovalMode(k.id), "direct", "the stored choice is untouched, the rule overrides it");
+  // act without asking can be chosen for a key that holds full powers
+  assert.deepEqual(await PA.setOwnPersonalApproval(U.owner.id, k.id, "direct"), { ok: true });
+  assert.equal(await OPS.approvalOf({ personal: {}, coarse: false }, k.id), "direct");
+  assert.notEqual((await call(k.code, "site_settings_set", { name: { en: "Aube" } })).value?.status, "pending_approval", "identity goes without asking");
+  assert.notEqual((await call(k.code, "navigation_set", { items: [] })).value?.status, "pending_approval", "menu goes without asking");
+  // a real level 3 call: updating the core waits for a person, nothing starts
+  const core = await call(k.code, "maintenance_core_update");
+  assert.equal(core.value?.status, "pending_approval", JSON.stringify(core));
+  assert.equal(started.length, 0);
+  for (const a of ["core_update", "module_update", "modules_update_all", "module_uninstall", "skin_remove", "entry_publish", "entry_unpublish", "font_set", "skin_activate", "skin_customize", "skin_set_options"]) assert.equal(AP.alwaysAsksFirst(a, true), true, a);
+  const asking = (await call(k.code, "maintenance_available_operations", { status: "needs_approval" })).value.modules.flatMap((g) => g.operations.map((o) => o.tool));
+  for (const n of ["maintenance_core_update", "maintenance_module_uninstall", "maintenance_skin_remove", "maintenance_font_set"]) assert.ok(asking.includes(n), n);
+  assert.ok(!asking.includes("site_settings_set") && !asking.includes("navigation_set"));
+  const mine = (await call(k.code, "maintenance_my_access")).value;
+  assert.equal(mine.approvalSetting.value, "act_without_asking");
+  assert.equal(mine.fullPowers.on, true);
+  // an OAuth connection is still refused
+  assert.deepEqual(await PA.setOwnPersonalApproval(U.owner.id, await oauthRow(U.owner), "direct"), { ok: false, reason: "direct_oauth" });
+  // switch off: everything asks again, even with full powers
+  await DIR.turnActWithoutAskingOff(U.owner.id);
   assert.equal(await OPS.approvalOf({ personal: {}, coarse: false }, k.id), "human");
-  const mine = await call(k.code, "maintenance_my_access");
-  assert.equal(mine.value.approvalSetting.value, "ask_first");
-  // and "act without asking" can no longer be chosen for it
-  assert.deepEqual(await PA.setOwnPersonalApproval(U.owner.id, k.id, "direct"), { ok: false, reason: "direct_full_powers" });
   // the run and the description read the SAME function
   const run = fs.readFileSync("src/core/maintenance/actions.ts", "utf8");
   const ops = fs.readFileSync("src/core/maintenance/operations.ts", "utf8");
@@ -203,9 +214,6 @@ test("P1: full powers + 'direct' on a strict personal key = 'human', by ONE rule
   assert.match(run, /alwaysAsksFirst\(action, personalAccess\)/);
   assert.match(ops, /resolveApproval\(/);
   assert.ok(!/\bfullPowers\b|full_powers/i.test(run), "the run does not read the switch itself (an existing test pins it)");
-  // turning full powers off gives the stored choice back
-  assert.equal(await FP.setFullPowers(k.id, false), true);
-  assert.equal(await OPS.approvalOf({ personal: {}, coarse: false }, k.id), "direct");
 });
 
 /* ───────────── Full powers of a personal key ───────────── */
@@ -362,14 +370,14 @@ test("C-T38-10: no MCP tool, module or assistant-reachable file reaches the swit
 
 test("the screens: the choice is drawn only when the switch is on, for a key that can use it; the pill and the switch are owner-facing", () => {
   const card = fs.readFileSync("src/app/admin/(panel)/account/MyAccessesCard.tsx", "utf8");
-  assert.match(card, /allowDirect && o\.key && o\.strict && !o\.fullPowers && o\.state !== "inert"/);
+  assert.match(card, /allowDirect && o\.key && o\.strict && o\.state !== "inert"/);
   assert.match(card, /o\.fullPowers \? \{ fullPowers:/);
   const tab = fs.readFileSync("src/app/admin/(panel)/assistants/RequestsTab.tsx", "utf8");
   assert.match(tab, /\{owner && \(/);
   const page = fs.readFileSync("src/app/admin/(panel)/assistants/page.tsx", "utf8");
   assert.match(page, /owner=\{owner\}/);
   const sheet = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
-  assert.match(sheet, /row\.kind !== "key" \|\| fullPowers/);
+  assert.match(sheet, /row\.kind !== "key"\)/);
   // the confirmation names the identity list and never the list of what needs no approval
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
   for (const k of ["actalone.dialog.body", "myai.approval.confirm"]) {

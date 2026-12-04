@@ -27,7 +27,7 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
   const rows = owned.map((o) => ({
     id: o.id, name: o.name, level: o.level, levelLabel: t(`myai.level.${o.level}`), state: o.state, stateLabel: t(`myai.state.${o.state}`), stateWhy: o.state === "inert" ? t("myai.state.inertWhy") : undefined,
     ...(o.connection ? { connection: connectionView(t, locale, o.connection) } : {}),
-    ...(allowDirect && o.key && o.strict && !o.fullPowers && o.state !== "inert" ? { approval: { current: o.approval, labels: personalApprovalLabels(t, o.name) } } : {}),
+    ...(allowDirect && o.key && o.strict && o.state !== "inert" ? { approval: { current: o.approval, labels: personalApprovalLabels(t, o.name) } } : {}),
     ...(o.fullPowers ? { fullPowers: { pill: t("myai.fullpowers.pill"), why: t("myai.fullpowers.why") } } : {}),
   }));
   const labels = { ...(Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`myai.${k}`)])) as Omit<MyAccessesLabels, "config">), config: Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, t(k)])) as CopyConfigTexts } as MyAccessesLabels;

@@ -23,7 +23,7 @@ import { record } from "../auditRecord";
  *   - never a secret address, never full powers; the grants are always clipped to what the owner can do now (the runtime ceiling is the real gate, canUse in access.ts);
  *   - the journal gets names and counts, never a code.
  */
-export type PersonalFailure = "not_allowed" | "password" | "limited" | "missing" | "direct_off" | "direct_oauth" | "direct_full_powers";
+export type PersonalFailure = "not_allowed" | "password" | "limited" | "missing" | "direct_off" | "direct_oauth";
 export type PersonalResult<T = object> = ({ ok: true } & T) | { ok: false; reason: PersonalFailure };
 
 async function journal(actor: string, action: string, target: string): Promise<void> {
@@ -220,7 +220,7 @@ export async function setOwnPersonalGrants(userId: string, tokenId: string, gran
 
 /**
  * "Ask me first" (default) or "act without asking" for one of the person's own accesses. "Act without asking" needs ALL of: the site switch is on (`allowDirect`, set only by the
- * owner of the site: ./direct.ts), the access is a KEY (an OAuth connection always asks: `direct_oauth`), it does not hold full powers (`direct_full_powers`), and the person is
+ * owner of the site: ./direct.ts), the access is a KEY (an OAuth connection always asks: `direct_oauth`), and the person is
  * still allowed to have one (an inert access changes nothing). "Ask first" is always possible for an active access.
  */
 export async function setOwnPersonalApproval(userId: string, tokenId: string, mode: "human" | "direct"): Promise<PersonalResult> {
