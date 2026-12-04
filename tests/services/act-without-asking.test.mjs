@@ -378,6 +378,7 @@ test("the screens: the choice is drawn only when the switch is on, for a key tha
   assert.match(page, /owner=\{owner\}/);
   const sheet = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
   assert.match(sheet, /row\.kind !== "key"\)/);
+  assert.match(sheet, /fullPowers && !revoked && !askOnly/, "the choice is drawn under full powers too");
   // the confirmation names the identity list and never the list of what needs no approval
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
   for (const k of ["actalone.dialog.body", "myai.approval.confirm"]) {

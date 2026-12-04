@@ -181,6 +181,11 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         </section>
       )}
 
+      {/* The rights editor (where the choice normally sits) is hidden under full powers: the choice of a personal key is drawn here, so that both can be held together. */}
+      {fullPowers && !revoked && !askOnly && (
+        <section className={ui.card} data-testid="maintenance-approval-fullpowers"><ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalApprovalLabels(t, row.name)} /></section>
+      )}
+
       {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
         riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} />}
 
