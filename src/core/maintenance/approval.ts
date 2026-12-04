@@ -16,7 +16,7 @@ import type { Level3Action } from "./requests";
  * A strict personal access asks first when ANY of these holds:
  *   - the site does not let assistants act without asking (the switch is off, the default);
  *   - it is an OAuth connection (a consent screen promised "with your approval"; a connection never acts alone);
- *   - it holds full powers (full powers plus "act without asking" would update the core or uninstall modules with nobody present).
+ * Full powers and "act without asking" may be held together: the white list below is what keeps that safe (only the identity, the menu and the home page go without a person).
  * Even when it may act without asking, only the white list below goes without a person.
  */
 export type ApprovalSubject = { /** An access that belongs to a person. */ personal?: unknown; coarse?: boolean; oauth?: boolean; /** It holds full powers now. */ powers?: boolean };
@@ -26,15 +26,14 @@ export const isStrictPersonal = (s: Pick<ApprovalSubject, "personal" | "coarse">
 /** Pure. `stored`: the mode written for this access. */
 export function resolveApproval(s: ApprovalSubject, allowDirect: boolean, stored: ApprovalMode): ApprovalMode {
   if (!isStrictPersonal(s)) return stored;
-  return !allowDirect || s.oauth === true || s.powers === true ? "human" : stored;
+  return !allowDirect || s.oauth === true ? "human" : stored;
 }
 
 /** Why "act without asking" cannot be chosen for this access now, or null when it can. Every setter asks, so that a "direct" is never stored for an access that could not use it. */
-export function directRefusal(s: ApprovalSubject, allowDirect: boolean): "direct_off" | "direct_oauth" | "direct_full_powers" | null {
+export function directRefusal(s: ApprovalSubject, allowDirect: boolean): "direct_off" | "direct_oauth" | null {
   if (!isStrictPersonal(s)) return null;
   if (s.oauth === true) return "direct_oauth";
   if (!allowDirect) return "direct_off";
-  if (s.powers === true) return "direct_full_powers";
   return null;
 }
 

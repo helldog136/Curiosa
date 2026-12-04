@@ -101,7 +101,8 @@ test("admin : la page et ses actions sont réservées au propriétaire ; menu, t
   assert.match(read(`${PANEL}/assistants/actions.ts`), /MAINTENANCE_PROFILE/);
   const creator = read("src/components/admin/McpTokenCreator.tsx");
   assert.match(creator, /name="profile"/);
-  assert.match(creator, /name="approval" defaultValue="human"/, "validation humaine par défaut");
+  // (T-038, decision of the chef) A new access always starts on "ask first": the creation form has no menu for the approval mode any more (the person it belongs to chooses it on their own screen).
+  assert.doesNotMatch(creator, /name="approval"/, "validation humaine par défaut : plus de menu à la création");
   assert.match(creator, /name="notify" defaultValue="admin"/, "avertissement dans l'admin par défaut");
   assert.match(read(`${PANEL}/users/page.tsx`), /defaultProfile=\{query\.assistant === "maintenance"/);
 });

@@ -578,9 +578,10 @@ test("NEW-2: deleting a user expires the pending requests of each of their acces
   assert.deepEqual(await pending(), ["C"]);
 });
 
-test("NIT-1 and NIT-2: the actor is required to assign; a new maintenance access does not store 'direct' unless the site allows it", () => {
+test("NIT-1 and NIT-2: the actor is required to assign; a new maintenance access never stores 'direct' (T-038, decision of the chef: the person chooses it afterwards)", () => {
   const owners = fs.readFileSync("src/core/personalAi/owners.ts", "utf8");
   assert.match(owners, /actorEmail: string, actorId: string, via\?: string\): Promise<AssignResult>/);
   const action = fs.readFileSync("src/app/admin/(panel)/assistants/actions.ts", "utf8");
-  assert.match(action, /formData\.get\("approval"\) === "direct" && \(await getPersonalPolicy\(\)\)\.allowDirect/);
+  // It used to store "direct" when the site allowed it; since T-038 (option A) a new access is always a strict personal one and starts on "ask first": nothing is stored at creation.
+  assert.doesNotMatch(action, /formData\.get\("approval"\)|setApprovalMode\(/);
 });

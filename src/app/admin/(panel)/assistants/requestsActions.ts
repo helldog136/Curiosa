@@ -10,8 +10,6 @@ import { setApprovalMode, setNotifyMode, type ApprovalMode } from "@/core/mainte
 import { audit } from "@/core/permissions";
 import { prisma } from "@/core/db";
 import { isStrictPersonalToken } from "@/core/services/mcp/tokens";
-import { getPersonalPolicy } from "@/core/personalAi/policy";
-import { approvalSubject, directRefusal } from "@/core/maintenance/approval";
 import { DEFAULT_LIMITS, LIMIT_BOUNDS, resetSlots, setLimits } from "@/core/maintenance/slots";
 import type { ActionState } from "@/components/admin/ActionForm";
 import { accessHref, assistantsTabHref, ASSISTANTS_HREF } from "@/core/services/mcp/assistantsLinks";
@@ -41,9 +39,12 @@ export async function setApprovalAction(tokenId: string, mode: ApprovalMode): Pr
   if (!row || row.revokedAt) throw new Error("unknown access");
   // Same rule as the run itself (maintenance/actions.ts): a newer personal access acts without asking only when the site policy allows it; a legacy one keeps its choice.
   // (T-038) ...and never for an OAuth connection, nor for a personal key that holds full powers (approval.ts: the run would ask anyway, so a "direct" is never stored for them).
+  // (T-038 review) "Act without asking" for a strict personal access is the choice of the person it belongs to (with the confirmation of their own screen, `setOwnPersonalApproval`): through
+  // this action, which any holder of `core:mcp.tokens` can reach, only "ask first" is accepted for such an access. Independent and legacy accesses keep what they had.
   const strict = await isStrictPersonalToken(row.id);
-  const allowed = !strict || directRefusal(await approvalSubject(row.id), (await getPersonalPolicy()).allowDirect) === null;
-  const next: ApprovalMode = mode === "direct" && allowed ? "direct" : "human";
+  // Asking for "act without asking" here for such an access is refused in words (the screens do not offer it; this is for a forged call): never a silent "ask first".
+  if (mode === "direct" && strict) throw new Error("Only the person this access belongs to can let it act without asking, from their own account.");
+  const next: ApprovalMode = mode === "direct" ? "direct" : "human";
   await setApprovalMode(row.id, next);
   await audit(user.email, "mcp.maintenance.mode", `${row.name}: ${next}`);
   revalidatePath(ASSISTANTS_HREF);
