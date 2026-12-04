@@ -3777,7 +3777,7 @@
   "audit.action.mcp.personal.approval": "Approval choice of a personal AI assistant changed",
   "fullpowers.allGrantedPersonal": "All your rights are granted, including for tools added later. Managing accesses, roles, the team and security, and restoring a backup stay out.",
   "fullpowers.dialog.allows.personal": "All your own rights, including tools added later. Not managing accesses, roles, the team and security, nor restoring a backup.",
-  "aim.my.fullPowers.personal": "The owner gave this access full powers. Every tool you could use yourself is granted, including tools added later, except managing accesses, roles, the team and security, and restoring a backup. Every request waits for the owner.",
+  "aim.my.fullPowers.personal": "The owner gave this access full powers. Every tool you could use yourself is granted, including tools added later, except managing accesses, roles, the team and security, and restoring a backup. Every request waits for the owner, except the changes of the site name, contact e-mail, menu and home page when the owner chose that for this access.",
   "modules.checking": "Checking…",
   "modules.checked": "✓ Checked",
   "modules.updating": "Updating…",

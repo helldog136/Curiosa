@@ -3777,7 +3777,7 @@
   "audit.action.mcp.personal.approval": "Choix d'approbation d'un assistant IA personnel modifié",
   "fullpowers.allGrantedPersonal": "Tous vos droits sont accordés, y compris pour les outils ajoutés plus tard. Gérer les accès, les rôles, l'équipe et la sécurité, et restaurer une sauvegarde restent exclus.",
   "fullpowers.dialog.allows.personal": "Tous vos droits, y compris les outils ajoutés plus tard. Pas la gestion des accès, des rôles, de l'équipe et de la sécurité, ni la restauration d'une sauvegarde.",
-  "aim.my.fullPowers.personal": "La personne propriétaire a donné tous les pouvoirs à cet accès. Tous les outils que vous pourriez utiliser vous-même sont accordés, y compris ceux ajoutés plus tard, sauf gérer les accès, les rôles, l'équipe et la sécurité, et restaurer une sauvegarde. Chaque demande attend la personne propriétaire.",
+  "aim.my.fullPowers.personal": "La personne propriétaire a donné tous les pouvoirs à cet accès. Tous les outils que vous pourriez utiliser vous-même sont accordés, y compris ceux ajoutés plus tard, sauf gérer les accès, les rôles, l'équipe et la sécurité, et restaurer une sauvegarde. Chaque demande attend la personne propriétaire, sauf les changements du nom du site, du courriel de contact, du menu et de la page d'accueil si elle l'a choisi pour cet accès.",
   "modules.checking": "Vérification…",
   "modules.checked": "✓ Vérifié",
   "modules.updating": "Mise à jour en cours…",

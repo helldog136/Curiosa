@@ -476,3 +476,9 @@ test("R3/R4/R5/R7: honest texts in both languages, one 'help' mark on the full p
   const win = fs.readFileSync("src/app/admin/(panel)/assistants/fullPowersLabels.ts", "utf8");
   assert.match(win, /opts\.password \? t\("fullpowers\.dialog\.allows\.personal"\)/);
 });
+
+test("review of #402: through the action every holder of core:mcp.tokens can reach, a strict personal access only accepts \"ask first\"; \"act without asking\" is the person's own choice", () => {
+  const src = fs.readFileSync("src/app/admin/(panel)/assistants/requestsActions.ts", "utf8");
+  assert.match(src, /const next: ApprovalMode = mode === "direct" && !strict \? "direct" : "human";/);
+  assert.doesNotMatch(src, /directRefusal|approvalSubject/, "no second copy of the rule here");
+});
