@@ -193,17 +193,10 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
       return (
         <div className="space-y-8">
           {page.title && <BreadcrumbLd items={[home, { name: page.title, url: pageUrl(siteUrl, locale, config.defaultLocale, `/${[resolved.active.instance.basePath, ...resolved.segments].filter(Boolean).join("/")}`) }]} />}
-<<<<<<< HEAD
-          {page.title && <h1 data-skin-part="heading" data-level="1" className="text-3xl font-bold">{page.title}</h1>}
+          {page.title && <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold">{page.title}</h1>}
           <Blocks blocks={top} locale={locale} reveal="after-first" />
           <Blocks blocks={page.blocks} locale={locale} reveal={top.length > 0 ? "all" : "after-first"} />
           <Blocks blocks={bottom} locale={locale} reveal="all" />
-=======
-          {page.title && <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold">{page.title}</h1>}
-          <Blocks blocks={top} locale={locale} />
-          <Blocks blocks={page.blocks} locale={locale} />
-          <Blocks blocks={bottom} locale={locale} />
->>>>>>> f6ce20163a4b41f43f4cabb8eecf875e97e582f8
           {pageScriptTags(resolved.active.mod.manifest.id, resolved.active.instance.key, page.scripts).map((s) => <script key={s.src} src={s.src} integrity={s.integrity} defer />)}
         </div>
       );
