@@ -7,11 +7,11 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
-## Prochaine version (non publiée)
+## 0.58.0 — 2026-12-05
 
-**En bref.** Un nouveau réglage « Animations du site » (Apparence) fait apparaître les blocs en douceur au défilement et fond la page d'une page à l'autre. Rien ne change pour un site existant : le réglage est sur « Aucune ».
+**En bref.** Un nouveau réglage « Animations du site » (Apparence) fait apparaître les blocs en douceur au défilement et fond la page d'une page à l'autre ; il est sur « Aucune » pour un site existant. Les titres de page s'adaptent à l'écran, les longs textes gardent une largeur de lecture confortable et les liens du pied de page sont plus faciles à toucher : ces trois changements se voient sur tous les sites.
 
-**In short.** A new “Site animations” setting (Appearance) makes blocks appear softly as visitors scroll and fades between pages. Nothing changes for an existing site: the setting is on “None”.
+**In short.** A new “Site animations” setting (Appearance) makes blocks appear softly as visitors scroll and fades between pages; it is on “None” for an existing site. Page titles adapt to the screen, long texts keep a comfortable reading width and footer links are easier to tap: these three changes show on every site.
 
 ### Nouveautés
 
