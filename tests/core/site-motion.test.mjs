@@ -79,8 +79,8 @@ test("sheet: tokens, durations, distances and stagger of each level", () => {
   const soft = strip(C.motionCss("soft")), full = strip(C.motionCss("full"));
   assert.match(soft, /--dur-reveal:300ms;--dur-page:150ms;--ease-out:cubic-bezier\(\.22,1,\.36,1\);--ease-in-out:cubic-bezier\(\.65,0,\.35,1\);--rv-y:12px;/);
   assert.match(full, /--dur-reveal:500ms;--dur-page:220ms;[^}]*--rv-y:24px;/);
-  assert.match(soft, /--rv-end:40%;--rv-step:6%/);
-  assert.match(full, /--rv-end:60%;--rv-step:10%/);
+  assert.match(soft, /--rv-end:64px;--rv-step:6px/);
+  assert.match(full, /--rv-end:96px;--rv-step:10px/);
   assert.equal(C.REVEAL_STAGGER_MAX, 4);
   // the largest shifted range stays inside the entry range: nothing can stay half transparent
   assert.ok(40 + 4 * 6 <= 100 && 60 + 4 * 10 <= 100);

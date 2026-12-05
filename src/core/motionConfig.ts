@@ -38,9 +38,9 @@ export function revealAttrs(index = 0): { "data-reveal": string; style?: CSSProp
  * - Tokens (on :root): `--dur-reveal` (the reveal, 300 ms soft / 500 ms full: the time a time-based animation of the same level takes, used for the reduced-motion fade of
  *   scripted skins), `--dur-page` (page fade, 150 / 220 ms), `--ease-out`, `--ease-in-out`, `--rv-y` (12 / 24 px), `--rv-end` and `--rv-step` (see below).
  * - Reveal: `animation-timeline: view()` ONLY under `@supports (animation-timeline: view())` and `prefers-reduced-motion: no-preference`. A scroll-driven animation has no clock: the
- *   300 / 500 ms are the tokens, and the equivalent in scroll is the share of the entry range (`--rv-end`: 40 % soft, 60 % full; the stagger moves each sibling by `--rv-step`, at
+ *   300 / 500 ms are the tokens, and the equivalent in scroll is the share of the entry range (`--rv-end`: the first 64 px soft / 96 px full of entry, never more than the whole entry, so a block already partly on screen at load is complete after those pixels; the stagger moves each sibling by `--rv-step` (6 / 10 px), at
  *   most 4 steps). A browser without the feature keeps everything visible: no rule hides anything. Only `opacity` and the individual `translate` property move (never `transform`,
- *   which skins use for hover, never a layout property: no layout shift). `both` keeps the final state: the natural opacity of the element (an expired entry at 60 %) comes back.
+ *   which skins use for hover, never a layout property: no layout shift). `both` keeps the final state: the natural opacity of the element (an expired entry) comes back.
  * - Reduced motion: opacity only (no translation), same timeline. The core sheet cuts every animation under `reduce`; the `!important` rule below is the one exception (more specific).
  *   Every longhand is `!important` there: the `animation` shorthand RESETS `animation-timeline` and `animation-range`, so an important shorthand would wipe a normal range (seen in a real render).
  * - Page: `@view-transition { navigation: auto }` and a cross-fade of 150 / 220 ms. Browsers without it navigate as before.
@@ -48,8 +48,9 @@ export function revealAttrs(index = 0): { "data-reveal": string; style?: CSSProp
 export function motionCss(level: MotionLevel): string {
   if (level === "none") return "";
   const full = level === "full";
-  const [reveal, page, y, end, step] = full ? ["500ms", "220ms", "24px", "60%", "10%"] : ["300ms", "150ms", "12px", "40%", "6%"];
-  const range = (important: string) => `animation-range:entry calc(var(--rv-i,0)*var(--rv-step)) entry calc(var(--rv-end) + var(--rv-i,0)*var(--rv-step))${important};`;
+  const [reveal, page, y, end, step] = full ? ["500ms", "220ms", "24px", "96px", "10px"] : ["300ms", "150ms", "12px", "64px", "6px"];
+  // The reveal is measured in pixels of entry (never more than the whole entry): a tall block that is already partly on screen at load is complete once its first `--rv-end` pixels show.
+  const range = (important: string) => `animation-range:entry calc(var(--rv-i,0)*var(--rv-step)) entry min(100%,calc(var(--rv-end) + var(--rv-i,0)*var(--rv-step)))${important};`;
   return [
     `:root{--dur-reveal:${reveal};--dur-page:${page};--ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);--rv-y:${y};--rv-end:${end};--rv-step:${step}}`,
     `@keyframes cu-reveal{from{opacity:0;translate:0 var(--rv-y)}}`,
