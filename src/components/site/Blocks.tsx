@@ -139,7 +139,7 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
           <div key={i} data-card="" data-skin-part="card" className="space-y-2 rounded-card border-token border-line bg-surface p-[var(--sk-card-pad,calc(var(--spacing)*4))]">
             {block.label && <p data-skin-part="eyebrow" className="text-xs uppercase tracking-wide text-muted">{block.label}</p>}
             <p className="text-sm">{block.text}</p>
-            <CopyText text={block.text} copyLabel={t("site.copy")} copiedLabel={t("site.copied")} />
+            <CopyText text={block.text} copyLabel={t("site.copy")} copiedLabel={t("site.copied")} touch={block.touch === true} />
           </div>,
         );
         break;
@@ -165,9 +165,9 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
             {block.items.map((item) => (
               <li key={`${item.href}-${item.label}`} data-skin-part="list-item">
                 {item.presentation === "dialog" && adminInstanceId && !entryScope
-                  ? <DialogLink chip href={item.href.startsWith("?") ? item.href : safeHref(item.href)} className="rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent">{item.label}</DialogLink>
+                  ? <DialogLink chip href={item.href.startsWith("?") ? item.href : safeHref(item.href)} className={`rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent${block.touch === true ? " min-w-target justify-center" : ""}`}>{item.label}</DialogLink>
                   : (
-                    <a href={safeHref(item.href)} data-chip="" data-skin-part="chip" className="rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent">
+                    <a href={safeHref(item.href)} data-chip="" data-skin-part="chip" className={`rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent${block.touch === true ? " inline-flex min-h-target min-w-target items-center justify-center" : ""}`}>
                       {item.label}
                     </a>
                   )}
@@ -280,7 +280,7 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
                         <div className="flex items-start gap-2">
                           {block.rowActions.map((a) => (
                             <RowActionButton key={a.label} instanceId={adminInstanceId} label={a.label} action={a.action}
-                              href={a.href?.replace("{id}", encodeURIComponent(block.rowIds?.[r] ?? ""))} id={block.rowIds?.[r]} confirm={a.confirm} danger={a.danger} entry={entryScope} presentation={a.presentation} />
+                              href={a.href?.replace("{id}", encodeURIComponent(block.rowIds?.[r] ?? ""))} id={block.rowIds?.[r]} confirm={a.confirm} danger={a.danger} entry={entryScope} presentation={a.presentation} touch={block.touch === true} />
                           ))}
                         </div>
                       </td>
