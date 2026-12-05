@@ -197,7 +197,7 @@ async function fragmentsFor(L) {
     const entries = entriesFor(L).slice(0, n);
     return render(h("div", { className: "space-y-8" },
       h("header", { className: "space-y-2" },
-        h("h1", { "data-skin-part": "heading", "data-level": "1", className: "text-3xl font-bold" }, T.listName),
+        h("h1", { "data-skin-part": "heading", "data-level": "1", className: "text-page-title font-bold" }, T.listName),
         h("p", { "data-skin-part": "lead", className: "text-muted" }, T.listDescription)),
       h(EntryList, { entries, collection: { display, clickAction: "page" }, locale: L, defaultLocale: "fr" }),
       h(Pagination, { page: 2, pages: 5, base: listPath, t })), pre(`p-list-${display}`));
@@ -212,7 +212,7 @@ async function fragmentsFor(L) {
     L === "en" ? h("p", { "data-skin-part": "notice", "data-tone": "info", className: "rounded-card border-token border-line bg-surface p-3 text-sm text-muted" }, t("site.fallbackNotice", { lang: "FR" })) : null,
     h(CoverImage, { src: img(1), variant: "article" }),
     h("header", { className: "space-y-2" },
-      h("h1", { "data-skin-part": "heading", "data-level": "1", className: "flex items-center gap-3 text-3xl font-bold" }, h(EntryIcon, { icon: null, className: "h-7 w-7" }), T.articleTitle),
+      h("h1", { "data-skin-part": "heading", "data-level": "1", className: "flex items-center gap-3 text-page-title font-bold" }, h(EntryIcon, { icon: null, className: "h-7 w-7" }), T.articleTitle),
       h("time", { className: "text-sm text-muted", dateTime: article.publishedAt.toISOString() }, dtf.format(article.publishedAt)),
       h("p", { "data-skin-part": "lead", className: "text-lg text-muted" }, T.lead)),
     h("div", { className: "flex flex-wrap items-center gap-4" },
@@ -223,7 +223,7 @@ async function fragmentsFor(L) {
     h("dl", { className: "grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm" }, h("div", { className: "contents" }, h("dt", { className: "text-muted" }, T.field[0]), h("dd", null, T.field[1])))), pre("p-article")));
 
   add(`${L}/page-contact`, await render(h("div", { className: "space-y-8" },
-    h("h1", { "data-skin-part": "heading", "data-level": "1", className: "text-3xl font-bold" }, T.contactName),
+    h("h1", { "data-skin-part": "heading", "data-level": "1", className: "text-page-title font-bold" }, T.contactName),
     await Blocks({ blocks: [{ type: "form", ...form }], locale: L }).then((x) => x)), pre("p-contact")));
 
   add(`${L}/page-notfound`, await render(h("div", { className: "space-y-4 py-16 text-center" },
@@ -233,7 +233,7 @@ async function fragmentsFor(L) {
 
   const policy = buildPrivacyPolicy({ siteName: CFG(L).name, contactEmail: "contact@example.org", statsEnabled: false, newsToggle: true, modeSwitch: true, features: [], extra: "", t });
   add(`${L}/page-privacy`, await render(h("article", { className: "mx-auto max-w-[var(--sk-prose-width-wide,48rem)] space-y-4 py-6" },
-    h("h1", { "data-skin-part": "heading", "data-level": "1", className: "text-3xl font-bold tracking-tight" }, t("privacy.title")),
+    h("h1", { "data-skin-part": "heading", "data-level": "1", className: "text-page-title font-bold tracking-tight" }, t("privacy.title")),
     h(Markdown, { text: policy }),
     h("p", { id: "cookies", "data-testid": "privacy-cookie-control", "data-skin-part": "notice", "data-tone": "info", className: "scroll-mt-24 rounded-card border-token border-line p-4 text-sm" }, h("a", { href: "#cookies", "data-skin-part": "link", className: "font-semibold text-link underline underline-offset-2" }, t("cookies.manage")))), pre("p-priv")));
 

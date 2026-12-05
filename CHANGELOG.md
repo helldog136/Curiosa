@@ -7,6 +7,18 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Des titres de page qui s'adaptent à l'écran.** Les titres des pages du site passent de 2 à 3,25 rem selon la largeur, avec des lignes équilibrées. Les textes longs gardent une largeur de lecture confortable, et les liens du pied de page font au moins 44 pixels.
+- **(English) Page titles that adapt to the screen.** Page titles on the site range from 2 to 3.25 rem depending on the width, with balanced lines. Long texts keep a comfortable reading width, and footer links are at least 44 pixels.
+
+### Pour les développeurs
+
+- Utilitaire `text-page-title` (`clamp()` de 2 à 3,25 rem) pour les `h1` du site ; `text-wrap: balance` sur les titres, 68 ch sur `prose`, `scroll-padding-top`, 44 px sur `footer-link`. Faible spécificité : un skin passe devant. Test : `fluid-type.test.mjs`.
+- **(English)** `text-page-title` utility (`clamp()` from 2 to 3.25 rem) for site `h1`s; `text-wrap: balance` on headings (main region), 68 ch on `prose`, `scroll-padding-top`, 44 px on `footer-link`. Low specificity: a skin wins. Test: `fluid-type.test.mjs`.
+
 ## 0.57.0 — 2026-12-04
 
 **En bref.** Les modules peuvent proposer un champ pour répartir un total de 100 % entre plusieurs éléments. Rien ne change pour vos réglages actuels.
