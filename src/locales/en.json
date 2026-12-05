@@ -2768,7 +2768,7 @@
   "appearance.visitors.offSkin": "This skin has just one mode: the Light / Dark button doesn't appear.",
   "appearance.visitors.help": "The Light / Dark button only appears if the skin has both modes. The visitor's choice stays in their browser: no cookie, nothing is sent.",
   "appearance.motion.label": "Site animations",
-  "appearance.motion.help": "Blocks appear softly as visitors scroll.",
+  "appearance.motion.help": "Fade-in on scroll and a fade between pages.",
   "appearance.motion.none": "None",
   "appearance.motion.soft": "Soft",
   "appearance.motion.full": "Full",

@@ -2768,7 +2768,7 @@
   "appearance.visitors.offSkin": "Ce skin n'a qu'un seul mode : le bouton Clair / Sombre n'apparaît pas.",
   "appearance.visitors.help": "Le bouton Clair / Sombre n'apparaît que si le skin a les deux modes. Ce choix reste dans le navigateur de la personne : aucun cookie, rien n'est envoyé.",
   "appearance.motion.label": "Animations du site",
-  "appearance.motion.help": "Les blocs apparaissent en douceur au défilement.",
+  "appearance.motion.help": "Apparition au défilement et fondu entre les pages.",
   "appearance.motion.none": "Aucune",
   "appearance.motion.soft": "Douce",
   "appearance.motion.full": "Complète",
