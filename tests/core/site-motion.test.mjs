@@ -228,8 +228,8 @@ test("form: three segmented choices, a short help under the control (no bubble, 
     assert.ok(l["appearance.motion.help"].length <= 60 && !/!/.test(l["appearance.motion.help"]));
     for (const k of keys) assert.doesNotMatch(l[k], /\b(clé|slug|instance|token|jeton|API|JSON|cache|CSS|key|script)\b/i, k);
   }
-  assert.equal(fr["appearance.motion.help"], "Les blocs apparaissent en douceur au défilement.");
-  assert.equal(en["appearance.motion.help"], "Blocks appear softly as visitors scroll.");
+  assert.equal(fr["appearance.motion.help"], "Apparition au défilement et fondu entre les pages.");
+  assert.equal(en["appearance.motion.help"], "Fade-in on scroll and a fade between pages.");
   assert.deepEqual(["none", "soft", "full"].map((k) => fr[`appearance.motion.${k}`]), ["Aucune", "Douce", "Complète"]);
   assert.deepEqual(["none", "soft", "full"].map((k) => en[`appearance.motion.${k}`]), ["None", "Soft", "Full"]);
 });
