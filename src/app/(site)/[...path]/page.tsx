@@ -193,10 +193,17 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
       return (
         <div className="space-y-8">
           {page.title && <BreadcrumbLd items={[home, { name: page.title, url: pageUrl(siteUrl, locale, config.defaultLocale, `/${[resolved.active.instance.basePath, ...resolved.segments].filter(Boolean).join("/")}`) }]} />}
+<<<<<<< HEAD
           {page.title && <h1 data-skin-part="heading" data-level="1" className="text-3xl font-bold">{page.title}</h1>}
           <Blocks blocks={top} locale={locale} reveal="after-first" />
           <Blocks blocks={page.blocks} locale={locale} reveal={top.length > 0 ? "all" : "after-first"} />
           <Blocks blocks={bottom} locale={locale} reveal="all" />
+=======
+          {page.title && <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold">{page.title}</h1>}
+          <Blocks blocks={top} locale={locale} />
+          <Blocks blocks={page.blocks} locale={locale} />
+          <Blocks blocks={bottom} locale={locale} />
+>>>>>>> f6ce20163a4b41f43f4cabb8eecf875e97e582f8
           {pageScriptTags(resolved.active.mod.manifest.id, resolved.active.instance.key, page.scripts).map((s) => <script key={s.src} src={s.src} integrity={s.integrity} defer />)}
         </div>
       );
@@ -222,7 +229,7 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
         <div className="space-y-8">
           <BreadcrumbLd items={[home, { name: pickName(instance, locale, config.defaultLocale), url: pageUrl(siteUrl, locale, config.defaultLocale, `/${instance.basePath}`) }]} />
           <header className="space-y-2">
-            <h1 data-skin-part="heading" data-level="1" className="text-3xl font-bold">{pickName(instance, locale, config.defaultLocale)}</h1>
+            <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold">{pickName(instance, locale, config.defaultLocale)}</h1>
             {description && <p data-skin-part="lead" className="text-muted">{description}</p>}
           </header>
           <Blocks blocks={top} locale={locale} reveal="all" />
@@ -281,7 +288,7 @@ async function EntryPage({
       )}
       {entry.cover && <CoverImage src={entry.cover} variant="article" />}
       <header className="space-y-2">
-        <h1 data-skin-part="heading" data-level="1" className="flex items-center gap-3 text-3xl font-bold"><EntryIcon icon={entry.icon} className="h-7 w-7" />{entry.title}</h1>
+        <h1 data-skin-part="heading" data-level="1" className="flex items-center gap-3 text-page-title font-bold"><EntryIcon icon={entry.icon} className="h-7 w-7" />{entry.title}</h1>
         {instance.display !== "links" && entry.publishedAt && (
           <time className="text-sm text-muted" dateTime={entry.publishedAt.toISOString()}>
             {new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(entry.publishedAt)}

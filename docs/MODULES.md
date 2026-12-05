@@ -1634,6 +1634,24 @@ async adminPanel(ctx, { query }) {
 
 Compatibility: an older core does not know `ctx.search` (guard with `typeof ctx.search?.matches === "function"` and keep your own fold) and only filters the page it receives. Declare `"minCore": "0.38.0"` when the list needs the server search. A table with `searchable: true` or without it is unchanged. Tests: `fakeCtx()` provides `ctx.search`; the demo module `tests/fixtures/server-search/` shows the whole pattern.
 
+##### Touch targets (`touch: true`, next core release)
+
+An opt-in variant for pages that people use on a phone (rule R27: targets of at least 44 px). Set `touch: true` on the block; an older core ignores the key (no `minCore` needed: the controls keep their usual size). **Nothing changes unless you ask**: without the key, the markup is byte-for-byte what it was (a test compares it with recorded files).
+
+| Block | What `touch: true` does |
+|---|---|
+| `links` | Every pill link is at least 44 px tall and 44 px wide, text centred (size pills, "Show the address"). |
+| `copy` | The "Copy" button is at least 44 x 44 px. |
+| `table` | The row buttons (links and actions) are at least 44 x 44 px; the "..." menu items already are. |
+| `adminForm` | The submit button, the `extraActions` buttons and the cancel link are at least 44 x 44 px at every width (the usual buttons only guarantee 44 px under 640 px). |
+
+```js
+{ type: "links", touch: true, items: [{ label: "Small", href: "?size=s" }, { label: "Large", href: "?size=l" }] },
+{ type: "copy", touch: true, label: "Address", text: url },
+```
+
+On the public side the size is the skin token `--sk-target` (2.75 rem = 44 px under basic; a skin cannot go lower). For the bricks of the core themselves: `CopyText` takes `touch`, `RowActionButton` takes `touch`, and `ui.tap` / `ui.tapChip` (`src/components/admin/ui.ts`) hold the classes; `ui.btn` is unchanged.
+
 ##### Edit dialog (`presentation: "dialog"`, next core release)
 
 Editing an item from a list should not push the list down: the form opens in a **window above the admin interface** (the same window as the extension details before an installation: same backdrop, same panel, same "Close" button, full screen on a phone). The module declares it, it runs no script (the core executes none): the address stays the source of truth, as with `?edit={id}`.

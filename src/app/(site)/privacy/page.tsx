@@ -41,7 +41,7 @@ export default async function PrivacyPage() {
   const text = buildPrivacyPolicy({ siteName: config.name, contactEmail: config.contactEmail, statsEnabled: config.statsEnabled, newsToggle: config.newsToggle, modeSwitch, sound, search: config.search.enabled, features, extra, t });
   return (
     <article className="mx-auto max-w-[var(--sk-prose-width-wide,48rem)] space-y-4 py-6">
-      <h1 data-skin-part="heading" data-level="1" className="text-3xl font-bold tracking-tight">{t("privacy.title")}</h1>
+      <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold tracking-tight">{t("privacy.title")}</h1>
       <Markdown text={text} />
       {config.newsToggle && (
         <p id="cookies" data-testid="privacy-cookie-control" data-skin-part="notice" data-tone="info" className="scroll-mt-24 rounded-card border-token border-line p-4 text-sm">

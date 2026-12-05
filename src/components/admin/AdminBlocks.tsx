@@ -52,12 +52,12 @@ type FormBlock = Extract<Block, { type: "adminForm" }>;
 type ExtraResult = { ok?: string; error?: string; errors?: Record<string, string> } | null;
 
 /** One extra button: posts the SAME fields to its own adminAction, keeps the window open and reports the answer to the form. */
-function ExtraActionButton({ label, run, formRef, onResult, index }: { label: string; run: (prev: ActionState, formData: FormData) => Promise<ActionState>; formRef: React.RefObject<HTMLFormElement | null>; onResult: (r: ExtraResult) => void; index: number }) {
+function ExtraActionButton({ label, run, formRef, onResult, index, touch = false }: { touch?: boolean; label: string; run: (prev: ActionState, formData: FormData) => Promise<ActionState>; formRef: React.RefObject<HTMLFormElement | null>; onResult: (r: ExtraResult) => void; index: number }) {
   const [state, formAction, pending] = useActionState(run, null);
   useEffect(() => { if (state) onResult(state); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
   return (
-    <PendingButton type="button" variant="btn" pending={pending} testid={`form-extra-${index}`}
+    <PendingButton type="button" variant="btn" pending={pending} testid={`form-extra-${index}`} className={touch ? ui.tap : ""}
       onClick={() => { if (formRef.current) { const data = new FormData(formRef.current); startTransition(() => formAction(data)); } }}>{label}</PendingButton>
   );
 }
@@ -227,8 +227,8 @@ function FileBlockForm({ instanceId, block, labels, form }: { instanceId: string
       {state?.error && <p role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{state.error}</p>}
       {state?.ok && <p role="status" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700">{state.ok}</p>}
       <div className="flex items-center gap-3">
-        <PendingButton pending={pending} variant={block.submitStyle === "secondary" ? "btn" : "primary"}>{block.submitLabel}</PendingButton>
-        {block.cancelHref && <a href={block.cancelHref} className={ui.btn} aria-label={c("cancel")}>↩</a>}
+        <PendingButton pending={pending} variant={block.submitStyle === "secondary" ? "btn" : "primary"} className={block.touch === true ? ui.tap : ""}>{block.submitLabel}</PendingButton>
+        {block.cancelHref && <a href={block.cancelHref} className={block.touch === true ? `${ui.btn} ${ui.tap}` : ui.btn} aria-label={c("cancel")}>↩</a>}
       </div>
     </form>
   );
@@ -265,9 +265,9 @@ function ActionBlockForm({ instanceId, block, entry, labels }: { instanceId: str
       {state?.ok && <p role="status" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700">{state.ok}</p>}
       <ExtraStatus result={extra} />
       <div className="flex flex-wrap items-center gap-3">
-        <PendingButton pending={pending} variant={block.submitStyle === "secondary" ? "btn" : "primary"}>{block.submitLabel}</PendingButton>
-        {extraOf(block).map((a, i) => <ExtraActionButton key={a.action} index={i} label={a.label} run={runner(instanceId, a.action, entry, back)} formRef={formRef} onResult={setExtra} />)}
-        {block.cancelHref && <a href={block.cancelHref} className={ui.btn} aria-label={c("cancel")}>↩</a>}
+        <PendingButton pending={pending} variant={block.submitStyle === "secondary" ? "btn" : "primary"} className={block.touch === true ? ui.tap : ""}>{block.submitLabel}</PendingButton>
+        {extraOf(block).map((a, i) => <ExtraActionButton key={a.action} index={i} label={a.label} run={runner(instanceId, a.action, entry, back)} formRef={formRef} onResult={setExtra} touch={block.touch === true} />)}
+        {block.cancelHref && <a href={block.cancelHref} className={block.touch === true ? `${ui.btn} ${ui.tap}` : ui.btn} aria-label={c("cancel")}>↩</a>}
       </div>
     </form>
   );
@@ -296,7 +296,7 @@ function DialogBlockForm({ instanceId, block, labels, dialog }: { instanceId: st
   return (
     <EditDialog title={title} closeLabel={dialog.close} closeHref={block.cancelHref} guard={dialog.discard}
       footer={<DialogFooter formId={formId} submitLabel={block.submitLabel} cancel={dialog.cancel} cancelHref={block.cancelHref} pending={pending} danger={block.danger === true} secondaryStyle={block.submitStyle === "secondary"} error={error}
-        status={<ExtraStatus result={extra} />} extras={extraOf(block).map((a, i) => <ExtraActionButton key={a.action} index={i} label={a.label} run={runner(instanceId, a.action, undefined, back)} formRef={formRef} onResult={setExtra} />)} />}
+        status={<ExtraStatus result={extra} />} extras={extraOf(block).map((a, i) => <ExtraActionButton key={a.action} index={i} label={a.label} run={runner(instanceId, a.action, undefined, back)} formRef={formRef} onResult={setExtra} touch={block.touch === true} />)} />}
       secondary={secondary ? (
         <PendingButton type="button" variant="danger" pending={secondPending} testid="edit-dialog-secondary"
           onClick={async () => {
@@ -352,16 +352,17 @@ function DialogOutcome({ state, formRef, instanceId, saved }: { state: ActionSta
   return null;
 }
 
-export function RowActionButton({ instanceId, label, action, href, id, confirm: confirmText, danger, entry, presentation }: {
-  instanceId: string; label: string; action?: string; href?: string; id?: string; confirm?: string; danger?: boolean; entry?: EntryScope; presentation?: "dialog";
+export function RowActionButton({ instanceId, label, action, href, id, confirm: confirmText, danger, entry, presentation, touch = false }: {
+  instanceId: string; label: string; action?: string; href?: string; id?: string; confirm?: string; danger?: boolean; entry?: EntryScope; presentation?: "dialog"; /** Opt-in 44 x 44 px minimum (the `touch` key of the table block). */ touch?: boolean;
 }) {
   const back = usePlaceReturn();
   const [state, formAction, pending] = useActionState(runner(instanceId, action ?? "", entry, back), null);
-  if (href) return presentation === "dialog" && !entry ? <DialogLink href={href} className={ui.btn}>{label}</DialogLink> : <a href={href} className={ui.btn}>{label}</a>;
+  const cls = touch ? `${ui.btn} ${ui.tap}` : ui.btn;
+  if (href) return presentation === "dialog" && !entry ? <DialogLink href={href} className={cls}>{label}</DialogLink> : <a href={href} className={cls}>{label}</a>;
   return (
     <form onSubmit={submitKeepingValues(formAction)}>
       <input type="hidden" name="id" value={id ?? ""} />
-      <PendingButton pending={pending} variant={danger ? "danger" : "btn"}
+      <PendingButton pending={pending} variant={danger ? "danger" : "btn"} className={touch ? ui.tap : ""}
         onClick={async (e) => {
           if (!confirmText) return;
           // Boîte dans la page (jamais window.confirm : le navigateur la supprime en silence quand l'onglet n'est pas au premier plan).
