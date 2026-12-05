@@ -26,7 +26,7 @@ The **Site animations** setting (Admin › Appearance) makes cards, panels and c
 - **A browser without `animation-timeline: view()`**: the `@supports` block is skipped; no rule hides anything (no `opacity: 0` exists outside keyframes). Content is simply visible.
 - **No JavaScript**: the feature does not use any, so nothing changes.
 - **Printing**: the reveal rules are `screen` only.
-- **Not scrollable or end of page**: the shifted range never exceeds the end of the entry range (40 + 4 × 6 and 60 + 4 × 10 are below 100), so an element fully on screen is complete.
+- **Not scrollable or end of page**: the end of the range is capped at the whole entry (`min(100%, …)`), so an element fully on screen is complete.
 - **Scrolling back up** replays the animation in reverse (the element fades out as it leaves by the bottom edge): inherent to a scroll-driven animation.
 
 ## Skins
