@@ -144,7 +144,7 @@ export type Block =
   /** HTML brut : le module est un code de confiance (voir docs/MODULES.md). */
   | { type: "html"; html: string }
   | { type: "banner"; text: string; href?: string; tone?: "info" | "success" | "warning" }
-  | { type: "links"; items: { label: string; href: string; icon?: string; /** (next core release, optional: an older core ignores it and follows `href`) In the admin panel, opens the target of `href` as a window above the page. See `adminForm.presentation`. */ presentation?: "dialog" }[] }
+  | { type: "links"; items: { label: string; href: string; icon?: string; /** (next core release, optional: an older core ignores it and follows `href`) In the admin panel, opens the target of `href` as a window above the page. See `adminForm.presentation`. */ presentation?: "dialog" }[]; /** (next core release, optional: an older core ignores it) `true`: every pill is at least 44 px tall and wide (R27). Without it, the pills are as before. */ touch?: boolean }
   /** (home section `entry`) The full content of ONE published entry, resolved for the visitor's language by the core: same formatting as the entry page (title, summary, cover, body in Markdown). */
   | { type: "entryContent"; lang: string; fallback: boolean; title: string; summary?: string; body: string; cover?: string | null; icon?: string | null }
   | { type: "entries"; instance: string; limit?: number; title?: string; link?: boolean; /** "random" : `limit` entrées tirées au hasard (au lieu des plus récentes). */ pick?: "random" }
@@ -192,6 +192,8 @@ export type Block =
          */
         presentation?: "dialog";
       }[];
+      /** (next core release, optional: an older core ignores it) `true`: the row buttons (and their "..." menu) are at least 44 px tall and wide. Without it, the table is as before. */
+      touch?: boolean;
       /**
        * (cœur 0.6.0, `minCore: "0.6.0"` ; un cœur plus ancien montre le tableau simple) TABLEAU ENRICHI — l'une de ces clés suffit à l'activer :
        *  - `searchable` : champ « Rechercher » qui filtre EN DIRECT (sans seuil, sans tenir compte des accents ni de la casse, dans tout ce qui est affiché), avec « Aucun
@@ -233,6 +235,8 @@ export type Block =
        * (outlined, not filled) for a form whose action is not the page's main task ("Check now"). Not for the one main button of a window.
        */
       submitStyle?: "secondary";
+      /** (next core release, optional: an older core ignores it) `true`: the submit, extra and cancel buttons are at least 44 px tall and wide at every width (R27). Without it, the buttons are as before. */
+      touch?: boolean;
       /**
        * (next core release, optional; an older core ignores it and shows the form in the page, as before) `"dialog"`: the form is shown in a window above the admin interface
        * (title, scrolling body, sticky footer with the single main button; "Esc" and the "Close" button close it, and ask before discarding edits). The module keeps
@@ -301,7 +305,7 @@ export type Block =
    */
   | { type: "download"; name: string; label: string; params?: Record<string, string> }
   /** Texte à copier d'un clic (description courte, formule de présentation…). */
-  | { type: "copy"; label?: string; text: string }
+  | { type: "copy"; label?: string; text: string; /** (next core release, optional: an older core ignores it) `true`: the "Copy" button is at least 44 x 44 px. */ touch?: boolean }
   | { type: "head"; tags: HeadTag[] }
   /**
    * Santé des services externes (panneau d'admin uniquement ; ignoré sur le site public). Pour chaque hôte appelé via `ctx.api.net`, le cœur écrit une

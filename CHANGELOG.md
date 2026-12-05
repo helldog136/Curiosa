@@ -7,6 +7,18 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Des boutons plus faciles à toucher dans les pages des modules.** Un module peut demander que ses liens en pastille, son bouton « Copier » et ses boutons de ligne ou de formulaire fassent au moins 44 pixels. Rien ne change tant qu'un module ne le demande pas.
+- **(English) Easier-to-tap buttons in module pages.** A module can ask for its pill links, its "Copy" button and its row or form buttons to be at least 44 pixels. Nothing changes until a module asks.
+
+### Pour les développeurs
+
+- Variante facultative `touch: true` sur les blocs `links`, `copy`, `table` et `adminForm` : cibles de 44 x 44 px au moins ; sans la clé, le rendu est identique. Voir `docs/MODULES.md`, « Touch targets ».
+- **(English)** Optional `touch: true` variant on the `links`, `copy`, `table` and `adminForm` blocks: targets of at least 44 x 44 px; without the key the markup is identical. See `docs/MODULES.md`, "Touch targets".
+
 ## 0.57.0 — 2026-12-04
 
 **En bref.** Les modules peuvent proposer un champ pour répartir un total de 100 % entre plusieurs éléments. Rien ne change pour vos réglages actuels.
