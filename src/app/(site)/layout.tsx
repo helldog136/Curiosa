@@ -28,6 +28,8 @@ import { Header } from "@/components/site/Header";
 import { VisitBeacon } from "@/components/site/VisitBeacon";
 import { BackgroundSound } from "@/components/site/BackgroundSound";
 import { activeSound } from "@/core/backgroundSound";
+import { getMotion } from "@/core/motion";
+import { motionCss } from "@/core/motionConfig";
 import { CodeCopyProvider } from "@/components/site/CodeBlock";
 import { codeCopyLabels } from "@/components/site/codeCopyLabels";
 import { SETUP_HREF } from "@/core/adminLinks";
@@ -100,14 +102,16 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
 
   // Son de fond (réglé dans Réglages › Son de fond) : monté ICI, dans le gabarit, pour que la lecture continue d'une page à l'autre. Jamais dans un aperçu de skin.
   const sound = preview === null ? await activeSound() : null;
+  // Site animations (Appearance): unless the level is "none" (then NOTHING is added to the page: the same markup and the same sheet), the level goes on <html> and a small core sheet, appended after the skin sheet, carries the tokens, the reveal (CSS only, no script) and the page fade.
+  const motion = await getMotion();
 
   return (
-    <html lang={locale} dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"} data-skin={look.composed.skinId} data-accent2={look.composed.hasAccent2 ? "1" : undefined} data-surface={look.composed.hasChosenSurface ? "1" : undefined}>
+    <html lang={locale} dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"} data-skin={look.composed.skinId} data-accent2={look.composed.hasAccent2 ? "1" : undefined} data-surface={look.composed.hasChosenSurface ? "1" : undefined} {...(motion === "none" ? {} : { "data-motion": motion })}>
       <head>
         {/* Bascule clair / sombre du visiteur : script du cœur, même origine, BLOQUANT (ni defer ni async) pour poser data-mode avant le premier rendu ; seulement si le skin a les deux modes. */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts -- voulu : le script doit être bloquant pour que le mode soit posé avant le premier rendu (docs/SKINS.md §3.8) */}
         {look.modeScriptUrl && <script src={look.modeScriptUrl} />}
-        <style dangerouslySetInnerHTML={{ __html: css }} />
+        <style dangerouslySetInnerHTML={{ __html: motion === "none" ? css : `${css}\n${motionCss(motion)}` }} />
         <link rel="alternate" type="application/rss+xml" title={localized.name} href={`${siteUrl}${feedPath(locale)}`} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(siteJsonLd({ url: siteUrl, name: localized.name, tagline: localized.tagline, logo: pickLogo(localized.logos, "any", look.appearance.dark), locale, entity, sameAs: profiles, homeUrl: pageUrl(siteUrl, locale, config.defaultLocale, "/").replace(/\/$/, "") || siteUrl, ...(localized.search.enabled ? { searchUrl: `${pageUrl(siteUrl, locale, config.defaultLocale, "/search")}?q=${SEARCH_TERM_PLACEHOLDER}` } : {}) })) }} />
         <HeadTags blocks={headBlocks} />

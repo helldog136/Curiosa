@@ -9,8 +9,18 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ## Prochaine version (non publiée)
 
+**En bref.** Un nouveau réglage « Animations du site » (Apparence) fait apparaître les blocs en douceur au défilement et fond la page d'une page à l'autre. Rien ne change pour un site existant : le réglage est sur « Aucune ».
+
+**In short.** A new “Site animations” setting (Appearance) makes blocks appear softly as visitors scroll and fades between pages. Nothing changes for an existing site: the setting is on “None”.
+
 ### Nouveautés
 
+- **Animations du site : Aucune, Douce ou Complète.** Les cartes, panneaux et blocs de contenu des pages publiques apparaissent en fondu pendant le défilement ; la page se fond d'une page à l'autre. Un nouveau site démarre sur « Douce », un site existant reste sur « Aucune ».
+- **(English) Site animations: None, Soft or Full.** Cards, panels and content blocks of public pages fade in while scrolling, and the page fades between two pages. A new site starts on “Soft”, an existing site stays on “None”.
+- **Pour les visiteurs.** Un navigateur qui ne sait pas faire ces animations affiche tout, sans rien cacher. Si l'appareil demande moins de mouvement, il reste un simple fondu, sans déplacement.
+- **(English) For visitors.** A browser that cannot do these animations shows everything, nothing hidden. If the device asks for less motion, only a plain fade remains, with no movement.
+- **Réglable par l'assistant IA.** Le réglage se lit et se change aussi avec les réglages du site, avec l'accord que vous avez choisi pour cet accès.
+- **(English) Adjustable by the AI assistant.** The setting can also be read and changed with the site settings, following the approval you chose for that access.
 - **Des boutons plus faciles à toucher dans les pages des modules.** Un module peut demander que ses liens en pastille, son bouton « Copier » et ses boutons de ligne ou de formulaire fassent au moins 44 pixels. Rien ne change tant qu'un module ne le demande pas.
 - **(English) Easier-to-tap buttons in module pages.** A module can ask for its pill links, its "Copy" button and its row or form buttons to be at least 44 pixels. Nothing changes until a module asks.
 - **Des titres de page qui s'adaptent à l'écran.** Les titres des pages du site passent de 2 à 3,25 rem selon la largeur, avec des lignes équilibrées. Les textes longs gardent une largeur de lecture confortable, et les liens du pied de page font au moins 44 pixels.
@@ -18,6 +28,12 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Pour les développeurs
 
+- Réglage `site.motion` (`none`, `soft`, `full` ; absent = `none`), lu et écrit aussi par `site_settings_get` et `site_settings_set` (argument `animations`).
+- **(English)** `site.motion` setting (`none`, `soft`, `full`; absent = `none`), also read and written by `site_settings_get` and `site_settings_set` (argument `animations`).
+- Aucun JavaScript : apparition au défilement en CSS pur (`animation-timeline: view()` sous `@supports`), fondu d'opacité seul si le mouvement est réduit, fondu de page par `@view-transition`.
+- **(English)** No JavaScript: pure CSS scroll reveal (`animation-timeline: view()` under `@supports`), opacity-only fade when motion is reduced, page fade by `@view-transition`.
+- Au niveau « Aucune », le HTML et le CSS rendus sont ceux d'avant. Jetons : `--dur-reveal`, `--dur-page`, `--ease-out`, `--ease-in-out`, `--rv-y`. Voir `docs/SITE-MOTION.md`.
+- **(English)** At level “None” the rendered HTML and CSS are those of before. Tokens: `--dur-reveal`, `--dur-page`, `--ease-out`, `--ease-in-out`, `--rv-y`. See `docs/SITE-MOTION.md`.
 - Variante facultative `touch: true` sur les blocs `links`, `copy`, `table` et `adminForm` : cibles de 44 x 44 px au moins ; sans la clé, le rendu est identique. Voir `docs/MODULES.md`, « Touch targets ».
 - **(English)** Optional `touch: true` variant on the `links`, `copy`, `table` and `adminForm` blocks: targets of at least 44 x 44 px; without the key the markup is identical. See `docs/MODULES.md`, "Touch targets".
 - Utilitaire `text-page-title` (`clamp()` de 2 à 3,25 rem) pour les `h1` du site ; `text-wrap: balance` sur les titres, 68 ch sur `prose`, `scroll-padding-top`, 44 px sur `footer-link`. Faible spécificité : un skin passe devant. Test : `fluid-type.test.mjs`.

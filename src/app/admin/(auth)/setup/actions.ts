@@ -16,6 +16,7 @@ import { createEntry } from "@/core/content/service";
 import type { HomeSection } from "@/core/settings";
 import { isSafeExternalUrl } from "@/core/url";
 import { slugify } from "@/core/slug";
+import { MOTION_KEY, MOTION_NEW_SITE } from "@/core/motionConfig";
 import type { ActionState } from "@/components/admin/ActionForm";
 
 /** Where the new owner lands: the dashboard, whose "Getting started" list carries the optional steps (modules, AI assistant…). */
@@ -82,6 +83,8 @@ export async function completeSetup(_prev: ActionState, formData: FormData): Pro
         ["i18n.adminDefault", defaultLocale],
         ["site.name", str("siteName"), defaultLocale],
         ["setup.completed", true],
+        // A NEW site starts with soft animations; a site that existed before the setting has none (the value is simply absent).
+        [MOTION_KEY, MOTION_NEW_SITE],
       ];
       if (str("tagline")) settings.push(["site.tagline", str("tagline"), defaultLocale]);
 

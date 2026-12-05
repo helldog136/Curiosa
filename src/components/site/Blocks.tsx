@@ -1,4 +1,6 @@
 import { loadMeasureMap } from "@/core/redirectMeasure";
+import { getMotion } from "@/core/motion";
+import { revealAttrs } from "@/core/motionConfig";
 import { HeroVideo } from "./HeroVideo";
 import { Panel, HeroButton } from "./Panel";
 import type { Block } from "@/core/blocks";
@@ -52,12 +54,16 @@ function pickRandom<T>(items: T[], n: number): T[] {
 /**
  * `adminInstanceId` : blocs du panneau d'admin d'une instance (formulaires et boutons actifs). `adminEntry` : blocs d'une section ajoutée à l'éditeur d'une entrée —
  * les formulaires et boutons passent par les actions de la section (voir core/modules/entryPanels.ts) ; l'éditeur de grille n'y existe pas.
+ *
+ * `reveal` (PUBLIC pages only, docs/SITE-MOTION.md): when the site animations are on, cards, panels and content blocks carry `data-reveal` so they appear while the visitor scrolls.
+ * "all" marks every block; "after-first" leaves the first block of the page alone (top of the screen: no delay for the largest paint). Never with `kit`, an admin panel or an entry section.
  */
-export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId, adminEntry, kit }: { blocks: Block[]; locale: string; kit?: AdminKit; adminInstanceId?: string; adminEntry?: { instanceId: string; panelId: string; entryId: string } }) {
+export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId, adminEntry, kit, reveal }: { blocks: Block[]; locale: string; kit?: AdminKit; adminInstanceId?: string; adminEntry?: { instanceId: string; panelId: string; entryId: string }; reveal?: "all" | "after-first" }) {
   const adminInstanceId = adminEntry?.instanceId ?? panelInstanceId;
   const entryScope = adminEntry ? { panelId: adminEntry.panelId, entryId: adminEntry.entryId } : undefined;
   const config = await getSiteConfig();
   const out: React.ReactNode[] = [];
+  const motionOn = Boolean(reveal) && !kit && !panelInstanceId && !adminEntry && (await getMotion()) !== "none";
   // The admin components come from `kit`, given by the admin pages only (see adminKit.ts). Each use below sits in a branch that needs an admin panel (`adminInstanceId`),
   // which only those pages set, so the names are defined whenever they are reached.
   const { AdminBlockForm, RowActionButton, DialogLink, GridEditor, SuggestInstall, RefreshWhile, ConnectionCard, NetHealthNote } = kit ?? ({} as AdminKit);
@@ -65,16 +71,18 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
   const Table = kit?.AdminTable ?? TableView;
   // An edit dialog (`presentation: "dialog"`) comes last: opening it does not shift the position (so the identity and the state, search and filter) of the list under it.
   for (const [i, block] of dialogsLast(blocks, { admin: Boolean(adminInstanceId), entry: Boolean(entryScope) }).entries()) {
+    // Revealed while scrolling? (not the first block of the page when `reveal` is "after-first")
+    const rv = motionOn && (reveal === "all" || i > 0);
     switch (block.type) {
       case "markdown":
-        out.push(<Markdown key={i} text={block.text} />);
+        out.push(rv ? <div key={i} {...revealAttrs()}><Markdown text={block.text} /></div> : <Markdown key={i} text={block.text} />);
         break;
       case "html":
         out.push(<div key={i} data-skin-part="module-html" dangerouslySetInnerHTML={{ __html: block.html }} />);
         break;
       case "panel": {
         const t = makeTranslator(locale);
-        out.push(<Panel key={i} block={block} labels={{ play: t("site.video.play"), pause: t("site.video.pause"), soundOn: t("site.video.soundOn"), soundOff: t("site.video.soundOff") }} />);
+        out.push(<Panel key={i} block={block} reveal={rv} labels={{ play: t("site.video.play"), pause: t("site.video.pause"), soundOn: t("site.video.soundOn"), soundOff: t("site.video.soundOff") }} />);
         break;
       }
       case "hero":
@@ -101,8 +109,8 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
         const t = makeTranslator(locale);
         out.push(
           <ul key={i} data-skin-part="list" data-kind="swatches" className="grid gap-3 sm:grid-cols-2">
-            {block.items.filter((c) => /^#[0-9a-fA-F]{6}$/.test(c.hex)).map((c) => (
-              <li key={c.name + c.hex} data-card="" data-skin-part="card" className="flex items-center gap-4 rounded-card border-token border-line bg-surface p-[calc(var(--sk-card-pad,calc(var(--spacing)*4))*.75)]">
+            {block.items.filter((c) => /^#[0-9a-fA-F]{6}$/.test(c.hex)).map((c, n) => (
+              <li key={c.name + c.hex} data-card="" data-skin-part="card" {...(rv ? revealAttrs(n) : {})} className="flex items-center gap-4 rounded-card border-token border-line bg-surface p-[calc(var(--sk-card-pad,calc(var(--spacing)*4))*.75)]">
                 <span className="h-14 w-14 shrink-0 rounded-media border-token border-line" style={{ backgroundColor: c.hex }} aria-hidden="true" />
                 <div className="flex min-w-0 flex-col items-start gap-1">
                   <span className="text-sm font-semibold">{c.name}</span>
@@ -119,8 +127,8 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
         const t = makeTranslator(locale);
         out.push(
           <ul key={i} data-skin-part="list" data-kind="downloads" className="grid gap-4 sm:grid-cols-2">
-            {block.items.filter((d) => d.src.startsWith("/") || /^https?:\/\//.test(d.src)).map((d) => (
-              <li key={d.src} data-card="" data-skin-part="card" className="flex flex-col gap-3 rounded-card border-token border-line bg-surface p-[var(--sk-card-pad,calc(var(--spacing)*4))]">
+            {block.items.filter((d) => d.src.startsWith("/") || /^https?:\/\//.test(d.src)).map((d, n) => (
+              <li key={d.src} data-card="" data-skin-part="card" {...(rv ? revealAttrs(n) : {})} className="flex flex-col gap-3 rounded-card border-token border-line bg-surface p-[var(--sk-card-pad,calc(var(--spacing)*4))]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={d.src} alt={d.label} data-skin-part="image" className="h-40 w-full object-contain" />
                 <div className="flex items-center justify-between gap-3 text-sm">
@@ -136,7 +144,7 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
       case "copy": {
         const t = makeTranslator(locale);
         out.push(
-          <div key={i} data-card="" data-skin-part="card" className="space-y-2 rounded-card border-token border-line bg-surface p-[var(--sk-card-pad,calc(var(--spacing)*4))]">
+          <div key={i} data-card="" data-skin-part="card" {...(rv ? revealAttrs() : {})} className="space-y-2 rounded-card border-token border-line bg-surface p-[var(--sk-card-pad,calc(var(--spacing)*4))]">
             {block.label && <p data-skin-part="eyebrow" className="text-xs uppercase tracking-wide text-muted">{block.label}</p>}
             <p className="text-sm">{block.text}</p>
             <CopyText text={block.text} copyLabel={t("site.copy")} copiedLabel={t("site.copied")} touch={block.touch === true} />
@@ -180,7 +188,7 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
         // Same formatting as the entry page (title, summary, cover, body in Markdown, sanitised by Markdown), without the page chrome. A fallback language is announced like there.
         const t = makeTranslator(locale);
         out.push(
-          <article key={i} lang={block.lang} className="mx-auto max-w-[var(--sk-prose-width-wide,48rem)] space-y-4">
+          <article key={i} lang={block.lang} {...(rv ? revealAttrs() : {})} className="mx-auto max-w-[var(--sk-prose-width-wide,48rem)] space-y-4">
             {block.fallback && <p data-skin-part="notice" data-tone="info" className="rounded-card border-token border-line bg-surface p-3 text-sm text-muted">{t("site.fallbackNotice", { lang: block.lang.toUpperCase() })}</p>}
             {block.cover && <CoverImage src={block.cover} variant="article" />}
             <header className="space-y-2">
@@ -209,7 +217,7 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
                 {seeAll && <a href={seeAll} data-skin-part="link" className="text-sm text-link hover:underline">{makeTranslator(locale)("site.seeAll")}</a>}
               </div>
             )}
-            <EntryList entries={entries} collection={instance} locale={locale} defaultLocale={config.defaultLocale} measure={await loadMeasureMap()} />
+            <EntryList entries={entries} collection={instance} locale={locale} defaultLocale={config.defaultLocale} measure={await loadMeasureMap()} reveal={rv} />
           </section>,
         );
         break;
@@ -217,7 +225,7 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
       case "embed":
         if (!block.src.startsWith("https://")) break;
         out.push(
-          <div key={i} data-skin-part="media" className="overflow-hidden rounded-card border-token border-line" style={{ aspectRatio: block.ratio ?? "16 / 9" }}>
+          <div key={i} data-skin-part="media" {...(rv ? revealAttrs() : {})} className="overflow-hidden rounded-card border-token border-line" style={{ aspectRatio: block.ratio ?? "16 / 9" }}>
             <iframe src={block.src} title={block.title} className="h-full w-full" allowFullScreen loading="lazy" />
           </div>,
         );
