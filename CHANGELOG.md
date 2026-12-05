@@ -7,6 +7,30 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+**En bref.** Un nouveau réglage « Animations du site » (Apparence) fait apparaître les blocs en douceur au défilement et fond la page d'une page à l'autre. Rien ne change pour un site existant : le réglage est sur « Aucune ».
+
+**In short.** A new “Site animations” setting (Appearance) makes blocks appear softly as visitors scroll and fades between pages. Nothing changes for an existing site: the setting is on “None”.
+
+### Nouveautés
+
+- **Animations du site : Aucune, Douce ou Complète.** Les cartes, panneaux et blocs de contenu des pages publiques apparaissent en fondu pendant le défilement ; la page se fond d'une page à l'autre. Un nouveau site démarre sur « Douce », un site existant reste sur « Aucune ».
+- **(English) Site animations: None, Soft or Full.** Cards, panels and content blocks of public pages fade in while scrolling, and the page fades between two pages. A new site starts on “Soft”, an existing site stays on “None”.
+- **Pour les visiteurs.** Un navigateur qui ne sait pas faire ces animations affiche tout, sans rien cacher. Si l'appareil demande moins de mouvement, il reste un simple fondu, sans déplacement.
+- **(English) For visitors.** A browser that cannot do these animations shows everything, nothing hidden. If the device asks for less motion, only a plain fade remains, with no movement.
+- **Réglable par l'assistant IA.** Le réglage se lit et se change aussi avec les réglages du site, avec l'accord que vous avez choisi pour cet accès.
+- **(English) Adjustable by the AI assistant.** The setting can also be read and changed with the site settings, following the approval you chose for that access.
+
+### Pour les développeurs
+
+- Réglage `site.motion` (`none`, `soft`, `full` ; absent = `none`), lu et écrit aussi par `site_settings_get` et `site_settings_set` (argument `animations`).
+- **(English)** `site.motion` setting (`none`, `soft`, `full`; absent = `none`), also read and written by `site_settings_get` and `site_settings_set` (argument `animations`).
+- Aucun JavaScript : apparition au défilement en CSS pur (`animation-timeline: view()` sous `@supports`), fondu d'opacité seul si le mouvement est réduit, fondu de page par `@view-transition`.
+- **(English)** No JavaScript: pure CSS scroll reveal (`animation-timeline: view()` under `@supports`), opacity-only fade when motion is reduced, page fade by `@view-transition`.
+- Au niveau « Aucune », le HTML et le CSS rendus sont ceux d'avant. Jetons : `--dur-reveal`, `--dur-page`, `--ease-out`, `--ease-in-out`, `--rv-y`. Voir `docs/SITE-MOTION.md`.
+- **(English)** At level “None” the rendered HTML and CSS are those of before. Tokens: `--dur-reveal`, `--dur-page`, `--ease-out`, `--ease-in-out`, `--rv-y`. See `docs/SITE-MOTION.md`.
+
 ## 0.57.0 — 2026-12-04
 
 **En bref.** Les modules peuvent proposer un champ pour répartir un total de 100 % entre plusieurs éléments. Rien ne change pour vos réglages actuels.
