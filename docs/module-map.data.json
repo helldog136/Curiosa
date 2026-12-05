@@ -1,5 +1,5 @@
 {
-  "catalogueVersion": "1.118.1",
+  "catalogueVersion": "1.123.0",
   "modules": {
     "alerts-overlay": {
       "offers": [
@@ -70,6 +70,18 @@
         "planning.slot"
       ],
       "consumes": []
+    },
+    "chat-overlay": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": [
+        "chat.clear",
+        "chat.message",
+        "chat.remove",
+        "chat.status"
+      ]
     },
     "commissions": {
       "offers": [
@@ -451,7 +463,8 @@
       ],
       "consumes": [
         "core.entry",
-        "sponsor.card"
+        "sponsor.card",
+        "sponsor.promo"
       ]
     },
     "sponsors": {
@@ -615,7 +628,12 @@
         "streamerbot.bridge"
       ],
       "provides": [
+        "chat.clear",
+        "chat.message",
+        "chat.remove",
+        "chat.status",
         "home.actions",
+        "sponsor.promo",
         "streamerbot.actions"
       ],
       "consumes": [

@@ -31,6 +31,7 @@ import { Pagination } from "@/components/site/Pagination";
 import { CoverImage } from "@/components/site/CoverImage";
 import { Markdown } from "@/components/site/Markdown";
 import { loadMeasureMap } from "@/core/redirectMeasure";
+import { getMotion } from "@/core/motion";
 
 export const dynamic = "force-dynamic";
 
@@ -192,10 +193,10 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
       return (
         <div className="space-y-8">
           {page.title && <BreadcrumbLd items={[home, { name: page.title, url: pageUrl(siteUrl, locale, config.defaultLocale, `/${[resolved.active.instance.basePath, ...resolved.segments].filter(Boolean).join("/")}`) }]} />}
-          {page.title && <h1 data-skin-part="heading" data-level="1" className="text-3xl font-bold">{page.title}</h1>}
-          <Blocks blocks={top} locale={locale} />
-          <Blocks blocks={page.blocks} locale={locale} />
-          <Blocks blocks={bottom} locale={locale} />
+          {page.title && <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold">{page.title}</h1>}
+          <Blocks blocks={top} locale={locale} reveal="after-first" />
+          <Blocks blocks={page.blocks} locale={locale} reveal={top.length > 0 ? "all" : "after-first"} />
+          <Blocks blocks={bottom} locale={locale} reveal="all" />
           {pageScriptTags(resolved.active.mod.manifest.id, resolved.active.instance.key, page.scripts).map((s) => <script key={s.src} src={s.src} integrity={s.integrity} defer />)}
         </div>
       );
@@ -213,7 +214,7 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
       const data = await loadListPage(instance, locale, pageNo, q);
       if (pageNo > data.pages) notFound();
       const entries = data.items;
-      const listNode = <EntryList entries={entries} collection={instance} locale={locale} defaultLocale={config.defaultLocale} measure={await loadMeasureMap()} searchable={searchOn} />;
+      const listNode = <EntryList entries={entries} collection={instance} locale={locale} defaultLocale={config.defaultLocale} measure={await loadMeasureMap()} searchable={searchOn} reveal={(await getMotion()) !== "none"} />;
       const description = pickDescription(instance, locale, config.defaultLocale);
       const page = { key: instance.key, basePath: instance.basePath };
       const [top, bottom] = await Promise.all([runSlot("page.top", locale, { page }), runSlot("page.bottom", locale, { page })]);
@@ -221,10 +222,10 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
         <div className="space-y-8">
           <BreadcrumbLd items={[home, { name: pickName(instance, locale, config.defaultLocale), url: pageUrl(siteUrl, locale, config.defaultLocale, `/${instance.basePath}`) }]} />
           <header className="space-y-2">
-            <h1 data-skin-part="heading" data-level="1" className="text-3xl font-bold">{pickName(instance, locale, config.defaultLocale)}</h1>
+            <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold">{pickName(instance, locale, config.defaultLocale)}</h1>
             {description && <p data-skin-part="lead" className="text-muted">{description}</p>}
           </header>
-          <Blocks blocks={top} locale={locale} />
+          <Blocks blocks={top} locale={locale} reveal="all" />
           {searchOn ? (
             <EntrySearch
               action={listPath} initialQuery={q} server={data.candidates > data.perPage} serverTotal={data.total} hays={entries.map(entrySearchText)}
@@ -234,7 +235,7 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
             </EntrySearch>
           ) : listNode}
           <Pagination page={pageNo} pages={data.pages} base={q ? `${listPath}?q=${encodeURIComponent(q)}` : listPath} t={t} />
-          <Blocks blocks={bottom} locale={locale} />
+          <Blocks blocks={bottom} locale={locale} reveal="all" />
         </div>
       );
     }
@@ -280,7 +281,7 @@ async function EntryPage({
       )}
       {entry.cover && <CoverImage src={entry.cover} variant="article" />}
       <header className="space-y-2">
-        <h1 data-skin-part="heading" data-level="1" className="flex items-center gap-3 text-3xl font-bold"><EntryIcon icon={entry.icon} className="h-7 w-7" />{entry.title}</h1>
+        <h1 data-skin-part="heading" data-level="1" className="flex items-center gap-3 text-page-title font-bold"><EntryIcon icon={entry.icon} className="h-7 w-7" />{entry.title}</h1>
         {instance.display !== "links" && entry.publishedAt && (
           <time className="text-sm text-muted" dateTime={entry.publishedAt.toISOString()}>
             {new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(entry.publishedAt)}
@@ -305,7 +306,7 @@ async function EntryPage({
         </div>
       )}
 
-      <Blocks blocks={top} locale={locale} />
+      <Blocks blocks={top} locale={locale} reveal="after-first" />
       {body && <Markdown text={body} />}
       {customFields.length > 0 && (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
@@ -317,7 +318,7 @@ async function EntryPage({
           ))}
         </dl>
       )}
-      <Blocks blocks={bottom} locale={locale} />
+      <Blocks blocks={bottom} locale={locale} reveal="all" />
     </article>
   );
 }

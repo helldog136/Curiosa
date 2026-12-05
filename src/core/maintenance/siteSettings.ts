@@ -5,6 +5,8 @@ import { UPLOADS_DIR } from "@/core/config";
 import { getSoundConfig, soundFileExists } from "@/core/backgroundSound";
 import { isSoundCorner, isSoundFile, isSoundPages, normalizeVolume, SOUND_CORNERS, SOUND_KEYS, SOUND_PAGES, VOLUME_MAX, VOLUME_MIN } from "@/core/soundConfig";
 import { LOGO_KEYS, type LogoSet } from "@/core/logos";
+import { getMotion } from "@/core/motion";
+import { isMotionLevel, MOTION_KEY, MOTION_LEVELS } from "@/core/motionConfig";
 import { audit } from "@/core/permissions";
 import { deleteSetting, getSetting, getSettingByLocale, getSiteConfig, setSetting } from "@/core/settings";
 import type { JsonSchemaLite } from "@/core/modules/types";
@@ -57,6 +59,7 @@ export const SITE_SETTINGS_INPUT = {
     presentation: textProp(`Presentation of the site or of its author per language (Markdown), at most ${MAX_ABOUT} characters each; an empty string removes it.`),
     contactEmail: { type: "string", maxLength: MAX_EMAIL, description: "Public contact e-mail address, for example hello@example.org. An empty string removes it." },
     logos: { type: "object", description: `Logo slots (${LOGO_SLOTS.join(", ")}) set from an image already on the site: an address like /uploads/<name>.png returned by media_upload (or an upload made in the admin). An empty string removes the logo of that slot. A svg is fine for the logos but not for the sharing image.`, additionalProperties: { type: "string" } },
+    animations: { type: "string", enum: [...MOTION_LEVELS], description: "Animations of the public site while visitors scroll and change page: \"none\" (default for a site that existed before), \"soft\" or \"full\". Visitors whose device asks for less motion get a plain fade at most." },
     backgroundSound: { type: "object", description: `Background sound of the public site (off by default): { enabled?: boolean, file?: "/uploads/<name>.mp3|ogg|wav|m4a|aac" (a sound ALREADY on the site, uploaded by the owner in Admin > Settings > Background sound; "" removes it), volume?: ${VOLUME_MIN}-${VOLUME_MAX}, pages?: ${SOUND_PAGES.join("|")}, corner?: ${SOUND_CORNERS.join("|")}, startMuted?: boolean }. Visitors always keep a mute button. You cannot upload a sound.`, additionalProperties: true },
   },
 } as unknown as JsonSchemaLite;
@@ -84,7 +87,7 @@ async function current() {
   const logos = Object.fromEntries(await Promise.all(LOGO_SLOTS.map(async (s) => [s, (await getSetting<string>(LOGO_KEYS[s])) ?? ""]))) as Record<Slot, string>;
   return {
     config, name: await per("site.name"), tagline: await per("site.tagline"), presentation: await per("site.about"),
-    contactEmail: ((await getSetting<string>("site.contactEmail")) ?? "").toString(), logos,
+    contactEmail: ((await getSetting<string>("site.contactEmail")) ?? "").toString(), logos, animations: await getMotion(),
   };
 }
 
@@ -96,6 +99,7 @@ export async function siteSettingsGet(): Promise<unknown> {
     languages: { default: c.config.defaultLocale, enabled: c.config.locales, note: "Languages are changed by the owner in Admin > Settings only." },
     logos: Object.fromEntries(LOGO_SLOTS.map((s) => [s, c.logos[s] || null])) as Record<keyof LogoSet | string, string | null>,
     backgroundSound: await getSoundConfig(),
+    animations: c.animations,
     limits: { name: MAX_NAME, tagline: MAX_TAGLINE, presentation: MAX_ABOUT },
   };
 }
@@ -162,6 +166,11 @@ export async function prepareSiteSettings(args: Record<string, unknown>): Promis
     }
   }
 
+  if (args.animations !== undefined) {
+    if (!isMotionLevel(args.animations)) problems.push(`animations: one of ${MOTION_LEVELS.join(", ")}`);
+    else if (args.animations !== now.animations) changes.push({ field: "animations", from: now.animations, fromFp: fp(now.animations), to: args.animations });
+  }
+
   if (args.backgroundSound !== undefined) {
     const sound = args.backgroundSound;
     const nowSound = await getSoundConfig();
@@ -190,12 +199,12 @@ export async function prepareSiteSettings(args: Record<string, unknown>): Promis
   }
 
   if (problems.length) throw new McpToolError(`Nothing was saved. ${problems.join(". ")}.`);
-  if (!changes.length) throw new McpToolError(Object.keys(args).length ? "Nothing to change: these values are already in place." : "Give at least one of: name, tagline, presentation, contactEmail, logos, backgroundSound.");
+  if (!changes.length) throw new McpToolError(Object.keys(args).length ? "Nothing to change: these values are already in place." : "Give at least one of: name, tagline, presentation, contactEmail, logos, animations, backgroundSound.");
   const names = changes.slice(0, 8).map((c) => `${label(c)}: ${c.from ? short(c.from) : "(empty)"} → ${c.to ? short(c.to) : "(empty)"}`).join("; ") + (changes.length > 8 ? ` (+${changes.length - 8} more)` : "");
   return { site: { changes, names } };
 }
 
-const label = (c: Pick<Change, "field" | "locale">): string => c.field.startsWith("sound.") ? `background sound ${c.field.slice(6)}` : c.field.startsWith("logo.") ? SLOT_TEXT[c.field.slice(5) as Slot] ?? c.field : c.field === "contactEmail" ? "contact e-mail" : `${c.field === "presentation" ? "presentation" : c.field}${c.locale ? ` (${c.locale})` : ""}`;
+const label = (c: Pick<Change, "field" | "locale">): string => c.field.startsWith("sound.") ? `background sound ${c.field.slice(6)}` : c.field.startsWith("logo.") ? SLOT_TEXT[c.field.slice(5) as Slot] ?? c.field : c.field === "contactEmail" ? "contact e-mail" : c.field === "animations" ? "site animations" : `${c.field === "presentation" ? "presentation" : c.field}${c.locale ? ` (${c.locale})` : ""}`;
 
 const KEYS: Record<string, string> = { name: "site.name", tagline: "site.tagline", presentation: "site.about" };
 
@@ -207,7 +216,7 @@ export async function executeSiteSettings(plan: Plan, actorLabel: string, tokenI
   const soundNow: Record<string, string> = { enabled: String(soundCfg.enabled), startMuted: String(soundCfg.startMuted), file: soundCfg.file ?? "", volume: String(soundCfg.volume), pages: soundCfg.pages, corner: soundCfg.corner };
   const stale: string[] = [];
   for (const c of wanted) {
-    const here = c.field.startsWith("sound.") ? soundNow[c.field.slice(6)] ?? "" : c.field.startsWith("logo.") ? now.logos[c.field.slice(5) as Slot] ?? "" : c.field === "contactEmail" ? now.contactEmail : ((now as unknown as Record<string, Record<string, string>>)[c.field]?.[c.locale ?? ""] ?? "");
+    const here = c.field.startsWith("sound.") ? soundNow[c.field.slice(6)] ?? "" : c.field.startsWith("logo.") ? now.logos[c.field.slice(5) as Slot] ?? "" : c.field === "contactEmail" ? now.contactEmail : c.field === "animations" ? now.animations : ((now as unknown as Record<string, Record<string, string>>)[c.field]?.[c.locale ?? ""] ?? "");
     if (fp(here) !== c.fromFp) stale.push(label(c));
   }
   if (stale.length) return { ok: false, message: `Not done: ${stale.join(", ")} changed since the request (somebody edited it). Read site_settings_get and ask again.` };
@@ -225,7 +234,8 @@ export async function executeSiteSettings(plan: Plan, actorLabel: string, tokenI
     } else if (c.field.startsWith("logo.")) {
       const key = LOGO_KEYS[c.field.slice(5) as keyof typeof LOGO_KEYS];
       if (c.to) await setSetting(key, c.to); else await deleteSetting(key);
-    } else if (c.field === "contactEmail") await setSetting("site.contactEmail", c.to);
+    } else if (c.field === "animations") await setSetting(MOTION_KEY, c.to);
+    else if (c.field === "contactEmail") await setSetting("site.contactEmail", c.to);
     else if (c.to) await setSetting(KEYS[c.field]!, c.to, c.locale);
     else await deleteSetting(KEYS[c.field]!, c.locale);
   }

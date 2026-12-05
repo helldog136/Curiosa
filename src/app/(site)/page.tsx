@@ -47,14 +47,14 @@ export default async function HomePage() {
 
   return (
     <div data-skin-part="home-flow" className="vh-flow">
-      {shown.map((s) => (
+      {shown.map((s, n) => (
         <div key={s.id} data-skin-part="home-cell" data-size={s.size} className={`vh-cell vh-${s.size}${s.isolated ? " vh-isolated" : ""}`}>
           {s.isolated ? (
             <div className="vh-solo">
-              <Blocks blocks={s.blocks} locale={locale} />
+              <Blocks blocks={s.blocks} locale={locale} reveal={n === 0 ? "after-first" : "all"} />
             </div>
           ) : (
-            <Blocks blocks={s.blocks} locale={locale} />
+            <Blocks blocks={s.blocks} locale={locale} reveal={n === 0 ? "after-first" : "all"} />
           )}
         </div>
       ))}
