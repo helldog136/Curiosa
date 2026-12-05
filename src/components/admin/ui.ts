@@ -13,6 +13,10 @@ export const ui = {
     "inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-surface px-4 py-2.5 max-sm:min-h-11 text-sm font-medium text-red-600 transition-colors hover:bg-red-500/10",
   /** A link that is the only way to do something: on a phone its hit area is 44 px tall (the look does not change on a desktop). */
   touch: "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center",
+  /** Opt-in `touch` variant (modules ask for it with `touch: true` on a block): 44 px tall AND wide at every width. Never added unless asked. */
+  tap: "min-h-11 min-w-11",
+  /** `touch` variant of a pill link: a centred 44 px target (the plain pill is as tall as its text). */
+  tapChip: "inline-flex min-h-11 min-w-11 items-center justify-center",
   th: "px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted",
   td: "px-3 py-2.5 align-top text-sm",
   /** En-tête de page : titre chaleureux + une phrase qui dit à quoi sert la page. */
