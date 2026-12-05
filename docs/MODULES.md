@@ -1650,7 +1650,7 @@ An opt-in variant for pages that people use on a phone (rule R27: targets of at 
 { type: "copy", touch: true, label: "Address", text: url },
 ```
 
-For the bricks of the core themselves: `CopyText` takes `touch`, `RowActionButton` takes `touch`, and `ui.tap` / `ui.tapChip` (`src/components/admin/ui.ts`) hold the classes; `ui.btn` is unchanged.
+On the public side the size is the skin token `--sk-target` (2.75 rem = 44 px under basic; a skin cannot go lower). For the bricks of the core themselves: `CopyText` takes `touch`, `RowActionButton` takes `touch`, and `ui.tap` / `ui.tapChip` (`src/components/admin/ui.ts`) hold the classes; `ui.btn` is unchanged.
 
 ##### Edit dialog (`presentation: "dialog"`, next core release)
 

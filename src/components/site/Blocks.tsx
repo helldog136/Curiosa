@@ -165,9 +165,9 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
             {block.items.map((item) => (
               <li key={`${item.href}-${item.label}`} data-skin-part="list-item">
                 {item.presentation === "dialog" && adminInstanceId && !entryScope
-                  ? <DialogLink chip href={item.href.startsWith("?") ? item.href : safeHref(item.href)} className={`rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent${block.touch === true ? " min-w-11 justify-center" : ""}`}>{item.label}</DialogLink>
+                  ? <DialogLink chip href={item.href.startsWith("?") ? item.href : safeHref(item.href)} className={`rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent${block.touch === true ? " min-w-target justify-center" : ""}`}>{item.label}</DialogLink>
                   : (
-                    <a href={safeHref(item.href)} data-chip="" data-skin-part="chip" className={`rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent${block.touch === true ? " inline-flex min-h-11 min-w-11 items-center justify-center" : ""}`}>
+                    <a href={safeHref(item.href)} data-chip="" data-skin-part="chip" className={`rounded-chip border-token border-line px-4 py-2 text-sm hover:border-accent hover:text-accent${block.touch === true ? " inline-flex min-h-target min-w-target items-center justify-center" : ""}`}>
                       {item.label}
                     </a>
                   )}

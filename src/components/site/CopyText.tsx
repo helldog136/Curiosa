@@ -16,7 +16,7 @@ export function CopyText({ text, copyLabel, copiedLabel, touch = false }: { text
     }
   }
   return (
-    <button type="button" data-skin-part="copy-code" onClick={copy} className={`rounded-chip border-token border-accent/50 px-3 py-1 text-xs text-accent transition-colors hover:bg-accent/10${touch ? " inline-flex min-h-11 min-w-11 items-center justify-center" : ""}`}>
+    <button type="button" data-skin-part="copy-code" onClick={copy} className={`rounded-chip border-token border-accent/50 px-3 py-1 text-xs text-accent transition-colors hover:bg-accent/10${touch ? " inline-flex min-h-target min-w-target items-center justify-center" : ""}`}>
       {copied ? copiedLabel : copyLabel}
     </button>
   );

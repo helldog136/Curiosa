@@ -44,7 +44,7 @@ for (const [name, make] of Object.entries(CASES)) {
     const file = path.join(GOLDEN, `${name}.html`);
     if (process.env.UPDATE_GOLDEN === "1") { fs.writeFileSync(file, out); return; }
     assert.equal(out, fs.readFileSync(file, "utf8"));
-    assert.doesNotMatch(out, /min-w-11/, "no touch class leaks into the plain rendering");
+    assert.doesNotMatch(out, /min-w-(11|target)/, "no touch class leaks into the plain rendering");
   });
 }
 
@@ -57,8 +57,8 @@ test("non-regression: `touch: false` is the same as no key", async () => {
 
 test("touch: every touch block carries the 44 x 44 px classes", async () => {
   const links = await render(linksBlock(true));
-  assert.equal((links.match(/min-h-11 min-w-11|min-w-11 justify-center/g) ?? []).length, 3, "the three pills");
-  assert.match(await render(copyBlock(true)), /<button[^>]*min-h-11 min-w-11/);
+  assert.equal((links.match(/min-h-target min-w-target|min-w-target justify-center/g) ?? []).length, 3, "the three pills");
+  assert.match(await render(copyBlock(true)), /<button[^>]*min-h-target min-w-target/);
   const table = await render(tableBlock(true));
   assert.ok((table.match(/min-h-11 min-w-11/g) ?? []).length >= 4, "two row buttons per row");
   assert.ok(((await render(enriched(true))).match(/min-h-11 min-w-11/g) ?? []).length >= 2, "enriched table: the visible row button of each row");
@@ -70,7 +70,7 @@ test("touch: every touch block carries the 44 x 44 px classes", async () => {
 test("CopyText: the touch prop is opt-in and the plain button keeps its exact class", async () => {
   const plain = await html(React.createElement(CopyText, { text: "x", copyLabel: "Copy", copiedLabel: "Copied" }));
   assert.match(plain, /class="rounded-chip border-token border-accent\/50 px-3 py-1 text-xs text-accent transition-colors hover:bg-accent\/10"/);
-  assert.match(await html(React.createElement(CopyText, { text: "x", copyLabel: "Copy", copiedLabel: "Copied", touch: true })), /hover:bg-accent\/10 inline-flex min-h-11 min-w-11/);
+  assert.match(await html(React.createElement(CopyText, { text: "x", copyLabel: "Copy", copiedLabel: "Copied", touch: true })), /hover:bg-accent\/10 inline-flex min-h-target min-w-target/);
   assert.equal(ui.btn.includes("min-w-11"), false, "ui.btn itself is untouched");
 });
 
