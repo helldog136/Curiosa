@@ -13,11 +13,15 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 - **Des boutons plus faciles à toucher dans les pages des modules.** Un module peut demander que ses liens en pastille, son bouton « Copier » et ses boutons de ligne ou de formulaire fassent au moins 44 pixels. Rien ne change tant qu'un module ne le demande pas.
 - **(English) Easier-to-tap buttons in module pages.** A module can ask for its pill links, its "Copy" button and its row or form buttons to be at least 44 pixels. Nothing changes until a module asks.
+- **Des titres de page qui s'adaptent à l'écran.** Les titres des pages du site passent de 2 à 3,25 rem selon la largeur, avec des lignes équilibrées. Les textes longs gardent une largeur de lecture confortable, et les liens du pied de page font au moins 44 pixels.
+- **(English) Page titles that adapt to the screen.** Page titles on the site range from 2 to 3.25 rem depending on the width, with balanced lines. Long texts keep a comfortable reading width, and footer links are at least 44 pixels.
 
 ### Pour les développeurs
 
 - Variante facultative `touch: true` sur les blocs `links`, `copy`, `table` et `adminForm` : cibles de 44 x 44 px au moins ; sans la clé, le rendu est identique. Voir `docs/MODULES.md`, « Touch targets ».
 - **(English)** Optional `touch: true` variant on the `links`, `copy`, `table` and `adminForm` blocks: targets of at least 44 x 44 px; without the key the markup is identical. See `docs/MODULES.md`, "Touch targets".
+- Utilitaire `text-page-title` (`clamp()` de 2 à 3,25 rem) pour les `h1` du site ; `text-wrap: balance` sur les titres, 68 ch sur `prose`, `scroll-padding-top`, 44 px sur `footer-link`. Faible spécificité : un skin passe devant. Test : `fluid-type.test.mjs`.
+- **(English)** `text-page-title` utility (`clamp()` from 2 to 3.25 rem) for site `h1`s; `text-wrap: balance` on headings (main region), 68 ch on `prose`, `scroll-padding-top`, 44 px on `footer-link`. Low specificity: a skin wins. Test: `fluid-type.test.mjs`.
 
 ## 0.57.0 — 2026-12-04
 

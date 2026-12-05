@@ -16,7 +16,7 @@ export function SearchView({ outcome, locale, defaultLocale, t }: { outcome: Exc
   const shown = outcome.kind === "results" || outcome.kind === "limited" ? outcome.shown : "";
   return (
     <section className="space-y-6">
-      <h1 data-skin-part="heading" data-level="1" className="text-3xl font-bold">{t("site.search.title")}</h1>
+      <h1 data-skin-part="heading" data-level="1" className="text-page-title font-bold">{t("site.search.title")}</h1>
       <SearchForm locale={locale} defaultLocale={defaultLocale} t={t} id="site-search-page" value={shown} variant="page" autoFocus={outcome.kind === "empty"} />
 
       {outcome.kind === "empty" && <p data-skin-part="prose" className="text-muted">{t("site.search.hint")}</p>}
