@@ -11,7 +11,7 @@ The full publication procedure is in [INSTALL.md](INSTALL.md) ("Publier une rele
 
 3. **Personal AI accesses: acting without asking stays off.** `allowDirect` (setting `mcp.personalPolicy`) is off by default and only the owner turns it on, with their password; `tests/services/act-without-asking.test.mjs` must pass (the whitelist `site_settings_set` / `navigation_set` / `home_sections_set`, the invariance of independent and legacy accesses, an OAuth connection always asking). Version 0.56.0 added the switch, the per-key choice and the full powers of a personal key.
 4. **Shares field: the total stays 100.** `tests/core/shares-field.test.mjs` and `tests/core/shares-vectors.test.mjs` must pass (linked sliders, lock, split evenly, largest remainder, new and removed items). Version 0.57.0 added `kind: "shares"` and `ctx.api.shares.normalize`; an older core shows a text field holding the JSON.
-5. **Site animations: an existing site stays on "None".** `MOTION_DEFAULT` is `none` (a missing or damaged `site.motion` reads as `none`) and only the setup wizard writes `soft`; at "None" the rendered HTML and CSS are those of 0.57.0. `tests/core/site-motion.test.mjs`, `tests/core/fluid-type.test.mjs` and `tests/core/touch-variant.test.mjs` must pass. Version 0.58.0.
+5. **Site animations: an existing site stays on "None".** `MOTION_DEFAULT` is `none` (a missing or damaged `site.motion` reads as `none`) and only the setup wizard writes `soft`; at "None" the animations add no attribute and no rule (the fluid titles, the reading width and the footer links of 0.58.0 change on every site). `tests/core/site-motion.test.mjs`, `tests/core/fluid-type.test.mjs` and `tests/core/touch-variant.test.mjs` must pass. Version 0.58.0.
 
 ## Catalogue release (curiosa-extras)
 
