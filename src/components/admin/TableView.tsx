@@ -147,7 +147,7 @@ export function TableView({ block, instanceId, entry, labels, parts, server }: {
                     <td role="cell" className="whitespace-nowrap px-3 py-2 max-sm:flex max-sm:justify-end max-sm:px-1 max-sm:pt-2">
                       <div className="flex min-h-11 items-center gap-2">
                         {visibleActions.map((a) => (
-                          <RowActionButton key={a.label} instanceId={instanceId!} label={a.label} action={a.action} href={href(a, id)} id={id} confirm={a.confirm} danger={a.danger} entry={entry} presentation={a.presentation} />
+                          <RowActionButton key={a.label} instanceId={instanceId!} label={a.label} action={a.action} href={href(a, id)} id={id} confirm={a.confirm} danger={a.danger} entry={entry} presentation={a.presentation} touch={block.touch === true} />
                         ))}
                         {menuActions.length > 0 && (
                           <RowMenu label={labels.menu}>

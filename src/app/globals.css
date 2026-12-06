@@ -96,6 +96,19 @@
 /* Barre d'action collée en bas (StickyActionBar) : un champ qui prend le focus ne se glisse jamais dessous (WCAG 2.4.11). */
 html:has([data-sticky-bar]) { scroll-padding-bottom: 6rem; }
 
+/* ── T-052 : échelle typographique fluide, mesure de lecture, ancres (bloc séparé, public seulement) ──────────────────────────────────────────────────────────────────
+   Titre de page : de 2 rem (téléphone) à 3,25 rem (≥ 1280 px), par `clamp()` ; le plancher et le plafond suivent `--sk-text-3xl` si un skin le grossit (un skin qui cible
+   `[data-level="1"]` garde la main : sa feuille passe devant). Mesure : 68 ch au plus pour les paragraphes de texte courant (`prose`), sans toucher aux conteneurs. */
+@utility text-page-title {
+  font-size: clamp(max(2rem, var(--text-3xl)), 1.25rem + 2.5vw, max(3.25rem, var(--text-3xl)));
+  line-height: 1.2;
+}
+[data-skin-region="main"] :where([data-skin-part="heading"]) { text-wrap: balance; }
+[data-skin-region="main"] :where([data-skin-part="prose"]) :where(p, li, blockquote, dd) { max-width: 68ch; }
+html:has([data-skin-region="shell"]) { scroll-padding-top: 4rem; }
+/* Cibles du pied de page : 44 px au moins (WCAG 2.5.8 vise 24 px ; le cœur vise 44 px comme ses boutons). */
+[data-skin-region="footer"] [data-skin-part="footer-link"] { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.75rem; }
+
 /* Valeurs par défaut ; surchargées par le thème choisi dans l'admin. */
 :root {
   --v-bg: #121214;

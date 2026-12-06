@@ -5,6 +5,7 @@ import { safeHref } from "@/core/url";
 import { Markdown } from "./Markdown";
 import { PanelTabs } from "./PanelTabs";
 import { HeroVideo } from "./HeroVideo";
+import { revealAttrs } from "@/core/motionConfig";
 
 type PanelBlock = Extract<Block, { type: "panel" }>;
 type VideoLabels = { play: string; pause: string; soundOn: string; soundOff: string };
@@ -56,7 +57,7 @@ export function HeroButton({ button }: { button: { label: string; href: string }
   return <Button button={button} />;
 }
 
-export function Panel({ block, labels }: { block: PanelBlock; labels: VideoLabels }) {
+export function Panel({ block, labels, reveal }: { block: PanelBlock; labels: VideoLabels; /** Public pages with site animations on: the panel may be revealed while scrolling (a video panel never is). */ reveal?: boolean }) {
   const images = (block.images ?? []).map(safeImage).filter((x): x is string => !!x).slice(0, 3);
   if (block.kind === "video" && block.video) {
     return <HeroVideo src={block.video} poster={safeImage(block.videoPoster)} sound={!!block.videoSound} title={block.title ?? ""} text={block.text} eyebrow={block.eyebrow} button={block.button} labels={labels} />;
@@ -107,7 +108,7 @@ export function Panel({ block, labels }: { block: PanelBlock; labels: VideoLabel
   }
 
   return (
-    <section data-testid="panel" data-skin-part="panel" data-kind={block.kind} data-on={on} className={`relative isolate overflow-hidden rounded-panel px-6 py-10 sm:px-10 ${tone} ${veil === "dark" ? "text-on-veil" : ""}`}
+    <section data-testid="panel" data-skin-part="panel" data-kind={block.kind} {...(reveal ? revealAttrs() : {})} data-on={on} className={`relative isolate overflow-hidden rounded-panel px-6 py-10 sm:px-10 ${tone} ${veil === "dark" ? "text-on-veil" : ""}`}
       style={bg ? { backgroundImage: `url("${bg}")`, backgroundSize: SIZES[block.bg?.size ?? "cover"] ?? "cover", backgroundPosition: POSITIONS[block.bg?.position ?? "center"] ?? "center", backgroundRepeat: "no-repeat" } : undefined}>
       {veil && veil !== "none" && <div aria-hidden="true" className={`absolute inset-0 -z-10 ${veil === "dark" ? "bg-veil" : "bg-bg/70"}`} />}
       {body}

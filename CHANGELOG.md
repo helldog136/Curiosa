@@ -7,6 +7,38 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.58.0 — 2026-12-05
+
+**En bref.** Un nouveau réglage « Animations du site » (Apparence) fait apparaître les blocs en douceur au défilement et fond la page d'une page à l'autre ; il est sur « Aucune » pour un site existant. Les titres de page s'adaptent à l'écran, les longs textes gardent une largeur de lecture confortable et les liens du pied de page sont plus faciles à toucher : ces trois changements se voient sur tous les sites.
+
+**In short.** A new “Site animations” setting (Appearance) makes blocks appear softly as visitors scroll and fades between pages; it is on “None” for an existing site. Page titles adapt to the screen, long texts keep a comfortable reading width and footer links are easier to tap: these three changes show on every site.
+
+### Nouveautés
+
+- **Animations du site : Aucune, Douce ou Complète.** Les cartes, panneaux et blocs de contenu des pages publiques apparaissent en fondu pendant le défilement ; la page se fond d'une page à l'autre. Un nouveau site démarre sur « Douce », un site existant reste sur « Aucune ».
+- **(English) Site animations: None, Soft or Full.** Cards, panels and content blocks of public pages fade in while scrolling, and the page fades between two pages. A new site starts on “Soft”, an existing site stays on “None”.
+- **Pour les visiteurs.** Un navigateur qui ne sait pas faire ces animations affiche tout, sans rien cacher. Si l'appareil demande moins de mouvement, il reste un simple fondu, sans déplacement.
+- **(English) For visitors.** A browser that cannot do these animations shows everything, nothing hidden. If the device asks for less motion, only a plain fade remains, with no movement.
+- **Réglable par l'assistant IA.** Le réglage se lit et se change aussi avec les réglages du site, avec l'accord que vous avez choisi pour cet accès.
+- **(English) Adjustable by the AI assistant.** The setting can also be read and changed with the site settings, following the approval you chose for that access.
+- **Des boutons plus faciles à toucher dans les pages des modules.** Un module peut demander que ses liens en pastille, son bouton « Copier » et ses boutons de ligne ou de formulaire fassent au moins 44 pixels. Rien ne change tant qu'un module ne le demande pas.
+- **(English) Easier-to-tap buttons in module pages.** A module can ask for its pill links, its "Copy" button and its row or form buttons to be at least 44 pixels. Nothing changes until a module asks.
+- **Des titres de page qui s'adaptent à l'écran.** Les titres des pages du site passent de 2 à 3,25 rem selon la largeur, avec des lignes équilibrées. Les textes longs gardent une largeur de lecture confortable, et les liens du pied de page font au moins 44 pixels.
+- **(English) Page titles that adapt to the screen.** Page titles on the site range from 2 to 3.25 rem depending on the width, with balanced lines. Long texts keep a comfortable reading width, and footer links are at least 44 pixels.
+
+### Pour les développeurs
+
+- Réglage `site.motion` (`none`, `soft`, `full` ; absent = `none`), lu et écrit aussi par `site_settings_get` et `site_settings_set` (argument `animations`).
+- **(English)** `site.motion` setting (`none`, `soft`, `full`; absent = `none`), also read and written by `site_settings_get` and `site_settings_set` (argument `animations`).
+- Aucun JavaScript : apparition au défilement en CSS pur (`animation-timeline: view()` sous `@supports`), fondu d'opacité seul si le mouvement est réduit, fondu de page par `@view-transition`.
+- **(English)** No JavaScript: pure CSS scroll reveal (`animation-timeline: view()` under `@supports`), opacity-only fade when motion is reduced, page fade by `@view-transition`.
+- Au niveau « Aucune », les animations n'ajoutent aucun attribut ni aucune règle ; les titres, la largeur de lecture et le pied de page changent sur tous les sites. Jetons : `--dur-reveal`, `--dur-page`, `--ease-out`, `--ease-in-out`, `--rv-y`. Voir `docs/SITE-MOTION.md`.
+- **(English)** At level “None” the animations add no attribute and no rule; titles, reading width and the footer change on every site. Tokens: `--dur-reveal`, `--dur-page`, `--ease-out`, `--ease-in-out`, `--rv-y`. See `docs/SITE-MOTION.md`.
+- Variante facultative `touch: true` sur les blocs `links`, `copy`, `table` et `adminForm` : cibles de 44 x 44 px au moins ; sans la clé, le rendu est identique. Voir `docs/MODULES.md`, « Touch targets ».
+- **(English)** Optional `touch: true` variant on the `links`, `copy`, `table` and `adminForm` blocks: targets of at least 44 x 44 px; without the key the markup is identical. See `docs/MODULES.md`, "Touch targets".
+- Utilitaire `text-page-title` (`clamp()` de 2 à 3,25 rem) pour les `h1` du site ; `text-wrap: balance` sur les titres, 68 ch sur `prose`, `scroll-padding-top`, 44 px sur `footer-link`. Faible spécificité : un skin passe devant. Test : `fluid-type.test.mjs`.
+- **(English)** `text-page-title` utility (`clamp()` from 2 to 3.25 rem) for site `h1`s; `text-wrap: balance` on headings (main region), 68 ch on `prose`, `scroll-padding-top`, 44 px on `footer-link`. Low specificity: a skin wins. Test: `fluid-type.test.mjs`.
+
 ## 0.57.0 — 2026-12-04
 
 **En bref.** Les modules peuvent proposer un champ pour répartir un total de 100 % entre plusieurs éléments. Rien ne change pour vos réglages actuels.

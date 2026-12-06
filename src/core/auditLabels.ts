@@ -17,7 +17,7 @@ export const AUDIT_ACTIONS = [
   "mcp.enable", "mcp.disable", "mcp.token.create", "mcp.token.revoke", "mcp.personal.create", "mcp.personal.revoke", "mcp.personal.pause", "mcp.personal.resume", "mcp.personal.rights", "mcp.personal.inert", "mcp.personal.policy", "mcp.personal.approval", "mcp.token.url.on", "mcp.token.url.off", "mcp.grant.on", "mcp.grant.off", "mcp.grants.defaults", "mcp.grants.none", "mcp.grants.apply", "mcp.fullpowers.on", "mcp.fullpowers.off", "mcp.fullpowers.action", "mcp.fullpowers.cleared",
   "mcp.maintenance.request", "mcp.maintenance.approve", "mcp.maintenance.deny", "mcp.maintenance.mode", "mcp.maintenance.notify",
   "mcp.maintenance.module_install", "mcp.maintenance.module_configure", "mcp.maintenance.module_configure_advanced",
-  "skin.install", "skin.update", "skin.remove", "skin.refused", "skin.activate", "skin.reset", "skin.undo", "skin.options", "skin.custom", "appearance.update", "appearance.font.add", "appearance.font.remove",
+  "skin.install", "skin.update", "skin.remove", "skin.refused", "skin.activate", "skin.reset", "skin.undo", "skin.options", "skin.custom", "appearance.update", "motion.update", "appearance.font.add", "appearance.font.remove",
   "content.check", "media.upload", "media.import", "media.alt", "mcp.trusted.add", "mcp.trusted.remove", "mcp.limits.reset", "mcp.limits.set", "mcp.limits.lift", "mcp.limits.lift.stop", "mcp.media.quota.reset",
   "oauth.enable", "oauth.client.register", "oauth.client.evict", "oauth.limit", "oauth.token.refused", "oauth.revoke", "oauth.reset",
   "oauth.arm", "oauth.approve", "oauth.refuse", "oauth.grant", "oauth.refresh", "oauth.refresh.reuse", "oauth.code.replay",
