@@ -11,9 +11,9 @@
 # the same Node.js and Debian. Node.js and Debian security fixes come in by moving this digest: Dependabot proposes it every week on dev
 # (.github/dependabot.yml), or by hand. How, and how to check it: docs/DOCKER-BASE-IMAGE.md. Both lines below always carry the same digest.
 ARG TARGETARCH
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS target-amd64
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS target-amd64
 ENV PRISMA_ENGINE_TARGET=debian-openssl-3.0.x
-FROM node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS target-arm64
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS target-arm64
 ENV PRISMA_ENGINE_TARGET=linux-arm64-openssl-3.0.x
 FROM target-${TARGETARCH}
 # git: installing modules from the admin. openssl: the Prisma schema engine (migrations). ca-certificates: https.
