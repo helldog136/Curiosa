@@ -65,7 +65,7 @@ export type RecognizedItem = {
 
 /** D'où vient la liste affichée : le dépôt du catalogue (à jour), ou la dernière copie reçue de lui ; « none » = catalogue injoignable et jamais reçu (liste vide, jamais une copie locale). */
 export type RecognizedSource = "repository" | "cache" | "none";
-export type RecognizedResult = { items: RecognizedItem[]; source: RecognizedSource; fetchedAt: number | null; origin: string | null; /** Identifiants que le dépôt du catalogue suggère (`catalogue/suggested.json`). */ suggested: string[]; /** Profils de départ de l'assistant (`catalogue/profiles.json`, facultatif). */ profiles: SetupProfile[]; /** (core 0.31.0) Places vocabulary (`catalogue/places.json`, optional), sanitized. */ places?: Vocabulary; /** (core 0.59.0) Modules in beta (`catalogue/beta-index.json` of the official catalogue, optional), each with `channel: "beta"`. Kept apart from `items` so no caller sees one by accident. */ beta?: RecognizedItem[] };
+export type RecognizedResult = { items: RecognizedItem[]; source: RecognizedSource; fetchedAt: number | null; origin: string | null; /** Identifiants que le dépôt du catalogue suggère (`catalogue/suggested.json`). */ suggested: string[]; /** Profils de départ de l'assistant (`catalogue/profiles.json`, facultatif). */ profiles: SetupProfile[]; /** (core 0.31.0) Places vocabulary (`catalogue/places.json`, optional), sanitized. */ places?: Vocabulary; /** (core 0.59.0) Modules in beta of EVERY catalogue (`catalogue/beta-index.json` of the official repository and of each personal one, `beta-index.json` next to MODULES_INDEX_URL; all optional), each with `channel: "beta"`. Kept apart from `items` so no caller sees one by accident. */ beta?: RecognizedItem[]; /** (core 0.59.0) The catalogues that could not be read at this reading: their channel is unknown (fail-closed per catalogue, see betaChannel.ts). `personalAll`: none of the personal ones was read. */ unread?: { extra?: true; personal?: string[]; personalAll?: true } };
 
 const run = promisify(execFile);
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
@@ -215,7 +215,7 @@ async function fetchCatalogueOverHttps(url: string, ref: string): Promise<{ inde
 }
 
 /**
- * (core 0.59.0) The modules in beta of the official catalogue: the same validation as the index (`sanitizeEntries`), then every entry is marked `channel: "beta"` by the core
+ * (core 0.59.0) The modules in beta of a catalogue (any of them): the same validation as the index (`sanitizeEntries`), then every entry is marked `channel: "beta"` by the core
  * itself (a `channel` key written in a file is never read). An id that the stable index also lists is dropped: the stable entry wins.
  */
 export function sanitizeBetaEntries(json: unknown, stable: readonly Pick<RecognizedItem, "id">[]): RecognizedItem[] {
@@ -341,14 +341,22 @@ async function readRecognized(opts: RecognizedOptions, key: string): Promise<Rec
 
   // Le dépôt du catalogue (ou sa dernière copie reçue, qui ne contient que lui) : « official ». L'index supplémentaire : « extra ».
   const items: RecognizedItem[] = base.items.map((i) => ({ ...i, catalogueOrigin: "official" as const }));
-  // (core 0.59.0) Betas come from the official catalogue only; no other index may take one of their ids.
+  // (core 0.59.0) The betas of the official catalogue first; no other catalogue may take one of their ids.
   const beta: RecognizedItem[] = (base.beta ?? []).map((i) => ({ ...i, catalogueOrigin: "official" as const }));
   const betaIds = new Set(beta.map((i) => i.id));
+  const unread: NonNullable<RecognizedResult["unread"]> = {};
   if (extraUrl?.startsWith("https://")) {
     try {
       const res = await fetchImpl(extraUrl, { signal: AbortSignal.timeout(5000), cache: "no-store" });
-      if (res.ok) for (const e of sanitizeEntries(await res.json())) if (!items.some((i) => i.id === e.id) && !betaIds.has(e.id)) items.push({ ...e, catalogueOrigin: "extra" });
-    } catch { /* index supplémentaire injoignable : on garde le reste */ }
+      if (!res.ok) throw new Error("extra index");
+      const extraItems = sanitizeEntries(await res.json());
+      for (const e of extraItems) if (!items.some((i) => i.id === e.id) && !betaIds.has(e.id)) items.push({ ...e, catalogueOrigin: "extra" });
+      // (core 0.59.0) The same rule for this index: an optional `beta-index.json` next to it (same folder, same envelope).
+      try {
+        const b = await fetchImpl(new URL("beta-index.json", extraUrl).href, { signal: AbortSignal.timeout(5000), cache: "no-store" });
+        if (b.ok) for (const e of sanitizeBetaEntries(await b.json(), [...items, ...extraItems])) if (!betaIds.has(e.id)) { beta.push({ ...e, catalogueOrigin: "extra" }); betaIds.add(e.id); }
+      } catch { /* no beta file next to the extra index: no beta there */ }
+    } catch { unread.extra = true; /* index supplémentaire injoignable : on garde le reste */ }
   }
   // (core 0.47.0) Personal catalogues: official ids always win, never written to the persisted copy above, never more than MAX_PERSONAL_ITEMS, and never a reason to keep
   // the official catalogue waiting: after PERSONAL_BUDGET_MS they are left out and the copy is kept only a few seconds. With no official index at all (`none`), a personal
@@ -356,7 +364,7 @@ async function readRecognized(opts: RecognizedOptions, key: string): Promise<Rec
   const official = items.slice(0, 300);
   let short = false;
   let personal: RecognizedItem[] = [];
-  if (base.source === "none") short = true;
+  if (base.source === "none") { short = true; unread.personalAll = true; }
   else {
     try {
       const mod = await import("./personalCatalogues");
@@ -364,11 +372,14 @@ async function readRecognized(opts: RecognizedOptions, key: string): Promise<Rec
       if (reads) {
         const merged = await mod.mergePersonal(reads, new Set([...official.map((i) => i.id), ...betaIds]));
         personal = merged.items;
+        beta.push(...merged.beta);
         short = merged.failed;
-      } else short = true;
-    } catch { short = true; /* a failing personal catalogue never empties the official one */ }
+        const failedIds = reads.filter((r) => !r.read.ok).map((r) => r.c.id);
+        if (failedIds.length) unread.personal = failedIds;
+      } else { short = true; unread.personalAll = true; }
+    } catch { short = true; unread.personalAll = true; /* a failing personal catalogue never empties the official one */ }
   }
-  const result = { ...base, items: [...official, ...personal], beta };
+  const result = { ...base, items: [...official, ...personal], beta, ...(Object.keys(unread).length ? { unread } : {}) };
   const s = st();
   if (s.generation === generation) s.memo = { at: now(), key, result, ...(short ? { short: true } : {}) };
   return result;

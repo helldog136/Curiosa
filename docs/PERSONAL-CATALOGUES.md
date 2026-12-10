@@ -40,9 +40,21 @@ scripts/rules.mjs           (optional) the checks the script uses
 
 - **`catalogue/index.json`** is `{ "version": 1, "modules": [ ... ] }`. Each entry has `id`, `name`, `description`, `version`, `apiVersion`, a `repo` that is **the address of this same repository**, a `subdir` (`modules/<id>`) and a `ref`: a **tag** that pins the version, for example `<id>-v1.2.0`. Optional: `requires: { "core": "0.40.0" }`, `provides`, `offers`, `requires` (services), `previews`, `places`, `i18n`. The fields are the ones of the official index; see [MODULES.md](MODULES.md) and [PUBLIER-SON-MODULE.md](PUBLIER-SON-MODULE.md).
 - **Tags pin versions.** Publish a tag for each version and point the entry's `ref` at it. The site installs exactly that tag, and offers an update when you publish a newer one.
-- **Generator and checks.** Copy `scripts/build-index.mjs` and `scripts/rules.mjs` from `curiosa-extras`: they read every `modules/<id>/module.json`, pin each entry on the tag `v<version>` (environment variables `REPO` and `REF` choose the address and the reference), and `node scripts/build-index.mjs --check` fails when the committed index is out of date. Run it in your own CI.
+- **Generator and checks.** Copy `scripts/build-index.mjs` and `scripts/rules.mjs` (and, with a version that knows betas, `scripts/beta.mjs` and `scripts/unpublished.mjs`) from `curiosa-extras`: they read every `modules/<id>/module.json`, pin each entry on the tag `v<version>` (environment variables `REPO` and `REF` choose the address and the reference), and `node scripts/build-index.mjs --check` fails when the committed index is out of date. Run it in your own CI.
 - **Only your own repository.** Every entry must point to the repository that holds the catalogue, and carry a pinned `ref`. An entry that points elsewhere, or has no `ref`, is refused by the site.
 - **Not recognised as official.** Whatever the repository contains, the site marks its extensions Personal and unverified; there is no way for a catalogue to claim the official origin.
+
+### Modules in beta (core 0.59.0)
+
+A catalogue may offer a module as a **beta**: something to try before it is offered as a normal module. The format is the same for every catalogue, the official one included.
+
+- **`catalogue/beta.json`** (optional, source only, the core never reads it): the list of ids you declare in beta, for example `["aube-claire"]`. It is a convention for your own generator.
+- **`catalogue/beta-index.json`** (published, read by the core): `{ "version": 1, "modules": [ ... ] }`, the same envelope and the same entries as `catalogue/index.json`. A module in beta is in this file and **not** in `index.json`. If the same id is in both, the site treats it as a normal module.
+- **No file, no beta.** A catalogue without `catalogue/beta-index.json` has no module in beta; a missing or damaged file is read as an empty list.
+- **Only a core 0.59.0 or newer reads it.** An older core never sees your betas, so it never shows one as a normal module.
+- **What the site does with a beta.** It hides it in *Add a module* until the owner turns on *Show modules in beta*; shows a "Beta" pill; installs it only after the owner ticks a box on its page (a server check, not only the screen); never installs it as a dependency, from a suggestion, from the setup assistant, from a backup or through an AI assistant; and never updates it with *Update all* or through an AI assistant: each update is a click of a person.
+- **The declaration is yours.** The site shows what your files say. It cannot check that a module is really in beta, or really finished when it leaves `beta-index.json`. When a module moves from `beta-index.json` to `index.json`, a site that installed it as a beta says so on its update line.
+- **Generator.** The `scripts/build-index.mjs` of `curiosa-extras` writes both files from `catalogue/beta.json`. Copied as it is, it also needs `scripts/beta.mjs` and `scripts/unpublished.mjs`, a `package.json` (its version names the tag) and both a `modules/` and an `examples/` folder. You can also write `beta-index.json` by hand: only its format matters to the site.
 
 ## For the developers of the core
 

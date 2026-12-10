@@ -27,7 +27,7 @@ import { getSetting, setSetting } from "../settings";
 import { readRows as readSkinRows } from "../skins/registry";
 import { incompatWithThisCore } from "./compat";
 import { git, gitWithCode, parseRepoUrl, sameRepo } from "./installer";
-import { fetchCatalogueFromRepo, sanitizeEntries, clearRecognizedCache, type RecognizedItem } from "./recognized";
+import { fetchCatalogueFromRepo, sanitizeBetaEntries, sanitizeEntries, clearRecognizedCache, type RecognizedItem } from "./recognized";
 import { listSources } from "./sources";
 
 export type PersonalCatalogue = { id: string; /** The friendly name shown on the pill and in the filters. */ name: string; /** Address of the repository (https). */ url: string; /** A branch or a tag to read the index from (the default branch otherwise). */ ref?: string };
@@ -185,7 +185,8 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   try { return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error("timeout"), { failure: { kind: "unreachable" } })), ms); })]); } finally { clearTimeout(timer); }
 }
 
-type RawRead = { ok: true; entries: RecognizedItem[] } | { ok: false; failure: ReadFailure };
+/** (0.59.0) `beta`: the entries of the `catalogue/beta-index.json` of THAT repository (same format as for the official catalogue), each marked `channel: "beta"`. */
+type RawRead = { ok: true; entries: RecognizedItem[]; beta: RecognizedItem[] } | { ok: false; failure: ReadFailure };
 
 /**
  * Downloads `catalogue/index.json` of the repository (shallow, nothing written in the installation) through git, so a saved access code is used by git alone; `code` is a
@@ -195,7 +196,8 @@ async function readRaw(c: Pick<PersonalCatalogue, "url" | "ref">, code?: string)
   const run = (args: string[], cwd?: string) => (code ? gitWithCode(args, cwd, READ_MS, { url: c.url, code }) : git(args, cwd, undefined, READ_MS));
   try {
     const got = await gated(() => withTimeout(fetchCatalogueFromRepo(c.url, c.ref ?? "HEAD", run), READ_MS + 2_000));
-    return { ok: true, entries: sanitizeEntries(got.index) };
+    const entries = sanitizeEntries(got.index);
+    return { ok: true, entries, beta: sanitizeBetaEntries(got.beta, entries) };
   } catch (error) { return { ok: false, failure: failureOfRead(error) }; }
 }
 
@@ -236,14 +238,16 @@ export function startPersonalReads(): PersonalReads {
  * The entries of the personal catalogues, flagged with their catalogue, once the official ids are known. Official ids always win. Never throws.
  * `failed` tells the caller that a catalogue could not be read, so the site catalogue is read again soon instead of in 15 minutes.
  */
-export async function mergePersonal(reads: Awaited<PersonalReads>, official: ReadonlySet<string>): Promise<{ items: RecognizedItem[]; failed: boolean }> {
+export async function mergePersonal(reads: Awaited<PersonalReads>, official: ReadonlySet<string>): Promise<{ items: RecognizedItem[]; beta: RecognizedItem[]; failed: boolean }> {
   const taken = new Map<string, { id: string; name: string }>();
   const items: RecognizedItem[] = [];
+  const beta: RecognizedItem[] = [];
   let failed = false;
   // The first registered catalogue wins an id: the pass is in registration order, and the later one is told which one has it.
   for (const { c, read } of reads) {
     if (!read.ok) { failed = true; states().set(c.id, { state: read.failure === "access" ? "access" : "degraded", at: Date.now(), failure: read.failure, offered: 0, refused: [] }); continue; }
-    const { offered, refused } = sift(c, read.entries, { official, taken });
+    // (0.59.0) The stable entries and the betas of a catalogue go through the same refusals; a beta keeps its `channel` (sanitizeBetaEntries).
+    const { offered, refused } = sift(c, [...read.entries, ...read.beta], { official, taken });
     const mine: RecognizedItem[] = [];
     for (const e of offered) {
       const other = taken.get(e.id);
@@ -251,9 +255,10 @@ export async function mergePersonal(reads: Awaited<PersonalReads>, official: Rea
       else { taken.set(e.id, { id: c.id, name: c.name }); mine.push({ ...e, catalogueOrigin: "extra", catalogueSource: { id: c.id, name: c.name } }); }
     }
     states().set(c.id, { state: "configured", at: Date.now(), offered: mine.length, refused });
-    items.push(...mine);
+    for (const e of mine) (e.channel === "beta" ? beta : items).push(e);
   }
-  return { items: items.slice(0, MAX_PERSONAL_ITEMS), failed };
+  const kept = [...items, ...beta].slice(0, MAX_PERSONAL_ITEMS);
+  return { items: kept.filter((e) => e.channel !== "beta"), beta: kept.filter((e) => e.channel === "beta"), failed };
 }
 
 /* ───────────── Check, add, remove ───────────── */
@@ -278,13 +283,14 @@ export async function checkCatalogue(input: string, code?: string): Promise<Chec
   const { getRecognizedDetailed } = await import("./recognized");
   const read0 = await getRecognizedDetailed().catch(() => ({ items: [] as RecognizedItem[], beta: [] as RecognizedItem[] }));
   const all = read0.items;
-  for (const e of all) if (e.catalogueSource && e.catalogueSource.id !== id) taken.set(e.id, e.catalogueSource);
-  // (0.59.0) An id of a module in beta is an official id too: a personal catalogue cannot take it.
-  const official = new Set([...all.filter((e) => !e.catalogueSource).map((e) => e.id), ...(read0.beta ?? []).map((e) => e.id)]);
+  const betas = read0.beta ?? [];
+  for (const e of [...all, ...betas]) if (e.catalogueSource && e.catalogueSource.id !== id) taken.set(e.id, e.catalogueSource);
+  // (0.59.0) An id of a module in beta of the official catalogue is an official id too: a personal catalogue cannot take it.
+  const official = new Set([...all, ...betas].filter((e) => !e.catalogueSource).map((e) => e.id));
   const read = await readRaw({ url, ref: parsed.repo.ref }, code?.trim() || undefined);
   const access = await accessState(url);
   if (!read.ok) return { ok: false, error: read.failure === "access" ? "personal.error.access" : read.failure === "index" ? "personal.error.index" : read.failure === "unreachable" ? "access.error.unreachable" : read.failure === "tooOld" ? "access.error.tooOld" : "personal.error.read", failure: read.failure, needsCode: read.failure === "access" && !!accessTarget(url) };
-  const report = sift({ id, url }, read.entries, { official, taken });
+  const report = sift({ id, url }, [...read.entries, ...read.beta], { official, taken });
   const offers = report.offered.map(offerOf);
   return { ok: true, address: addressOfCatalogue({ url, ref: parsed.repo.ref }), ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}), id, name: catalogueLabel(url).split("/").pop()!, offers, installable: offers.filter((o) => !o.needsCore).length, refused: report.refused, access, alreadyAdded: list.some((c) => c.id === id) };
 }

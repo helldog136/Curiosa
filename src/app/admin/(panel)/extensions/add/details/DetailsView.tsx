@@ -122,6 +122,8 @@ async function FicheBody({ embedded, entry, custom, target }: { embedded: boolea
   const action = bar.kind !== "ready" ? null : entry && bar.beta ? (
     <ActionForm action={installBetaAction} submitLabel={t(BETA_TEXT.install)} pendingLabel={t("catalogue.installing")} track="install" className={formClass}>
       <input type="hidden" name="id" value={entry.id} />
+      {/* A beta of a personal catalogue or of the extra index is also unverified: its own box too (the server asks for both). */}
+      {bar.confirm && <Checkbox name="trust" label={t("catalogue.trust")} required />}
       <Checkbox name="confirmBeta" label={t(BETA_TEXT.confirm)} required />
     </ActionForm>
   ) : entry && !bar.confirm ? <InstallButton id={entry.id} name={name} labels={installLabels} /> : entry ? (

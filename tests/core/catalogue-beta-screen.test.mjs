@@ -49,6 +49,8 @@ test("fiche: one box and ONE main button for a beta; the server action is the on
   assert.match(view, /<Checkbox name="confirmBeta" label=\{t\(BETA_TEXT\.confirm\)\} required \/>/);
   const actions = read(`${PANEL}/extensions/add/actions.ts`);
   assert.equal((actions.match(/confirmBeta: true/g) ?? []).length, 1);
+  assert.match(actions, /confirmBeta: true, confirmExtra: trust/, "a beta of an unverified catalogue also needs the trust box");
+  assert.match(view, /\{bar\.confirm && <Checkbox name="trust"/);
   assert.match(actions, /formData\.get\("confirmBeta"\) !== "on"/);
   const all = fs.readdirSync("src", { recursive: true }).filter((f) => /\.(ts|tsx)$/.test(f)).filter((f) => /confirmBeta: true/.test(fs.readFileSync(`src/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*(\/\/|\*).*$/gm, "")));
   assert.deepEqual(all.map((f) => f.replace(/\\/g, "/")), ["app/admin/(panel)/extensions/add/actions.ts"], "no other code passes the confirmation");

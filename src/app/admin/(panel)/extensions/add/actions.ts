@@ -87,7 +87,9 @@ export async function installBetaAction(_prev: ActionState, formData: FormData):
   const { user, t, locale, config } = await adminCtx({ right: "core:modules.install" });
   if (formData.get("confirmBeta") !== "on") return { error: t(BETA_TEXT.required) };
   const id = String(formData.get("id") ?? "");
-  const run = await trackOperation(user, { kind: "install", key: `install:${id.slice(0, 60)}`, opId: opIdOf(formData.get("_op")) }, () => installFromCatalogue(id, { confirmBeta: true }), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
+  // A beta of a personal catalogue or of the extra index is also unverified: the "trust" box of its page is passed as `confirmExtra` (refused without it).
+  const trust = formData.get("trust") === "on";
+  const run = await trackOperation(user, { kind: "install", key: `install:${id.slice(0, 60)}`, opId: opIdOf(formData.get("_op")) }, () => installFromCatalogue(id, { confirmBeta: true, confirmExtra: trust }), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
   if (run.busy) return { error: t("progress.busy") };
   const result = run.result;
   forgetModulesReport();

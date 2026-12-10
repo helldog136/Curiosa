@@ -1,19 +1,18 @@
 import { getSetting, setSetting } from "../settings";
 import { prisma } from "../db";
-import { catalogueUnreachable, findCatalogueEntry, getCatalogue, type CatalogueEntry } from "./catalogue";
+import { findCatalogueEntry, getCatalogue, type CatalogueEntry } from "./catalogue";
 import { sameRepo } from "./installer";
-import { resolveIndexRepo } from "./recognized";
+import { getRecognizedDetailed, resolveIndexRepo } from "./recognized";
 
 /**
  * (core 0.59.0) Modules in beta (docs/adr/0012-modules-in-beta.md).
  *
- * The official catalogue lists its modules in beta in a separate file (`catalogue/beta-index.json`, read by recognized.ts): an older core never reads it. Here:
+ * Every catalogue lists its modules in beta in a separate file (`catalogue/beta-index.json`, read by recognized.ts and personalCatalogues.ts): an older core never reads it. Here:
  *   - the CHANNEL is written on the installed module (setting `modules.beta`, by module id) when it is installed as a beta. It stays when the module leaves the beta,
  *     so that change is told to the owner (`graduated`), never done in silence;
  *   - `betaIndex` says which installed modules count as beta: the marked ones, plus any module whose catalogue entry is a beta today (installed from its address, or a
- *     stable module that went back to beta). FAIL-CLOSED: null when the marks cannot be read, and every caller then treats every module as beta. When the catalogue
- *     cannot be reached (no answer and no kept copy), the channel of an unmarked module that comes from the official catalogue repository (installed from its
- *     address, or restored) is unknown: it counts as beta. A module of any other repository can never be an official beta.
+ *     stable module that went back to beta). Any catalogue may list betas: the official one, a personal one, the extra index. FAIL-CLOSED: null when the marks cannot
+ *     be read (every caller then treats every module as beta), and, per catalogue, an unmarked module of a catalogue that cannot be read now counts as beta.
  * A module that counts as beta is never part of "Update all", never updated by an assistant, never pulled by a cascade: only a click of a person on that very module.
  */
 const MARKS_KEY = "modules.beta";
@@ -62,28 +61,47 @@ export async function betaMarks(): Promise<Marks | null> {
 export type BetaState = "beta" | "graduated";
 export type BetaIndex = { stateOf(id: string): BetaState | null; has(id: string): boolean };
 
-/** Which installed modules count as beta, and which left the beta. FAIL-CLOSED: null when the marks or the catalogue cannot be read. */
+/**
+ * Which installed modules count as beta, and which left the beta. FAIL-CLOSED, PER CATALOGUE: a catalogue that could not be read at this reading (the official one with no
+ * kept copy, a personal one, the extra index) has an unknown channel, so every unmarked module that comes from it counts as beta; the other catalogues are not affected.
+ * Where a module comes from: the official repository address, the address or the mark of a personal catalogue; a module that matches no catalogue (installed from an
+ * address) counts as unknown only while the extra index (MODULES_INDEX_URL) cannot be read, since it may have come from there. Null when the marks cannot be read.
+ */
 export async function betaIndex(opts: { catalogue?: CatalogueEntry[] } = {}): Promise<BetaIndex | null> {
   try {
     const marks = await readMarks();
-    // Unreachable catalogue: an unmarked module of the official repository might be a beta. Unknown channel = beta (callers refuse).
-    if (!opts.catalogue && (await catalogueUnreachable())) {
-      const official = resolveIndexRepo();
-      const rows = await prisma.module.findMany({ select: { id: true, repoUrl: true } });
-      const unknown = new Set(rows.filter((r) => !!official && sameRepo(r.repoUrl, official)).map((r) => r.id));
-      const stateOf = (id: string): BetaState | null => (id in marks || unknown.has(id) ? "beta" : null);
-      return { stateOf, has: (id) => stateOf(id) !== null };
-    }
     const market = opts.catalogue ?? (await getCatalogue({ withBeta: true }));
     const channel = new Map(market.map((e) => [e.id, e.channel] as const));
+    const unknown = opts.catalogue ? new Set<string>() : await unknownChannel();
+    if (!unknown) return null;
     const stateOf = (id: string): BetaState | null => {
       const now = channel.get(id);
       if (now === "beta") return "beta";
       if (id in marks) return now === "stable" ? "graduated" : "beta";
-      return null;
+      return unknown.has(id) ? "beta" : null;
     };
     return { stateOf, has: (id) => stateOf(id) !== null };
   } catch { return null; }
+}
+
+/** The installed modules whose catalogue could not be read now (see betaIndex). Null when that cannot be told. */
+async function unknownChannel(): Promise<Set<string> | null> {
+  const read = await getRecognizedDetailed();
+  const officialDown = read.source === "none";
+  const unread = read.unread ?? {};
+  if (!officialDown && !unread.extra && !unread.personal?.length && !unread.personalAll) return new Set();
+  const P = await import("./personalCatalogues");
+  const [rows, list, pmarks] = [await prisma.module.findMany({ select: { id: true, repoUrl: true } }), await P.listCatalogues(), await P.personalMarks()];
+  if (!pmarks) return null;
+  const official = resolveIndexRepo();
+  const down = new Set(unread.personalAll ? list.map((c) => c.id) : unread.personal ?? []);
+  const out = new Set<string>();
+  for (const r of rows) {
+    const fromOfficial = !!official && sameRepo(r.repoUrl, official);
+    const cat = pmarks[r.id]?.catalogue ?? list.find((c) => sameRepo(r.repoUrl, c.url))?.id;
+    if (fromOfficial ? officialDown : cat ? down.has(cat) : !!unread.extra) out.add(r.id);
+  }
+  return out;
 }
 
 /** Of these ids, the ones "Update all" (and an assistant) may touch: never a module that counts as beta, and none at all if that cannot be told (fail-closed). */

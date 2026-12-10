@@ -50,7 +50,7 @@ A piece installed from the catalogue (or from a personal catalogue) that adds pa
 
 ## Module in beta
 
-A module of the official catalogue listed in `catalogue/beta-index.json` instead of the index (`channel: "beta"` on its catalogue entry, set by the core). Only a core 0.59.0 or newer reads that file. Hidden in "Add a module" until the owner turns on the switch, it is installed only with `confirmBeta: true`, which only the owner's action on its page passes; never by a cascade, a seed, the setup assistant, a suggestion, an AI assistant, a restore or "update all". The channel is written on the installed module (setting `modules.beta`), so leaving the beta is told, never silent. Read: [ADR 0012](docs/adr/0012-modules-in-beta.md), [`betaChannel.ts`](src/core/modules/betaChannel.ts).
+A module of a catalogue (the official one, a personal one or the extra index) listed in its `catalogue/beta-index.json` instead of its index (`channel: "beta"` on its catalogue entry, set by the core). Only a core 0.59.0 or newer reads that file. Hidden in "Add a module" until the owner turns on the switch, it is installed only with `confirmBeta: true`, which only the owner's action on its page passes; never by a cascade, a seed, the setup assistant, a suggestion, an AI assistant, a restore or "update all". The channel is written on the installed module (setting `modules.beta`), so leaving the beta is told, never silent. Read: [ADR 0012](docs/adr/0012-modules-in-beta.md), [`betaChannel.ts`](src/core/modules/betaChannel.ts).
 
 ## Module candidate
 
