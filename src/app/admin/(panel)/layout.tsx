@@ -22,6 +22,8 @@ import { arrangeGroups, buildMenuTree, connectionBlocks, nodeEntries, type TreeI
 import { currentVocabulary, fullyPlacedInstances, placeIndexFor } from "@/core/modules/placesLoad";
 import { placeBadges, qualifyLabels } from "@/core/modules/places";
 import { SettingsSearch } from "@/components/admin/SettingsSearch";
+import { CommandPalette } from "@/components/admin/CommandPalette";
+import { paletteCandidates, paletteFor } from "@/core/adminPalette";
 import { settingsSearchLabels } from "@/components/admin/settingsSearchLabels";
 import { NAV_STATE_COOKIE, buildMenuLayout, extensionsBadge, parseNavState } from "@/core/modules/menuPlacement";
 import { loadInstanceStatuses } from "@/core/modules/integrations";
@@ -154,6 +156,19 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const targetsOf = (ls: readonly { href: string; also: readonly string[] }[]) => ls.flatMap((l) => [l.href, ...l.also]);
   const sectionBadge = (items: Entry[], extra?: { badge: number }) => items.reduce((n, m) => n + m.badge, 0) + (extra?.badge ?? 0);
 
+  // (T-074, R35) « Go to… »: the same entries as the menu, then the access table, both on the server: the browser never receives a page this person may not open.
+  const palette = paletteFor(user, paletteCandidates({
+    t, level: user.level, advanced, overlays: allAdminEntries.includes("overlays"), showConnections,
+    modules: [
+      ...nav.map((m) => ({ id: m.id, label: q(m.id, m.name), href: entryHref(m) })),
+      ...placeItems.map((p) => ({ id: p.id, label: p.fullName ?? p.name, href: p.href, context: p.menuPath?.[0]?.text })),
+    ],
+  }), owners);
+  const paletteLabels = {
+    open: t("palette.open"), shortcut: t("palette.shortcut"), search: t("palette.search"), example: t("palette.example"), results: t("palette.results"),
+    groups: { pages: t("palette.group.pages"), modules: t("palette.group.modules") }, none: t("palette.none"), clear: t("palette.clear"), count: t("palette.count"), close: t("modal.close"), leave: t("moduleTabs.leaveConfirm"),
+  };
+
   const roleLabel = user.level === "none" ? t("role.custom") : t(`role.${user.level}`);
   const rowCls = "flex min-h-11 items-center rounded-xl px-2 py-2 text-sm transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
@@ -163,6 +178,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       <div className="flex flex-1 flex-col md:flex-row">
       <MobileMenu
         menuLabel={t("nav.menu")}
+        action={<CommandPalette items={palette} labels={paletteLabels} />}
         brand={<a href={ADMIN_HREF} className="flex min-w-0 flex-col px-3 leading-tight"><span className="truncate text-lg font-bold">{config.name}</span><span className="text-xs text-muted">{t("nav.adminTagline")}</span></a>}
         search={<SettingsSearch variant="menu" labels={settingsSearchLabels(t)} endpoint="/api/admin/settings-search" contentEndpoint={hasRole(user, "editor") ? "/api/admin/content-search" : undefined} advancedMode={advanced} />}
         footer={(
