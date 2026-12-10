@@ -207,13 +207,21 @@ test("fail closed: catalogue unreachable (no copy kept): an unmarked beta instal
   const item = await beta("etoile-nord");
   assert.equal((await I.installModule(`${CATALOGUE_HTTPS}#${item.ref}:${item.subdir}`)).ok, true);
   assert.deepEqual(await B.betaMarks(), {}, "no mark: only the catalogue says beta");
-  await cat.down({ forget: true });
+  // The catalogue configured is the official address, and it does not answer (no network, no kept copy).
+  const gitconfig = fs.readFileSync(process.env.GIT_CONFIG_GLOBAL, "utf8");
+  const realFetch = globalThis.fetch;
+  fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, gitconfig.replace(cat.url, "/nonexistent/curiosa-extras"));
+  globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
+  process.env.CURIOSA_CATALOGUE_REPO = CATALOGUE_HTTPS;
+  fs.rmSync(path.join(DATA_DIR, "cache", "recognized-index.json"), { force: true });
+  Rec.clearRecognizedCache();
   try {
-    assert.equal(await B.betaIndex(), null, "channel unknown");
-    assert.deepEqual(await B.withoutBeta(["etoile-nord"]), []);
+    assert.equal(await C.catalogueUnreachable(), true);
+    assert.equal((await B.betaIndex()).stateOf("etoile-nord"), "beta", "channel unknown: a module of the official repository counts as beta");
+    assert.deepEqual(await B.withoutBeta(["etoile-nord", "autre-mod"]), ["autre-mod"], "a module of another repository is never an official beta");
     D.setMaintenanceDeps({ checkModule: async () => ({ check: { available: true, target: "v1.1.0", level: "minor" }, failed: false }) });
     try { await assert.rejects(M.prepare("module_update", { module: "etoile-nord" }), /beta/); } finally { D.resetMaintenanceDeps(); }
-  } finally { await cat.up(); }
+  } finally { globalThis.fetch = realFetch; fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, gitconfig); await cat.up(); }
 });
 
 test("fail closed: when the marks cannot be read, every module counts as beta for 'Update all'", async () => {
