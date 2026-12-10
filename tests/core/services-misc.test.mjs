@@ -77,8 +77,9 @@ test("catalogue de modules : désactivé sans URL ou hors https, filtre les él�
     const items = await getRecognized();
     assert.deepEqual(items.map((i) => i.id), ["aa", "bb"]);
     assert.equal(items[1].name, "bb", "nom par défaut = identifiant");
+    assert.equal(calls, 2, "the index and, next to it, its optional beta-index.json (core 0.59.0)");
     await getRecognized();
-    assert.equal(calls, 1, "servi par le cache");
+    assert.equal(calls, 2, "servi par le cache");
   } finally { globalThis.fetch = realFetch; if (prevUrl === undefined) delete process.env.MODULES_INDEX_URL; else process.env.MODULES_INDEX_URL = prevUrl; }
 });
 

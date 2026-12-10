@@ -810,7 +810,10 @@ async function checkGitUpdate(row: Module): Promise<{ check: ModuleUpdateCheck; 
  * données intactes (`modules.error.requires` + `missing`). Une migration qui échoue met l'instance à l'écart avec « Réessayer » ; les fournisseurs restent.
  */
 export async function updateModule(id: string): Promise<InstallResult> {
-  return updateModuleWithin(id, [id]);
+  const result = await updateModuleWithin(id, [id]);
+  // (0.59.0) A module installed as a beta that the catalogue now lists as stable: once updated by hand, it is an ordinary module again.
+  if (result.ok) await (await import("./betaChannel")).settleBetaMark(id).catch(() => { /* kept: the update line says "out of beta" once more */ });
+  return result;
 }
 
 /**
@@ -1111,6 +1114,7 @@ export async function purgeModule(id: string): Promise<void> {
   }
   await prisma.module.delete({ where: { id } });
   try { await (await import("./personalCatalogues")).unmarkPersonal(id); } catch { /* the mark of a module that is gone is harmless */ }
+  try { await (await import("./betaChannel")).unmarkBeta(id); } catch { /* idem */ }
   forgetModule(id);
   await clearBlockedUpdate(id);
   await reconcileManaged();   // les adresses courtes de ses instances partent avec elles
@@ -1121,18 +1125,23 @@ export async function purgeModule(id: string): Promise<void> {
  * Installe un module du catalogue (catalogue) par son identifiant. Le dépôt reconnu doit servir ce module-là.
  * Une entrée de l'index supplémentaire (`origin: "extra"`) exige `confirmExtra: true`, passé SEULEMENT par une action du propriétaire après
  * l'avertissement « Ce module n'est pas vérifié par le catalogue officiel » : jamais par une cascade, une graine, une tâche ou le MCP.
+ * (0.59.0) A module in beta (`channel: "beta"`) needs `confirmBeta: true`, passed ONLY by the owner's action on its page after ticking the box: never by a cascade,
+ * a seed, a starter set, a suggestion, an assistant or a restore. The check is here, on the server: hiding the module on a page is never the protection.
  */
-export async function installFromCatalogue(id: string, opts: { dependencies?: boolean; restoreKept?: boolean; confirmExtra?: boolean; firstInstance?: boolean; instanceKey?: string } = {}): Promise<InstallResult> {
+export async function installFromCatalogue(id: string, opts: { dependencies?: boolean; restoreKept?: boolean; confirmExtra?: boolean; confirmBeta?: boolean; firstInstance?: boolean; instanceKey?: string } = {}): Promise<InstallResult> {
   const entry = await findCatalogueEntry(id);
   if (!entry) return { ok: false, error: "modules.error.notfound" };
   if (!entry.compatible) return { ok: false, error: "modules.error.incompatible" };
   // L'index dit déjà quel cœur il faut : on refuse AVANT de télécharger quoi que ce soit.
   if (entry.needsNewerCore) return { ok: false, error: "modules.error.core", detail: entry.needsNewerCore, needsCore: entry.needsNewerCore };
   if (entry.origin === "extra" && opts.confirmExtra !== true) return { ok: false, error: "modules.error.extraConfirm" };
+  if (entry.channel === "beta" && opts.confirmBeta !== true) return { ok: false, error: "modules.error.betaConfirm" };
   const fragment = entry.ref || entry.subdir ? `#${entry.ref ?? ""}${entry.subdir ? `:${entry.subdir}` : ""}` : "";
-  const { confirmExtra: _confirmed, ...rest } = opts;
-  void _confirmed;
+  const { confirmExtra: _confirmed, confirmBeta: _beta, ...rest } = opts;
+  void _confirmed; void _beta;
   const result = await installModule(`${entry.repo}${fragment}`, { expectId: id, ...rest });
+  // (0.59.0) The channel is written on the module: "Update all" and an assistant leave it alone, and its leaving the beta is told, never silent.
+  if (result.ok && entry.channel === "beta") await (await import("./betaChannel")).markBeta(id, entry.version ?? "").catch(() => { /* the catalogue still says beta (betaIndex) */ });
   // (0.47.0) The origin is written on the module itself: it stays "personal" if the catalogue is removed later, and an assistant can never update it.
   if (result.ok && entry.personal) await (await import("./personalCatalogues")).markPersonal(id, entry.personal).catch(() => { /* the registered repository still marks it (personalIndex) */ });
   return result;

@@ -387,7 +387,7 @@ test("l'index du catalogue se lit lui aussi en direct (git en dernier recours se
   const net = fakeRaw({ "acme/extras/HEAD/catalogue/index.json": [entry], "acme/extras/HEAD/catalogue/suggested.json": ["demo"] });
   const r = await REC.getRecognizedDetailed();
   assert.deepEqual([r.source, r.items.map((i) => i.id), r.suggested], ["repository", ["demo"], ["demo"]]);
-  assert.equal(net.log.length, 4, "index, suggestions, starting profiles (profiles.json, optional) and the places vocabulary (places.json, core 0.31.0, optional), read in parallel");
+  assert.equal(net.log.length, 5, "index, suggestions, starting profiles (profiles.json, optional), the places vocabulary (places.json, core 0.31.0, optional) and the modules in beta (beta-index.json, core 0.59.0, optional), read in parallel");
   assert.deepEqual(gitCalls(), []);
   // Panne directe : git prend le relais (une seule fois).
   REC.clearRecognizedCache();
