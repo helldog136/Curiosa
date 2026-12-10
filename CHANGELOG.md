@@ -7,6 +7,17 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.59.0 — 2026-12-10
+
+**En bref.** Le catalogue de modules peut maintenant présenter des modules « en bêta ». Ils sont masqués par défaut et demandent une confirmation avant l'installation.
+
+**In short.** The module catalogue can now show modules “in beta”. They are hidden by default and ask for a confirmation before installation.
+
+### Nouveautés
+
+- **Des modules « en bêta » dans le catalogue.** Ils n'apparaissent que si vous le demandez, et une confirmation vous est demandée avant de les installer. Une personne qui ajoute son propre catalogue peut aussi en proposer.
+- **(English) Modules “in beta” in the catalogue.** They only appear if you ask for them, and a confirmation is requested before installing them. A person who adds their own catalogue can offer some too.
+
 ## 0.58.0 — 2026-12-05
 
 **En bref.** Un nouveau réglage « Animations du site » (Apparence) fait apparaître les blocs en douceur au défilement et fond la page d'une page à l'autre ; il est sur « Aucune » pour un site existant. Les titres de page s'adaptent à l'écran, les longs textes gardent une largeur de lecture confortable et les liens du pied de page sont plus faciles à toucher : ces trois changements se voient sur tous les sites.
