@@ -1,0 +1,9 @@
+{
+  "about": "Known gaps of the motion and gradient-text checks (testsupport/motionContrast.mjs, tests/core/motion-contrast.test.mjs). This list only SHRINKS: fix a gap, then remove its line. `at` is the place when the gap was recorded (informative); `key` is what is compared.",
+  "gaps": [
+    { "key": "motion.infinite src/components/admin/ComposeEditor.tsx #9b49b3", "at": "src/components/admin/ComposeEditor.tsx:686", "note": "spinner of the Test button: animate-spin without motion-safe:" },
+    { "key": "motion.infinite src/components/admin/dashboard/Blocks.tsx #ae4636", "at": "src/components/admin/dashboard/Blocks.tsx:45", "note": "loading placeholder of a dashboard slot: animate-pulse without motion-safe:" },
+    { "key": "motion.pause src/app/globals.css #82240f", "at": "src/app/globals.css:269", "note": "indeterminate progress bar (.curiosa-indeterminate) of action buttons and long operations: sweeps across for as long as the operation runs, with no pause" },
+    { "key": "contrast.gradientText.manual src/app/globals.css #5ec719", "at": "src/app/globals.css:311", "note": "key figures in gradient ([data-accent2] [data-stat]): the colours come from the theme (var(--v-gradient), accent to accent2 chosen by the owner) and the background is the page or the card: to check by hand" }
+  ]
+}
