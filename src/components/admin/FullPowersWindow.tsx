@@ -32,7 +32,8 @@ export type FullPowersLabels = {
 
 /**
  * The CONFIRMATION WINDOW of "Full powers" (access page). The button only opens it: nothing is sent from the page. In the window, the red button stays disabled until
- * the person has typed the name of the access (a deliberate gesture, like erasing a module); Enter in the field never submits; Esc and "Cancel" leave without any change.
+ * the person has typed the name of the access (a deliberate gesture, like erasing a module); Enter in the field never submits; the window opens with "Cancel" focused, never the red
+ * button; Esc and "Cancel" leave without any change.
  * The server asks for the typed name again and refuses without it: this window decides nothing.
  */
 export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLabels; name: string; grant: (typedName: string, password?: string) => Promise<ActionState> }) {
@@ -66,7 +67,7 @@ export function FullPowersWindow({ labels, name, grant }: { labels: FullPowersLa
         <ModalWindow size="form" wrapTitle title={labels.title} closeLabel={labels.close} testid="fullpowers-window" onClose={reset}
           footer={
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-              <button type="button" onClick={reset} data-testid="fullpowers-cancel" className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm text-muted underline-offset-2 hover:text-fg hover:underline">{labels.cancel}</button>
+              <button type="button" onClick={reset} data-testid="fullpowers-cancel" data-initial-focus className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm text-muted underline-offset-2 hover:text-fg hover:underline">{labels.cancel}</button>
               <PendingButton type="button" variant="dangerSolid" pending={pending} disabled={!ok} onClick={submit} testid="fullpowers-confirm">{labels.submit}</PendingButton>
             </div>
           }>

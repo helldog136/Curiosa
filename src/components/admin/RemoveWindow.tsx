@@ -41,7 +41,7 @@ export type RemoveWindowLabels = {
 /**
  * The danger zone's button and its CONFIRMATION WINDOW (module page, General tab). The button only opens the window: nothing is sent from the page, and it sits
  * outside every form, so Enter in a field can never reach it. In the window, a destructive action needs a deliberate gesture: a checkbox ("keep the data aside",
- * reversible) or the typed name of the module ("erase everything", final); until then the red button stays disabled. The window opens with its own panel focused,
+ * reversible) or the typed name of the module ("erase everything", final); until then the red button stays disabled. The window opens with "Cancel" focused (T-071),
  * never the red button; Enter in the name field does nothing; Esc and "Close" leave without removing anything.
  */
 export function RemoveWindow({ labels, name, keep, erase }: { labels: RemoveWindowLabels; name: string; keep: Action; erase: Action }) {
@@ -66,7 +66,7 @@ export function RemoveWindow({ labels, name, keep, erase }: { labels: RemoveWind
         <ModalWindow size="form" wrapTitle title={labels.button} closeLabel={labels.close} testid="remove-window" onClose={reset}
           footer={
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-              <button type="button" onClick={reset} data-testid="remove-cancel" className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm text-muted underline-offset-2 hover:text-fg hover:underline">{labels.cancel}</button>
+              <button type="button" onClick={reset} data-testid="remove-cancel" data-initial-focus className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm text-muted underline-offset-2 hover:text-fg hover:underline">{labels.cancel}</button>
               <PendingButton type="button" variant="dangerSolid" pending={pending} disabled={!ok} onClick={submit} testid="remove-confirm">{mode === "keep" ? labels.submitKeep : labels.submitErase}</PendingButton>
             </div>
           }>
