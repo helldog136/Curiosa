@@ -100,6 +100,32 @@ export function initialFocusTarget(panel: HTMLElement): HTMLElement {
   return marked && !marked.matches(":disabled") && marked.getClientRects().length > 0 ? marked : panel;
 }
 
+/** Can the focus land on `el` and be seen there: in the page, rendered, not inert, not disabled, and not in a window that is closing. */
+function canTakeFocus(el: Element | null | undefined, panel: HTMLElement): el is HTMLElement {
+  const win = panel.ownerDocument.defaultView ?? window;
+  return el instanceof win.HTMLElement && el.isConnected && !panel.contains(el) && !el.closest("[inert]") && !el.matches(":disabled") && el.getClientRects().length > 0;
+}
+
+/**
+ * Where the focus goes back when a window closes, never `<body>` (a keyboard user would start again from the top of the page):
+ * 1. the element that opened it, when it is still in the page;
+ * 2. else a link of the page to the address that opened the window (`?edit=…`): the opener drawn again, or the same way in after a save (« Choose » became « Edit »),
+ *    and the link the person followed when the window came with a full page load (that load forgot the focus);
+ * 3. else the closest container of the opener still in the page, then the main region (given `tabindex="-1"` when they cannot take the focus by themselves).
+ */
+export function focusTarget(panel: HTMLElement, opener: HTMLElement | null, trail: readonly Element[], openedAt: string): HTMLElement | null {
+  const doc = panel.ownerDocument;
+  if (canTakeFocus(opener, panel)) return opener;
+  const same = [...doc.querySelectorAll<HTMLAnchorElement>("a[href]")].find((a) => a.href === openedAt && canTakeFocus(a, panel));
+  if (same) return same;
+  for (const box of [...trail, doc.querySelector("main"), doc.getElementById("main-content")]) {
+    if (!box || box === doc.body || box === doc.documentElement || !canTakeFocus(box, panel)) continue;
+    if (!box.matches(FOCUSABLE) && !box.hasAttribute("tabindex")) box.setAttribute("tabindex", "-1");
+    return box;
+  }
+  return null;
+}
+
 /** Open windows, the last one on top: a window opened above another one alone answers the keyboard. */
 const openWindows: symbol[] = [];
 
@@ -111,6 +137,10 @@ export function openModal(panel: HTMLElement, { onEscape }: { onEscape: () => vo
   const doc = panel.ownerDocument;
   const win = doc.defaultView ?? window;
   const opener = doc.activeElement instanceof win.HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null;
+  // What helps find the way back if the opener is gone by then (redrawn by a save, or never known after a full page load): its containers and the address.
+  const trail: Element[] = [];
+  for (let n = opener?.parentElement ?? null; n && n !== doc.body; n = n.parentElement) trail.push(n);
+  const openedAt = win.location.href;
   const unlock = lockScroll(doc);
   const show = hideOutside(panel);
   initialFocusTarget(panel).focus();
@@ -129,6 +159,9 @@ export function openModal(panel: HTMLElement, { onEscape }: { onEscape: () => vo
     openWindows.splice(openWindows.indexOf(me), 1);
     show();
     unlock();
-    if (opener && opener.isConnected) opener.focus();
+    // A focus already moved elsewhere by the closing action itself (a window opened in its place, a field focused by the page) is left where it is.
+    const now = doc.activeElement;
+    if (now && now !== doc.body && now.isConnected && !panel.contains(now)) return;
+    focusTarget(panel, opener, trail, openedAt)?.focus();
   };
 }

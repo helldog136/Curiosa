@@ -106,7 +106,7 @@ test("une seule fenêtre : la fiche d'une extension et la fenêtre de modificati
   // keyboard, focus, scroll lock (T-071: shared with the other windows in modalFocus.ts, behaviour checked in tests/core/modal-focus.test.mjs)
   assert.match(win, /openModal\(el, \{ onEscape: \(\) => close\(\) \}\)/);
   const focus = read("src/components/admin/modalFocus.ts");
-  for (const re of [/key === "Escape"/, /e\.key !== "Tab"/, /opener\.focus\(\)/, /dialog\[open\]/, /body\.style\.overflow = "hidden"/, /hideOutside\(panel\)/]) assert.match(focus, re);
+  for (const re of [/key === "Escape"/, /e\.key !== "Tab"/, /focusTarget\(panel, opener, trail, openedAt\)\?\.focus\(\)/, /dialog\[open\]/, /body\.style\.overflow = "hidden"/, /hideOutside\(panel\)/]) assert.match(focus, re);
   for (const re of [/aria-modal="true"/, /e\.target === e\.currentTarget/, /overflow-x-hidden/, /h-full w-full/, /sm:h-auto/]) assert.match(win, re);
   // the question before discarding edits, asked with the same confirmation box as everywhere
   assert.match(win, /askConfirm\(/);

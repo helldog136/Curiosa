@@ -342,7 +342,7 @@ test("interface : les réglages s'ouvrent dans une fenêtre (route interceptée)
   assert.match(modal, /key === "Escape"/);
   assert.match(modal, /e\.target === e\.currentTarget/);
   assert.match(modal, /data-testid="modal-close"/);
-  assert.match(modal, /opener\.focus\(\)/);
+  assert.match(modal, /focusTarget\(panel, opener, trail, openedAt\)\?\.focus\(\)/);
   assert.match(modal, /e\.key !== "Tab"/);
   assert.match(modal, /hideOutside\(panel\)/, "la page derrière est inerte");
   assert.match(modal, /dialog\[open\]/, "une confirmation ouverte garde son Échap");
