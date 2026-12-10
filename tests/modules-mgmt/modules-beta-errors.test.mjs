@@ -74,17 +74,26 @@ test("official catalogue over git: absent file = no beta; unreadable JSON or a g
   assert.deepEqual(await states(["etoile-nord", "solo-mod"]), ["beta", null], "unreadable");
   await cat.betaFile(null);
   // A git that fails on the beta file with another error than "absent".
+  const { execFileSync } = await import("node:child_process");
+  const realGit = (args, cwd, env = {}) => execFileSync("git", ["-c", "protocol.file.allow=always", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
+  // A server in a translated locale: every git message is in French. The ABSENT beta file must still read as "no beta".
+  const french = async (args, cwd) => {
+    try { return realGit(args, cwd, { LANG: "fr_FR.UTF-8", LANGUAGE: "fr", LC_ALL: "fr_FR.UTF-8" }); } catch (e) { throw Object.assign(new Error("La commande a échoué"), { stderr: "fatal : le chemin n'existe pas dans 'FETCH_HEAD'" }); }
+  };
+  R.clearRecognizedCache();
+  const fr = await R.getRecognizedDetailed({ git: french });
+  assert.equal(fr.unread?.officialBeta, undefined, "translated locale, absent file: no beta, nothing unknown");
+  assert.deepEqual((await B.betaIndex()).stateOf("etoile-nord"), null);
+  // A git that fails on the beta file with a real error (in French too): channel unknown.
   const failing = async (args, cwd) => {
-    if (args.includes(`FETCH_HEAD:${R.BETA_INDEX_PATH}`)) throw Object.assign(new Error("Command failed"), { stderr: "fatal: bad object FETCH_HEAD" });
-    const { execFileSync } = await import("node:child_process");
-    return execFileSync("git", ["-c", "protocol.file.allow=always", ...args], { cwd, encoding: "utf8" });
+    if (args.includes(`FETCH_HEAD:${R.BETA_INDEX_PATH}`) || args.includes("ls-tree")) throw Object.assign(new Error("La commande a échoué"), { stderr: "fatal : objet invalide FETCH_HEAD" });
+    return realGit(args, cwd);
   };
   R.clearRecognizedCache();
   const got = await R.getRecognizedDetailed({ git: failing });
   assert.equal(got.unread?.officialBeta, true);
   const idx = await B.betaIndex();   // served from the same reading
   assert.deepEqual([idx.stateOf("etoile-nord"), idx.stateOf("solo-mod")], ["beta", null]);
-  assert.equal(R.isMissingPathError(Object.assign(new Error("x"), { stderr: "fatal: path 'catalogue/beta-index.json' does not exist in 'FETCH_HEAD'" })), true);
   cat.close();
 });
 

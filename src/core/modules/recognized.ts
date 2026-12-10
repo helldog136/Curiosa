@@ -82,11 +82,6 @@ const OVERLAY_SKINS_PATH = "catalogue/overlay-skins.json";
  * shows a beta as a normal module. Same repository, same reference, same checks as the index. A missing or damaged file is an empty list.
  */
 export const BETA_INDEX_PATH = "catalogue/beta-index.json";
-/**
- * Is this error of `git show FETCH_HEAD:<path>` the file being absent (a normal answer: the catalogue has no beta)? Any other failure (a git error, a damaged object) means
- * the beta file could not be read: the channel of that catalogue is then unknown (fail-closed, see betaChannel.ts).
- */
-export const isMissingPathError = (error: unknown): boolean => /does not exist in|exists on disk, but not in|path .* does not exist/i.test(`${(error as { message?: string })?.message ?? ""} ${(error as { stderr?: string })?.stderr ?? ""}`);
 /** Reads a beta file already fetched: absent (null) = no beta; too large or not JSON = unreadable. */
 function parseBetaFile(raw: string | null): { beta: unknown; betaUnread?: true } {
   if (raw === null) return { beta: [] };
@@ -195,9 +190,13 @@ export async function fetchCatalogueFromRepo(url: string, ref = "HEAD", git: Ind
     try { const raw = await git(["show", `FETCH_HEAD:${PLACES_PATH}`], tmp); if (raw.length <= MAX_PLACES_BYTES) places = JSON.parse(raw); } catch { /* no vocabulary: inline definitions and derived titles */ }
     let overlaySkins: unknown = [];
     if (withOverlaySkins) try { overlaySkins = JSON.parse(await git(["show", `FETCH_HEAD:${OVERLAY_SKINS_PATH}`], tmp)); } catch { /* no overlay skins listed */ }
-    // (0.59.0) No beta file = no beta; any other failure = channel unknown for this catalogue.
+    // (0.59.0) No beta file = no beta; any other failure = channel unknown for this catalogue. Absence is told by `ls-tree` (an empty answer), never by the text of a
+    // git error: that text follows the locale of the server (LANG, LC_*), and a translated "does not exist" must not read as a failure.
     let betaRead: ReturnType<typeof parseBetaFile>;
-    try { betaRead = parseBetaFile(await git(["show", `FETCH_HEAD:${BETA_INDEX_PATH}`], tmp)); } catch (e) { betaRead = isMissingPathError(e) ? { beta: [] } : { beta: [], betaUnread: true }; }
+    try {
+      const listed = (await git(["ls-tree", "--name-only", "FETCH_HEAD", "--", BETA_INDEX_PATH], tmp)).trim();
+      betaRead = listed ? parseBetaFile(await git(["show", `FETCH_HEAD:${BETA_INDEX_PATH}`], tmp)) : { beta: [] };
+    } catch { betaRead = { beta: [], betaUnread: true }; }
     return { index: JSON.parse(text), suggested, profiles, overlaySkins, places, ...betaRead };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
