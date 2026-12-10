@@ -18,6 +18,7 @@ import { getModule } from "@/core/modules/registry";
 import { localized } from "@/core/modules/types";
 import type { ActionState } from "@/components/admin/ActionForm";
 import { opIdOf, trackOperation } from "@/core/operations/run";
+import { BETA_TEXT } from "@/core/modules/betaTexts";
 
 // Installer du code exécuté côté serveur est réservé au propriétaire.
 
@@ -70,6 +71,23 @@ export async function installExtraAction(_prev: ActionState, formData: FormData)
   if (formData.get("trust") !== "on") return { error: t("catalogue.trustRequired") };
   const id = String(formData.get("id") ?? "");
   const run = await trackOperation(user, { kind: "install", key: `install:${id.slice(0, 60)}`, opId: opIdOf(formData.get("_op")) }, () => installFromCatalogue(id, { confirmExtra: true }), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
+  if (run.busy) return { error: t("progress.busy") };
+  const result = run.result;
+  forgetModulesReport();
+  if (!result.ok) return { error: result.missing?.length ? describeMissingList(result.missing, t, await buildNames(locale, config.defaultLocale)).join(" ") : t(result.error, { services: result.detail ?? "", modules: result.detail ?? "" }) };
+  await auditInstall(user.email, id, result);
+  redirect(await afterInstall(id, result.restored, locale, config.defaultLocale, user.email));
+}
+
+/**
+ * (0.59.0) A module in beta: only someone who may install modules, and only after ticking the box on its page. This is the ONLY place that passes `confirmBeta`; the check that
+ * matters is in `installFromCatalogue` (server side), never the hidden card.
+ */
+export async function installBetaAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t, locale, config } = await adminCtx({ right: "core:modules.install" });
+  if (formData.get("confirmBeta") !== "on") return { error: t(BETA_TEXT.required) };
+  const id = String(formData.get("id") ?? "");
+  const run = await trackOperation(user, { kind: "install", key: `install:${id.slice(0, 60)}`, opId: opIdOf(formData.get("_op")) }, () => installFromCatalogue(id, { confirmBeta: true }), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
   if (run.busy) return { error: t("progress.busy") };
   const result = run.result;
   forgetModulesReport();

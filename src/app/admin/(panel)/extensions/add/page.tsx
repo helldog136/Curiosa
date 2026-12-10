@@ -19,6 +19,8 @@ import { ui } from "@/components/admin/ui";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { ShowInstalledSwitch } from "@/components/admin/ShowInstalledSwitch";
+import { ShowBetaSwitch } from "@/components/admin/ShowBetaSwitch";
+import { BETA_TEXT } from "@/core/modules/betaTexts";
 import Link from "next/link";
 import { CatalogueDetailsLink } from "@/components/admin/CatalogueDetailsLink";
 import { CatalogueSearch } from "@/components/admin/CatalogueSearch";
@@ -44,14 +46,18 @@ export async function generateMetadata(): Promise<Metadata> {
   return adminTitle(({ t }) => `${t("nav.extensions")} \u00b7 ${t("hub.tab.catalogue")}`);
 }
 
-export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ error?: string; topic?: string; origin?: string; installed?: string }> }) {
+export default async function CataloguePage({ searchParams }: { searchParams: Promise<{ error?: string; topic?: string; origin?: string; installed?: string; beta?: string }> }) {
   const { t, locale, config, user, advanced } = await adminCtx("admin");
-  const { error, topic: rawTopic, origin: rawOrigin, installed: rawInstalled } = await searchParams;
+  const { error, topic: rawTopic, origin: rawOrigin, installed: rawInstalled, beta: rawBeta } = await searchParams;
   const showInstalled = rawInstalled === "1";
   const topic = parseTopic(rawTopic);
   const isOwner = canDo(user, "core:modules.install"); // peut installer des extensions
   // (0.47.0) The entries of personal catalogues are shown only to those who may install (the names of a private repository are not for everyone).
-  const entries = (await getCatalogue()).filter((e) => isOwner || !e.personal);
+  // (0.59.0) The modules in beta are hidden by default, behind their own switch (`?beta=1`), drawn only when there is one; only those who may install see them.
+  const listed = (await getCatalogue({ withBeta: isOwner })).filter((e) => isOwner || !e.personal);
+  const betaCount = listed.filter((e) => e.channel === "beta").length;
+  const showBeta = betaCount > 0 && rawBeta === "1";
+  const entries = showBeta ? listed : listed.filter((e) => e.channel !== "beta");
   const source = await getCatalogueSource();
   const installed = new Set((await listModuleRows()).map((r) => r.id));
   // Données gardées d'extensions retirées : on le dit sur leur carte, et on les liste (pour les effacer ou réinstaller) tant que l'extension n'est pas revenue.
@@ -73,7 +79,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const hasPersonal = entries.some((e) => e.personal);
   const origin = hasPersonal && (rawOrigin === "personal" || rawOrigin === "official") ? rawOrigin : null;
   const shown = filterByTopic(entries, topic, topicsByEntry).filter((e) => !origin || (origin === "personal") === !!e.personal);
-  const originHref = (o: "personal" | "official" | null) => withQuery(EXTENSIONS_ADD_HREF, { ...(topic ? { topic } : {}), ...(o ? { origin: o } : {}) });
+  const originHref = (o: "personal" | "official" | null) => withQuery(EXTENSIONS_ADD_HREF, { ...(topic ? { topic } : {}), ...(o ? { origin: o } : {}), ...(showBeta ? { beta: "1" } : {}) });
   const personalCount = new Set(entries.filter((e) => e.personal).map((e) => e.personal!.id)).size;
   // What can be added comes first; what is already on the site is behind a switch (with its count); what this site cannot take yet is folded (finding F-INFO-001).
   const canUpdateCore = canDo(user, "core:updates");
@@ -82,7 +88,8 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   const unavailable = shown.filter((e) => !installed.has(e.id) && blocked(e));
   const alreadyThere = shown.filter((e) => installed.has(e.id));
   const hasInstalledEntries = alreadyThere.length > 0;
-  const showHref = (on: boolean) => withQuery(EXTENSIONS_ADD_HREF, { ...(topic ? { topic } : {}), ...(origin ? { origin } : {}), ...(on ? { installed: "1" } : {}) });
+  const showHref = (on: boolean) => withQuery(EXTENSIONS_ADD_HREF, { ...(topic ? { topic } : {}), ...(origin ? { origin } : {}), ...(on ? { installed: "1" } : {}), ...(showBeta ? { beta: "1" } : {}) });
+  const betaHref = (on: boolean) => withQuery(EXTENSIONS_ADD_HREF, { ...(topic ? { topic } : {}), ...(origin ? { origin } : {}), ...(showInstalled ? { installed: "1" } : {}), ...(on ? { beta: "1" } : {}) });
   const visible = showInstalled ? [...addable, ...alreadyThere] : addable;
   // Sans réseau ni dernière copie reçue, la liste est vide : on le dit (jamais une copie locale), et « Actualiser » réessaie.
   const unreachable = source.source === "none" && entries.length === 0;
@@ -106,7 +113,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       {keptIds.has(e.id) && <p className="rounded-xl bg-accent/10 px-3 py-2 text-sm" data-testid={`kept-card-${e.id}`}>🗂 {t("kept.cardNote", { name: L(e.name) })}</p>}
       {plans.get(e.id) && <DependencyPlanBox view={plans.get(e.id)!} t={t} names={names} compact />}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-        <span className="flex flex-wrap items-center gap-2">{e.personal ? <StatusPill tone="warn" testid={`origin-${e.id}`}>{t(personalCount > 1 ? "catalogue.pill.personalNamed" : "catalogue.pill.personal", { name: e.personal.name })}</StatusPill> : e.origin === "extra" && <StatusPill tone="warn">{t("catalogue.origin.extra")}</StatusPill>}{e.suggested && <StatusPill tone="ok">{t("catalogue.suggested")}</StatusPill>}</span>
+        <span className="flex flex-wrap items-center gap-2">{e.personal ? <StatusPill tone="warn" testid={`origin-${e.id}`}>{t(personalCount > 1 ? "catalogue.pill.personalNamed" : "catalogue.pill.personal", { name: e.personal.name })}</StatusPill> : e.origin === "extra" && <StatusPill tone="warn">{t("catalogue.origin.extra")}</StatusPill>}{e.channel === "beta" && <StatusPill tone="warn" testid={`beta-${e.id}`}>{t(BETA_TEXT.pill)}</StatusPill>}{e.suggested && <StatusPill tone="ok">{t("catalogue.suggested")}</StatusPill>}</span>
         {installed.has(e.id) ? (
           <span className="flex flex-wrap items-center gap-2"><StatusPill tone="ok">{t("catalogue.installed")}</StatusPill><a href={EXTENSIONS_HREF} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">{t("catalogue.installedOpen")}</a></span>
         ) : !e.compatible ? (
@@ -140,8 +147,13 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
       </div>
       {error && <p role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm">{error.startsWith("modules.error.") ? t(error) : t("error.generic")}</p>}
 
-      {hasInstalledEntries && (
+      {betaCount === 0 ? hasInstalledEntries && (
         <ShowInstalledSwitch on={showInstalled} onHref={showHref(true)} offHref={showHref(false)} label={t("catalogue.showInstalled", { n: alreadyThere.length })} />
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {hasInstalledEntries && <ShowInstalledSwitch on={showInstalled} onHref={showHref(true)} offHref={showHref(false)} label={t("catalogue.showInstalled", { n: alreadyThere.length })} />}
+          <ShowBetaSwitch on={showBeta} onHref={betaHref(true)} offHref={betaHref(false)} label={t(BETA_TEXT.show, { n: betaCount })} />
+        </div>
       )}
       {visible.length > 0 && (
         <section data-catalogue-section className="space-y-4">
@@ -168,7 +180,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           </div>
           <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
             {keptGroups.map((g) => {
-              const entry = entries.find((e) => e.id === g.moduleId);
+              const entry = listed.find((e) => e.id === g.moduleId);
               const name = entry ? L(entry.name) : g.moduleName;
               const href = entry && entry.compatible && !entry.needsNewerCore ? withQuery(EXTENSIONS_ADD_DETAILS_HREF, { id: g.moduleId }) : g.repoUrl && advanced ? withQuery(EXTENSIONS_ADD_DETAILS_HREF, { repo: `${g.repoUrl}${g.ref || g.subdir ? `#${g.ref ?? ""}${g.subdir ? `:${g.subdir}` : ""}` : ""}` }) : null;
               return (
