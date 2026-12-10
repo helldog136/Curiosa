@@ -7,8 +7,8 @@ export const BETA_TEXT = {
   pill: "catalogue.beta.pill",
   /** The switch of the catalogue, with the number of modules in beta. */
   show: "catalogue.beta.show",
-  // TO CONFIRM: the label of the box is a provisional, neutral wording. Any legal text (warning, responsibility) is to be confirmed before real use, and replaced in the
-  // language files only. No promise and no legal statement is made by the code.
+  // TO CONFIRM: the label of the box is a provisional, factual wording ("I want to install this beta module"), with no legal meaning. The final text is decided by a
+  // person and replaced in the language files only. No promise, no disclaimer and no legal statement is made by the code.
   confirm: "catalogue.beta.confirm",
   /** The one main button of the install bar. */
   install: "catalogue.beta.install",

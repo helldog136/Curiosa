@@ -62,6 +62,7 @@ test("texts: every beta key exists in FR and EN, same variables, short, no excla
   }
   assert.ok(!/plugin|extension|fonctionnalit/i.test(Object.values(BETA_TEXT).map((k) => en[k] + fr[k]).join(" ")), "R34: « module »");
   assert.match(read("src/core/modules/betaTexts.ts"), /TO CONFIRM/);
+  assert.ok(!/risque|risk|responsab|liabil|garanti|warrant/i.test(Object.values(BETA_TEXT).map((k) => en[k] + fr[k]).join(" ")), "factual texts, no disclaimer");
   const html = renderToStaticMarkup(React.createElement(StatusPill, { tone: "warn" }, fr[BETA_TEXT.pill]));
   assert.match(html, /data-pill-glyph="warn"/);
   assert.match(html, /Bêta/);

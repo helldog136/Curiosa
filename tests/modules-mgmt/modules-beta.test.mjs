@@ -203,6 +203,19 @@ test("updates: a stable module that goes back to beta is left out of 'Update all
   assert.deepEqual(await B.betaMarks(), {});
 });
 
+test("fail closed: catalogue unreachable (no copy kept): an unmarked beta installed from its address is never updated by 'Update all' nor by an assistant", async () => {
+  const item = await beta("etoile-nord");
+  assert.equal((await I.installModule(`${CATALOGUE_HTTPS}#${item.ref}:${item.subdir}`)).ok, true);
+  assert.deepEqual(await B.betaMarks(), {}, "no mark: only the catalogue says beta");
+  await cat.down({ forget: true });
+  try {
+    assert.equal(await B.betaIndex(), null, "channel unknown");
+    assert.deepEqual(await B.withoutBeta(["etoile-nord"]), []);
+    D.setMaintenanceDeps({ checkModule: async () => ({ check: { available: true, target: "v1.1.0", level: "minor" }, failed: false }) });
+    try { await assert.rejects(M.prepare("module_update", { module: "etoile-nord" }), /beta/); } finally { D.resetMaintenanceDeps(); }
+  } finally { await cat.up(); }
+});
+
 test("fail closed: when the marks cannot be read, every module counts as beta for 'Update all'", async () => {
   const S2 = await import("@/core/settings");
   const real = db.prisma.setting.findMany;

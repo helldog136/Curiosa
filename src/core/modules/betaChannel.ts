@@ -1,5 +1,5 @@
 import { getSetting, setSetting } from "../settings";
-import { findCatalogueEntry, getCatalogue, type CatalogueEntry } from "./catalogue";
+import { catalogueUnreachable, findCatalogueEntry, getCatalogue, type CatalogueEntry } from "./catalogue";
 
 /**
  * (core 0.59.0) Modules in beta (docs/adr/0012-modules-in-beta.md).
@@ -8,7 +8,8 @@ import { findCatalogueEntry, getCatalogue, type CatalogueEntry } from "./catalog
  *   - the CHANNEL is written on the installed module (setting `modules.beta`, by module id) when it is installed as a beta. It stays when the module leaves the beta,
  *     so that change is told to the owner (`graduated`), never done in silence;
  *   - `betaIndex` says which installed modules count as beta: the marked ones, plus any module whose catalogue entry is a beta today (installed from its address, or a
- *     stable module that went back to beta). FAIL-CLOSED: null when the marks cannot be read, and every caller then treats every module as beta.
+ *     stable module that went back to beta). FAIL-CLOSED: null when the marks cannot be read OR the catalogue cannot be reached (no answer and no kept copy: the
+ *     channel of a module installed from its address or restored from a backup is then unknown), and every caller then treats every module as beta.
  * A module that counts as beta is never part of "Update all", never updated by an assistant, never pulled by a cascade: only a click of a person on that very module.
  */
 const MARKS_KEY = "modules.beta";
@@ -61,6 +62,8 @@ export type BetaIndex = { stateOf(id: string): BetaState | null; has(id: string)
 export async function betaIndex(opts: { catalogue?: CatalogueEntry[] } = {}): Promise<BetaIndex | null> {
   try {
     const marks = await readMarks();
+    // Unreachable catalogue: an unmarked module in beta would look stable. Unknown channel = no answer (callers refuse).
+    if (!opts.catalogue && (await catalogueUnreachable())) return null;
     const market = opts.catalogue ?? (await getCatalogue({ withBeta: true }));
     const channel = new Map(market.map((e) => [e.id, e.channel] as const));
     const stateOf = (id: string): BetaState | null => {

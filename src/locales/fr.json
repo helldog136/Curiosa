@@ -5546,7 +5546,7 @@
   "catalogue.showInstalledAction": "Afficher les modules installés",
   "catalogue.beta.pill": "Bêta",
   "catalogue.beta.show": "Afficher les modules en bêta ({n})",
-  "catalogue.beta.confirm": "Module en bêta : à installer à vos risques",
+  "catalogue.beta.confirm": "Je veux installer ce module en bêta",
   "catalogue.beta.install": "Installer la bêta",
   "catalogue.beta.required": "Cochez la case pour installer la bêta.",
   "catalogue.beta.graduated": "Fin de la bêta",
