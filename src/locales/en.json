@@ -5203,7 +5203,7 @@
   "palette.group.modules": "Modules",
   "palette.none": "No results",
   "palette.clear": "Clear the search",
-  "palette.count": "{n} of {total}",
+  "palette.count": "Pages found: {n} of {total}",
   "theme.custom": "Custom",
   "redirects.view.label": "How your links are shown",
   "redirects.view.all": "All links",

@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ModalWindow } from "./ModalWindow";
 import { MenuIcon } from "./MenuIcon";
-import { isPaletteShortcut, type PaletteItem } from "./paletteModel";
+import { isPaletteShortcut, paletteBlockedByWindow, type PaletteItem } from "./paletteModel";
+import { confirmLeave } from "./leaveGuard";
 import { PaletteBody, type PaletteLabels } from "./PaletteBody";
 
 /**
@@ -20,8 +21,8 @@ export function CommandPalette({ items, labels }: { items: readonly PaletteItem[
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!isPaletteShortcut(e) || e.defaultPrevented) return;
-      // A confirmation box is open: it alone answers the keyboard.
-      if (document.querySelector("dialog[open]")) return;
+      // Another window is open above the page (a confirmation box, an edit window): it alone answers the keyboard; the palette never opens above it.
+      if (paletteBlockedByWindow(document)) return;
       e.preventDefault();
       setOpen(true);
     };
@@ -29,7 +30,12 @@ export function CommandPalette({ items, labels }: { items: readonly PaletteItem[
     return () => window.removeEventListener("keydown", key);
   }, []);
 
-  const pick = (href: string) => { setOpen(false); router.push(href); };
+  // Unsaved changes: the same question as a link click (leaveGuard.ts); « Cancel » keeps the page and the palette as they are.
+  const pick = (href: string) => {
+    if (!confirmLeave(href, labels.leave)) return;
+    setOpen(false);
+    router.push(href);
+  };
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title={labels.shortcut} aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"

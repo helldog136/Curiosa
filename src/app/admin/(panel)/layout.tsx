@@ -166,7 +166,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   }), owners);
   const paletteLabels = {
     open: t("palette.open"), shortcut: t("palette.shortcut"), search: t("palette.search"), example: t("palette.example"), results: t("palette.results"),
-    groups: { pages: t("palette.group.pages"), modules: t("palette.group.modules") }, none: t("palette.none"), clear: t("palette.clear"), count: t("palette.count"), close: t("modal.close"),
+    groups: { pages: t("palette.group.pages"), modules: t("palette.group.modules") }, none: t("palette.none"), clear: t("palette.clear"), count: t("palette.count"), close: t("modal.close"), leave: t("moduleTabs.leaveConfirm"),
   };
 
   const roleLabel = user.level === "none" ? t("role.custom") : t(`role.${user.level}`);

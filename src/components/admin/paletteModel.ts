@@ -58,3 +58,10 @@ export function nextActive(key: string, active: number, count: number): number |
 export function isPaletteShortcut(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean }): boolean {
   return (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.repeat && e.key.toLowerCase() === "k";
 }
+
+/** Open windows the palette never opens above: a native box (`<dialog open>`) or a modal window of the administration (ModalWindow, EditDialog). */
+export const OPEN_WINDOW = 'dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]';
+/** True when another window is open: Ctrl+K then does nothing (the window keeps the keyboard). */
+export function paletteBlockedByWindow(doc: Pick<Document, "querySelector">): boolean {
+  return doc.querySelector(OPEN_WINDOW) !== null;
+}

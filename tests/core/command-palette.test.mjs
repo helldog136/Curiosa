@@ -146,7 +146,7 @@ test("texts: EN and FR at parity, same variables, short, no exclamation mark, no
 
 const LABELS = {
   open: "Aller à…", shortcut: "Raccourci Ctrl+K ou ⌘K", search: "Rechercher une page", example: "Par exemple : sauvegarde", results: "Pages que vous pouvez ouvrir",
-  groups: { pages: "Pages", modules: "Modules" }, none: "Aucun résultat", clear: "Effacer la recherche", count: "{n} sur {total}", close: "Fermer",
+  groups: { pages: "Pages", modules: "Modules" }, none: "Aucun résultat", clear: "Effacer la recherche", count: "{n} sur {total}", close: "Fermer", leave: "Des modifications ne sont pas enregistrées. Quitter quand même ?",
 };
 const transpile = (f, module) => ts.transpileModule(read(f), { compilerOptions: { module, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 
@@ -219,6 +219,18 @@ function browserPage() {
     "./paletteModel": transpile("src/components/admin/paletteModel.ts", ts.ModuleKind.CommonJS),
     "./managerHints": transpile("src/components/admin/managerHints.ts", ts.ModuleKind.CommonJS),
     "./PaletteBody": transpile("src/components/admin/PaletteBody.tsx", ts.ModuleKind.CommonJS),
+    // The whole palette (button, shortcut, window, unsaved-changes question): the real files, with a router that records where it was sent.
+    "next/navigation": "exports.useRouter = () => ({ push: (h) => window.pushed.push(h) });",
+    "./pageTabsModel": transpile("src/components/admin/pageTabsModel.ts", ts.ModuleKind.CommonJS),
+    "./leaveGuard": transpile("src/components/admin/leaveGuard.ts", ts.ModuleKind.CommonJS),
+    "./modalWidth": transpile("src/components/admin/modalWidth.ts", ts.ModuleKind.CommonJS),
+    "./modalFocus": transpile("src/components/admin/modalFocus.ts", ts.ModuleKind.CommonJS),
+    "./confirmDialog": transpile("src/components/admin/confirmDialog.ts", ts.ModuleKind.CommonJS),
+    "./ModalWindow": transpile("src/components/admin/ModalWindow.tsx", ts.ModuleKind.CommonJS),
+    "./adminLinks": transpile("src/core/adminLinks.ts", ts.ModuleKind.CommonJS),
+    "@/core/adminSidebar": transpile("src/core/adminSidebar.ts", ts.ModuleKind.CommonJS),
+    "./MenuIcon": transpile("src/components/admin/MenuIcon.tsx", ts.ModuleKind.CommonJS),
+    "./CommandPalette": transpile("src/components/admin/CommandPalette.tsx", ts.ModuleKind.CommonJS),
   };
   const table = Object.entries(mods).map(([k, src]) => `${JSON.stringify(k)}: function (module, exports, require, process) {\n${src}\n}`).join(",\n");
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"></head><body><button id="before">Avant</button><div id="root"></div>
@@ -237,6 +249,8 @@ function browserPage() {
   const { createRoot } = require("react-dom/client");
   const { PaletteBody } = require("./PaletteBody");
   window.picked = [];
+  window.pushed = [];
+  window.mountPalette = (items, labels) => createRoot(document.getElementById("root")).render(React.createElement(require("./CommandPalette").CommandPalette, { items, labels }));
   window.mount = (items, labels) => createRoot(document.getElementById("root")).render(React.createElement(PaletteBody, { items, labels, onPick: (h) => window.picked.push(h) }));
   window.ready = true;
 </script></body></html>`;
@@ -293,4 +307,84 @@ test("keyboard in Chromium: the focus stays in the field, arrows/Home/End move a
     assert.deepEqual([back.focus, back.expanded, back.active], [true, "true", "Tableau de bord"], "the search is cleared and the focus is back in the field");
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
+});
+
+test("unsaved changes: going to a page from the palette asks the same question as a link; « Cancel » stays; Ctrl+K never opens above another window", { skip: skipBrowser, timeout: 60000 }, async () => {
+  const browser = await pw.chromium.launch({ executablePath: pw.path, args: pw.args });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    const asked = [];
+    let answer = false;
+    page.on("dialog", (d) => { asked.push(d.message()); void (answer ? d.accept() : d.dismiss()); });
+    await page.route("http://palette.test/**", (route) => route.fulfill({ contentType: "text/html", body: browserPage() }));
+    await page.goto("http://palette.test/admin/settings");
+    await page.waitForFunction(() => window.ready === true);
+    await page.evaluate(([items, labels]) => {
+      const form = document.createElement("form");
+      form.id = "edited";
+      form.setAttribute("data-dirty", "1");
+      form.innerHTML = '<input name="title" value="Nouveau titre">';
+      document.body.prepend(form);
+      window.mountPalette(items, labels);
+    }, [ITEMS, LABELS]);
+    const field = page.locator("[data-testid=palette-input]");
+    const go = async (text) => { await page.keyboard.press("Control+k"); await field.waitFor(); await page.keyboard.type(text); await page.keyboard.press("Enter"); };
+
+    await page.locator("#edited input").focus();
+    await go("equipe");
+    assert.deepEqual(asked, [LABELS.leave], "the question of a link click, same words");
+    assert.deepEqual(await page.evaluate(() => window.pushed), [], "« Cancel »: nothing is opened");
+    assert.equal(await field.count(), 1, "the palette stays open");
+    assert.equal(await page.locator("#edited input").inputValue(), "Nouveau titre", "the change is still there");
+    answer = true;
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await page.evaluate(() => window.pushed), ["/admin/users"], "« OK »: the page is opened");
+    assert.equal(await field.count(), 0, "and the palette closes");
+
+    await page.evaluate(() => document.getElementById("edited").removeAttribute("data-dirty"));
+    asked.length = 0;
+    await go("sauvegarde");
+    assert.deepEqual(asked, [], "nothing unsaved: no question");
+    assert.deepEqual(await page.evaluate(() => window.pushed), ["/admin/users", "/admin/backup"]);
+
+    await page.evaluate(() => { const w = document.createElement("div"); w.id = "other"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); document.body.append(w); });
+    await page.keyboard.press("Control+k");
+    await page.waitForTimeout(100);
+    assert.equal(await field.count(), 0, "an edit window is open: Ctrl+K does not open the palette above it");
+    await page.evaluate(() => { document.getElementById("other").remove(); const d = document.createElement("dialog"); d.id = "box"; document.body.append(d); d.show(); });
+    await page.keyboard.press("Control+k");
+    await page.waitForTimeout(100);
+    assert.equal(await field.count(), 0, "a confirmation box is open: same");
+    await page.evaluate(() => document.getElementById("box").close());
+    await page.locator("[data-testid=palette-open]").click();
+    await field.waitFor();
+    assert.equal(await field.count(), 1, "the button still opens it once nothing else is open");
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test("the leave question is ONE shared function: link clicks (PageTabs) and the palette use leaveGuard.ts; the window check sees ModalWindow too", async () => {
+  const G = await import("@/components/admin/leaveGuard");
+  const win = (dirty, ok, href = "http://site.test/admin/settings") => {
+    const calls = [];
+    return { calls, location: { href }, document: { querySelector: (q) => (q === G.DIRTY_FORM && dirty ? {} : null) }, confirm: (m) => { calls.push(m); return ok; } };
+  };
+  let w = win(false, false);
+  assert.equal(G.confirmLeave("/admin/users", "Q", w), true); assert.deepEqual(w.calls, [], "nothing unsaved: no question");
+  w = win(true, false);
+  assert.equal(G.confirmLeave("/admin/users", "Q", w), false); assert.deepEqual(w.calls, ["Q"]);
+  w = win(true, true);
+  assert.equal(G.confirmLeave("/admin/users", "Q", w), true);
+  w = win(true, false);
+  assert.equal(G.confirmLeave("/admin/settings", "Q", w), true, "same page: nothing is lost");
+  assert.match(read("src/components/admin/PageTabs.tsx"), /hasUnsavedChanges\(\)/);
+  const cp = read("src/components/admin/CommandPalette.tsx");
+  assert.ok(cp.indexOf("confirmLeave(href, labels.leave)") > 0 && cp.indexOf("confirmLeave(href, labels.leave)") < cp.indexOf("router.push(href)"), "asked before the navigation");
+  assert.match(read("src/app/admin/(panel)/layout.tsx"), /leave: t\("moduleTabs\.leaveConfirm"\)/, "the words of the link question");
+  const q = (sel) => ({ querySelector: (s) => (s.split(",").map((x) => x.trim()).includes(sel) ? {} : null) });
+  assert.equal(M.paletteBlockedByWindow(q("dialog[open]")), true);
+  assert.equal(M.paletteBlockedByWindow(q('[role="dialog"][aria-modal="true"]')), true);
+  assert.equal(M.paletteBlockedByWindow({ querySelector: () => null }), false);
 });

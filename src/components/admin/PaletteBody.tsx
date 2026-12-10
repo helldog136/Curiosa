@@ -14,6 +14,7 @@ export type PaletteLabels = {
   none: string; clear: string;
   /** « {n} of {total} », announced politely to screen readers. */ count: string;
   close: string;
+  /** The question asked before leaving a page with unsaved changes (the same words as a link click). */ leave: string;
 };
 
 const fill = (text: string, vars: Record<string, number>) => text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
