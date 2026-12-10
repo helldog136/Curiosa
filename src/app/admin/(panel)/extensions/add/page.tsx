@@ -21,6 +21,7 @@ import { EmptyState } from "@/components/admin/EmptyState";
 import { ShowInstalledSwitch } from "@/components/admin/ShowInstalledSwitch";
 import { ShowBetaSwitch } from "@/components/admin/ShowBetaSwitch";
 import { BETA_TEXT } from "@/core/modules/betaTexts";
+import { betaListing } from "@/core/modules/betaView";
 import Link from "next/link";
 import { CatalogueDetailsLink } from "@/components/admin/CatalogueDetailsLink";
 import { CatalogueSearch } from "@/components/admin/CatalogueSearch";
@@ -55,9 +56,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
   // (0.47.0) The entries of personal catalogues are shown only to those who may install (the names of a private repository are not for everyone).
   // (0.59.0) The modules in beta are hidden by default, behind their own switch (`?beta=1`), drawn only when there is one; only those who may install see them.
   const listed = (await getCatalogue({ withBeta: isOwner })).filter((e) => isOwner || !e.personal);
-  const betaCount = listed.filter((e) => e.channel === "beta").length;
-  const showBeta = betaCount > 0 && rawBeta === "1";
-  const entries = showBeta ? listed : listed.filter((e) => e.channel !== "beta");
+  const { entries, betaCount, showBeta } = betaListing(listed, rawBeta);
   const source = await getCatalogueSource();
   const installed = new Set((await listModuleRows()).map((r) => r.id));
   // Données gardées d'extensions retirées : on le dit sur leur carte, et on les liste (pour les effacer ou réinstaller) tant que l'extension n'est pas revenue.
