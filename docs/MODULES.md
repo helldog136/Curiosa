@@ -2484,6 +2484,16 @@ Si la nouvelle version est **invalide** (manifeste illisible, autre identifiant,
 est acceptée par « Installer un dépôt personnel ». Le dépôt doit avoir au moins un commit ; pour voir une modification, validez-la
 (`git commit`) puis *Chercher une mise à jour* → *Mettre à jour*. À ne jamais activer sur un serveur public.
 
+### Modules in beta (`catalogue/beta-index.json`, core 0.59.0)
+
+A module in beta is **absent** from `catalogue/index.json` and listed in a separate, generated file of the same repository, **`catalogue/beta-index.json`** (same envelope and same entry shape as the index; produced by the modules repository, see its `CONTRIBUTING.md`). Only a core **0.59.0 or newer** reads it: an older core never sees a beta, so it can never show one as a normal module. The module itself does not change its `minCore` for that.
+
+- **Reading.** Same repository, same reference and same checks as the index (`sanitizeEntries`). A missing or damaged file is an empty list, without error. The core sets `channel: "beta"` on each entry itself (a `channel` key in a file is ignored); an id that the index also lists stays stable.
+- **Screen.** "Add a module" hides betas by default; a switch "Show modules in beta (n)" (`?beta=1`) appears only when there is at least one. A beta carries a "Beta" pill (shape and word). Its page has one box and one button, "Install the beta". With no beta, the screen is unchanged.
+- **`confirmBeta`.** `installFromCatalogue` refuses a beta without `confirmBeta: true` (`modules.error.betaConfirm`), on the server. Only the owner's action on the module page passes it. A cascade (a stable module that needs a service only a beta offers), a seed, the setup assistant, an install suggestion, an AI assistant and a backup restore never pull a beta. Installing from an address is unchanged.
+- **Updates.** "Update all" and an AI assistant leave a beta alone: its update is a click on that module. A module installed as a beta that the catalogue later lists as stable shows "Beta over" on its update line until a person updates it.
+- **Texts.** Every text about a beta has its key in [`betaTexts.ts`](../src/core/modules/betaTexts.ts). The wording of the confirmation box is provisional and **to be confirmed**; it is replaced in the language files only. See [ADR 0012](adr/0012-modules-in-beta.md).
+
 ### Un module installé et le catalogue
 
 Il n'y a que deux états : un module est **installé** ou **non installé** (le reste du catalogue). Le catalogue (dépôt de modules, version épinglée par étiquette) est la source de vérité de tout module installé, quel que soit le moment de l'installation (à la configuration ou trois mois plus tard). Le cœur n'embarque aucun module et ne lit aucun dossier de modules local.

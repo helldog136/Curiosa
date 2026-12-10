@@ -64,6 +64,7 @@ Use the same word for the same thing everywhere.
 | English | Français | Meaning |
 |---|---|---|
 | module | module | a piece installed from the catalogue that adds pages, elements or tools (blog, links, pages...); never "extension", "plugin", "add-on" or "fonctionnalité" (route `/admin/extensions`, i18n keys and manifest keys keep their names) |
+| beta | bêta | a module of the official catalogue that can be tried before it is offered as a normal module; installed only after ticking a box |
 | entry | élément | one item of a collection: an article, a link, a code |
 | overlay page | page d'overlay | a page shown in streaming software (OBS) |
 | reward | récompense | what viewers get with channel points |

@@ -28,7 +28,7 @@ Why a module is being installed. There is **no type or field called "intent"** i
 | restore | Backup restore ([`backup/restore.ts`](src/core/backup/restore.ts)) | `dependencies: false, restoreKept: false, confirmExtra: true`: order and dependency checks are done once for the whole backup; the owner already confirmed the restore. |
 | network | Adding a social network ([`social/actions.ts`](src/app/admin/%28panel%29/social/actions.ts)) | `firstInstance: false`: the module is installed, then the caller creates its own instance with a nickname. |
 
-The setup assistant ([`starter.ts`](src/core/modules/starter.ts)) installs with the same options as cascade. Whatever the intent, an installation never skips the checks (manifest, core version, size, load check) and an entry of the extra index or of a [personal catalogue](#personal-catalogue) is never installed without `confirmExtra: true`, which only an owner action passes.
+The setup assistant ([`starter.ts`](src/core/modules/starter.ts)) installs with the same options as cascade. Whatever the intent, an installation never skips the checks (manifest, core version, size, load check) and an entry of the extra index or of a [personal catalogue](#personal-catalogue) is never installed without `confirmExtra: true`, which only an owner action passes. Likewise a [module in beta](#module-in-beta) is never installed without `confirmBeta: true` (core 0.59.0).
 
 ## Level-3 action
 
@@ -47,6 +47,10 @@ A message that the Discord connector writes and keeps up to date in a Discord ch
 ## Module
 
 A piece installed from the catalogue (or from a personal catalogue) that adds pages, elements or tools to the site, described by its `module.json`. It is the only word for that concept, in English and in French: never "extension", "plugin", "add-on" or "fonctionnalité". The route `/admin/extensions`, the `extensions.*` translation keys and the manifest keys keep their historical names. "Feature" in the AI settings (`aim.*`) is a different thing and is kept. See [ADR 0011](docs/adr/0011-admin-redesign-vocabulary-menu-and-access.md) and the interface glossary in [docs/TRANSLATING.md](docs/TRANSLATING.md).
+
+## Module in beta
+
+A module of the official catalogue listed in `catalogue/beta-index.json` instead of the index (`channel: "beta"` on its catalogue entry, set by the core). Only a core 0.59.0 or newer reads that file. Hidden in "Add a module" until the owner turns on the switch, it is installed only with `confirmBeta: true`, which only the owner's action on its page passes; never by a cascade, a seed, the setup assistant, a suggestion, an AI assistant, a restore or "update all". The channel is written on the installed module (setting `modules.beta`), so leaving the beta is told, never silent. Read: [ADR 0012](docs/adr/0012-modules-in-beta.md), [`betaChannel.ts`](src/core/modules/betaChannel.ts).
 
 ## Module candidate
 
