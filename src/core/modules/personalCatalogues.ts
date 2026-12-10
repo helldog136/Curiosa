@@ -276,9 +276,11 @@ export async function checkCatalogue(input: string, code?: string): Promise<Chec
   const id = idOf(url);
   const taken = new Map<string, { id: string; name: string }>();
   const { getRecognizedDetailed } = await import("./recognized");
-  const all = (await getRecognizedDetailed().catch(() => ({ items: [] as RecognizedItem[] }))).items;
+  const read0 = await getRecognizedDetailed().catch(() => ({ items: [] as RecognizedItem[], beta: [] as RecognizedItem[] }));
+  const all = read0.items;
   for (const e of all) if (e.catalogueSource && e.catalogueSource.id !== id) taken.set(e.id, e.catalogueSource);
-  const official = new Set(all.filter((e) => !e.catalogueSource).map((e) => e.id));
+  // (0.59.0) An id of a module in beta is an official id too: a personal catalogue cannot take it.
+  const official = new Set([...all.filter((e) => !e.catalogueSource).map((e) => e.id), ...(read0.beta ?? []).map((e) => e.id)]);
   const read = await readRaw({ url, ref: parsed.repo.ref }, code?.trim() || undefined);
   const access = await accessState(url);
   if (!read.ok) return { ok: false, error: read.failure === "access" ? "personal.error.access" : read.failure === "index" ? "personal.error.index" : read.failure === "unreachable" ? "access.error.unreachable" : read.failure === "tooOld" ? "access.error.tooOld" : "personal.error.read", failure: read.failure, needsCode: read.failure === "access" && !!accessTarget(url) };

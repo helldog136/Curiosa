@@ -10,6 +10,7 @@ import { McpToolError } from "@/core/services/mcp/validate";
 import { deps } from "./deps";
 import { isStableVersion } from "./inspect";
 import { personalIndex } from "@/core/modules/personalCatalogues";
+import { betaIndex } from "@/core/modules/betaChannel";
 import { notifyOwner } from "./notify";
 import { redactSecrets } from "./redact";
 import { claimRequest, createRequest, denyRequest, getRequest, finishRequest, reopenRequest, setRequestProgress, type Level3Action, type Plan } from "./requests";
@@ -111,6 +112,9 @@ async function doReinstall(id: string): Promise<Outcome> {
   const row = await prisma.module.findUnique({ where: { id }, select: { id: true, repoUrl: true } });
   const personal = await personalIndex();
   if (row && (!personal || personal.has(row))) return { ok: false, message: `"${id}" comes from a personal catalogue of the owner: only a human can reinstall it (Admin > Modules).` };
+  // (0.59.0) A reinstall may move a module to the version its catalogue pins: for a module in beta, that is the owner's call.
+  const beta = row ? await betaIndex() : null;
+  if (row && (!beta || beta.has(row.id))) return { ok: false, message: `"${id}" is a module in beta: only a human can reinstall or update it (Admin > Modules).` };
   const r = await deps.reinstall(id);
   if (!r.ok) return { ok: false, message: `Reinstall of "${id}" failed: ${reason(r.error)}${r.rolledBack ? " (the previous code was put back)" : ""}.${r.loadError ? ` Cause: ${redactSecrets(r.loadError, 200)}.` : ""}` };
   const bad = r.migrations.some((x) => x.status === "failed" || x.status === "newer");

@@ -56,7 +56,8 @@ export async function hasActiveProvider(service: string, min = 1, exceptModule?:
 
 /** Entrées du catalogue qui conviennent : compatibles, offrent `service` ≥ `min`, pas déjà installées ; l'officiel d'abord (ordre de l'index), puis l'extra. Pur. */
 export function rankSuggestions(catalogue: CatalogueEntry[], service: string, min: number, installed: ReadonlySet<string>): SuggestCandidate[] {
-  const fits = catalogue.filter((e) => e.compatible && !e.needsNewerCore && !installed.has(e.id) && satisfiesVersion(offerVersionOf(e.offers, service), min));
+  // (0.59.0) A module in beta is never suggested, whatever list is passed.
+  const fits = catalogue.filter((e) => e.channel !== "beta" && e.compatible && !e.needsNewerCore && !installed.has(e.id) && satisfiesVersion(offerVersionOf(e.offers, service), min));
   const view = (e: CatalogueEntry): SuggestCandidate => ({ id: e.id, name: e.name, description: e.description, icon: e.icon, origin: e.origin === "extra" ? "extra" : "official" });
   return [...fits.filter((e) => e.origin !== "extra"), ...fits.filter((e) => e.origin === "extra")].slice(0, MAX_SUGGESTIONS).map(view);
 }

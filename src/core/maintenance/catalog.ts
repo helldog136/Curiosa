@@ -118,6 +118,7 @@ export function installability(e: CatalogueEntry): { installable: true } | { ins
   if (e.needsNewerCore) return { installable: false, reason: `It needs Curiosa ${e.needsNewerCore} or newer; this site runs ${getCoreVersion()}. Updating Curiosa first would unlock it.` };
   if (e.personal) return { installable: false, reason: `It comes from a personal catalogue (${text(e.personal.name, 40)}) that the owner registered: only the owner can install or update it, by hand, in Admin > Modules > Add a module. An assistant never does.` };
   if (e.origin === "extra") return { installable: false, reason: "It is not verified by the official catalogue: only the owner can install it, by hand, in Admin > Modules > Add a module." };
+  if (e.channel === "beta") return { installable: false, reason: "It is a module in beta: only the owner can install it, by hand, in Admin > Modules > Add a module. An assistant never does." };
   return { installable: true };
 }
 

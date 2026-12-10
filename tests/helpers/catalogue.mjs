@@ -40,13 +40,16 @@ export function createCatalogue() {
   const indexFile = path.join(repo.dir, "catalogue/index.json");
   const suggestedFile = path.join(repo.dir, "catalogue/suggested.json");
   const profilesFile = path.join(repo.dir, "catalogue/profiles.json");
+  // (core 0.59.0) Modules in beta: a separate file, same envelope as the index, absent until a test publishes a beta.
+  const betaFile = path.join(repo.dir, "catalogue/beta-index.json");
+  const betaIndex = () => (fs.existsSync(betaFile) ? JSON.parse(fs.readFileSync(betaFile, "utf8")) : { version: 1, modules: [] });
   const index = () => JSON.parse(fs.readFileSync(indexFile, "utf8"));
   const forget = async () => (await import("@/core/modules/recognized")).clearRecognizedCache();
   const commit = (message) => { repo.g("add", "-A"); repo.g("commit", "-q", "--allow-empty", "--no-verify", "-m", message); };
   const self = {
     dir: repo.dir, url: repo.url, https: CATALOGUE_HTTPS, repo,
-    /** Publie une version d'un module du catalogue. Renvoie l'entrée d'index. */
-    async add(id, { manifest = {}, marker = "v1", files = {}, entry = {}, listed = true } = {}) {
+    /** Publie une version d'un module du catalogue. Renvoie l'entrée d'index. `beta: true` : listed in catalogue/beta-index.json instead of the index. */
+    async add(id, { manifest = {}, marker = "v1", files = {}, entry = {}, listed = true, beta = false } = {}) {
       const m = man(id, manifest);
       const base = path.join(repo.dir, "modules", id);
       fs.rmSync(base, { recursive: true, force: true });
@@ -58,7 +61,14 @@ export function createCatalogue() {
       commit(`${id} ${m.version}`);
       repo.g("tag", "-f", tag);
       const item = { id, ...entryTexts(m, id, "d"), repo: CATALOGUE_HTTPS, subdir: `modules/${id}`, ref: tag, version: m.version, apiVersion: m.apiVersion, ...entry };
-      if (listed) { const idx = index(); idx.modules = [...idx.modules.filter((x) => x.id !== id), item]; fs.writeFileSync(indexFile, JSON.stringify(idx)); commit(`index ${id}`); }
+      if (listed) {
+        const idx = index(); const bidx = betaIndex();
+        idx.modules = idx.modules.filter((x) => x.id !== id); bidx.modules = bidx.modules.filter((x) => x.id !== id);
+        (beta ? bidx : idx).modules.push(item);
+        fs.writeFileSync(indexFile, JSON.stringify(idx));
+        if (beta || fs.existsSync(betaFile)) fs.writeFileSync(betaFile, JSON.stringify(bidx));
+        commit(`index ${id}`);
+      }
       await forget();
       return item;
     },
@@ -93,7 +103,9 @@ export function createCatalogue() {
       commit("profiles"); await forget();
     },
     /** Retire un module de l'index (son dossier reste dans le dépôt). */
-    async unlist(id) { const idx = index(); idx.modules = idx.modules.filter((x) => x.id !== id); fs.writeFileSync(indexFile, JSON.stringify(idx)); commit(`unlist ${id}`); await forget(); },
+    async unlist(id) { const idx = index(); idx.modules = idx.modules.filter((x) => x.id !== id); fs.writeFileSync(indexFile, JSON.stringify(idx)); if (fs.existsSync(betaFile)) { const b = betaIndex(); b.modules = b.modules.filter((x) => x.id !== id); fs.writeFileSync(betaFile, JSON.stringify(b)); } commit(`unlist ${id}`); await forget(); },
+    /** (core 0.59.0) Writes catalogue/beta-index.json as given (raw text with `raw`), or removes it with null. */
+    async betaFile(value, { raw = false } = {}) { if (value === null) fs.rmSync(betaFile, { force: true }); else fs.writeFileSync(betaFile, raw ? value : JSON.stringify(value)); commit("beta"); await forget(); },
     /** Catalogue injoignable (panne réseau). `forget` : la dernière copie reçue (data/cache) est oubliée aussi. */
     async down({ forget: wipe = false } = {}) {
       process.env.CURIOSA_CATALOGUE_REPO = "file:///nonexistent/curiosa-extras";
@@ -104,7 +116,7 @@ export function createCatalogue() {
     /** Remet le catalogue à zéro (entre deux tests). */
     async clear() {
       fs.rmSync(path.join(repo.dir, "modules"), { recursive: true, force: true });
-      fs.writeFileSync(indexFile, JSON.stringify({ version: 1, modules: [] })); fs.writeFileSync(suggestedFile, "[]"); fs.rmSync(profilesFile, { force: true });
+      fs.writeFileSync(indexFile, JSON.stringify({ version: 1, modules: [] })); fs.writeFileSync(suggestedFile, "[]"); fs.rmSync(profilesFile, { force: true }); fs.rmSync(betaFile, { force: true });
       commit("clear");
       for (const t of repo.g("tag", "-l").toString().split("\n").filter(Boolean)) repo.g("tag", "-d", t);
       await self.up();

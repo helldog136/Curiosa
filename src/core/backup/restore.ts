@@ -191,6 +191,8 @@ export type RestoreReport = Failure | { ok: true; modules: ModuleOutcome[]; /** 
 type Installers = { fromCatalogue: (id: string) => Promise<InstallResult>; fromRepo: (url: string) => Promise<InstallResult>; firstRelease?: (id: string, chain: ModuleChain) => Promise<InstallResult> };
 // Sans cascade ici : l'ordre et la vérification des dépendances se font pour toute la sauvegarde (restoreDeps.ts).
 // `confirmExtra` : restaurer remet un module que le propriétaire avait déjà installé (et il confirme la restauration) ; ce n'est pas une installation d'office.
+// (0.59.0) `confirmBeta` is never passed: a module in beta is not in the catalogue a restore reads (`getCatalogue` leaves betas out), so it is planned as "custom" and
+// comes back only if the owner ticks it, from its address; and if it ever reached this installer, `installFromCatalogue` would refuse it.
 const realInstallers: Installers = { fromCatalogue: (id) => installFromCatalogue(id, { dependencies: false, restoreKept: false, confirmExtra: true }), fromRepo: (url) => installModule(url, { dependencies: false, restoreKept: false }), firstRelease: (id, chain) => installFirstRelease(id, chain) };
 
 const SLICE_ROWS = 2000;

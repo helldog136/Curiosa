@@ -39,8 +39,8 @@ export type BarState =
   | { kind: "installed" }
   /** Installation impossible : le bouton est inactif et la raison est écrite à côté. */
   | { kind: "blocked"; reason: BarReason }
-  /** Installation possible ; `confirm` : module non vérifié, une case à cocher accompagne le bouton. */
-  | { kind: "ready"; confirm: boolean };
+  /** Installation possible ; `confirm` : module non vérifié, une case à cocher accompagne le bouton. (0.59.0) `beta`: a module in beta, its own box and button. */
+  | { kind: "ready"; confirm: boolean; beta?: true };
 
 /**
  * État de la barre d'installation toujours visible en bas de la fiche. Rien pour qui ne peut pas installer, ni pour une fiche sans module lisible.
@@ -48,7 +48,7 @@ export type BarState =
  */
 export function installBarState(i: {
   canInstall: boolean; hasModule: boolean; failed: boolean; installed: boolean;
-  entry?: { compatible: boolean; needsNewerCore?: string; origin: "official" | "extra" };
+  entry?: { compatible: boolean; needsNewerCore?: string; origin: "official" | "extra"; channel?: "stable" | "beta" };
   problems: number;
 }): BarState {
   if (!i.canInstall || !i.hasModule) return { kind: "hidden" };
@@ -57,7 +57,7 @@ export function installBarState(i: {
   if (i.entry && !i.entry.compatible) return { kind: "blocked", reason: "incompatible" };
   if (i.entry?.needsNewerCore) return { kind: "blocked", reason: "core" };
   if (i.problems > 0) return { kind: "blocked", reason: "deps" };
-  return { kind: "ready", confirm: !i.entry || i.entry.origin === "extra" };
+  return { kind: "ready", confirm: !i.entry || i.entry.origin === "extra", ...(i.entry?.channel === "beta" ? { beta: true as const } : {}) };
 }
 
 /**
