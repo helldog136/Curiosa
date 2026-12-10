@@ -44,6 +44,7 @@ test("static: the two utilities draw a centred ::after of at least 44 px, and th
   assert.match(css, /@utility tap-area \{[^}]*\n  &::after \{[^}]*height: max\(100%, var\(--sk-target, 2\.75rem\), 2\.75rem\)/, "tap-area: never below 44 px");
   assert.match(css, /@utility tap-cell \{\n  &::after \{[^}]*top: var\(--tap-top, min\(0px, calc\(\(100% - max\(var\(--sk-target, 2\.75rem\), 2\.75rem\)\) \/ 2\)\)\); bottom: var\(--tap-bottom, /, "tap-cell: spills to 44 px unless a side is closed");
   assert.match(read("src/components/admin/RowMenu.tsx"), /<summary[^>]*className="tap-area flex h-10 w-10 /, "the row menu keeps its 40 px look and gets the hit area");
+  assert.match(read("src/app/admin/(panel)/users/roles/RolesPanel.tsx"), /className="tap-area whitespace-nowrap [^"]*" data-testid="role-people"/, "the people link of a role (Roles page)");
   const view = read("src/components/admin/TableView.tsx");
   assert.match(view, /<a href=\{safeHref\(cell\.href\)\} className="tap-cell /, "a cell link carries tap-cell");
   assert.match(view, /linked\(c\) \? ` relative\$\{linked\(r\.cells\[i - 1\]\) \? " \[--tap-top:0px\]" : ""\}\$\{linked\(r\.cells\[i \+ 1\]\) \? " \[--tap-bottom:0px\]" : ""\}`/, "its cell is the positioned box; a side shared with another link is closed");
