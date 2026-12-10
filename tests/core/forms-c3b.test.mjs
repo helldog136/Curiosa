@@ -69,7 +69,7 @@ test("ActionForm : formulaire envoyé avec noValidate, validation du cœur avant
   assert.match(src, /collectNativeErrors\(validatableFields\(form\)/);
   assert.match(src, /if \(Object\.keys\(invalid\)\.length\) \{ setClientErrors\(invalid\); return; \}/, "rien n'est envoyé tant qu'un champ est en erreur ; la saisie reste");
   assert.match(src, /useFieldErrorsDom\(ref, clientErrors \?\? state\?\.errors/, "même affichage que les erreurs du serveur : sous le champ, focus sur le premier");
-  assert.ok(src.indexOf("collectNativeErrors(validatableFields") < src.indexOf("askConfirm(confirmMessage)"), "on valide avant de demander confirmation");
+  assert.ok(src.indexOf("collectNativeErrors(validatableFields") < src.indexOf("askConfirm(confirmMessage,"), "on valide avant de demander confirmation");
 });
 
 test("champ fichier : un bouton dans la langue du site, le vrai champ reste (clavier, required, envoi)", () => {

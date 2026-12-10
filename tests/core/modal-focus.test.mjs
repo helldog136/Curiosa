@@ -157,6 +157,10 @@ test("wiring: ModalWindow and the image cropper open through openModal; native b
     assert.equal((src.match(/loopTab\(e\.nativeEvent, e\.currentTarget\)/g) ?? []).length, dialogs, `${f}: Tab loops inside every box`);
     assert.match(src, /<dialog ref=\{\w+\} (onKeyDown=\{[^}]*\} )?aria-label(ledby)?=/, `${f}: the box is named`);
   }
+  // A confirmation asked by a red action (row action, form, animated button) focuses the button that gives up, without changing the look of the box.
+  assert.equal((read("src/components/admin/AdminBlocks.tsx").match(/askConfirm\(confirmText, \{ focusCancel: !!danger \}\)/g) ?? []).length, 2);
+  assert.match(read("src/components/admin/ActionForm.tsx"), /askConfirm\(confirmMessage, \{ focusCancel: !!danger \}\)/);
+  assert.match(read("src/components/admin/AnimatedActionButton.tsx"), /askConfirm\(confirmMessage, \{ focusCancel: look === "danger" \}\)/);
   for (const [f, cancel, red] of [["RemoveWindow", "remove-cancel", "remove-confirm"], ["FullPowersWindow", "fullpowers-cancel", "fullpowers-confirm"]]) {
     const src = read(`src/components/admin/${f}.tsx`);
     assert.match(src, new RegExp(`data-testid="${cancel}" data-initial-focus`), `${f}: Cancel takes the focus`);
