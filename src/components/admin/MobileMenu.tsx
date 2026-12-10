@@ -12,7 +12,7 @@ const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), summa
  * On a phone only a bar (site name + « Menu » button) stays at the top, and the menu opens as a sheet under it: Escape closes it and gives the focus back to
  * the button, Tab stays inside the bar and the sheet, the page behind does not scroll. The menu is one markup for both sizes (no second copy of the links).
  */
-export function MobileMenu({ brand, menuLabel, search, action, footer, children }: { brand: React.ReactNode; menuLabel: string; /** (T-074) A button kept in the top bar at every width (« Go to… »), before « Menu ». */ action?: React.ReactNode; /** The settings search, above the links. */ search?: React.ReactNode; /** The account block, pinned under the links. */ footer?: React.ReactNode; children: React.ReactNode }) {
+export function MobileMenu({ brand, menuLabel, search, action, footer, children }: { brand: React.ReactNode; menuLabel: string; /** (T-074) A full-width button on its own row under the site name, at every width (« Go to… »). */ action?: React.ReactNode; /** The settings search, above the links. */ search?: React.ReactNode; /** The account block, pinned under the links. */ footer?: React.ReactNode; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -46,12 +46,13 @@ export function MobileMenu({ brand, menuLabel, search, action, footer, children 
     <aside ref={root} className="sticky top-0 z-30 shrink-0 border-b border-line bg-surface md:fixed md:top-0 md:flex md:h-dvh md:w-64 md:flex-col md:border-b-0 md:border-r" data-testid="admin-sidebar">
       <div className="flex min-h-[4.5rem] shrink-0 items-center justify-between gap-3 p-4 pb-3">
         {brand}
-        {action && <div className="ml-auto flex shrink-0 items-center">{action}</div>}
         <button ref={toggle} type="button" className={`${ui.btn} min-h-11 md:hidden`} aria-expanded={open} aria-controls="admin-nav" onClick={() => setOpen((o) => !o)}>
           <MenuIcon name={open ? "close" : "menu"} /> {menuLabel}
         </button>
       </div>
-      <div id="admin-nav" className={`${open ? "flex" : "hidden"} min-h-0 flex-col bg-surface max-md:absolute max-md:inset-x-0 max-md:top-full max-md:z-40 max-md:h-[calc(100dvh-4.5rem)] max-md:border-t max-md:border-line md:flex md:flex-1`}>
+      {/* Its own row under the site name (never beside it: the name is never cut), above the settings search, at every width. */}
+      {action && <div className="shrink-0 px-4 pb-3" data-testid="admin-sidebar-action">{action}</div>}
+      <div id="admin-nav" className={`${open ? "flex" : "hidden"} min-h-0 flex-col bg-surface max-md:absolute max-md:inset-x-0 max-md:top-full max-md:z-40 ${action ? "max-md:h-[calc(100dvh-8rem)]" : "max-md:h-[calc(100dvh-4.5rem)]"} max-md:border-t max-md:border-line md:flex md:flex-1`}>
         {search && <div className="shrink-0 px-4 pb-1">{search}</div>}
         <div data-nav-scroll="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
         {footer && <div className="shrink-0 border-t border-line bg-surface px-4 py-2" data-testid="admin-sidebar-account">{footer}</div>}

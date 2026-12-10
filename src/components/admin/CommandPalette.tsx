@@ -33,7 +33,7 @@ export function CommandPalette({ items, labels }: { items: readonly PaletteItem[
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title={labels.shortcut} aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"
-        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-medium shadow-sm transition-colors hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium shadow-sm transition-colors hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         data-testid="palette-open">
         <MenuIcon name="search" className="size-4" />{labels.open}
       </button>
