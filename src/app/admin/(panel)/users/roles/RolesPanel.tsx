@@ -82,7 +82,7 @@ export function RolesPanel({ roles, catalogue, held, isOwner, t, locale, default
         </>,
         origin: <Badge tone={r.system ? "info" : "accent"}>{r.system ? t("roles.origin.system") : t("roles.origin.custom")}</Badge>,
         people: r.users > 0
-          ? <a href={`${USERS_HREF}?q=${encodeURIComponent(label)}`} className="whitespace-nowrap text-accent underline underline-offset-2" data-testid="role-people">{t(r.users === 1 ? "roles.members.one" : "roles.members", { n: r.users })}</a>
+          ? <a href={`${USERS_HREF}?q=${encodeURIComponent(label)}`} className="tap-area whitespace-nowrap text-accent underline underline-offset-2" data-testid="role-people">{t(r.users === 1 ? "roles.members.one" : "roles.members", { n: r.users })}</a>
           : <span className="whitespace-nowrap text-muted">{t("roles.members", { n: 0 })}</span>,
       },
       actions: (

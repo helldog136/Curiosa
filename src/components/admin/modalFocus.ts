@@ -72,11 +72,26 @@ export function hideOutside(keep: Element): () => void {
   return () => { for (const el of changed) el.removeAttribute("inert"); };
 }
 
-/** The page behind no longer scrolls; the returned function restores what was there. */
+/** Scroll locks held per document: how many windows hold one, and the `overflow` the page had before the first. */
+const scrollLocks = new WeakMap<Document, { count: number; previous: string }>();
+
+/**
+ * The page behind no longer scrolls; the returned function releases this lock (a second call does nothing). Locks are counted: the page scrolls again only when
+ * the last open window lets go, whatever the order in which the windows close (a window below closed before the one above keeps the page still).
+ */
 export function lockScroll(doc: Document = document): () => void {
-  const previous = doc.body.style.overflow;
+  const held = scrollLocks.get(doc) ?? { count: 0, previous: doc.body.style.overflow };
+  held.count++;
+  scrollLocks.set(doc, held);
   doc.body.style.overflow = "hidden";
-  return () => { doc.body.style.overflow = previous; };
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--held.count > 0) return;
+    scrollLocks.delete(doc);
+    doc.body.style.overflow = held.previous;
+  };
 }
 
 /** Where the focus goes when a window opens: the element marked `data-initial-focus` when there is one (and it can take the focus), else the panel. */
