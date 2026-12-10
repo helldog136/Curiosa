@@ -20,7 +20,7 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { Checkbox } from "@/components/admin/Field";
 import { Markdown } from "@/components/site/Markdown";
 import { InstallButton } from "@/components/admin/InstallButton";
-import { installCustomAction, installExtraAction } from "../actions";
+import { installBetaAction, installCustomAction, installExtraAction } from "../actions";
 import { galleryLabels } from "@/components/admin/FicheParts";
 import { ExtensionFiche, FicheFrame } from "@/components/admin/ExtensionFiche";
 import { PreviewGallery, type GalleryItem } from "@/components/admin/PreviewGallery";
@@ -29,6 +29,7 @@ import { installBarState, readmeSummary, techSummary, whatItAdds } from "@/core/
 import { previewUrl, readInstalledPreviews, type PreviewSource } from "@/core/modules/previewServe";
 import { describeMissing } from "@/core/modules/dependencyMessages";
 import { moduleHref } from "@/core/adminLinks";
+import { BETA_TEXT } from "@/core/modules/betaTexts";
 
 /**
  * Avant d'installer : le README du module et ce qu'il demande (permissions, services), lus sans l'installer.
@@ -95,7 +96,7 @@ async function FicheBody({ embedded, entry, custom, target }: { embedded: boolea
   const planView = !installed && (entry || m) ? await viewPlan(entry?.id ?? m?.id ?? "", needs, names) : null;
 
   const installLabels = { install: t("catalogue.install"), installing: t("catalogue.installing"), done: t("catalogue.installDone"), failed: t("catalogue.installFailed") };
-  const bar = installBarState({ canInstall: isOwner, hasModule: !!(entry || m), failed, installed, entry: entry ? { compatible: entry.compatible, needsNewerCore: entry.needsNewerCore, origin: entry.origin } : undefined, problems: planView?.problems.length ?? 0 });
+  const bar = installBarState({ canInstall: isOwner, hasModule: !!(entry || m), failed, installed, entry: entry ? { compatible: entry.compatible, needsNewerCore: entry.needsNewerCore, origin: entry.origin, channel: entry.channel } : undefined, problems: planView?.problems.length ?? 0 });
   const repoSpec = custom ? `${custom.url}${custom.ref || custom.subdir ? `#${custom.ref ?? ""}${custom.subdir ? `:${custom.subdir}` : ""}` : ""}` : "";
 
   // Les visuels : d'un module déjà installé, ceux de son dossier ; sinon ceux que le cœur a lus dans son dépôt. Servis par le site lui-même (previewServe.ts), jamais chargés depuis un site tiers.
@@ -117,7 +118,15 @@ async function FicheBody({ embedded, entry, custom, target }: { embedded: boolea
 
   // Le contrôle d'installation : un bouton pour le catalogue officiel ; une case à cocher et un bouton pour un module non vérifié (index supplémentaire ou dépôt personnel).
   const formClass = "flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:flex-col max-sm:items-stretch [&_button]:min-h-11 max-sm:[&_button]:w-full";
-  const action = bar.kind !== "ready" ? null : entry && !bar.confirm ? <InstallButton id={entry.id} name={name} labels={installLabels} /> : entry ? (
+  // (0.59.0) A module in beta: one box and one button, "Install the beta" (the server refuses it without the box).
+  const action = bar.kind !== "ready" ? null : entry && bar.beta ? (
+    <ActionForm action={installBetaAction} submitLabel={t(BETA_TEXT.install)} pendingLabel={t("catalogue.installing")} track="install" className={formClass}>
+      <input type="hidden" name="id" value={entry.id} />
+      {/* A beta of a personal catalogue or of the extra index is also unverified: its own box too (the server asks for both). */}
+      {bar.confirm && <Checkbox name="trust" label={t("catalogue.trust")} required />}
+      <Checkbox name="confirmBeta" label={t(BETA_TEXT.confirm)} required />
+    </ActionForm>
+  ) : entry && !bar.confirm ? <InstallButton id={entry.id} name={name} labels={installLabels} /> : entry ? (
     <ActionForm action={installExtraAction} submitLabel={t("catalogue.install")} pendingLabel={t("catalogue.installing")} track="install" className={formClass}>
       <input type="hidden" name="id" value={entry.id} />
       <Checkbox name="trust" label={t("catalogue.trust")} required />
@@ -131,7 +140,7 @@ async function FicheBody({ embedded, entry, custom, target }: { embedded: boolea
   const firstProblem = planView?.problems[0];
 
   return (
-    <ExtensionFiche t={t} embedded={embedded} advanced={advanced} origin={origin} name={name} icon={icon}
+    <ExtensionFiche t={t} embedded={embedded} advanced={advanced} origin={origin} beta={entry?.channel === "beta"} name={name} icon={icon}
       version={version} author={m?.author} license={m?.license} source={entry?.repo ? `${entry.repo}${entry.ref ? `#${entry.ref}` : ""}` : repoSpec || undefined}
       description={entry ? L(entry.description) : m?.description ? L(m.description) : undefined}
       noModule={!!custom && !failed && !m} failed={failed} timedOut={timedOut} rateLimited={rateLimited} keptCount={kept.length}

@@ -7,6 +7,7 @@ import { AddsList, InstallBar, InstallBlockedButton, ReadmeFold, TechnicalDetail
 import { PreviewGallery, type GalleryItem, type GalleryLabels } from "./PreviewGallery";
 import { RetryButton } from "./RetryButton";
 import { UPDATES_HREF } from "@/core/adminLinks";
+import { BETA_TEXT } from "@/core/modules/betaTexts";
 
 /** Seule, la fiche garde son lien de retour ; dans la fenêtre, c'est la fenêtre qui se ferme. */
 export function FicheFrame({ embedded, back, children }: { embedded: boolean; back: string; children: React.ReactNode }) {
@@ -24,6 +25,8 @@ export type FicheProps = {
   advanced: boolean;
   /** Catalogue officiel (vérifié), index supplémentaire ou dépôt personnel (non vérifiés). */
   origin: "official" | "extra" | "custom" | "personal";
+  /** (0.59.0) A module in beta: a "Beta" pill (shape and word) next to the origin. */
+  beta?: boolean;
   name: string; icon: string;
   version?: string; author?: string; license?: string;
   /** Adresse du dépôt, montrée en mode avancé seulement. */
@@ -86,7 +89,8 @@ export function ExtensionFiche(p: FicheProps) {
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{p.name}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
-            {p.origin === "official" ? <StatusPill tone="ok">{t("catalogue.verified")}</StatusPill> : <StatusPill tone="warn">{t(p.origin === "extra" ? "catalogue.origin.extra" : p.origin === "personal" ? "catalogue.origin.personal" : "catalogue.origin.custom")}</StatusPill>}
+            {p.origin === "official" ? (p.beta ? null : <StatusPill tone="ok">{t("catalogue.verified")}</StatusPill>) : <StatusPill tone="warn">{t(p.origin === "extra" ? "catalogue.origin.extra" : p.origin === "personal" ? "catalogue.origin.personal" : "catalogue.origin.custom")}</StatusPill>}
+            {p.beta && <StatusPill tone="warn" testid="fiche-beta">{t(BETA_TEXT.pill)}</StatusPill>}
             {p.advanced && p.version && <span>v{p.version}</span>}
             {p.author && <span>{t("catalogue.by", { author: p.author })}</span>}
             {p.license && p.advanced && <span>· {p.license}</span>}

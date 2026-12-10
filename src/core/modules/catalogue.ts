@@ -60,6 +60,11 @@ export type CatalogueEntry = {
   origin: "official" | "extra";
   /** (core 0.47.0) Set when the entry comes from a PERSONAL catalogue (a repository the owner registered, maybe private): its id and friendly name. Then `origin` is "extra". */
   personal?: { id: string; name: string };
+  /**
+   * (core 0.59.0) "beta": listed by `catalogue/beta-index.json` of the official catalogue, "stable" otherwise. A beta is installed ONLY by `installFromCatalogue` with
+   * `confirmBeta: true` (passed by the owner's action on its page, nowhere else), and `getCatalogue` leaves it out unless asked (`withBeta`).
+   */
+  channel: "stable" | "beta";
 };
 
 /** Entrée du catalogue pour un dépôt reconnu. */
@@ -74,16 +79,20 @@ function recognizedEntry(c: RecognizedItem, suggested: Set<string>): CatalogueEn
     offers: offers?.length ? offers : undefined, needs: needs?.length ? needs : undefined, previews: c.previews, topics: c.places,
     origin: c.catalogueOrigin === "extra" ? "extra" : "official",
     ...(c.catalogueSource ? { personal: c.catalogueSource } : {}),
+    channel: c.channel === "beta" ? "beta" : "stable",
   };
 }
 
 /**
  * Tout ce qu'on peut installer en confiance : l'index du catalogue (réseau, version épinglée par étiquette), et rien d'autre. Sans réseau ni dernière copie reçue : liste vide.
+ * (core 0.59.0) The modules in beta are left out by default, so a cascade, a suggestion, a starter set, an assistant or a restore never sees one. Only the pages that show
+ * them to the owner (and say "beta") pass `withBeta: true`. A beta is never suggested.
  */
-export async function getCatalogue(opts: { fetchImpl?: typeof fetch; staleOk?: boolean } = {}): Promise<CatalogueEntry[]> {
-  const { items, suggested } = await getRecognizedDetailed({ fetchImpl: opts.fetchImpl, staleOk: opts.staleOk });
+export async function getCatalogue(opts: { fetchImpl?: typeof fetch; staleOk?: boolean; withBeta?: boolean } = {}): Promise<CatalogueEntry[]> {
+  const { items, suggested, beta } = await getRecognizedDetailed({ fetchImpl: opts.fetchImpl, staleOk: opts.staleOk });
   const ids = new Set(suggested);
-  return items.map((c) => recognizedEntry(c, ids));
+  const stable = items.map((c) => recognizedEntry(c, ids));
+  return opts.withBeta ? [...stable, ...(beta ?? []).map((c) => recognizedEntry(c, new Set()))] : stable;
 }
 
 /** Le catalogue tel que la dernière copie reçue le décrit, sans aucun réseau (balayage de conversion au démarrage). Vide sans copie. */
@@ -97,8 +106,9 @@ export async function catalogueUnreachable(opts: { fetchImpl?: typeof fetch } = 
   return r.source === "none" && r.items.length === 0;
 }
 
+/** One entry by id, a module in beta included (`channel` says which): its page, its install (refused without `confirmBeta`), the target of its update. */
 export async function findCatalogueEntry(id: string, opts: { fetchImpl?: typeof fetch; staleOk?: boolean } = {}): Promise<CatalogueEntry | undefined> {
-  return (await getCatalogue(opts)).find((e) => e.id === id);
+  return (await getCatalogue({ ...opts, withBeta: true })).find((e) => e.id === id);
 }
 
 /** D'où vient un module installé ? « catalogue » = listé par le catalogue ; « custom » = dépôt personnel non vérifié. */

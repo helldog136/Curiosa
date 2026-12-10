@@ -27,7 +27,8 @@ export const isExtra = (e: Pick<CatalogueEntry, "origin"> | undefined): boolean 
 /** Candidats pour `need`, du préféré au dernier. Pur : le monde (installés, catalogue) est passé en paramètre. */
 export function rankCandidates(need: ServiceNeed, installed: InstalledView[], catalogue: CatalogueEntry[], exclude: ReadonlySet<string>): Candidate[] {
   const offers = (offs: ServiceOffer[] | undefined) => satisfiesVersion(offerVersionOf(offs, need.service), need.min);
-  const usable = (e: CatalogueEntry) => !exclude.has(e.id) && e.compatible && !e.needsNewerCore && offers(e.offers);
+  // (0.59.0) A module in beta is never a candidate, whatever list the caller passes: a cascade never pulls (nor updates) one.
+  const usable = (e: CatalogueEntry) => !exclude.has(e.id) && e.channel !== "beta" && e.compatible && !e.needsNewerCore && offers(e.offers);
   const fromInstalled = installed.filter((m) => !exclude.has(m.id) && offers(m.offers));
   const have = new Set(installed.map((m) => m.id));
   // Installé, offre le service mais en version trop ancienne : le catalogue propose-t-il mieux pour ce même module ?
@@ -47,7 +48,7 @@ export function rankCandidates(need: ServiceNeed, installed: InstalledView[], ca
 
 /** Meilleure version d'un service parmi les modules installés ou du catalogue (pour dire « vous avez la 1 »). */
 export function bestKnownVersion(service: string, installed: InstalledView[], catalogue: CatalogueEntry[] = []): number | null {
-  const v = [...installed.map((m) => offerVersionOf(m.offers, service)), ...catalogue.map((e) => offerVersionOf(e.offers, service))].filter((x): x is number => x !== null);
+  const v = [...installed.map((m) => offerVersionOf(m.offers, service)), ...catalogue.filter((e) => e.channel !== "beta").map((e) => offerVersionOf(e.offers, service))].filter((x): x is number => x !== null);
   return v.length ? Math.max(...v) : null;
 }
 

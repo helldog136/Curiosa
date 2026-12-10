@@ -59,11 +59,13 @@ export type RecognizedItem = {
   catalogueOrigin?: "official" | "extra";
   /** (core 0.47.0) Set on an entry that comes from a PERSONAL catalogue (a repository the owner registered, possibly private): which one. Always together with `catalogueOrigin: "extra"`. */
   catalogueSource?: { id: string; name: string };
+  /** (core 0.59.0) Set by the core, never read from an index: the entry comes from `catalogue/beta-index.json` of the official catalogue (a module in beta). */
+  channel?: "beta";
 };
 
 /** D'où vient la liste affichée : le dépôt du catalogue (à jour), ou la dernière copie reçue de lui ; « none » = catalogue injoignable et jamais reçu (liste vide, jamais une copie locale). */
 export type RecognizedSource = "repository" | "cache" | "none";
-export type RecognizedResult = { items: RecognizedItem[]; source: RecognizedSource; fetchedAt: number | null; origin: string | null; /** Identifiants que le dépôt du catalogue suggère (`catalogue/suggested.json`). */ suggested: string[]; /** Profils de départ de l'assistant (`catalogue/profiles.json`, facultatif). */ profiles: SetupProfile[]; /** (core 0.31.0) Places vocabulary (`catalogue/places.json`, optional), sanitized. */ places?: Vocabulary };
+export type RecognizedResult = { items: RecognizedItem[]; source: RecognizedSource; fetchedAt: number | null; origin: string | null; /** Identifiants que le dépôt du catalogue suggère (`catalogue/suggested.json`). */ suggested: string[]; /** Profils de départ de l'assistant (`catalogue/profiles.json`, facultatif). */ profiles: SetupProfile[]; /** (core 0.31.0) Places vocabulary (`catalogue/places.json`, optional), sanitized. */ places?: Vocabulary; /** (core 0.59.0) Modules in beta of EVERY catalogue (`catalogue/beta-index.json` of the official repository and of each personal one, `beta-index.json` next to MODULES_INDEX_URL; all optional), each with `channel: "beta"`. Kept apart from `items` so no caller sees one by accident. */ beta?: RecognizedItem[]; /** (core 0.59.0) The catalogues that could not be read at this reading: their channel is unknown (fail-closed per catalogue, see betaChannel.ts). `personalAll`: none of the personal ones was read. */ unread?: { extra?: true; personal?: string[]; personalAll?: true } };
 
 const run = promisify(execFile);
 const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
@@ -75,6 +77,11 @@ const PLACES_PATH = "catalogue/places.json";
 const MAX_PLACES_BYTES = 256 * 1024;
 /** (core 0.8.0) Overlay skins are listed in their own optional file, so an older core never sees them. */
 const OVERLAY_SKINS_PATH = "catalogue/overlay-skins.json";
+/**
+ * (core 0.59.0) Modules in beta are listed in their own optional file, with the same envelope as the index (`{ version, modules }`): an older core never reads it, so it never
+ * shows a beta as a normal module. Same repository, same reference, same checks as the index. A missing or damaged file is an empty list.
+ */
+export const BETA_INDEX_PATH = "catalogue/beta-index.json";
 const TTL = 15 * 60_000;
 const MAX_INDEX_BYTES = 1024 * 1024;
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
@@ -161,7 +168,7 @@ export function resolveIndexRepo(): string | null {
 }
 
 /** Lit `catalogue/index.json` et `catalogue/suggested.json` (facultatif) dans le dépôt, sans rien écrire dans l'installation : un dépôt temporaire, une récupération superficielle. */
-export async function fetchCatalogueFromRepo(url: string, ref = "HEAD", git: IndexGit = defaultGit, withOverlaySkins = false): Promise<{ index: unknown; suggested: unknown; profiles?: unknown; overlaySkins?: unknown; places?: unknown }> {
+export async function fetchCatalogueFromRepo(url: string, ref = "HEAD", git: IndexGit = defaultGit, withOverlaySkins = false): Promise<{ index: unknown; suggested: unknown; profiles?: unknown; overlaySkins?: unknown; places?: unknown; beta?: unknown }> {
   if (!isSafeGitRef(ref)) throw new Error("bad-ref");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "curiosa-index-"));
   try {
@@ -177,7 +184,9 @@ export async function fetchCatalogueFromRepo(url: string, ref = "HEAD", git: Ind
     try { const raw = await git(["show", `FETCH_HEAD:${PLACES_PATH}`], tmp); if (raw.length <= MAX_PLACES_BYTES) places = JSON.parse(raw); } catch { /* no vocabulary: inline definitions and derived titles */ }
     let overlaySkins: unknown = [];
     if (withOverlaySkins) try { overlaySkins = JSON.parse(await git(["show", `FETCH_HEAD:${OVERLAY_SKINS_PATH}`], tmp)); } catch { /* no overlay skins listed */ }
-    return { index: JSON.parse(text), suggested, profiles, overlaySkins, places };
+    let beta: unknown = [];
+    try { const raw = await git(["show", `FETCH_HEAD:${BETA_INDEX_PATH}`], tmp); if (raw.length <= MAX_INDEX_BYTES) beta = JSON.parse(raw); } catch { /* no beta file: no module in beta */ }
+    return { index: JSON.parse(text), suggested, profiles, overlaySkins, places, beta };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -187,11 +196,11 @@ export async function fetchCatalogueFromRepo(url: string, ref = "HEAD", git: Ind
  * Les deux fichiers du catalogue lus DIRECTEMENT (deux requêtes sur raw.githubusercontent.com, voir rawRead.ts) au lieu d'un dépôt récupéré : bien plus rapide.
  * null = pas applicable (dépôt hors GitHub) ou impossible (panne, limite de débit, fichier absent) : la récupération par git prend alors le relais.
  */
-async function fetchCatalogueOverHttps(url: string, ref: string): Promise<{ index: unknown; suggested: unknown; profiles?: unknown; places?: unknown } | null> {
+async function fetchCatalogueOverHttps(url: string, ref: string): Promise<{ index: unknown; suggested: unknown; profiles?: unknown; places?: unknown; beta?: unknown } | null> {
   const base = rawBase(url, ref === "HEAD" ? undefined : ref);
   if (!base) return null;
   try {
-    const [i, s, pr, pl] = await Promise.all([rawGet(`${base}/${INDEX_PATH}`, MAX_INDEX_BYTES), rawGet(`${base}/${SUGGESTED_PATH}`, 64 * 1024).catch(() => null), rawGet(`${base}/${PROFILES_PATH}`, 64 * 1024).catch(() => null), rawGet(`${base}/${PLACES_PATH}`, MAX_PLACES_BYTES).catch(() => null)]);
+    const [i, s, pr, pl, b] = await Promise.all([rawGet(`${base}/${INDEX_PATH}`, MAX_INDEX_BYTES), rawGet(`${base}/${SUGGESTED_PATH}`, 64 * 1024).catch(() => null), rawGet(`${base}/${PROFILES_PATH}`, 64 * 1024).catch(() => null), rawGet(`${base}/${PLACES_PATH}`, MAX_PLACES_BYTES).catch(() => null), rawGet(`${base}/${BETA_INDEX_PATH}`, MAX_INDEX_BYTES).catch(() => null)]);
     if (!i) return null;
     let suggested: unknown = [];
     try { if (s) suggested = JSON.parse(s.toString("utf8")); } catch { /* pas de liste : rien n'est suggéré */ }
@@ -199,18 +208,30 @@ async function fetchCatalogueOverHttps(url: string, ref: string): Promise<{ inde
     try { if (pr) profiles = JSON.parse(pr.toString("utf8")); } catch { /* pas de fichier : aucun profil de départ */ }
     let places: unknown = null;
     try { if (pl) places = JSON.parse(pl.toString("utf8")); } catch { /* no vocabulary */ }
-    return { index: JSON.parse(i.toString("utf8")), suggested, profiles, places };
+    let beta: unknown = [];
+    try { if (b) beta = JSON.parse(b.toString("utf8")); } catch { /* damaged beta file: no module in beta */ }
+    return { index: JSON.parse(i.toString("utf8")), suggested, profiles, places, beta };
   } catch { return null; }
+}
+
+/**
+ * (core 0.59.0) The modules in beta of a catalogue (any of them): the same validation as the index (`sanitizeEntries`), then every entry is marked `channel: "beta"` by the core
+ * itself (a `channel` key written in a file is never read). An id that the stable index also lists is dropped: the stable entry wins.
+ */
+export function sanitizeBetaEntries(json: unknown, stable: readonly Pick<RecognizedItem, "id">[]): RecognizedItem[] {
+  const taken = new Set(stable.map((i) => i.id));
+  return sanitizeEntries(json).filter((i) => !taken.has(i.id)).map((i) => ({ ...i, channel: "beta" as const }));
 }
 
 /** Identifiants valides d'une liste de suggestions (tout le reste est écarté). */
 export const sanitizeSuggested = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string" && ID_RE.test(id)) : []);
 
 const cacheFile = () => path.join(DATA_DIR, "cache", "recognized-index.json");
-function readPersisted(): { items: RecognizedItem[]; suggested: string[]; profiles: SetupProfile[]; fetchedAt: number; origin: string | null; places?: Vocabulary } | null {
+function readPersisted(): { items: RecognizedItem[]; suggested: string[]; profiles: SetupProfile[]; fetchedAt: number; origin: string | null; places?: Vocabulary; beta: RecognizedItem[] } | null {
   try {
     const raw = JSON.parse(fs.readFileSync(cacheFile(), "utf8"));
-    return { items: sanitizeEntries(raw), suggested: sanitizeSuggested(raw.suggested), profiles: sanitizeProfiles(raw.profiles), fetchedAt: Number(raw.fetchedAt) || 0, origin: typeof raw.origin === "string" ? raw.origin : null, ...(raw.places ? { places: sanitizeVocabulary(raw.places) } : {}) };
+    const items = sanitizeEntries(raw);
+    return { items, suggested: sanitizeSuggested(raw.suggested), profiles: sanitizeProfiles(raw.profiles), fetchedAt: Number(raw.fetchedAt) || 0, origin: typeof raw.origin === "string" ? raw.origin : null, ...(raw.places ? { places: sanitizeVocabulary(raw.places) } : {}), beta: sanitizeBetaEntries(raw.beta, items) };
   } catch { return null; }
 }
 
@@ -282,7 +303,7 @@ export async function getRecognizedDetailed(opts: RecognizedOptions = {}): Promi
   if (persisted.length) {
     const kept = readPersisted()!;
     void reading.catch(() => {});
-    return { items: persisted.map((i) => ({ ...i, catalogueOrigin: "official" as const })), source: "cache", fetchedAt: kept.fetchedAt, origin: kept.origin, suggested: kept.suggested, profiles: kept.profiles };
+    return { items: persisted.map((i) => ({ ...i, catalogueOrigin: "official" as const })), source: "cache", fetchedAt: kept.fetchedAt, origin: kept.origin, suggested: kept.suggested, profiles: kept.profiles, beta: kept.beta.map((i) => ({ ...i, catalogueOrigin: "official" as const })) };
   }
   return reading;
 }
@@ -293,7 +314,7 @@ async function readRecognized(opts: RecognizedOptions, key: string): Promise<Rec
   const generation = st().generation;
   // (core 0.47.0) The personal catalogues are read at the same time as the official one, never after it.
   const personalReads = import("./personalCatalogues").then((m) => m.startPersonalReads()).catch(() => null);
-  let base: RecognizedResult = { items: [], source: "none", fetchedAt: null, origin: null, suggested: [], profiles: [] };
+  let base: RecognizedResult = { items: [], source: "none", fetchedAt: null, origin: null, suggested: [], profiles: [], beta: [] };
   const repo = resolveIndexRepo();
   if (repo) {
     try {
@@ -304,25 +325,38 @@ async function readRecognized(opts: RecognizedOptions, key: string): Promise<Rec
       const suggested = sanitizeSuggested(got.suggested);
       const profiles = sanitizeProfiles(got.profiles);
       const places = got.places ? sanitizeVocabulary(got.places) : undefined;
-      base = { items, source: "repository", fetchedAt: now(), origin: repo, suggested, profiles, ...(places ? { places } : {}) };
+      const beta = sanitizeBetaEntries(got.beta, items);
+      base = { items, source: "repository", fetchedAt: now(), origin: repo, suggested, profiles, ...(places ? { places } : {}), beta };
       try {
         fs.mkdirSync(path.dirname(cacheFile()), { recursive: true });
-        fs.writeFileSync(cacheFile(), JSON.stringify({ version: 1, fetchedAt: base.fetchedAt, origin: repo, modules: items, suggested, profiles, ...(base.places ? { places: base.places } : {}) }));
+        // The betas are kept under their own key: an older core reading this copy (`modules`) never sees them.
+        fs.writeFileSync(cacheFile(), JSON.stringify({ version: 1, fetchedAt: base.fetchedAt, origin: repo, modules: items, suggested, profiles, ...(base.places ? { places: base.places } : {}), ...(beta.length ? { beta } : {}) }));
       } catch { /* la copie locale est un plus */ }
     } catch { /* injoignable : on retombe sur la dernière copie reçue */ }
   }
   if (base.source === "none") {
     const kept = readPersisted();
-    if (kept && kept.items.length + (kept.fetchedAt ? 1 : 0) > 0) base = { items: kept.items, source: "cache", fetchedAt: kept.fetchedAt, origin: kept.origin, suggested: kept.suggested, profiles: kept.profiles, ...(kept.places ? { places: kept.places } : {}) };
+    if (kept && kept.items.length + (kept.fetchedAt ? 1 : 0) > 0) base = { items: kept.items, source: "cache", fetchedAt: kept.fetchedAt, origin: kept.origin, suggested: kept.suggested, profiles: kept.profiles, ...(kept.places ? { places: kept.places } : {}), beta: kept.beta };
   }
 
   // Le dépôt du catalogue (ou sa dernière copie reçue, qui ne contient que lui) : « official ». L'index supplémentaire : « extra ».
   const items: RecognizedItem[] = base.items.map((i) => ({ ...i, catalogueOrigin: "official" as const }));
+  // (core 0.59.0) The betas of the official catalogue first; no other catalogue may take one of their ids.
+  const beta: RecognizedItem[] = (base.beta ?? []).map((i) => ({ ...i, catalogueOrigin: "official" as const }));
+  const betaIds = new Set(beta.map((i) => i.id));
+  const unread: NonNullable<RecognizedResult["unread"]> = {};
   if (extraUrl?.startsWith("https://")) {
     try {
       const res = await fetchImpl(extraUrl, { signal: AbortSignal.timeout(5000), cache: "no-store" });
-      if (res.ok) for (const e of sanitizeEntries(await res.json())) if (!items.some((i) => i.id === e.id)) items.push({ ...e, catalogueOrigin: "extra" });
-    } catch { /* index supplémentaire injoignable : on garde le reste */ }
+      if (!res.ok) throw new Error("extra index");
+      const extraItems = sanitizeEntries(await res.json());
+      for (const e of extraItems) if (!items.some((i) => i.id === e.id) && !betaIds.has(e.id)) items.push({ ...e, catalogueOrigin: "extra" });
+      // (core 0.59.0) The same rule for this index: an optional `beta-index.json` next to it (same folder, same envelope).
+      try {
+        const b = await fetchImpl(new URL("beta-index.json", extraUrl).href, { signal: AbortSignal.timeout(5000), cache: "no-store" });
+        if (b.ok) for (const e of sanitizeBetaEntries(await b.json(), [...items, ...extraItems])) if (!betaIds.has(e.id)) { beta.push({ ...e, catalogueOrigin: "extra" }); betaIds.add(e.id); }
+      } catch { /* no beta file next to the extra index: no beta there */ }
+    } catch { unread.extra = true; /* index supplémentaire injoignable : on garde le reste */ }
   }
   // (core 0.47.0) Personal catalogues: official ids always win, never written to the persisted copy above, never more than MAX_PERSONAL_ITEMS, and never a reason to keep
   // the official catalogue waiting: after PERSONAL_BUDGET_MS they are left out and the copy is kept only a few seconds. With no official index at all (`none`), a personal
@@ -330,19 +364,22 @@ async function readRecognized(opts: RecognizedOptions, key: string): Promise<Rec
   const official = items.slice(0, 300);
   let short = false;
   let personal: RecognizedItem[] = [];
-  if (base.source === "none") short = true;
+  if (base.source === "none") { short = true; unread.personalAll = true; }
   else {
     try {
       const mod = await import("./personalCatalogues");
       const reads = await Promise.race([personalReads, new Promise<null>((resolve) => setTimeout(() => resolve(null), mod.PERSONAL_BUDGET_MS).unref?.())]);
       if (reads) {
-        const merged = await mod.mergePersonal(reads, new Set(official.map((i) => i.id)));
+        const merged = await mod.mergePersonal(reads, new Set([...official.map((i) => i.id), ...betaIds]));
         personal = merged.items;
+        beta.push(...merged.beta);
         short = merged.failed;
-      } else short = true;
-    } catch { short = true; /* a failing personal catalogue never empties the official one */ }
+        const failedIds = reads.filter((r) => !r.read.ok).map((r) => r.c.id);
+        if (failedIds.length) unread.personal = failedIds;
+      } else { short = true; unread.personalAll = true; }
+    } catch { short = true; unread.personalAll = true; /* a failing personal catalogue never empties the official one */ }
   }
-  const result = { ...base, items: [...official, ...personal] };
+  const result = { ...base, items: [...official, ...personal], beta, ...(Object.keys(unread).length ? { unread } : {}) };
   const s = st();
   if (s.generation === generation) s.memo = { at: now(), key, result, ...(short ? { short: true } : {}) };
   return result;

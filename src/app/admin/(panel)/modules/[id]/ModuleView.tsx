@@ -48,7 +48,7 @@ export async function ModuleView({ id, query, embedded = false }: { id: string; 
   const L = (v: Parameters<typeof localized>[0]) => localized(v, locale, config.defaultLocale);
   const mine = (await listInstances()).filter((i) => i.moduleId === row.id);
   const labeler = await getInstanceLabeler(locale, config.defaultLocale);
-  const market = advanced ? await getCatalogue().catch(() => []) : [];
+  const market = advanced ? await getCatalogue({ withBeta: true }).catch(() => []) : [];   // (0.59.0) a module in beta comes from the official catalogue too
   const behind = isOwner ? peekModulesReport()?.outdated.find((o) => o.id === row.id) : undefined;   // sans réseau
   const canAdd = !!mod && (mod.manifest.instances === "multiple" || mine.length === 0);
   const kept = await listRetired(row.id);
