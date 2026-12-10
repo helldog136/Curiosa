@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { ActionStatus, useActionStatus } from "./ActionStatus";
 import { HelpBelow, HelpTip } from "./HelpTip";
 import { FieldErrorText } from "./FieldErrors";
 import { ui } from "./ui";
@@ -28,7 +29,7 @@ export function TrackCue({ on }: { on: boolean }) {
     : <svg aria-hidden="true" viewBox="0 0 16 16" className="absolute right-1 top-1 h-3.5 w-3.5 text-muted" data-switch-cue="off"><path d="M4 8h8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>;
 }
 
-/** Le message de retour reste affiché 3 secondes (une erreur reste jusqu'au prochain clic). */
+/** The success message stays 3 seconds (an error stays until the next click). */
 const OK_MS = 3000;
 
 export function Switch({ label, checked, onToggle, onText, offText, quiet, disabled, failedText, className = "", testid }: {
@@ -49,27 +50,21 @@ export function Switch({ label, checked, onToggle, onText, offText, quiet, disab
 }) {
   const [on, setOn] = useState(checked);
   const [pending, start] = useTransition();
-  const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { status: note, show: setNote } = useActionStatus(OK_MS);
   // La page se recharge avec la vraie valeur du serveur : l'interrupteur la suit.
   const [seen, setSeen] = useState(checked);
   if (seen !== checked) { setSeen(checked); setOn(checked); }
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   function change() {
     if (pending || disabled) return;
     const next = !on;
-    if (timer.current) clearTimeout(timer.current);
     setOn(next);
     setNote(null);
     start(async () => {
       let result: SwitchResult;
       try { result = await onToggle(next); } catch { result = { error: failedText ?? "!" }; }
       if (result && result.error) { setOn(!next); setNote({ tone: "error", text: result.error }); return; }
-      if (result && result.ok) {
-        setNote({ tone: "ok", text: result.ok });
-        timer.current = setTimeout(() => setNote(null), OK_MS);
-      }
+      if (result && result.ok) setNote({ tone: "ok", text: result.ok });
     });
   }
 
@@ -82,10 +77,8 @@ export function Switch({ label, checked, onToggle, onText, offText, quiet, disab
         <span aria-hidden="true" className={`${TRACK} ${on ? TRACK_ON : TRACK_OFF} ${pending ? "opacity-70" : ""}`}><TrackCue on={on} /></span>
         {state && !quiet && <span className="text-sm">{state}</span>}
       </button>
-      {/* Le retour est juste à côté de ce qu'on a touché : annoncé aux lecteurs d'écran, jamais seulement coloré. */}
-      <span role={note?.tone === "error" ? "alert" : "status"} className={`text-xs ${note?.tone === "error" ? "font-medium text-red-700" : "text-emerald-700"}`}>
-        {note ? <>{note.tone === "error" ? <span aria-hidden="true">⚠ </span> : <span aria-hidden="true">✓ </span>}{note.text}</> : null}
-      </span>
+      {/* Le retour est juste à côté de ce qu'on a touché : annoncé aux lecteurs d'écran, jamais seulement coloré (la brique commune, T-073). */}
+      <ActionStatus status={note} small testid={testid ? `${testid}-status` : "switch-status"} />
     </span>
   );
 }

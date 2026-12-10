@@ -15,6 +15,8 @@ import { useTrackedRun } from "./useTrackedRun";
 import { SecretReveal, type OneTimeSecret } from "./OneTimeSecret";
 import { collectNativeErrors, validatableFields, type InvalidKey } from "./nativeValidation";
 import { StickyActionBar } from "./StickyActionBar";
+import { ActionStatus } from "./ActionStatus";
+import { statusFromAnswer, statusLifetime, type ActionStatusValue } from "./actionStatus";
 
 /** `error` : erreur GÉNÉRALE (bandeau). `errors` : erreurs PAR CHAMP, affichées sous chaque champ (voir FieldErrors.tsx) ; une action peut renvoyer l'une, l'autre ou les deux. */
 export type ActionState = {
@@ -158,6 +160,17 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
     const expire = window.setTimeout(() => setSeen(state), 4000);
     return () => { window.clearTimeout(recheck); window.clearTimeout(expire); };
   }, [floating, state]);
+  // The status line: a check that failed in the browser, else what the server answered (nothing while sending: the button says it works).
+  // A success fades after STATUS_OK_MS like everywhere else (the answer it belongs to is remembered as "faded"); a problem stays until the next send.
+  const [faded, setFaded] = useState<unknown>(null);
+  const answered: ActionStatusValue = state ? statusFromAnswer(state, { done: p("done"), fixFields: p("fixFields") }) : null;
+  useEffect(() => {
+    if (!state || statusLifetime(answered) === null) return;
+    const timer = window.setTimeout(() => setFaded(state), statusLifetime(answered)!);
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  const status: ActionStatusValue = pending ? null : clientErrors ? { tone: "error", text: p("fixFields") } : faded === state ? null : answered;
   const recent: "ok" | "error" | null = state && state !== seen ? (state.ok ? "ok" : state.error || state.errors ? "error" : null) : null;
   const visible = !!floating && (dirty || recent !== null);
   useEffect(() => { show(id, visible, ref.current, dirty); }, [id, visible, dirty]);
@@ -168,15 +181,18 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
     // `data-dirty` : lu par les onglets de la page (point sur l'onglet modifié, avertissement avant de quitter par un lien).
     <form id={formId} ref={ref} method="post" noValidate onSubmit={onSubmit} className={className} data-dirty={floating && dirty ? "1" : undefined}>
       <FieldErrorsProvider value={fieldErrorsValue}>{children}</FieldErrorsProvider>
-      {state?.error && <p role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{state.error}</p>}
-      {state?.ok && <p role="status" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700">{state.ok}</p>}
       {state?.secret && <SecretReveal key={state.secret.value} secret={state.secret} />}
-      {!hideSubmit && !floating && (
+      {/* (T-073) The answer is written next to the button that sends (a status line always in the page, announced when it changes). Without a button of its own, at the end
+          of the form; with the floating bar, the bar shows the success and this line only announces it (a problem stays written here). */}
+      {!hideSubmit && !floating ? (
         <div data-tab={submitTabs}>
-          <PendingButton pending={pending} pendingLabel={busyLabel} disabled={submitDisabled} variant={danger ? "danger" : secondary ? "btn" : "primary"}>{submitLabel}</PendingButton>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <PendingButton pending={pending} pendingLabel={busyLabel} disabled={submitDisabled} variant={danger ? "danger" : secondary ? "btn" : "primary"}>{submitLabel}</PendingButton>
+            <ActionStatus status={status} testid="action-form-status" />
+          </div>
           {track && pending && <OperationProgress kind={track} snap={tracker.snap} lost={tracker.lost} unreachable={tracker.unreachable} className="mt-3 max-w-sm" />}
         </div>
-      )}
+      ) : <ActionStatus status={status} testid="action-form-status" className={floating && status?.tone !== "error" ? "sr-only" : "block"} />}
       {floating && <div aria-hidden="true" className="h-20" />}
       {/* La barre est rendue à la racine de la page : un formulaire peut se trouver dans un onglet masqué (page en onglets), sa barre reste visible. */}
       {floating && visible && slot <= 0 && typeof document !== "undefined" && createPortal(
@@ -188,9 +204,9 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
               <PendingButton type="button" onClick={saveAll} pending={pending} pendingLabel={busyLabel} variant="primary">{submitLabel}</PendingButton>
             </>
           ) : recent === "ok" ? (
-            <span role="status" className="text-sm font-medium text-emerald-700">✓ {floating.saved}</span>
+            <span className="text-sm font-medium text-ok-text">✓ {floating.saved}</span>
           ) : (
-            <span role="alert" className="text-sm font-medium text-red-700">{state?.error ?? p("fixFields")}</span>
+            <span className="text-sm font-medium text-danger-text"><span aria-hidden="true">⚠ </span>{state?.error ?? p("fixFields")}</span>
           )}
         </StickyActionBar>,
         document.body,

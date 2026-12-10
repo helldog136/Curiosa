@@ -60,13 +60,14 @@ export async function saveNotifyAction(formData: FormData): Promise<void> {
 }
 
 /** Starts the hourly counters of an access again from zero (both classes). One click, journalled; the right is the one that manages the accesses. */
-export async function resetLimitsAction(tokenId: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:mcp.tokens" });
+export async function resetLimitsAction(tokenId: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const row = await prisma.apiToken.findUnique({ where: { id: String(tokenId) } });
-  if (!row || row.revokedAt) throw new Error("unknown access");
+  if (!row || row.revokedAt) return { error: t("myai.error.missing") };
   resetSlots(row.id);
   await audit(user.email, "mcp.limits.reset", row.name);
   revalidatePath(accessHref(row.id));
+  return { ok: t("aim.limits.done") };
 }
 
 /** The two hourly limits of an access (advanced mode), bounded; an error shows under the field with an example. */

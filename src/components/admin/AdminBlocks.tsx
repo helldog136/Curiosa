@@ -1,11 +1,12 @@
 "use client";
 
 import { PLAIN_INPUT } from "./managerHints";
-import { createContext, startTransition, useActionState, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { clearSecrets, submitKeepingValues } from "./keepValues";
 import { useFieldErrorsDom } from "./FieldErrors";
 import { useClientChecks } from "./useClientChecks";
 import { PendingButton } from "./PendingButton";
+import { Spinner } from "./ActionKit";
 import { useRouter } from "next/navigation";
 import type { AdminField, Block } from "@/core/blocks";
 import { ImageField } from "./ImageField";
@@ -35,6 +36,13 @@ import { runModuleAdminAction, runPlaceAdminAction } from "@/app/admin/(panel)/i
 import { usePlaceReturn } from "./PlaceReturn";
 import { runEntryPanelAction } from "@/app/admin/(panel)/entries/panel-actions";
 import type { ActionState } from "./ActionForm";
+import { ActionStatus, useActionStatus, useStatusScope } from "./ActionStatus";
+import { isFrameworkSignal, statusFromAnswer, type ActionStatusValue } from "./actionStatus";
+import { useProgressText, type ProgressText } from "./ProgressLabels";
+
+/** (T-073) The status line of an answer of a module action (nothing while it runs: the button says it works). */
+const answerStatus = (state: ActionState, pending: boolean, p: ProgressText): ActionStatusValue =>
+  pending || !state ? null : statusFromAnswer(state, { done: p("done"), fixFields: p("fixFields") });
 
 /** Textes du champ fichier ({max} : taille en Mo à remplacer). */
 export type FileLabels = { tooBig: string; sending: string; failed: string; done: string };
@@ -63,12 +71,11 @@ function ExtraActionButton({ label, run, formRef, onResult, index, touch = false
 }
 /** The extra buttons of a form (two at most, valid label and action only). */
 const extraOf = (block: FormBlock) => (Array.isArray(block.extraActions) ? block.extraActions : []).filter((a) => a && typeof a.label === "string" && a.label && typeof a.action === "string" && a.action).slice(0, 2);
-/** The answer of an extra button: a success as a status, an error as an alert (the errors of fields go under the fields). */
+/** The answer of an extra button, in the shared status line (T-073); a field error is also written under its field. */
 function ExtraStatus({ result }: { result: ExtraResult }) {
   const problem = result?.error ?? (result?.errors ? Object.values(result.errors)[0] : undefined);
-  if (problem) return <p role="alert" data-testid="form-extra-result" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{problem}</p>;
-  if (result?.ok) return <p role="status" data-testid="form-extra-result" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700">{result.ok}</p>;
-  return null;
+  const status: ActionStatusValue = problem ? { tone: "error", text: problem } : result?.ok ? { tone: "ok", text: result.ok } : null;
+  return <ActionStatus status={status} testid="form-extra-result" className="block" />;
 }
 
 /**
@@ -184,6 +191,7 @@ function FileBlockForm({ instanceId, block, labels, form }: { instanceId: string
   const c = useCropLabels();
   const [state, setState] = useState<ActionState>(null);
   const [pending, setPending] = useState(false);
+  const p = useProgressText();
   const formRef = useRef<HTMLFormElement>(null);
   useFieldErrorsDom(formRef, state?.errors, state);
   const check = useClientChecks(formRef);
@@ -201,7 +209,7 @@ function FileBlockForm({ instanceId, block, labels, form }: { instanceId: string
       if (typeof f.accept === "string" && f.accept) data.set(`$accept_${f.name}`, f.accept.slice(0, 200));
     }
     setPending(true);
-    setState({ ok: labels.sending });
+    setState(null);
     const abort = new AbortController();
     const timer = window.setTimeout(() => abort.abort(), 150_000);
     try {
@@ -224,11 +232,10 @@ function FileBlockForm({ instanceId, block, labels, form }: { instanceId: string
     <form ref={formRef} noValidate onSubmit={onSubmit} className={`${ui.card} space-y-4`}>
       {block.title && <h3 className="text-lg font-semibold">{block.title}</h3>}
       <FormFields fields={block.fields} labels={form} />
-      {state?.error && <p role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{state.error}</p>}
-      {state?.ok && <p role="status" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700">{state.ok}</p>}
-      <div className="flex items-center gap-3">
-        <PendingButton pending={pending} variant={block.submitStyle === "secondary" ? "btn" : "primary"} className={block.touch === true ? ui.tap : ""}>{block.submitLabel}</PendingButton>
+      <div className="flex flex-wrap items-center gap-3">
+        <PendingButton pending={pending} pendingLabel={labels.sending} variant={block.submitStyle === "secondary" ? "btn" : "primary"} className={block.touch === true ? ui.tap : ""}>{block.submitLabel}</PendingButton>
         {block.cancelHref && <a href={block.cancelHref} className={block.touch === true ? `${ui.btn} ${ui.tap}` : ui.btn} aria-label={c("cancel")}>↩</a>}
+        <ActionStatus status={answerStatus(state, pending, p)} />
       </div>
     </form>
   );
@@ -245,6 +252,7 @@ export function AdminBlockForm({ instanceId, block, entry, fileLabels, labels }:
 function ActionBlockForm({ instanceId, block, entry, labels }: { instanceId: string; block: FormBlock; entry?: EntryScope; labels?: FormLabels }) {
   const back = usePlaceReturn();
   const [state, action, pending] = useActionState(runner(instanceId, block.action, entry, back), null);
+  const p = useProgressText();
   const formRef = useRef<HTMLFormElement>(null);
   const c = useCropLabels();
   const [extra, setExtra] = useState<ExtraResult>(null);
@@ -261,13 +269,12 @@ function ActionBlockForm({ instanceId, block, entry, labels }: { instanceId: str
     <form ref={formRef} noValidate onSubmit={(e) => { if (!check(e.currentTarget)) { e.preventDefault(); return; } send(e); }} className={`${ui.card} space-y-4`}>
       {block.title && <h3 className="text-lg font-semibold">{block.title}</h3>}
       <FormRun.Provider value={(a, data) => runner(instanceId, a, entry, back)(null, data)}><FormFields fields={block.fields} labels={labels} /></FormRun.Provider>
-      {state?.error && <p role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{state.error}</p>}
-      {state?.ok && <p role="status" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700">{state.ok}</p>}
-      <ExtraStatus result={extra} />
+      {extraOf(block).length > 0 && <ExtraStatus result={extra} />}
       <div className="flex flex-wrap items-center gap-3">
         <PendingButton pending={pending} variant={block.submitStyle === "secondary" ? "btn" : "primary"} className={block.touch === true ? ui.tap : ""}>{block.submitLabel}</PendingButton>
         {extraOf(block).map((a, i) => <ExtraActionButton key={a.action} index={i} label={a.label} run={runner(instanceId, a.action, entry, back)} formRef={formRef} onResult={setExtra} touch={block.touch === true} />)}
         {block.cancelHref && <a href={block.cancelHref} className={block.touch === true ? `${ui.btn} ${ui.tap}` : ui.btn} aria-label={c("cancel")}>↩</a>}
+        <ActionStatus status={answerStatus(state, pending, p)} />
       </div>
     </form>
   );
@@ -296,7 +303,7 @@ function DialogBlockForm({ instanceId, block, labels, dialog }: { instanceId: st
   return (
     <EditDialog title={title} closeLabel={dialog.close} closeHref={block.cancelHref} guard={dialog.discard}
       footer={<DialogFooter formId={formId} submitLabel={block.submitLabel} cancel={dialog.cancel} cancelHref={block.cancelHref} pending={pending} danger={block.danger === true} secondaryStyle={block.submitStyle === "secondary"} error={error}
-        status={<ExtraStatus result={extra} />} extras={extraOf(block).map((a, i) => <ExtraActionButton key={a.action} index={i} label={a.label} run={runner(instanceId, a.action, undefined, back)} formRef={formRef} onResult={setExtra} touch={block.touch === true} />)} />}
+        status={extraOf(block).length > 0 ? <ExtraStatus result={extra} /> : undefined} extras={extraOf(block).map((a, i) => <ExtraActionButton key={a.action} index={i} label={a.label} run={runner(instanceId, a.action, undefined, back)} formRef={formRef} onResult={setExtra} touch={block.touch === true} />)} />}
       secondary={secondary ? (
         <PendingButton type="button" variant="danger" pending={secondPending} testid="edit-dialog-secondary"
           onClick={async () => {
@@ -321,7 +328,7 @@ function DialogFooter({ formId, submitLabel, cancel, cancelHref, pending, error,
   const win = useModalWindow();
   return (
     <div className="space-y-2">
-      {error && <p role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{error}</p>}
+      <ActionStatus status={error ? { tone: "error", text: error } : null} testid="edit-dialog-status" className="block" />
       {status}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
         {(() => {
@@ -357,6 +364,7 @@ export function RowActionButton({ instanceId, label, action, href, id, confirm: 
 }) {
   const back = usePlaceReturn();
   const [state, formAction, pending] = useActionState(runner(instanceId, action ?? "", entry, back), null);
+  const p = useProgressText();
   const cls = touch ? `${ui.btn} ${ui.tap}` : ui.btn;
   if (href) return presentation === "dialog" && !entry ? <DialogLink href={href} className={cls}>{label}</DialogLink> : <a href={href} className={cls}>{label}</a>;
   return (
@@ -370,9 +378,8 @@ export function RowActionButton({ instanceId, label, action, href, id, confirm: 
           e.preventDefault();
           if (await askConfirm(confirmText, { focusCancel: !!danger })) form?.requestSubmit();
         }}>{label}</PendingButton>
-      {/* Le résultat d'un bouton de ligne ne se perd pas : une erreur dit quoi faire, une réussite le confirme. */}
-      {state?.error && <p role="alert" className="mt-1 max-w-64 whitespace-normal text-xs text-red-700">{state.error}</p>}
-      {state?.ok && <p role="status" className="mt-1 max-w-64 whitespace-normal text-xs text-emerald-700">{state.ok}</p>}
+      {/* Le résultat d'un bouton de ligne ne se perd pas : une erreur dit quoi faire, une réussite le confirme (la ligne d'état commune, T-073). */}
+      <ActionStatus status={answerStatus(state, pending, p)} small className="mt-1 block max-w-64 whitespace-normal" />
     </form>
   );
 }
@@ -399,26 +406,42 @@ export function RowSwitch({ instanceId, action, id, on, label, onText, offText, 
   );
 }
 
-/** (0.6.0) Une action de ligne rangée dans le menu « ⋯ » : un élément de menu pleine largeur (cible de 44 px), même confirmation et même retour qu'un bouton de ligne. */
+/**
+ * (0.6.0) Une action de ligne rangée dans le menu « ⋯ » : un élément de menu pleine largeur (cible de 44 px), même confirmation et même retour qu'un bouton de ligne.
+ * (T-073) « en cours » dans l'élément pendant l'action ; la réponse s'écrit dans la ligne d'état du menu (`RowMenu`), qui reste quand l'élément disparaît.
+ */
 export function RowMenuItem({ instanceId, label, action, href, id, confirm: confirmText, danger, entry, presentation }: {
   instanceId: string; label: string; action?: string; href?: string; id?: string; confirm?: string; danger?: boolean; entry?: EntryScope; presentation?: "dialog";
 }) {
   const back = usePlaceReturn();
-  const [state, formAction, pending] = useActionState(runner(instanceId, action ?? "", entry, back), null);
+  const p = useProgressText();
+  const [pending, start] = useTransition();
+  const own = useActionStatus();
+  const scope = useStatusScope();
+  const show = scope?.show ?? own.show;
   const item = `flex min-h-11 w-full items-center px-4 text-left text-sm transition-colors hover:bg-bg disabled:cursor-progress disabled:opacity-60 ${danger ? "font-medium text-red-700" : ""}`;
   if (href) return presentation === "dialog" && !entry ? <DialogLink href={href} role="menuitem" className={item}>{label}</DialogLink> : <a href={href} role="menuitem" className={item}>{label}</a>;
   return (
-    <form onSubmit={submitKeepingValues(formAction)}>
+    <form onSubmit={(e) => {
+      e.preventDefault();
+      if (pending) return;
+      const data = new FormData(e.currentTarget);
+      show(null);
+      start(async () => {
+        let answer: ActionState;
+        try { answer = await runner(instanceId, action ?? "", entry, back)(null, data); } catch (error) { if (isFrameworkSignal(error)) throw error; answer = { error: p("network") }; }
+        show(statusFromAnswer(answer, { done: p("done"), fixFields: p("fixFields") }));
+      });
+    }}>
       <input type="hidden" name="id" value={id ?? ""} />
-      <button type="submit" role="menuitem" disabled={pending} className={item}
+      <button type="submit" role="menuitem" disabled={pending} aria-busy={pending || undefined} className={item}
         onClick={async (e) => {
           if (!confirmText) return;
           const form = e.currentTarget.form;
           e.preventDefault();
           if (await askConfirm(confirmText, { focusCancel: !!danger })) form?.requestSubmit();
-        }}>{label}</button>
-      {state?.error && <p role="alert" className="px-4 pb-2 text-xs text-red-700">{state.error}</p>}
-      {state?.ok && <p role="status" className="px-4 pb-2 text-xs text-emerald-700">{state.ok}</p>}
+        }}>{label}{pending && <Spinner className="ml-auto" />}</button>
+      {!scope && <ActionStatus status={own.status} small className="block px-4 pb-2" />}
     </form>
   );
 }
