@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ui } from "./ui";
+import { loopTab } from "./modalFocus";
 
 export type GalleryItem = { src: string; width: number; height: number; caption: string; alt: string; /** Ce que la capture montre, en toutes lettres (« Page du site »). */ typeLabel: string };
 export type GalleryLabels = { title: string; open: string; close: string; prev: string; next: string; count: string; sample: string };
@@ -64,7 +65,7 @@ export function PreviewGallery({ items, labels }: { items: GalleryItem[]; labels
 
       <dialog ref={dialog} aria-label={current?.caption ?? labels.title} onClose={() => setOpen(null)}
         onClick={(e) => { if (e.target === e.currentTarget) setOpen(null); }}
-        onKeyDown={(e) => { if (e.key === "ArrowRight") { e.preventDefault(); step(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } }}
+        onKeyDown={(e) => { if (loopTab(e.nativeEvent, e.currentTarget)) return; if (e.key === "ArrowRight") { e.preventDefault(); step(1); } else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } }}
         className="m-auto max-h-[96vh] w-[min(96vw,64rem)] max-w-none overflow-hidden rounded-2xl border border-line bg-surface p-0 text-fg backdrop:bg-black/70">
         {current && (
           <div className="flex max-h-[96vh] flex-col gap-3 p-3 sm:p-4">
