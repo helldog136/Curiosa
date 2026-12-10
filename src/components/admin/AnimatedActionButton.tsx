@@ -71,7 +71,7 @@ export function AnimatedActionButton({ run, beforeRun, onDone, onFail, labels, i
   async function click() {
     if (busy) return;
     if (beforeRun && !beforeRun()) return;
-    if (confirmMessage && !(await askConfirm(confirmMessage))) return;
+    if (confirmMessage && !(await askConfirm(confirmMessage, { focusCancel: look === "danger" }))) return;
     setMessage(null);
     setPhase("working");
     const opId = track ? tracker.begin() : "";

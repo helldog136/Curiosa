@@ -108,7 +108,7 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
     const invalid = collectNativeErrors(validatableFields(form), (k: InvalidKey, v) => p(`invalid.${k}`, v));
     if (Object.keys(invalid).length) { setClientErrors(invalid); return; }
     setClientErrors(null);
-    if (confirmMessage && !(await askConfirm(confirmMessage))) return;
+    if (confirmMessage && !(await askConfirm(confirmMessage, { focusCancel: !!danger }))) return;
     const data = new FormData(form, submitter as HTMLElement | undefined);
     if (track) data.set("_op", tracker.begin());
     startTransition(() => formAction(data));

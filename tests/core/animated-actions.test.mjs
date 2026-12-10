@@ -34,7 +34,7 @@ test("boutons animés : un composant commun sert l'installation, la mise à jour
   assert.match(button, /aria-live="polite"/);
   assert.match(button, /aria-busy=\{working\}/);
   assert.match(button, /LabelStack/, "largeur stable : tous les libellés superposés");
-  assert.match(button, /askConfirm\(confirmMessage\)/, "la confirmation passe par la boîte dans la page (la boîte native est supprimée en silence hors premier plan)");
+  assert.match(button, /askConfirm\(confirmMessage, \{ focusCancel: look === "danger" \}\)/, "la confirmation passe par la boîte dans la page (la boîte native est supprimée en silence hors premier plan)");
   assert.match(read("src/app/globals.css"), /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
   assert.match(read("src/app/globals.css"), /\.curiosa-indeterminate/);
 });
