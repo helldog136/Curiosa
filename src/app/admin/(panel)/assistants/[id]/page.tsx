@@ -1,3 +1,4 @@
+import { ActionButton } from "@/components/admin/ActionButton";
 import { notFound } from "next/navigation";
 import { adminCtx } from "@/core/admin";
 import { isOwner } from "@/core/permissions";
@@ -114,8 +115,8 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
     };
     const reset = source !== "core" && !isPublishing && !isSetup && !revoked ? (
       <div className="flex flex-wrap gap-2">
-        <form action={resetGrantsAction.bind(null, id, source, "defaults")}><PendingButton>{t("mcp.resetDefaults")}</PendingButton></form>
-        <form action={resetGrantsAction.bind(null, id, source, "none")}><PendingButton>{t("mcp.disableAll")}</PendingButton></form>
+        <ActionButton action={resetGrantsAction.bind(null, id, source, "defaults")}>{t("mcp.resetDefaults")}</ActionButton>
+        <ActionButton action={resetGrantsAction.bind(null, id, source, "none")}>{t("mcp.disableAll")}</ActionButton>
       </div>
     ) : null;
     const optedOut = tools[0]?.instanceOptedOut ? <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-sm">{t("mcp.instanceOptedOut")}</p> : null;
@@ -205,9 +206,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
               </li>
             ))}
           </ul>
-          <form action={resetLimitsAction.bind(null, id)}>
-            <ConfirmButton danger={false} message={t("aim.limits.resetConfirm", { name: row.name })}>{t("aim.limits.reset")}</ConfirmButton>
-          </form>
+          <ActionButton action={resetLimitsAction.bind(null, id)} confirm={t("aim.limits.resetConfirm", { name: row.name })}>{t("aim.limits.reset")}</ActionButton>
           {advanced && (
             <ActionForm action={saveLimitsAction.bind(null, id)} submitLabel={t("aim.limits.save")} secondary className="max-w-md space-y-3 border-t border-line pt-3">
               <NumberField label={t("aim.limits.riskyLabel")} name="risky" defaultValue={slots.risky.limit} min={1} max={60} unit={t("aim.limits.perHour")} hint={t("aim.limits.riskyHint")} invalidText={t("aim.limits.error", { min: 1, max: 60, example: 12 })} />
@@ -220,9 +219,9 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
       {!advanced && groups.size > 1 && <Callout tone="info" testid="assistants-more-advanced">{t("assistants.detail.moreInAdvanced")} <a href={MODE_HREF} className="underline">{t("assistants.detail.modeLink")}</a></Callout>}
 
       {!revoked && advanced && (
-        <form action={resetGrantsAction.bind(null, id, null, "defaults")} className="border-t border-line pt-4">
-          <PendingButton>{t("mcp.resetAll")}</PendingButton>
-        </form>
+        <div className="border-t border-line pt-4">
+          <ActionButton action={resetGrantsAction.bind(null, id, null, "defaults")}>{t("mcp.resetAll")}</ActionButton>
+        </div>
       )}
 
       {!revoked && (
