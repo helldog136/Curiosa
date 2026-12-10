@@ -12,7 +12,7 @@ const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), summa
  * On a phone only a bar (site name + « Menu » button) stays at the top, and the menu opens as a sheet under it: Escape closes it and gives the focus back to
  * the button, Tab stays inside the bar and the sheet, the page behind does not scroll. The menu is one markup for both sizes (no second copy of the links).
  */
-export function MobileMenu({ brand, menuLabel, search, footer, children }: { brand: React.ReactNode; menuLabel: string; /** The settings search, above the links. */ search?: React.ReactNode; /** The account block, pinned under the links. */ footer?: React.ReactNode; children: React.ReactNode }) {
+export function MobileMenu({ brand, menuLabel, search, action, footer, children }: { brand: React.ReactNode; menuLabel: string; /** (T-074) A button kept in the top bar at every width (« Go to… »), before « Menu ». */ action?: React.ReactNode; /** The settings search, above the links. */ search?: React.ReactNode; /** The account block, pinned under the links. */ footer?: React.ReactNode; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -46,6 +46,7 @@ export function MobileMenu({ brand, menuLabel, search, footer, children }: { bra
     <aside ref={root} className="sticky top-0 z-30 shrink-0 border-b border-line bg-surface md:fixed md:top-0 md:flex md:h-dvh md:w-64 md:flex-col md:border-b-0 md:border-r" data-testid="admin-sidebar">
       <div className="flex min-h-[4.5rem] shrink-0 items-center justify-between gap-3 p-4 pb-3">
         {brand}
+        {action && <div className="ml-auto flex shrink-0 items-center">{action}</div>}
         <button ref={toggle} type="button" className={`${ui.btn} min-h-11 md:hidden`} aria-expanded={open} aria-controls="admin-nav" onClick={() => setOpen((o) => !o)}>
           <MenuIcon name={open ? "close" : "menu"} /> {menuLabel}
         </button>
