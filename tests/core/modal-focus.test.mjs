@@ -151,6 +151,29 @@ test("focus given back when the opener is gone or unknown: a link to the same ad
   await withPage(async (page) => assert.equal(await closeAfter(page, { from: null }), "main[tabindex=-1]", "nothing known: the main region, not the body"));
 });
 
+// Review of #427: the container that takes the focus back used to keep `tabindex="-1"` for good (a focus ring could show on it later, a click focused it).
+test("the fallback container holds tabindex=-1 only while it has the focus; a tabindex it already had is left alone", { skip: skipBrowser, timeout: 60000 }, async () => {
+  await withPage(async (page) => {
+    assert.equal(await closeAfter(page, { from: "choose", gone: true }), "card[tabindex=-1]", "focused: the attribute is there");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.getElementById("card").hasAttribute("tabindex")), false, "focus moved on with Tab: the attribute is gone");
+    assert.notEqual(await active(page), "BODY", "Tab went on from the container, not from the top");
+    await page.click("#card p");
+    assert.notEqual(await active(page), "card", "a click on the container does not focus it any more");
+  });
+  await withPage(async (page) => {
+    assert.equal(await closeAfter(page, { from: null }), "main[tabindex=-1]");
+    await page.evaluate(() => document.getElementById("nav").focus());
+    assert.equal(await page.evaluate(() => document.getElementById("main").hasAttribute("tabindex")), false, "main region: same, once the focus leaves");
+  });
+  await withPage(async (page) => {
+    await page.evaluate(() => document.getElementById("main").setAttribute("tabindex", "-1"));
+    assert.equal(await closeAfter(page, { from: null }), "main[tabindex=-1]");
+    await page.evaluate(() => document.getElementById("nav").focus());
+    assert.equal(await page.evaluate(() => document.getElementById("main").getAttribute("tabindex")), "-1", "its own tabindex stays");
+  });
+});
+
 test("two windows closed out of order (the one below first): the page stays still until the last one closes, then scrolls again", { skip: skipBrowser, timeout: 60000 }, () => withPage(async (page) => {
   await page.evaluate(() => { document.body.style.overflow = "auto"; });
   await open(page);
