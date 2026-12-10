@@ -124,6 +124,26 @@ test("on closing, the focus returns to the opener; the page scrolls again", { sk
   assert.equal(await page.evaluate(() => document.body.style.overflow), "auto");
 }));
 
+test("two windows closed out of order (the one below first): the page stays still until the last one closes, then scrolls again", { skip: skipBrowser, timeout: 60000 }, () => withPage(async (page) => {
+  await page.evaluate(() => { document.body.style.overflow = "auto"; });
+  await open(page);
+  await page.evaluate(() => {
+    const inner = document.createElement("div"); inner.id = "inner"; inner.tabIndex = -1; inner.innerHTML = "<button id='inner-btn'>Ok</button>";
+    document.getElementById("panel").append(inner);
+    window.undoInner = window.M.openModal(inner, { onEscape: () => {} });
+  });
+  const overflow = () => page.evaluate(() => document.body.style.overflow);
+  await page.evaluate(() => { window.undo(); window.undo(); });
+  assert.equal(await overflow(), "hidden", "the window below closed (even twice) while the one above is open: still locked");
+  await page.evaluate(() => window.undoInner());
+  assert.equal(await overflow(), "auto", "the last window closed: the page has its own overflow back");
+  const scrolled = await page.evaluate(() => { window.scrollTo(0, 500); return window.scrollY; });
+  assert.ok(scrolled > 0, `the page really scrolls again (${scrolled})`);
+  // A new window afterwards starts from the page as it is now.
+  await page.evaluate(() => { document.body.style.overflow = "clip"; const u = window.M.lockScroll(); u(); });
+  assert.equal(await overflow(), "clip");
+}));
+
 test("confirmation box: named by its question, Cancel focused for what erases, Tab loops, Esc says no, focus given back, page still", { skip: skipBrowser, timeout: 60000 }, () => withPage(async (page) => {
   assert.ok(scrollRule, "globals.css stops the scroll behind a native modal box");
   await page.evaluate(() => { document.getElementById("opener").focus(); window.answer = window.askConfirm("Delete the font Camille Sans?", { danger: true, confirmLabel: "Delete" }); });
