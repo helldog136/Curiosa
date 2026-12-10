@@ -186,7 +186,7 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 /** (0.59.0) `beta`: the entries of the `catalogue/beta-index.json` of THAT repository (same format as for the official catalogue), each marked `channel: "beta"`. */
-type RawRead = { ok: true; entries: RecognizedItem[]; beta: RecognizedItem[] } | { ok: false; failure: ReadFailure };
+type RawRead = { ok: true; entries: RecognizedItem[]; beta: RecognizedItem[]; /** The beta file exists but could not be read: channel of this catalogue unknown. */ betaUnread?: true } | { ok: false; failure: ReadFailure };
 
 /**
  * Downloads `catalogue/index.json` of the repository (shallow, nothing written in the installation) through git, so a saved access code is used by git alone; `code` is a
@@ -197,7 +197,7 @@ async function readRaw(c: Pick<PersonalCatalogue, "url" | "ref">, code?: string)
   try {
     const got = await gated(() => withTimeout(fetchCatalogueFromRepo(c.url, c.ref ?? "HEAD", run), READ_MS + 2_000));
     const entries = sanitizeEntries(got.index);
-    return { ok: true, entries, beta: sanitizeBetaEntries(got.beta, entries) };
+    return { ok: true, entries, beta: sanitizeBetaEntries(got.beta, entries), ...(got.betaUnread ? { betaUnread: true as const } : {}) };
   } catch (error) { return { ok: false, failure: failureOfRead(error) }; }
 }
 

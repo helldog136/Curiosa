@@ -87,8 +87,9 @@ export async function betaIndex(opts: { catalogue?: CatalogueEntry[] } = {}): Pr
 /** The installed modules whose catalogue could not be read now (see betaIndex). Null when that cannot be told. */
 async function unknownChannel(): Promise<Set<string> | null> {
   const read = await getRecognizedDetailed();
-  const officialDown = read.source === "none";
   const unread = read.unread ?? {};
+  // The official catalogue cannot be reached (no kept copy), or its beta file could not be read (anything but "absent").
+  const officialDown = read.source === "none" || !!unread.officialBeta;
   if (!officialDown && !unread.extra && !unread.personal?.length && !unread.personalAll) return new Set();
   const P = await import("./personalCatalogues");
   const [rows, list, pmarks] = [await prisma.module.findMany({ select: { id: true, repoUrl: true } }), await P.listCatalogues(), await P.personalMarks()];
