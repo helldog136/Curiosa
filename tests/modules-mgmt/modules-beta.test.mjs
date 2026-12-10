@@ -7,6 +7,7 @@ import path from "node:path";
 import { useTestDb } from "../helpers/db.mjs";
 import { createCatalogue, CATALOGUE_HTTPS } from "../helpers/catalogue.mjs";
 
+// eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
 const db = await useTestDb();
 const cat = createCatalogue();
 const I = await import("@/core/modules/installer");
