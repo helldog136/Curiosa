@@ -37,7 +37,7 @@ import { usePlaceReturn } from "./PlaceReturn";
 import { runEntryPanelAction } from "@/app/admin/(panel)/entries/panel-actions";
 import type { ActionState } from "./ActionForm";
 import { ActionStatus, useActionStatus, useStatusScope } from "./ActionStatus";
-import { statusFromAnswer, type ActionStatusValue } from "./actionStatus";
+import { isFrameworkSignal, statusFromAnswer, type ActionStatusValue } from "./actionStatus";
 import { useProgressText, type ProgressText } from "./ProgressLabels";
 
 /** (T-073) The status line of an answer of a module action (nothing while it runs: the button says it works). */
@@ -429,7 +429,7 @@ export function RowMenuItem({ instanceId, label, action, href, id, confirm: conf
       show(null);
       start(async () => {
         let answer: ActionState;
-        try { answer = await runner(instanceId, action ?? "", entry, back)(null, data); } catch { answer = { error: p("network") }; }
+        try { answer = await runner(instanceId, action ?? "", entry, back)(null, data); } catch (error) { if (isFrameworkSignal(error)) throw error; answer = { error: p("network") }; }
         show(statusFromAnswer(answer, { done: p("done"), fixFields: p("fixFields") }));
       });
     }}>

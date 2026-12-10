@@ -36,3 +36,12 @@ export function statusLifetime(value: ActionStatusValue, okMs: number | null = S
   if (!value || value.tone === "error") return null;
   return okMs;
 }
+
+/**
+ * A thrown value that belongs to Next.js itself (a redirection, "not found", a sign-in required): it must go on to the router, never be shown as
+ * "cannot reach the site". Those values carry a `digest` that starts with `NEXT_`.
+ */
+export function isFrameworkSignal(error: unknown): boolean {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  return typeof digest === "string" && digest.startsWith("NEXT_");
+}

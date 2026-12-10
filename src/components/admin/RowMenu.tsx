@@ -9,7 +9,7 @@ import type { ActionStatusValue } from "./actionStatus";
  * closes it (focus then goes back to the button). The content (forms, links) is prepared on the server. The button looks 40 x 40 px; its hit area
  * is 44 x 44 px at every width (`tap-area`, T-072), with or without the `touch` key of the table.
  * (T-073) The entries that run an action (`ActionButton`, `RowMenuItem`) write their answer in ONE status line beside the button (`ActionStatusScope`): it stays
- * when the entry that was clicked goes away with the change, and a success closes the menu so the line is seen.
+ * when the entry that was clicked goes away with the change (not when the whole row goes away: then only a refusal is written), and a success closes the menu.
  */
 export function RowMenu({ label, children }: { label: string; children: React.ReactNode }) {
   const box = useRef<HTMLDetailsElement>(null);

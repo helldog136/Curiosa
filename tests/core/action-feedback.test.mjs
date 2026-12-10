@@ -4,7 +4,7 @@
 //   2. the brick rendered with react-dom/server: the region is there at rest (a region added with its text is often not announced);
 //   3. the pages fixed here (Team "⋯" menu, assistant access resets) answer instead of staying silent;
 //   4. the inventory ratchet: a NEW admin form whose server action answers nothing (no state, no redirection) fails. tests/action-feedback-baseline.json lists
-//      today's silent ones; it can only shrink.
+//      today's silent ones; it can only shrink. Only `<form action={x}>` is read (an onClick that calls an action is not counted): the count is a minimum.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,7 +14,7 @@ const React = (await import("react")).default;
 const { renderToStaticMarkup } = await import("react-dom/server");
 const h = React.createElement;
 const html = (el) => renderToStaticMarkup(el);
-const { statusFromAnswer, statusLifetime, STATUS_OK_MS, STATUS_MAX } = await import("@/components/admin/actionStatus");
+const { statusFromAnswer, statusLifetime, isFrameworkSignal, STATUS_OK_MS, STATUS_MAX } = await import("@/components/admin/actionStatus");
 const { ActionStatus } = await import("@/components/admin/ActionStatus");
 const { ActionButton } = await import("@/components/admin/ActionButton");
 const { ActionForm } = await import("@/components/admin/ActionForm");
@@ -50,6 +50,20 @@ test("model: a success fades after a few seconds, a problem stays until the next
   assert.equal(statusLifetime({ tone: "error", text: "x" }), null);
   assert.equal(statusLifetime({ tone: "ok", text: "x" }, null), null, "a caller may keep a success");
   assert.equal(statusLifetime(null), null);
+});
+
+test("model: a signal of Next (redirection, not found) goes on to the router; anything else is a failure to reach the site", () => {
+  assert.equal(isFrameworkSignal({ digest: "NEXT_REDIRECT;replace;/admin;307;" }), true);
+  assert.equal(isFrameworkSignal({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" }), true);
+  assert.equal(isFrameworkSignal(new TypeError("Failed to fetch")), false);
+  assert.equal(isFrameworkSignal(null), false);
+});
+
+test("ActionForm: its success fades after the same delay as every status line; a problem stays", () => {
+  const src = read("src/components/admin/ActionForm.tsx");
+  assert.match(src, /window\.setTimeout\(\(\) => setFaded\(state\), statusLifetime\(answered\)!\)/);
+  assert.match(src, /if \(!state \|\| statusLifetime\(answered\) === null\) return;/, "an error has no lifetime: it stays");
+  assert.match(src, /faded === state \? null : answered/);
 });
 
 /* ───────────── 2. the brick, rendered ───────────── */
@@ -89,7 +103,7 @@ test("ActionButton: confirmation in the page, the answer of the action (never re
   const src = read("src/components/admin/ActionButton.tsx");
   assert.match(src, /askConfirm\(confirm, /);
   assert.ok(!/window\.confirm\(/.test(src), "never the browser box");
-  assert.match(src, /try \{ answer = await action\(null, data\); \} catch \{ answer = \{ error: p\("network"\) \}; \}/);
+  assert.match(src, /try \{ answer = await action\(null, data\); \} catch \(error\) \{ if \(isFrameworkSignal\(error\)\) throw error; answer = \{ error: p\("network"\) \}; \}/, "a redirection of Next is not called a network failure");
   assert.match(src, /show\(statusFromAnswer\(answer, /);
   assert.match(src, /const show = scope\?\.show \?\? own\.show/);
   const blocks = read("src/components/admin/AdminBlocks.tsx");

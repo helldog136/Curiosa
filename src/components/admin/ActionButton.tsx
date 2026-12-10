@@ -4,7 +4,7 @@ import { useTransition, type FormEvent } from "react";
 import { askConfirm } from "./confirmDialog";
 import { PendingButton, type PendingButtonProps } from "./PendingButton";
 import { ActionStatus, useActionStatus, useStatusScope } from "./ActionStatus";
-import { statusFromAnswer, type ActionAnswer } from "./actionStatus";
+import { isFrameworkSignal, statusFromAnswer, type ActionAnswer } from "./actionStatus";
 import { useProgressText } from "./ProgressLabels";
 
 /**
@@ -42,7 +42,7 @@ export function ActionButton({ action, children, variant = "btn", pendingLabel, 
     start(async () => {
       let answer: ActionAnswer;
       // The answer is written by the block's line even when this button is gone from the page after the change (it is not read from this button's state).
-      try { answer = await action(null, data); } catch { answer = { error: p("network") }; }
+      try { answer = await action(null, data); } catch (error) { if (isFrameworkSignal(error)) throw error; answer = { error: p("network") }; }
       show(statusFromAnswer(answer, { done: p("done"), fixFields: p("fixFields") }));
     });
   }

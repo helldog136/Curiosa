@@ -10,7 +10,9 @@ import { statusLifetime, STATUS_OK_MS, type ActionStatusValue } from "./actionSt
  *                         the colour is never the only sign (R28). No reassurance, no "all is well" sentence (R32, R33): only what the action answered.
  *   - `useActionStatus`   its state: a success fades after a few seconds (the page already shows the result), a problem stays until the next action.
  *   - `ActionStatusScope` lets the buttons inside a block (the "⋯" menu of a row) write in ONE line of that block: the line stays when the button that was clicked
- *                         goes away (an "Unlock" entry disappears once the account is unlocked).
+ *                         goes away (an "Unlock" entry disappears once the account is unlocked). It goes with its block: when the whole row is removed
+ *                         (an account deleted), the row's disappearance is the answer and only a refusal is written.
+ * Problems are announced by the same POLITE region (not `role="alert"`): the answer comes right after the click, nothing else is announced in between.
  */
 export function ActionStatus({ status, small = false, className = "", testid = "action-status" }: { status: ActionStatusValue; /** Smaller text (a row of a list). */ small?: boolean; className?: string; testid?: string }) {
   // Empty, the line is a bare inline element (no class): no box, no margin, nothing to see, but it is in the page and in the accessibility tree.

@@ -16,7 +16,7 @@ import { SecretReveal, type OneTimeSecret } from "./OneTimeSecret";
 import { collectNativeErrors, validatableFields, type InvalidKey } from "./nativeValidation";
 import { StickyActionBar } from "./StickyActionBar";
 import { ActionStatus } from "./ActionStatus";
-import { statusFromAnswer, type ActionStatusValue } from "./actionStatus";
+import { statusFromAnswer, statusLifetime, type ActionStatusValue } from "./actionStatus";
 
 /** `error` : erreur GÉNÉRALE (bandeau). `errors` : erreurs PAR CHAMP, affichées sous chaque champ (voir FieldErrors.tsx) ; une action peut renvoyer l'une, l'autre ou les deux. */
 export type ActionState = {
@@ -161,7 +161,16 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
     return () => { window.clearTimeout(recheck); window.clearTimeout(expire); };
   }, [floating, state]);
   // The status line: a check that failed in the browser, else what the server answered (nothing while sending: the button says it works).
-  const status: ActionStatusValue = pending ? null : clientErrors ? { tone: "error", text: p("fixFields") } : state ? statusFromAnswer(state, { done: p("done"), fixFields: p("fixFields") }) : null;
+  // A success fades after STATUS_OK_MS like everywhere else (the answer it belongs to is remembered as "faded"); a problem stays until the next send.
+  const [faded, setFaded] = useState<unknown>(null);
+  const answered: ActionStatusValue = state ? statusFromAnswer(state, { done: p("done"), fixFields: p("fixFields") }) : null;
+  useEffect(() => {
+    if (!state || statusLifetime(answered) === null) return;
+    const timer = window.setTimeout(() => setFaded(state), statusLifetime(answered)!);
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  const status: ActionStatusValue = pending ? null : clientErrors ? { tone: "error", text: p("fixFields") } : faded === state ? null : answered;
   const recent: "ok" | "error" | null = state && state !== seen ? (state.ok ? "ok" : state.error || state.errors ? "error" : null) : null;
   const visible = !!floating && (dirty || recent !== null);
   useEffect(() => { show(id, visible, ref.current, dirty); }, [id, visible, dirty]);
