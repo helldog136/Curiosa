@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ui } from "./ui";
 import { PendingButton } from "./PendingButton";
 import { SecretValue } from "./OneTimeSecret";
+import { loopTab } from "./modalFocus";
 
 export type TemporaryPasswordResult = { error?: string; password?: string; mailed?: boolean; name?: string; chosen?: boolean };
 
@@ -54,7 +55,7 @@ export function TemporaryPasswordButton({ memberName, action, labels, menu = fal
   return (
     <>
       <button type="button" role={menu ? "menuitem" : undefined} className={menu ? "flex min-h-11 w-full items-center justify-start px-4 text-left text-sm transition hover:bg-bg" : ui.btnDanger} onClick={show} data-testid="temp-password-open">{labels.open}</button>
-      <dialog ref={dialog} aria-labelledby={`${id}-t`} onCancel={(e) => { if (busy) e.preventDefault(); }} className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-line bg-surface p-5 text-fg shadow-2xl backdrop:bg-black/60 sm:p-6" data-testid="temp-password-dialog">
+      <dialog ref={dialog} onKeyDown={(e) => loopTab(e.nativeEvent, e.currentTarget)} aria-labelledby={`${id}-t`} onCancel={(e) => { if (busy) e.preventDefault(); }} className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-line bg-surface p-5 text-fg shadow-2xl backdrop:bg-black/60 sm:p-6" data-testid="temp-password-dialog">
         {result ? (
           <div className="space-y-4">
             <h3 id={`${id}-t`} className="text-lg font-semibold">{labels.doneTitle}</h3>

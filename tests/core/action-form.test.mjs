@@ -13,7 +13,7 @@ test("formulaires admin : après « Enregistrer », les champs gardent la valeur
 });
 
 test("formulaires admin : la confirmation reste demandée, les mots de passe sont vidés, seuls les formulaires de création se vident", () => {
-  assert.match(src, /askConfirm\(confirmMessage\)\)\) return/);
+  assert.match(src, /askConfirm\(confirmMessage, \{ focusCancel: !!danger \}\)\)\) return/);
   assert.match(src, /clearSecrets\(ref\.current\)/);
   assert.match(fs.readFileSync("src/components/admin/keepValues.ts", "utf8"), /input\[type=password\]/);
   assert.match(src, /if \(state\.ok && reset\) ref\.current\.reset\(\)/);

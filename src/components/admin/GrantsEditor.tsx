@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { askConfirm } from "./confirmDialog";
 import { ui } from "./ui";
 import { changesOf, countOn, editable, initialDraft, matchingProfileOf, presetDraft, setSection, type Draft, type GrantProfileId, type GrantSection, type GrantTool } from "./grantsModel";
+import { loopTab } from "./modalFocus";
 
 export type GrantsLabels = {
   profileTitle: string; profileHelp: string; profiles: Record<GrantProfileId, { name: string; lines: string[] }>; profileCurrent: string;
@@ -201,7 +202,7 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
         </div>
       )}
 
-      <dialog ref={summary} aria-labelledby={`${id}-sum`} className={dialogClass} onClick={(e) => { if (e.target === summary.current) summary.current?.close(); }} data-testid="grants-summary">
+      <dialog ref={summary} onKeyDown={(e) => loopTab(e.nativeEvent, e.currentTarget)} aria-labelledby={`${id}-sum`} className={dialogClass} onClick={(e) => { if (e.target === summary.current) summary.current?.close(); }} data-testid="grants-summary">
         <div className="space-y-4 p-5 sm:p-6">
           <div>
             <h2 id={`${id}-sum`} ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">{labels.summaryTitle}</h2>
@@ -230,7 +231,7 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
         </div>
       </dialog>
 
-      <dialog ref={risky} aria-labelledby={`${id}-risky`} className={dialogClass} data-testid="grants-risky">
+      <dialog ref={risky} onKeyDown={(e) => loopTab(e.nativeEvent, e.currentTarget)} aria-labelledby={`${id}-risky`} className={dialogClass} data-testid="grants-risky">
         <div className="space-y-4 p-5 sm:p-6">
           <div>
             <h2 id={`${id}-risky`} className="text-lg font-semibold">{labels.riskyTitle}</h2>

@@ -1,0 +1,119 @@
+/**
+ * Keyboard and screen reader behaviour of a modal window, in plain DOM (no React, no dependency), shared by `ModalWindow`, the confirmation box (`askConfirm`) and
+ * the native `<dialog>` boxes. The way of doing follows the usual dialog primitives: the focus enters the window, Tab and Shift+Tab loop inside it, Esc closes the
+ * top window only, the rest of the page is inert (neither focusable nor read by a screen reader) and does not scroll, and on closing the focus returns to the
+ * element that opened the window.
+ *
+ * A window marks the element that should take the focus when it opens with `data-initial-focus` (a destructive confirmation marks "Cancel"); without it the
+ * focus goes to the panel itself, never to the first button.
+ */
+
+export const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])';
+/** The attribute that names the element focused when a window opens. */
+export const INITIAL_FOCUS = "data-initial-focus";
+
+/**
+ * The elements Tab can reach inside `root`, in order: enabled, rendered (not in a closed `<details>`, not `display: none`), not inert, not `tabindex="-1"`, and
+ * for a group of radio buttons only the one Tab stops on (the checked one, else the first).
+ */
+export function tabbables(root: HTMLElement): HTMLElement[] {
+  const active = root.ownerDocument.activeElement;
+  const seen = new Set<string>();
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => {
+    if (n.getAttribute("tabindex") === "-1" || n.closest("[inert]") || (n.getClientRects().length === 0 && n !== active)) return false;
+    if (!(n instanceof HTMLInputElement) || n.type !== "radio" || !n.name) return true;
+    const group = `${n.form ? "f" : "d"}:${n.name}`;
+    if (seen.has(group)) return false;
+    const checked = [...root.querySelectorAll<HTMLInputElement>("input[type=radio]")].find((r) => r.name === n.name && r.form === n.form && r.checked);
+    if (checked && checked !== n) return false;
+    seen.add(group);
+    return true;
+  });
+}
+
+/**
+ * Keeps Tab inside `root`: from the last element (or the panel itself with Shift+Tab) it goes round to the other end, and a focus found outside comes back to the
+ * first element. Between two inner elements the browser moves the focus as usual. Returns true when it moved the focus itself.
+ */
+export function loopTab(e: KeyboardEvent, root: HTMLElement): boolean {
+  // `defaultPrevented`: a box nested in another one already moved the focus; the outer one does nothing more.
+  if (e.key !== "Tab" || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return false;
+  const items = tabbables(root);
+  const active = root.ownerDocument.activeElement;
+  if (!items.length) { e.preventDefault(); root.focus(); return true; }
+  const first = items[0]!, last = items[items.length - 1]!;
+  let next: HTMLElement | null = null;
+  if (!root.contains(active)) next = e.shiftKey ? last : first;
+  else if (e.shiftKey && (active === first || active === root)) next = last;
+  else if (!e.shiftKey && active === last) next = first;
+  if (!next) return false;
+  e.preventDefault();
+  next.focus();
+  return true;
+}
+
+/** Elements never made inert: they must keep speaking or working while a window is open (live regions, the route announcer, other open boxes). */
+const KEEP = "script, style, template, link, meta, [aria-live], next-route-announcer, dialog[open]";
+
+/**
+ * Makes everything outside `keep` inert: the siblings of `keep` and of each of its ancestors up to `<body>`. Elements that were already inert are left alone, and
+ * the returned function gives back exactly what was changed (so windows opened one above the other undo their own work, last first).
+ */
+export function hideOutside(keep: Element): () => void {
+  const changed: Element[] = [];
+  const body = keep.ownerDocument.body;
+  for (let node: Element | null = keep; node && node !== body && node.parentElement; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling === node || sibling.hasAttribute("inert") || sibling.matches(KEEP)) continue;
+      sibling.setAttribute("inert", "");
+      changed.push(sibling);
+    }
+  }
+  return () => { for (const el of changed) el.removeAttribute("inert"); };
+}
+
+/** The page behind no longer scrolls; the returned function restores what was there. */
+export function lockScroll(doc: Document = document): () => void {
+  const previous = doc.body.style.overflow;
+  doc.body.style.overflow = "hidden";
+  return () => { doc.body.style.overflow = previous; };
+}
+
+/** Where the focus goes when a window opens: the element marked `data-initial-focus` when there is one (and it can take the focus), else the panel. */
+export function initialFocusTarget(panel: HTMLElement): HTMLElement {
+  const marked = panel.querySelector<HTMLElement>(`[${INITIAL_FOCUS}]`);
+  return marked && !marked.matches(":disabled") && marked.getClientRects().length > 0 ? marked : panel;
+}
+
+/** Open windows, the last one on top: a window opened above another one alone answers the keyboard. */
+const openWindows: symbol[] = [];
+
+/**
+ * Everything a modal window does while it is open. Call it once the panel is in the page; the returned function undoes it all, then gives the focus back to the
+ * opener (after the page is no longer inert, otherwise the focus could not land there).
+ */
+export function openModal(panel: HTMLElement, { onEscape }: { onEscape: () => void }): () => void {
+  const doc = panel.ownerDocument;
+  const win = doc.defaultView ?? window;
+  const opener = doc.activeElement instanceof win.HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null;
+  const unlock = lockScroll(doc);
+  const show = hideOutside(panel);
+  initialFocusTarget(panel).focus();
+  const me = Symbol("window");
+  openWindows.push(me);
+  const key = (e: KeyboardEvent) => {
+    if (openWindows[openWindows.length - 1] !== me) return;
+    // A confirmation box is open above: it answers Esc and Tab by itself.
+    if (doc.querySelector("dialog[open]")) return;
+    if (e.key === "Escape") { e.preventDefault(); onEscape(); return; }
+    loopTab(e, panel);
+  };
+  win.addEventListener("keydown", key);
+  return () => {
+    win.removeEventListener("keydown", key);
+    openWindows.splice(openWindows.indexOf(me), 1);
+    show();
+    unlock();
+    if (opener && opener.isConnected) opener.focus();
+  };
+}

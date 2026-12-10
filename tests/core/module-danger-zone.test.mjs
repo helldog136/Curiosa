@@ -94,7 +94,7 @@ test("la confirmation : case cochée (données gardées) ou nom écrit (tout eff
   assert.equal(removalConfirmed("erase", { checked: false, typed: "", name: "" }), false, "un champ vide ne confirme jamais");
 });
 
-test("la fenêtre de retrait : sans formulaire, sans focus automatique, Entrée neutralisé, bouton rouge désactivé tant que le geste manque, texte de perte visible", () => {
+test("la fenêtre de retrait : sans formulaire, focus sur Annuler, Entrée neutralisé, bouton rouge désactivé tant que le geste manque, texte de perte visible", () => {
   const src = read("src/components/admin/RemoveWindow.tsx");
   assert.doesNotMatch(src, /<form|autoFocus|requestSubmit/);
   assert.match(src, /e\.key === "Enter"\) e\.preventDefault\(\)/);
@@ -102,8 +102,9 @@ test("la fenêtre de retrait : sans formulaire, sans focus automatique, Entrée 
   assert.match(src, /data-testid="remove-lost"/);
   assert.match(src, /data-testid="remove-impact"/);
   assert.match(src, /<HelpTip help=\{labels\.keepHelp\}/, "la précision va dans une info-bulle (R32)");
-  const win = read("src/components/admin/ModalWindow.tsx");
-  assert.match(win, /panel\.current\?\.focus\(\)/, "le focus entre dans la fenêtre, pas sur un bouton");
+  // (T-071) a destructive confirmation opens with "Cancel" focused, never the red button (behaviour: tests/core/modal-focus.test.mjs)
+  assert.match(src, /data-testid="remove-cancel" data-initial-focus/);
+  assert.match(read("src/components/admin/modalFocus.ts"), /initialFocusTarget\(panel\)\.focus\(\)/);
 });
 
 test("le décompte vient du cœur (éléments, fichiers) sans lire les données du module", () => {

@@ -368,7 +368,7 @@ export function RowActionButton({ instanceId, label, action, href, id, confirm: 
           // Boîte dans la page (jamais window.confirm : le navigateur la supprime en silence quand l'onglet n'est pas au premier plan).
           const form = e.currentTarget.form;
           e.preventDefault();
-          if (await askConfirm(confirmText)) form?.requestSubmit();
+          if (await askConfirm(confirmText, { focusCancel: !!danger })) form?.requestSubmit();
         }}>{label}</PendingButton>
       {/* Le résultat d'un bouton de ligne ne se perd pas : une erreur dit quoi faire, une réussite le confirme. */}
       {state?.error && <p role="alert" className="mt-1 max-w-64 whitespace-normal text-xs text-red-700">{state.error}</p>}
@@ -415,7 +415,7 @@ export function RowMenuItem({ instanceId, label, action, href, id, confirm: conf
           if (!confirmText) return;
           const form = e.currentTarget.form;
           e.preventDefault();
-          if (await askConfirm(confirmText)) form?.requestSubmit();
+          if (await askConfirm(confirmText, { focusCancel: !!danger })) form?.requestSubmit();
         }}>{label}</button>
       {state?.error && <p role="alert" className="px-4 pb-2 text-xs text-red-700">{state.error}</p>}
       {state?.ok && <p role="status" className="px-4 pb-2 text-xs text-emerald-700">{state.ok}</p>}
