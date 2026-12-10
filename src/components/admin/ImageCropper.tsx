@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RATIOS, RATIO_MAX, RATIO_MIN, SMALL_SOURCE_PX, ZOOM_MAX, ZOOM_MIN, normalizeCrop, previewLayout, visibleRegion, type Crop } from "@/core/imageCrop";
 import { useAdvancedMode, useCropLabels } from "./CropLabels";
 import { ui } from "./ui";
+import { openModal } from "./modalFocus";
 
 /**
  * Éditeur de recadrage : glisser pour déplacer, molette / curseur / pincement / « + » « − » pour zoomer et dézoomer, choix du format
@@ -76,13 +77,13 @@ export function ImageCropper({ src, initial, warnSmall, onApply, onCancel }: { s
     return () => ro.disconnect();
   }, [nat]);
 
-  // Fenêtre modale : page derrière figée, focus dedans, Échap ferme, Tab reste dans la fenêtre.
+  // Modal window (shared `openModal`): the page behind is still and inert, the focus enters, Esc closes, Tab stays inside, the focus returns on closing.
+  const cancelRef = useRef(onCancel);
+  useEffect(() => { cancelRef.current = onCancel; });
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialogRef.current?.focus();
-    return () => { document.body.style.overflow = overflow; before?.focus?.(); };
+    const el = dialogRef.current;
+    if (!el) return;
+    return openModal(el, { onEscape: () => cancelRef.current() });
   }, []);
 
   const W = nat?.W ?? 1, H = nat?.H ?? 1;
@@ -184,16 +185,6 @@ export function ImageCropper({ src, initial, warnSmall, onApply, onCancel }: { s
     const isDefault = next.ratio === null && next.zoom === 1 && next.x === 0.5 && next.y === 0.5;
     onApply(isDefault ? null : next);
   }
-  function trap(e: React.KeyboardEvent) {
-    if (e.key === "Escape") { e.stopPropagation(); onCancel(); return; }
-    if (e.key !== "Tab") return;
-    const items = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button, input, [tabindex='0']") ?? [])].filter((el) => !el.hasAttribute("disabled"));
-    if (!items.length) return;
-    const first = items[0]!, last = items[items.length - 1]!;
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  }
-
   const sliderValue = Math.round((Math.log(view.zoom / ZOOM_MIN) / Math.log(ZOOM_MAX / ZOOM_MIN)) * 1000);
   const small = warnSmall && nat && region.width < SMALL_SOURCE_PX;
   const frameLeft = (stage.w - frameW) / 2, frameTop = (stage.h - frameH) / 2;
@@ -205,7 +196,7 @@ export function ImageCropper({ src, initial, warnSmall, onApply, onCancel }: { s
   const label = mode === "o" ? c("original") : mode === "free" ? c("free") : mode;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4" onKeyDown={trap}>
+    <div className="fixed inset-0 z-[100] flex items-stretch justify-center bg-black/60 sm:items-center sm:p-4">
       <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={c("title")} className="flex max-h-full w-full max-w-3xl flex-col gap-3 overflow-y-auto bg-surface outline-none px-4 pt-4 shadow-2xl sm:rounded-2xl sm:px-6 sm:pt-6">
         <div className="flex items-start justify-between gap-3">
           <div>

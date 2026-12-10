@@ -3,8 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
 import { MODAL_WIDTH, type ModalSize } from "./modalWidth";
 import { askConfirm } from "./confirmDialog";
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+import { openModal } from "./modalFocus";
 
 /** Texts of the "discard your changes?" question asked before closing a window whose fields were edited. */
 export type DiscardGuard = { message: string; discard: string; keep: string };
@@ -15,9 +14,6 @@ type WindowControls = {
   /** Forgets the edits (after a successful save, so that closing does not ask anything). */
   markClean: () => void;
 };
-/** Open windows, the last one on top: a window opened above another one (an edit dialog above the settings of an extension) alone answers the keyboard. */
-const openWindows: symbol[] = [];
-
 const WindowContext = createContext<WindowControls | null>(null);
 /** The controls of the window the caller is rendered in (null outside any window). */
 export const useModalWindow = () => useContext(WindowContext);
@@ -26,13 +22,16 @@ export const useModalWindow = () => useContext(WindowContext);
  * THE window above the page of the admin interface. One component, one look, for every window: the details of an extension before its installation and the settings
  * of an extension (`RouteModal`, intercepted routes) and the edit form of an item of a list (`EditDialog`).
  *
- * Behaviour: Esc, a click beside the panel or the "Close" button close it; the page behind no longer scrolls; the focus enters the window, Tab stays inside (it never
- * leaves into the hidden page) and, on closing, returns to the element that opened it. A confirmation box opened above answers Esc by itself (the window stays).
+ * Behaviour (`openModal`, modalFocus.ts): Esc, a click beside the panel or the "Close" button close it; the page behind no longer scrolls and is inert (neither
+ * focusable nor read by a screen reader); the focus enters the window, Tab stays inside (it never leaves into the hidden page) and, on closing, returns to the
+ * element that opened it. A window opened above another one alone answers the keyboard (an edit dialog above the settings of an extension). A confirmation box
+ * opened above answers Esc by itself (the window stays). The focus goes to the panel itself, or to the element marked `data-initial-focus` (T-071: "Cancel" of a
+ * destructive confirmation, never the red button).
  * With `guard`, closing a window whose fields were edited asks first ("Discard changes?"). On a phone the panel takes the whole screen; never a horizontal scroll.
  * `title` adds a heading in the top bar (the window is then named by it); `footer` is a bar that stays visible at the bottom while the body scrolls.
  * (core 0.12.0) `secondary` is a second zone of that bar for ONE destructive or unrelated action ("Delete the partner"): it sits at the start of the bar, apart from
  * the main button (a gap and a rule; stacked above it on a phone), so the two are never mistaken. It comes first in the tab order, as it does on screen, and it is
- * never focused when the window opens (the focus goes to the window itself). Without `secondary` the bar is exactly what it was.
+ * never focused when the window opens. Without `secondary` the bar is exactly what it was.
  */
 export function ModalWindow({ children, label, title, closeLabel, closeHref, onClose, guard, footer, secondary, wrapTitle = false, testid = "route-modal", size = "wide" }: {
   children: React.ReactNode;
@@ -68,34 +67,9 @@ export function ModalWindow({ children, label, title, closeLabel, closeHref, onC
   const controls = useMemo<WindowControls>(() => ({ close, markClean: () => { dirty.current = false; } }), [close]);
 
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    panel.current?.focus();
-    const me = Symbol("window");
-    openWindows.push(me);
-    const key = (e: KeyboardEvent) => {
-      const el = panel.current;
-      if (!el || openWindows[openWindows.length - 1] !== me) return;
-      // A confirmation box is open above: it answers Esc and Tab by itself.
-      if (document.querySelector("dialog[open]")) return;
-      if (e.key === "Escape") { e.preventDefault(); close(); return; }
-      if (e.key !== "Tab") return;
-      const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((n) => n.offsetParent !== null || n === document.activeElement);
-      if (!items.length) { e.preventDefault(); el.focus(); return; }
-      const first = items[0]!, last = items[items.length - 1]!;
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || active === el)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
-      else if (!el.contains(active)) { e.preventDefault(); first.focus(); }
-    };
-    window.addEventListener("keydown", key);
-    return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", key);
-      openWindows.splice(openWindows.indexOf(me), 1);
-      if (opener && opener.isConnected) opener.focus();
-    };
+    const el = panel.current;
+    if (!el) return;
+    return openModal(el, { onEscape: () => close() });
   }, [close]);
 
   const edited = () => { dirty.current = true; };
