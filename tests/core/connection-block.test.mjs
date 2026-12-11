@@ -230,3 +230,38 @@ test("the primary button of a card keeps a query-only address in the rendered HT
   assert.match(render("/admin/instances/i1?tab=use"), /href="\/admin\/instances\/i1\?tab=use"/);
   assert.equal(connectionView({ type: "connection", state: "notConfigured", title: "A", primary: { label: "x", href: "javascript:alert(1)" } }).primary, null);
 });
+
+/* ───────────── ONE button per destination (R3): a fix that leads where the edit button leads ───────────── */
+test("degraded: a fix link to the address of the edit button replaces it (ONE button, the label of the fix); a different address or an action keeps both", () => {
+  const deg = { ...base, state: "degraded", summary: "Module de démonstration", reason: "Le module choisi n'est plus prêt" };
+  const same = connectionView({ ...deg, primary: { label: "Ouvrir le module", href: "/admin/instances/demo" }, edit: { href: " /admin/instances/demo " } });
+  assert.equal(same.edit, null);
+  assert.equal(same.primaryIsEdit, true);
+  assert.deepEqual(same.primary, { label: "Ouvrir le module", href: "/admin/instances/demo" });
+  const other = connectionView({ ...deg, primary: { label: "Ouvrir le module", href: "/admin/instances/demo" }, edit: { href: "?payment=1" } });
+  assert.deepEqual(other.edit, { href: "?payment=1", label: undefined });
+  assert.equal(other.primaryIsEdit, false);
+  const action = connectionView({ ...deg, primary: { label: "Vérifier de nouveau", action: "check" } });
+  assert.ok(action.edit, "an action is not a place: the edit button stays");
+  assert.equal(action.primaryIsEdit, false);
+});
+
+test("the rendered card: ONE button when the fix and the edit button lead to the same address, two otherwise", async () => {
+  const { ConnectionCard } = await import("@/components/admin/ConnectionCard");
+  const labels = connectionLabels(makeTranslator("fr"));
+  const render = (extra) => html(React.createElement(ConnectionCard, { view: connectionView({ ...base, state: "degraded", summary: "Module de démonstration", reason: "Le module choisi n'est plus prêt", ...extra }), instanceId: "i1", labels, locale: "fr" }));
+  const links = (out, href) => [...out.matchAll(/<a [^>]*href="([^"]*)"/g)].filter((m) => m[1] === href).length;
+  const same = render({ primary: { label: "Ouvrir le module", href: "/admin/instances/demo" }, edit: { href: "/admin/instances/demo" } });
+  assert.equal(links(same, "/admin/instances/demo"), 1, "never two buttons to the same page");
+  assert.match(same, />Ouvrir le module<\/a>/);
+  assert.doesNotMatch(same, />Modifier<\/a>/);
+  assert.doesNotMatch(same, /aria-haspopup="dialog"/, "a page is not a window");
+  const other = render({ primary: { label: "Ouvrir le module", href: "/admin/instances/demo" }, edit: { href: "?payment=1" } });
+  assert.equal(links(other, "/admin/instances/demo"), 1);
+  assert.equal(links(other, "?payment=1"), 1);
+  assert.match(other, />Modifier<\/a>/);
+  // The same window address: one button, with the label of the fix, that still opens the window.
+  const win = render({ primary: { label: "Choisir le moyen de paiement", href: "?payment=1" }, edit: { href: "?payment=1" } });
+  assert.equal(links(win, "?payment=1"), 1);
+  assert.match(win, /aria-haspopup="dialog"[^>]*>Choisir le moyen de paiement<\/a>/);
+});

@@ -2,7 +2,9 @@
  * The `connection` block (pure, tested without a browser): validates what a module returned and decides what the person sees (R33).
  *  - three states only: configured / degraded / notConfigured, written by the core ("Configured", "Degraded", "Not configured");
  *  - setup instructions (`setup`) exist only while the state is `notConfigured` (R33.5);
- *  - a configured connection whose external services have a problem shows as degraded, with one line (R33.7); when every service answers, nothing is added.
+ *  - a configured connection whose external services have a problem shows as degraded, with one line (R33.7); when every service answers, nothing is added;
+ *  - ONE button per destination (R3): when the fix `primary` is a link to the very address the edit button opens (`primary.href` === `edit.href`), the edit button is
+ *    dropped and the fix alone is shown, with its own label (it says where it leads). Different addresses, or a fix that is an action: both buttons, as before.
  */
 import type { Block } from "../blocks";
 import type { NetHealthLine } from "../netHealthText";
@@ -16,6 +18,8 @@ export type ConnectionRow = { text: string; state: ConnectionState; reason?: str
 export type ConnectionView = {
   id: string; title: string; state: ConnectionState; summary: string; reason: string; since: Date | null;
   primary: Fix | null; edit: { href: string; label?: string } | null;
+  /** The fix leads to the address of the edit button: ONE button is shown (the fix), and it opens the edit window when that address is one (`?edit=…`). */
+  primaryIsEdit: boolean;
   menu: { label: string; action: string; confirm?: string; danger: boolean; id?: string }[];
   setup: Block[]; rows: ConnectionRow[];
   /** The state came from the health of the external services, not from the module. */
@@ -44,6 +48,9 @@ function fix(p: unknown): Fix | null {
   return { label, ...(href ? { href } : {}), ...(action && !href ? { action } : {}), ...(typeof o.id === "string" && o.id ? { id: o.id.slice(0, 200) } : {}) };
 }
 
+/** The fix and the edit button lead to the same place: the fix is a link (not an action) and both addresses are the same once checked (`safeTarget` trims them). */
+export const sameTarget = (primary: Fix | null, edit: { href: string } | null): boolean => Boolean(primary?.href && edit && primary.href === edit.href);
+
 /** The view of a block, or null when it is not a valid one (the page then shows nothing for it: the kit tests say why). `net`: the problem lines of the services the block names. */
 export function connectionView(block: ConnectionBlock, net: NetHealthLine[] = []): ConnectionView | null {
   if (!block || typeof block !== "object" || !CONNECTION_STATES.includes(block.state)) return null;
@@ -65,9 +72,12 @@ export function connectionView(block: ConnectionBlock, net: NetHealthLine[] = []
     const primary = fix(r.primary);
     return [{ text, state: r.state, ...(oneLine(r.reason, 200) ? { reason: oneLine(r.reason, 200) } : {}), ...(primary ? { primary } : {}) }];
   });
+  const primary = state === "configured" ? null : fix(block.primary);
+  // ONE button per destination (R3): a link fix to the same address as the edit button replaces it.
+  const primaryIsEdit = sameTarget(primary, edit);
   return {
     id: oneLine(block.id, 64).replace(/[^A-Za-z0-9_-]/g, "") || "connection", title, state, summary: state === "notConfigured" ? "" : oneLine(block.summary, 200), reason: state === "configured" ? "" : reason,
-    since, primary: state === "configured" ? null : fix(block.primary), edit, menu, setup: state === "notConfigured" && Array.isArray(block.setup) ? block.setup : [], rows, fromNet,
+    since, primary, edit: primaryIsEdit ? null : edit, primaryIsEdit, menu, setup: state === "notConfigured" && Array.isArray(block.setup) ? block.setup : [], rows, fromNet,
   };
 }
 
