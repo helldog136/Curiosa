@@ -319,7 +319,9 @@ export type Block =
    * connection or a feature (R33): a chip with one of three words written by the core ("Configured", "Degraded", "Not configured"), what is configured on ONE line, and ONE
    * "Edit" button that opens the module's `adminForm` window (`presentation: "dialog"`). The module computes `state`; the core decides what is shown:
    *  - `configured`: chip + `summary` + the edit button + the menu "⋯". `setup` is NEVER shown (setup instructions exist only while the step is not done);
-   *  - `degraded`: the same, plus `reason` (one line, in the person's words) and the fix `primary` (a link or an action) ; `since` adds "since 15 November";
+   *  - `degraded`: the same, plus `reason` (one line, in the person's words) and the fix `primary` (a link or an action) ; `since` adds "since 15 November".
+   *    ONE button per destination (next core release; an older core shows both buttons): when `primary.href` is the same address as `edit.href`, only the fix is shown,
+   *    with its own label (it says where it leads); declare both anyway, so the kit and an older core still find the edit button;
    *  - `notConfigured`: chip + `reason` (what is missing) + `setup` (the blocks that guide: a copy field, steps) + `primary`; no edit button (the setup is the edit).
    * `net` folds the health of external services into the state: a `configured` connection whose host is down, paused or out of quota shows as `degraded` with one line, and
    * nothing at all when every host answers (no "works normally" sentence). `rows` lists accounts or sources; only the ones that are not `configured` are shown (the summary says how many are fine).
@@ -340,7 +342,8 @@ export type Block =
       since?: string;
       /** The fix: a link (`href`) or an adminAction of the module (`action`, posted with `id`). */
       primary?: { label: string; href?: string; action?: string };
-      /** The window of the module's form: `href` such as "?edit=app" (the page returns the `adminForm` with `presentation: "dialog"` when the address asks for it). `label` defaults to "Edit". */
+      /** The window of the module's form: `href` such as "?edit=app" (the page returns the `adminForm` with `presentation: "dialog"` when the address asks for it). `label` defaults to "Edit".
+       *  `degraded`: when `primary.href` is this same address, the core shows ONE button (the fix) instead of two that lead to the same place. */
       edit?: { href: string; label?: string };
       menu?: { label: string; action: string; confirm?: string; danger?: boolean; id?: string }[];
       /** Blocks shown ONLY while `notConfigured`. */
