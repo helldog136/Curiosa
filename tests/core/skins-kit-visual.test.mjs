@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { DEFECTS, dualSkin, goodSkin } from "../helpers/skin-defects.mjs";
-import { copySkin } from "../helpers/skins.mjs";
+import { copySkin, fakeFont } from "../helpers/skins.mjs";
 import { makeTempDir } from "../helpers/tmp.mjs";
 
 const { checkOne } = await import("../../testsupport/skins/check.mjs");
@@ -121,4 +121,27 @@ test("banc d'essai : --previews écrit des WebP 1280 × 800 de 150 Ko au plus, -
   for (const mode of ["light", "dark"]) for (const w of [390, 768, 1280, 1920]) assert.ok(shots.includes(`board-${mode}-${w}.png`), `board-${mode}-${w}.png`);
   assert.ok(shots.includes("header-twoRows-dark-390.png"));
   assert.match(r.stdout, /"file": "previews\/home-light.webp"/);
+});
+
+// A font reserved for module parts (`[data-skin-part="blog-cards.title"]`): the demonstration site installs no module, so no page draws it. It is loaded on purpose
+// (no kit-font-not-used), and an unreadable file is still an error. A font cited nowhere, or by --v-font without @font-face, still gets the warning.
+test("fonts: a font reserved for module parts is not 'unused'; a font cited nowhere, or by --v-font without being loaded, still is", { skip, ...T }, async () => {
+  const realFont = fs.readFileSync("src/components/brand/curiosa-wordmark.woff2");
+  const asset = { file: "fonts/cards.woff2", kind: "font", license: "OFL-1.1", licenseFile: "LICENSES/cards-OFL.txt", author: "Auteur", source: "https://example.org/font", family: "Cards Face", weight: "600", style: "italic" };
+  const face = '@font-face { font-family: "Cards Face"; src: url(skin:fonts/cards.woff2) format("woff2"); font-weight: 600; font-style: italic; }\n';
+  const cards = '[data-skin-part="blog-cards.title"] { font-family: "Cards Face", Georgia, serif; }\n';
+  const tokens = (common) => JSON.stringify({ light: { "--v-bg": "#fafaf7", "--v-surface": "#ffffff", "--v-fg": "#1b1b1f", "--v-accent": "#1d4ed8" }, dark: {}, common, modules: {} });
+  const cases = {
+    "module-part": { font: realFont, css: face + cards, common: {}, want: [] },
+    "module-part-broken": { font: fakeFont(400), css: face + cards, common: {}, want: ["kit-font-not-loaded"] },
+    "nowhere": { font: realFont, css: face, common: {}, want: ["kit-font-not-used"] },
+    "token-not-loaded": { font: realFont, css: "", common: { "--v-font": '"Cards Face", Georgia, serif' }, want: ["kit-font-not-used"] },
+  };
+  for (const [name, c] of Object.entries(cases)) {
+    const id = `f-${name}`;
+    const dir = path.join(tmp, id);
+    copySkin("plain-light", dir, { id, patch: (m) => { m.assets = [asset]; }, files: { "fonts/cards.woff2": c.font, "LICENSES/cards-OFL.txt": "SIL Open Font License 1.1 (texte de démonstration)\n", "skin.css": c.css, "tokens.json": tokens(c.common) } });
+    const r = await checkOne(dir, { ...FAST, widths: [1280], onlyPages: ["home"] });
+    assert.deepEqual(r.issues.filter((i) => /^kit-font-not-/.test(i.code)).map((i) => i.code), c.want, name);
+  }
 });
