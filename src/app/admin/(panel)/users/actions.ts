@@ -27,6 +27,21 @@ const memberErrors = (reason: MemberFailure, t: (key: string) => string): Action
 };
 
 /**
+ * (T-073) The answer of an action of the "⋯" menu of a person, written next to that menu: what was done, or why not with the way out. Nothing is silent any more
+ * (before, a refused action just left the page as it was).
+ */
+function memberDone(r: { ok: true } | { ok: false; reason: MemberFailure }, t: (key: string) => string, done: string): ActionState {
+  if (!r.ok) {
+    if (r.reason === "missing") return { error: t("users.error.missing") };
+    if (r.reason === "last") return { error: t("users.error.last") };
+    if (r.reason === "state") return { error: t("users.error.state") };
+    return { error: t("error.denied") };
+  }
+  revalidatePath(USERS_HREF);
+  return { ok: t(done) };
+}
+
+/**
  * New account WITH a first password (the older way, now under "More options" of the Team page: the default way to add a person is the invitation, `inviteAction`).
  * The rules (who may grant which level) are in `core/auth/members.ts` and `team.ts`, which re-read the actor from the database: only the text of the form comes from the browser.
  * The form asks for the e-mail and the role only: without a name, the start of the e-mail is used; without a first password, the site creates one and the person must choose their own
@@ -109,28 +124,27 @@ export async function deleteRoleAction(id: string, _prev: ActionState, formData:
 }
 
 /** Deletes an account (rules in `core/auth/members.ts`: owner untouchable, coordinator by the owner only, administrator: editors only). */
-export async function deleteUser(id: string): Promise<void> {
-  const { user } = await adminCtx("admin");
-  const r = await deleteMember(user.id, String(id ?? ""));
-  if (r.ok) revalidatePath(USERS_HREF);
+export async function deleteUser(id: string): Promise<ActionState> {
+  const { user, t } = await adminCtx("admin");
+  return memberDone(await deleteMember(user.id, String(id ?? "")), t, "users.done.deleted");
 }
 
 /** Unlocks someone who tried to sign in too often (their address is free at once). Right `core:team`. */
-export async function unlockUser(id: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:team" });
-  if ((await unlockMember(user.id, String(id ?? ""))).ok) revalidatePath(USERS_HREF);
+export async function unlockUser(id: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:team" });
+  return memberDone(await unlockMember(user.id, String(id ?? "")), t, "users.done.unlocked");
 }
 
 /** Cuts every open session of someone (lost device, doubtful account). Right `core:team`. */
-export async function revokeUserSessions(id: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:team" });
-  if ((await revokeMemberSessions(user.id, String(id ?? ""))).ok) revalidatePath(USERS_HREF);
+export async function revokeUserSessions(id: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:team" });
+  return memberDone(await revokeMemberSessions(user.id, String(id ?? "")), t, "users.done.signedOut");
 }
 
 /** Resets the second factor AND the passkeys of someone who lost their phone and recovery codes (their open sessions are cut). Right `core:team`. */
-export async function resetUserTwoFactor(id: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:team" });
-  if ((await resetMemberTwoFactor(user.id, String(id ?? ""))).ok) revalidatePath(USERS_HREF);
+export async function resetUserTwoFactor(id: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:team" });
+  return memberDone(await resetMemberTwoFactor(user.id, String(id ?? "")), t, "users.done.twofaReset");
 }
 
 /** Require the second factor for the whole team, only if the person asking has it themselves (otherwise they would lock themselves out). */
@@ -220,18 +234,21 @@ export async function resendInvitationAction(id: string, _prev: ActionState, for
 }
 
 /** Withdraw an invitation: its link stops working at once. */
-export async function revokeInvitationAction(id: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:team" });
-  if ((await revokeInvitation(user.id, String(id ?? ""))).ok) revalidatePath(USERS_HREF);
+export async function revokeInvitationAction(id: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:team" });
+  const r = await revokeInvitation(user.id, String(id ?? ""));
+  if (!r.ok) return inviteErrors(r.reason, t);
+  revalidatePath(USERS_HREF);
+  return { ok: t("invite.done.revoked") };
 }
 
 /** Suspend a person (reversible; sessions cut at once; content kept). Right `core:team`, rules in `core/auth/members.ts`. */
-export async function suspendUser(id: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:team" });
-  if ((await suspendMember(user.id, String(id ?? ""))).ok) revalidatePath(USERS_HREF);
+export async function suspendUser(id: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:team" });
+  return memberDone(await suspendMember(user.id, String(id ?? "")), t, "users.done.suspended");
 }
 
-export async function reactivateUser(id: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:team" });
-  if ((await reactivateMember(user.id, String(id ?? ""))).ok) revalidatePath(USERS_HREF);
+export async function reactivateUser(id: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:team" });
+  return memberDone(await reactivateMember(user.id, String(id ?? "")), t, "users.done.reactivated");
 }

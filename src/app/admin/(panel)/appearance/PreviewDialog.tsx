@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { ui } from "@/components/admin/ui";
 import { useAL } from "./AppearanceLabels";
 import { chooseSkinAction, previewLinkAction } from "./actions";
+import { loopTab } from "@/components/admin/modalFocus";
 
 export type PreviewPage = { label: string; path: string };
 
@@ -49,7 +50,7 @@ export function PreviewButton({ skinId, skinName, bothModes, pages, canChoose, a
       <button type="button" className={`${ui.btn} min-h-11`} onClick={open} aria-haspopup="dialog" data-testid={`preview-${skinId}`}>
         {al("appearance.preview.open")}<span className="sr-only"> — {skinName}</span>
       </button>
-      <dialog ref={dialog} aria-labelledby={`${id}-t`} onClose={() => { setSrc(null); setLoading(false); }}
+      <dialog ref={dialog} onKeyDown={(e) => loopTab(e.nativeEvent, e.currentTarget)} aria-labelledby={`${id}-t`} onClose={() => { setSrc(null); setLoading(false); }}
         className="m-0 h-dvh max-h-none w-screen max-w-none border border-line bg-surface p-0 text-fg backdrop:bg-black/60 sm:m-auto sm:h-[90dvh] sm:w-[min(72rem,96vw)] sm:rounded-2xl">
         <div className="flex h-full flex-col">
           <div className="flex flex-wrap items-center gap-3 border-b border-line p-3 sm:px-5">

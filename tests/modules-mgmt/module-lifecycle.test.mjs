@@ -337,12 +337,14 @@ test("interface : les réglages s'ouvrent dans une fenêtre (route interceptée)
   // le menu d'admin garde des liens de page pleine (ancres natives, pas de navigation douce)
   assert.ok(!/next\/link/.test(read("src/components/admin/NavLink.tsx")));
   // la fenêtre : Échap, clic dehors, bouton visible, focus rendu, plein écran sur mobile, pas de défilement horizontal
-  const modal = read("src/components/admin/ModalWindow.tsx");
+  // (T-071) the keyboard behaviour is shared with the other windows in modalFocus.ts
+  const modal = read("src/components/admin/ModalWindow.tsx") + read("src/components/admin/modalFocus.ts");
   assert.match(modal, /key === "Escape"/);
   assert.match(modal, /e\.target === e\.currentTarget/);
   assert.match(modal, /data-testid="modal-close"/);
-  assert.match(modal, /opener\.focus\(\)/);
+  assert.match(modal, /focusBack\(focusTarget\(panel, opener, trail, openedAt\)\)/);
   assert.match(modal, /e\.key !== "Tab"/);
+  assert.match(modal, /hideOutside\(panel\)/, "la page derrière est inerte");
   assert.match(modal, /dialog\[open\]/, "une confirmation ouverte garde son Échap");
   assert.match(modal, /overflow-x-hidden/);
   assert.match(modal, /h-full w-full/);

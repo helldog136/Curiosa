@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { focusFirstError } from "./FieldErrors";
 import { REVEAL_EVENT } from "./reveal";
 import { errorTabToShow, keyTarget, leaveNeedsConfirm, withTab } from "./pageTabsModel";
+import { hasUnsavedChanges } from "./leaveGuard";
 
 /** `group: "module"` (core 0.12.0): a tab of the module as a whole (Settings, General, History). See `groupTabs` in core/modules/tabs.ts. */
 export type PageTab = { id: string; label: string; group?: "content" | "module" };
@@ -182,7 +183,7 @@ export function PageTabs({ tabs, initial, labels, history = "push", surface = "p
       if (e.defaultPrevented) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a) return;
-      const dirty = !!document.querySelector('form[data-dirty="1"]');
+      const dirty = hasUnsavedChanges();
       const ask = leaveNeedsConfirm({ href: a.href, rawHref: a.getAttribute("href") ?? "", target: a.target, download: a.hasAttribute("download") },
         { button: e.button, modifier: e.metaKey || e.ctrlKey || e.shiftKey || e.altKey }, window.location.href, dirty);
       if (ask && !window.confirm(labels.leave)) { e.preventDefault(); e.stopPropagation(); }

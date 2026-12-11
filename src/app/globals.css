@@ -91,6 +91,19 @@
 @utility min-h-target { min-height: var(--sk-target, 2.75rem); }
 @utility min-w-target { min-width: var(--sk-target, 2.75rem); }
 @utility h-target { height: var(--sk-target, 2.75rem); }
+/* Invisible hit area (T-072): a centred `::after` of at least 44 x 44 px (or the skin's larger target) widens what a pointer can reach
+   without moving anything on screen. The element becomes the positioned box of its own `::after`: never put it on an element that is
+   already positioned or already draws an `::after`. */
+@utility tap-area {
+  position: relative;
+  &::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--sk-target, 2.75rem), 2.75rem); height: max(100%, var(--sk-target, 2.75rem), 2.75rem); transform: translate(-50%, -50%); }
+}
+/* The same for a link in a table cell: its `::after` spans the whole width of the cell (the cell is `relative`, so a truncated cell, with
+   `overflow: hidden` between the two, does not clip it) and reaches 44 px of height by spilling over the cell's edges when the cell is shorter
+   (phone cards). A cell sets `--tap-top` / `--tap-bottom` to 0px on a side where the next cell is a link too: the two areas never overlap. */
+@utility tap-cell {
+  &::after { content: ""; position: absolute; left: 0; right: 0; top: var(--tap-top, min(0px, calc((100% - max(var(--sk-target, 2.75rem), 2.75rem)) / 2))); bottom: var(--tap-bottom, min(0px, calc((100% - max(var(--sk-target, 2.75rem), 2.75rem)) / 2))); }
+}
 @utility border-y-token { border-block-style: var(--sk-border-style, solid); border-block-width: var(--sk-border-width, 1px); }
 
 /* Barre d'action collée en bas (StickyActionBar) : un champ qui prend le focus ne se glisse jamais dessous (WCAG 2.4.11). */
@@ -285,6 +298,8 @@ html:has([data-skin-region="shell"]) { scroll-padding-top: 4rem; }
 @keyframes modal-panel-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 .modal-veil { animation: modal-veil-in 0.16s ease-out backwards; }
 .modal-panel { animation: modal-panel-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+/* A native modal box (<dialog> opened with showModal: confirmation, form box, preview): the page behind no longer scrolls, like behind ModalWindow (T-071). */
+html:has(dialog:modal) { overflow: hidden; }
 
 /* Bulle d'aide « ? » de l'admin (components/admin/HelpTip.tsx) : fondu léger, supprimé par la règle prefers-reduced-motion ci-dessus. */
 @keyframes help-tip-in { from { opacity: 0; } to { opacity: 1; } }

@@ -36,3 +36,5 @@ The sheet is added after the skin sheet and uses `:root[data-motion] [data-revea
 ## Not part of this piece
 
 Hover lift, blurred header and sticky stacked cards (study T-050, later pieces), the skin ceiling `supports.contentMotion`.
+
+See also: [UI-MOTION-RULES.md](UI-MOTION-RULES.md) for the motion and finish rules of any CSS.

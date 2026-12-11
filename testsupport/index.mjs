@@ -22,6 +22,7 @@ export { formatText, formatMatrix } from "./report.mjs";
 export { assertMultiReaders } from "./overlayElements.mjs";
 export { assertAdminPageErgonomics, adminPageErgonomicsProblems, errorMessageProblems, analyzeModule as analyzeErgonomics, compareToBaseline as compareErgonomicsBaseline, RULES as ERGONOMICS_RULES } from "./ergonomics.mjs";
 export { loadCore, CORE_DIR } from "./core.mjs";
+export { motionContrastGaps, scanSource as scanMotionContrast, compareToBaseline as compareMotionContrastBaseline, motionRatchetMessages, MOTION_CHECKS, MOTION_FIX } from "./motionContrast.mjs";
 export { makeTempDir, cleanupAll, removeTempDir } from "./tmp.mjs";
 export { HOSTILE, HOSTILE_URL, CANARY, settingValue, makeCtx, observe } from "./probes.mjs";
 export { settingsDefaults, findSrpViolations, assertNoSrpViolations, placeholders, assertValidManifest, assertDefinitionMatchesManifest, assertLocalesParity, assertSettingsSane } from "./builtinChecks.mjs";

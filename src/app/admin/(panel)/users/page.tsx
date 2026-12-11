@@ -2,7 +2,6 @@ import { adminCtx } from "@/core/admin";
 import { can } from "@/core/auth/access";
 import { prisma } from "@/core/db";
 import { ActionForm } from "@/components/admin/ActionForm";
-import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { TextField } from "@/components/admin/Field";
 import { MoreOptions } from "@/components/admin/MoreOptions";
 import { PageHeader, Panel } from "@/components/admin/Page";
@@ -33,7 +32,7 @@ import { isMailConfigured } from "@/core/services/mail";
 import { PersonAiOverride } from "@/components/admin/PersonAiOverride";
 import { countOwned, eligibleOwners, mayOwnAccess, ownerOptions } from "@/core/personalAi/owners";
 import { setPersonAiOverrideAction } from "../assistants/actions";
-import { PendingButton } from "@/components/admin/PendingButton";
+import { ActionButton } from "@/components/admin/ActionButton";
 import { AddMember } from "@/components/admin/AddMember";
 import { McpTokenCreator } from "@/components/admin/McpTokenCreator";
 import { GUIDE_KEYS, type GuideTexts } from "@/components/admin/McpConnectGuide";
@@ -175,15 +174,15 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           {hasMenu && (
             <RowMenu label={t("users.menu.open", { name: u.name })}>
               {personAi && <PersonAiOverride id={u.id} value={(u.personalAi === "allow" || u.personalAi === "deny" ? u.personalAi : "inherit")} effective={personAi.get(u.id)!.effective} owned={personAi.get(u.id)!.owned} save={setPersonAiOverrideAction.bind(null, u.id)} labels={aiLabels} />}
-              {manageable && lock && <form action={unlockUser.bind(null, u.id)}><PendingButton variant="menu">{t("users.unlock")}</PendingButton></form>}
+              {manageable && lock && <ActionButton action={unlockUser.bind(null, u.id)} variant="menu">{t("users.unlock")}</ActionButton>}
               {canTempPassword && (
                 <TemporaryPasswordButton menu memberName={`${u.name} — ${u.email}`} action={setTemporaryPassword.bind(null, u.id)} labels={tempLabels} />
               )}
-              {canSuspend && !u.suspendedAt && <form action={suspendUser.bind(null, u.id)}><ConfirmButton menu danger={false} message={t("users.suspendConfirm", { name: u.name })} confirmLabel={t("users.suspend")}>{t("users.suspend")}</ConfirmButton></form>}
-              {canSuspend && u.suspendedAt && <form action={reactivateUser.bind(null, u.id)}><PendingButton variant="menu">{t("users.reactivate")}</PendingButton></form>}
-              {canReset && <form action={revokeUserSessions.bind(null, u.id)}><ConfirmButton menu danger={false} message={t("users.revokeConfirm", { name: u.name })}>{t("users.menu.revoke")}</ConfirmButton></form>}
-              {canReset && secured && <form action={resetUserTwoFactor.bind(null, u.id)}><ConfirmButton menu danger={false} message={t("users.twofaResetConfirm", { name: u.name })}>{t("users.menu.twofaReset")}</ConfirmButton></form>}
-              {canDelete && <div className="mt-1 border-t border-line pt-1"><form action={deleteUser.bind(null, u.id)}><ConfirmButton menu message={t("users.deleteConfirm", { name: u.name, roles: rolesText })} confirmLabel={t("users.deleteAccount")} dangerConfirm>{t("users.deleteAccount")}</ConfirmButton></form></div>}
+              {canSuspend && !u.suspendedAt && <ActionButton action={suspendUser.bind(null, u.id)} variant="menu" confirm={t("users.suspendConfirm", { name: u.name })} confirmLabel={t("users.suspend")}>{t("users.suspend")}</ActionButton>}
+              {canSuspend && u.suspendedAt && <ActionButton action={reactivateUser.bind(null, u.id)} variant="menu">{t("users.reactivate")}</ActionButton>}
+              {canReset && <ActionButton action={revokeUserSessions.bind(null, u.id)} variant="menu" confirm={t("users.revokeConfirm", { name: u.name })}>{t("users.menu.revoke")}</ActionButton>}
+              {canReset && secured && <ActionButton action={resetUserTwoFactor.bind(null, u.id)} variant="menu" confirm={t("users.twofaResetConfirm", { name: u.name })}>{t("users.menu.twofaReset")}</ActionButton>}
+              {canDelete && <div className="mt-1 border-t border-line pt-1"><ActionButton action={deleteUser.bind(null, u.id)} variant="menuDanger" confirm={t("users.deleteConfirm", { name: u.name, roles: rolesText })} confirmLabel={t("users.deleteAccount")} dangerConfirm>{t("users.deleteAccount")}</ActionButton></div>}
             </RowMenu>
           )}
         </>
@@ -370,7 +369,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                       </ActionForm>
                     </FormDialog>
                     <RowMenu label={t("users.menu.open", { name: i.email })}>
-                      <form action={revokeInvitationAction.bind(null, i.id)}><ConfirmButton menu message={t("invite.revokeConfirm", { email: i.email })} confirmLabel={t("invite.revoke")}>{t("invite.revoke")}</ConfirmButton></form>
+                      <ActionButton action={revokeInvitationAction.bind(null, i.id)} variant="menuDanger" confirm={t("invite.revokeConfirm", { email: i.email })} confirmLabel={t("invite.revoke")}>{t("invite.revoke")}</ActionButton>
                     </RowMenu>
                   </>
                 ) : null,

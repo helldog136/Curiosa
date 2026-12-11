@@ -7,6 +7,44 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.60.0 — 2026-12-11
+
+**En bref.** L'administration s'utilise mieux au clavier et au toucher : Ctrl+K ouvre n'importe quelle page, la réponse d'une action s'écrit près du bouton, les fenêtres gardent le clavier et les zones à toucher grandissent.
+
+**In short.** The administration works better with the keyboard and by touch: Ctrl+K opens any page, the answer of an action is written near the button, windows keep the keyboard and touch areas grow.
+
+### Nouveautés
+
+- **Aller directement à une page.** Dans l'administration, Ctrl+K (⌘K sur Mac) ou le bouton « Aller à… » ouvre une recherche. Elle mène directement à toute page que vous pouvez ouvrir.
+- **(English) Go straight to a page.** In the administration, Ctrl+K (⌘K on Mac) or the “Go to…” button opens a search. It leads straight to any page you can open.
+- **La réponse d'une action à côté du bouton.** Après la plupart des actions de l'administration, le résultat ou la marche à suivre s'affiche à côté du bouton cliqué. Les lecteurs d'écran l'annoncent.
+- **(English) The answer of an action next to the button.** After most actions in the administration, the result or the next step shows next to the button you clicked. Screen readers announce it.
+- **Des fenêtres de module qui se ferment après l'enregistrement.** Une fenêtre de module se ferme après un enregistrement réussi, et le clavier revient là où vous étiez.
+- **(English) Module windows that close after saving.** A module window closes after a successful save, and the keyboard comes back where you were.
+- **Des fenêtres plus sûres au clavier.** Dans une confirmation de suppression, le clavier démarre sur « Annuler ». Une fenêtre garde le clavier tant qu'elle est ouverte, puis le rend là où vous étiez.
+- **(English) Windows that are safer with the keyboard.** In a deletion confirmation, the keyboard starts on “Cancel”. A window keeps the keyboard while it is open, then gives it back where you were.
+- **Des zones à toucher plus grandes.** Le menu « ⋯ » des lignes répond sur 44 pixels de côté, et les liens des tableaux sur 44 pixels de haut. Leur aspect ne change pas.
+- **(English) Larger touch areas.** The “⋯” menu of rows answers over 44 pixels each way, and links in tables over 44 pixels of height. Their look does not change.
+- **Pour la personne qui crée un skin.** La vérification visuelle ne dit plus qu'une police est inutilisée quand seules les pièces d'un module s'en servent. Un fichier de police illisible reste signalé.
+- **(English) For the person who creates a skin.** The visual check no longer says a font is unused when only the parts of a module use it. An unreadable font file is still reported.
+
+### Pour les développeurs
+
+- Kit de test : contrôles de mouvement et de texte en dégradé sur les sources (`testsupport/motionContrast.mjs`, `tests/core/motion-contrast.test.mjs`). La base `tests/motion-contrast-baseline.json` ne fait que diminuer ; elle liste 4 écarts connus.
+- **(English)** Test kit: motion and gradient-text checks on source files (`testsupport/motionContrast.mjs`, `tests/core/motion-contrast.test.mjs`). The baseline `tests/motion-contrast-baseline.json` only shrinks; it lists 4 known gaps.
+- Comportement clavier des fenêtres partagé dans `src/components/admin/modalFocus.ts` (`ModalWindow`, `askConfirm`, `<dialog>` natifs) : focus d'entrée par `data-initial-focus`, Tab en boucle, reste de la page `inert`, verrous de défilement comptés, `focusBack` à la fermeture.
+- **(English)** Keyboard behaviour of windows shared in `src/components/admin/modalFocus.ts` (`ModalWindow`, `askConfirm`, native `<dialog>`): entry focus through `data-initial-focus`, looping Tab, rest of the page `inert`, counted scroll locks, `focusBack` on closing.
+- Retour d'action : `ActionStatus`, `useActionStatus`, `ActionStatusScope` (`src/components/admin/ActionStatus.tsx`) et `ActionButton`. Le cliquet `tests/action-feedback-baseline.json` liste 32 formulaires encore muets ; il ne fait que diminuer.
+- **(English)** Action feedback: `ActionStatus`, `useActionStatus`, `ActionStatusScope` (`src/components/admin/ActionStatus.tsx`) and `ActionButton`. The ratchet `tests/action-feedback-baseline.json` lists 32 forms that are still silent; it only shrinks.
+- Palette « Aller à… » : `CommandPalette.tsx`, `PaletteBody.tsx`, `paletteModel.ts` ; la liste vient du serveur (`src/core/adminPalette.ts`). `src/components/admin/leaveGuard.ts` pose la même question avant de quitter des changements non enregistrés, pour les onglets et la palette.
+- **(English)** “Go to…” palette: `CommandPalette.tsx`, `PaletteBody.tsx`, `paletteModel.ts`; the list comes from the server (`src/core/adminPalette.ts`). `src/components/admin/leaveGuard.ts` asks the same question before leaving unsaved changes, for tabs and the palette.
+- Fenêtres de module (`adminForm`, `presentation: "dialog"`) : clé React `dialogIdentity` (`src/core/adminkit/dialog.ts`, action et élément modifié) ; à la fermeture (`focusTarget`, `focusBack`), le focus revient à l'ouvreur, sinon à un lien vers la même adresse, jamais à `body`.
+- **(English)** Module windows (`adminForm`, `presentation: "dialog"`): React key `dialogIdentity` (`src/core/adminkit/dialog.ts`, action and edited item); on closing (`focusTarget`, `focusBack`), the focus goes back to the opener, else to a link to the same address, never to `body`.
+- Règles de mouvement et de finition pour tout CSS du cœur, d'un module ou d'un skin : `docs/UI-MOTION-RULES.md`. Zones tactiles : utilitaires `tap-area` et `tap-cell`, test `tests/core/touch-hit-area.test.mjs`.
+- **(English)** Motion and finish rules for any CSS of the core, a module or a skin: `docs/UI-MOTION-RULES.md`. Touch areas: `tap-area` and `tap-cell` utilities, test `tests/core/touch-hit-area.test.mjs`.
+- `skin:check --visual` : `testsupport/skins/visual/fonts.mjs` repère les polices réservées aux pièces d'un module (`[data-skin-part="…"]`) ; plus de `kit-font-not-used` pour elles, `kit-font-not-loaded` reste vérifié.
+- **(English)** `skin:check --visual`: `testsupport/skins/visual/fonts.mjs` finds the fonts reserved to module parts (`[data-skin-part="…"]`); no more `kit-font-not-used` for them, `kit-font-not-loaded` is still checked.
+
 ## 0.59.0 — 2026-12-10
 
 **En bref.** Le catalogue de modules peut maintenant présenter des modules « en bêta ». Ils sont masqués par défaut et demandent une confirmation avant l'installation.

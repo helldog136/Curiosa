@@ -11,6 +11,16 @@ export function opensInDialog(block: Block, opts: { admin: boolean; entry?: bool
   return block.type === "adminForm" && block.presentation === "dialog" && opts.admin && !opts.entry && !block.fields.some((f) => f.kind === "file");
 }
 
+/**
+ * What a window IS, for its React identity: its action and the item it edits (the value of its hidden `id` field, when it has one). The same window
+ * drawn again (a save that changed the blocks above it) keeps it; another window in its place (another action, another item) gets a new one, so it never
+ * inherits the fields, the answer or the state of the window before it.
+ */
+export function dialogIdentity(block: FormBlock): string {
+  const id = block.fields.find((f) => f.name === "id" && f.kind === "hidden")?.value ?? "";
+  return JSON.stringify([block.action, id]);
+}
+
 /** The blocks in render order: dialogs last, so that a window opening does not shift the position (and the React identity) of the list under it. */
 export function dialogsLast<T extends Block>(blocks: T[], opts: { admin: boolean; entry?: boolean }): T[] {
   return [...blocks.filter((b) => !opensInDialog(b, opts)), ...blocks.filter((b) => opensInDialog(b, opts))];

@@ -12,6 +12,7 @@ import { DEMO_PAGES, prepareSite, startDemoServer } from "../bench/site.mjs";
 import { judgeOrder, tabOrderMetrics } from "./order.mjs";
 import { diffCount, focusChange, rawOf, worstContrast } from "./pixels.mjs";
 import * as inpage from "./inpage.mjs";
+import { familyKey, fontVerdict, moduleFontFamilies } from "./fonts.mjs";
 
 const DEFAULT_WIDTHS = [390, 768, 1280, 1920];
 const CONTRAST_WIDTHS = [390, 1280];
@@ -79,6 +80,10 @@ export async function visualCheck(st, options = {}) {
     const fontStatus = new Map();           // famille → Set(statuts)
     const external = new Set(), failed = new Set(), consoleErrors = new Map();
     const hasBackdrop = /backdrop-filter/.test(skinSite.sheet);
+    // Fonts that only module parts use: no module is installed on the demonstration site, so they are loaded on purpose, once (an unreadable file is still caught).
+    const { MODULE_PART_RE } = await import("../../../src/core/skins/allowlist.ts");
+    const moduleFonts = moduleFontFamilies(skinSite.sheet, MODULE_PART_RE);
+    let moduleFontsLoaded = moduleFonts.size === 0;
     const shotDir = options.shots ? path.resolve(options.shots) : null;
     if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
 
@@ -102,6 +107,13 @@ export async function visualCheck(st, options = {}) {
       return { page, status: resp?.status() ?? 0 };
     };
     const collectFonts = async (page) => {
+      if (!moduleFontsLoaded) {
+        moduleFontsLoaded = true;
+        await page.evaluate(async (want) => {
+          const key = (s) => s.trim().replace(/^["']|["']$/g, "").replace(/\s+/g, " ").toLowerCase();
+          await Promise.allSettled([...document.fonts].filter((f) => want.includes(key(f.family))).map((f) => f.load()));
+        }, [...moduleFonts]);
+      }
       const list = await page.evaluate(() => [...document.fonts].map((f) => ({ family: f.family.replace(/^["']|["']$/g, ""), status: f.status })));
       for (const f of list) (fontStatus.get(f.family) ?? fontStatus.set(f.family, new Set()).get(f.family)).add(f.status);
     };
@@ -162,10 +174,9 @@ export async function visualCheck(st, options = {}) {
     for (const url of external) issues.push(kitIssue("kit-external-request", { url, page: "" }));
     for (const url of failed) issues.push(kitIssue("kit-request-failed", { url, page: "" }));
     for (const a of (st.manifest?.assets ?? []).filter((x) => x.kind === "font" && x.family)) {
-      const s = fontStatus.get(a.family);
-      if (!s) issues.push(kitIssue("kit-font-not-used", { family: a.family }));
-      else if (s.has("error") && !s.has("loaded")) issues.push(kitIssue("kit-font-not-loaded", { family: a.family, reason: { fr: "le navigateur n'a pas pu lire le fichier", en: "the browser could not read the file" } }));
-      else if (!s.has("loaded")) issues.push(kitIssue("kit-font-not-used", { family: a.family }));
+      const verdict = fontVerdict(fontStatus.get(a.family), { modulePart: moduleFonts.has(familyKey(a.family)) });
+      if (verdict === "kit-font-not-loaded") issues.push(kitIssue(verdict, { family: a.family, reason: { fr: "le navigateur n'a pas pu lire le fichier", en: "the browser could not read the file" } }));
+      else if (verdict) issues.push(kitIssue(verdict, { family: a.family }));
     }
     for (const [pid, text] of consoleErrors) issues.push(kitIssue("kit-console-error", { page: pid, text }));
 

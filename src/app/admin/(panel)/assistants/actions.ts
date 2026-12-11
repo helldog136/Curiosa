@@ -123,16 +123,18 @@ export async function applyGrantsAction(tokenId: string, changes: Record<string,
 }
 
 /** Remet les actions d'une instance (ou de tout le jeton) aux défauts de leurs modules, ou les retire toutes. */
-export async function resetGrantsAction(tokenId: string, instanceKey: string | null, mode: "defaults" | "none"): Promise<void> {
-  const { user } = await adminCtx({ right: "core:mcp.tokens" });
+export async function resetGrantsAction(tokenId: string, instanceKey: string | null, mode: "defaults" | "none"): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const [token, catalogue] = await Promise.all([getTokenGrants(tokenId), listMcpToolCatalogue()]);
-  if (!token || (!token.ownerId && mode === "defaults")) return;
+  if (!token || (!token.ownerId && mode === "defaults")) return { error: t("myai.error.missing") };
   let grants: Grants = token.grants;
   for (const tool of catalogue.filter((t) => instanceKey === null || t.source === instanceKey)) grants = setGrant(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false);
   await saveTokenGrants(tokenId, grants);
   await audit(user.email, `mcp.grants.${mode}`, `${tokenId}:${instanceKey ?? "all"}`);
   revalidatePath(accessHref(tokenId));
   revalidatePath(TEAM_HREF);
+  // (T-073) Said next to the button that was clicked.
+  return { ok: t(mode === "defaults" ? "mcp.done.defaults" : "mcp.done.none") };
 }
 
 

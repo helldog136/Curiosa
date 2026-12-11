@@ -250,7 +250,7 @@ Chaque problème porte un code stable (entre crochets dans le rapport), dans les
 | `kit-external-request` | ❌ | requête vers un autre site |
 | `kit-request-failed` | ❌ | fichier du skin qui ne se charge pas |
 | `kit-font-not-loaded` | ❌ | police embarquée qui ne se charge pas |
-| `kit-font-not-used` | ⚠️ | police déclarée qu'aucune page n'affiche |
+| `kit-font-not-used` | ⚠️ | police déclarée qu'aucune page n'affiche ; une police réservée aux pièces d'un module est acceptée si une règle `[data-skin-part="<module>.<pièce>"]` la cite (`font-family` ou `font`) |
 | `kit-mode-switch` | ❌ | bascule clair/sombre défaillante |
 | `kit-basic-regression` | ❌ | basic n'est plus identique à l'apparence d'origine (pas votre faute) |
 | `kit-page-error` | ❌ | page de démonstration non chargée |
@@ -281,6 +281,8 @@ Chaque nouvelle version de Curiosa peut ajouter des pièces ou des régions (jam
 ## 10. Les pièces des modules
 
 Un module peut déclarer ses propres **pièces stylables** et leurs jetons (clé `skin` de son `module.json`, [SKINS.md §8](SKINS.md)). Un module qui ajoute des pièces suit la même règle que le cœur (« tout élément nouveau reste habillable », [SKINS.md §26](SKINS.md)) : pièces déclarées, jetons avec valeur de repli, exemple `demo` pour le banc d'essai. Pour les voir et les contrôler : `--modules <dossier du dépôt de modules>` sur `skin:check` et `skin:bench`. La planche montre alors chaque pièce (avec l'exemple `demo` du module s'il existe, sinon un gabarit selon son `kind`), et le kit vérifie que vos jetons `modules.<id>` existent bien. Un jeton de module absent est **ignoré sans erreur** : un skin écrit aujourd'hui reste valable avec les modules de demain.
+
+Une police réservée aux pièces d'un module (par exemple `[data-skin-part="blog-cards.title"] { font-family: "Ma Police", serif; }`) n'est affichée par aucune page de démonstration, puisqu'aucun module n'y est installé : `skin:check --visual` la charge quand même pour vérifier son fichier (`kit-font-not-loaded` s'il est illisible) et ne donne pas `kit-font-not-used`.
 
 ## 11. Pour une IA qui crée un skin pour quelqu'un
 
