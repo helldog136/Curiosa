@@ -111,7 +111,7 @@ function canTakeFocus(el: Element | null | undefined, panel: HTMLElement): el is
  * 1. the element that opened it, when it is still in the page;
  * 2. else a link of the page to the address that opened the window (`?edit=…`): the opener drawn again, or the same way in after a save (« Choose » became « Edit »),
  *    and the link the person followed when the window came with a full page load (that load forgot the focus);
- * 3. else the closest container of the opener still in the page, then the main region (given `tabindex="-1"` when they cannot take the focus by themselves).
+ * 3. else the closest container of the opener still in the page, then the main region (`focusBack` lets them take the focus for that moment only).
  */
 export function focusTarget(panel: HTMLElement, opener: HTMLElement | null, trail: readonly Element[], openedAt: string): HTMLElement | null {
   const doc = panel.ownerDocument;
@@ -120,10 +120,29 @@ export function focusTarget(panel: HTMLElement, opener: HTMLElement | null, trai
   if (same) return same;
   for (const box of [...trail, doc.querySelector("main"), doc.getElementById("main-content")]) {
     if (!box || box === doc.body || box === doc.documentElement || !canTakeFocus(box, panel)) continue;
-    if (!box.matches(FOCUSABLE) && !box.hasAttribute("tabindex")) box.setAttribute("tabindex", "-1");
     return box;
   }
   return null;
+}
+
+/**
+ * Puts the focus on `el`. A container that cannot take the focus by itself (no `tabindex`, not a control) gets `tabindex="-1"` only while it holds it: the attribute
+ * goes as soon as the focus leaves, so no ring shows on it later, a click does not focus it and the tab order never changes. A `tabindex` it already had is left alone.
+ */
+export function focusBack(el: HTMLElement | null): void {
+  if (!el) return;
+  if (el.matches(FOCUSABLE) || el.hasAttribute("tabindex")) { el.focus(); return; }
+  el.setAttribute("tabindex", "-1");
+  const doc = el.ownerDocument;
+  const release = () => {
+    // The whole window lost the focus (another tab, another app): the element still holds it and gets it back on return, so it keeps the attribute until then.
+    if (doc.activeElement === el) return;
+    el.removeEventListener("blur", release);
+    if (el.getAttribute("tabindex") === "-1") el.removeAttribute("tabindex");
+  };
+  el.addEventListener("blur", release);
+  el.focus();
+  if (doc.activeElement !== el) release();
 }
 
 /** Open windows, the last one on top: a window opened above another one alone answers the keyboard. */
@@ -162,6 +181,6 @@ export function openModal(panel: HTMLElement, { onEscape }: { onEscape: () => vo
     // A focus already moved elsewhere by the closing action itself (a window opened in its place, a field focused by the page) is left where it is.
     const now = doc.activeElement;
     if (now && now !== doc.body && now.isConnected && !panel.contains(now)) return;
-    focusTarget(panel, opener, trail, openedAt)?.focus();
+    focusBack(focusTarget(panel, opener, trail, openedAt));
   };
 }

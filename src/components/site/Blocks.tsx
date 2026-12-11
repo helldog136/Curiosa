@@ -23,7 +23,7 @@ import { CopyText } from "./CopyText";
 import type { FileLabels } from "../admin/AdminBlocks";
 import { TableView } from "../admin/TableView";
 import type { AdminKit } from "./adminKit";
-import { dialogsLast, opensInDialog } from "@/core/adminkit/dialog";
+import { dialogIdentity, dialogsLast, opensInDialog } from "@/core/adminkit/dialog";
 import { ui } from "../admin/ui";
 import { floatingLabels } from "../admin/floating";
 import { mayShowDownload } from "@/core/modules/downloadAccess";
@@ -70,7 +70,8 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
   // Admin pages get the table with its row buttons and switches; public pages get the same view without them (search, pills, pages, badges).
   const Table = kit?.AdminTable ?? TableView;
   // An edit dialog (`presentation: "dialog"`) comes last: opening it does not shift the position (so the identity and the state, search and filter) of the list under it.
-  let dialogIndex = 0;
+  // How many windows of each identity came before (two windows that are the same thing still get two keys).
+  const dialogSeen = new Map<string, number>();
   for (const [i, block] of dialogsLast(blocks, { admin: Boolean(adminInstanceId), entry: Boolean(entryScope) }).entries()) {
     // Revealed while scrolling? (not the first block of the page when `reveal` is "after-first")
     const rv = motionOn && (reveal === "all" || i > 0);
@@ -247,8 +248,15 @@ export async function Blocks({ blocks, locale, adminInstanceId: panelInstanceId,
           // (core 0.57.0) The items (and logos) of a `shares` field are checked here, on the server, like the thumbnails of a table.
           const safeBlock = block.fields.some((f) => f.kind === "shares") ? sanitizeFormShares(block, await imageHostsOfInstance(adminInstanceId)) : block;
           // An edit window keeps ONE identity while it is open, whatever the blocks above it become: a save that changes the page behind (a setup step done, a banner
-          // added) must not draw the window anew, which would forget the answer of the save and leave the window open. Its key is its place among the windows, not in the page.
-          const key = opensInDialog(block, { admin: true, entry: Boolean(entryScope) }) ? `dialog:${dialogIndex++}` : i;
+          // added) must not draw the window anew, which would forget the answer of the save and leave the window open. Its key is what it is (action and edited item, see
+          // `dialogIdentity`), not its place in the page: another window drawn in its place gets another key and starts afresh.
+          let key: string | number = i;
+          if (opensInDialog(block, { admin: true, entry: Boolean(entryScope) })) {
+            const identity = dialogIdentity(block);
+            const n = dialogSeen.get(identity) ?? 0;
+            dialogSeen.set(identity, n + 1);
+            key = `dialog:${identity}:${n}`;
+          }
           out.push(<AdminBlockForm key={key} instanceId={adminInstanceId} block={safeBlock} entry={entryScope} fileLabels={fileLabels} labels={formLabels(t, locale, safeBlock)} />);
         }
         break;

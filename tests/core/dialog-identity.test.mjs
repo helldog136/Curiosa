@@ -34,8 +34,27 @@ test("the window keeps its key whatever the blocks above it become (before and a
 test("two windows keep their own keys; a form in the page keeps its key by position, as before", async () => {
   const inPage = { ...dialog("pause"), presentation: undefined };
   const keys = await formKeys([inPage, md("x"), dialog("a"), dialog("b")]);
-  assert.deepEqual(keys, ["page=0", "dialog=dialog:0", "dialog=dialog:1"]);
-  assert.deepEqual((await formKeys([md("y"), inPage, md("x"), dialog("a"), dialog("b")])).slice(1), ["dialog=dialog:0", "dialog=dialog:1"]);
+  assert.equal(keys[0], "page=0");
+  assert.equal(new Set(keys).size, 3, "no two forms share a key");
+  assert.deepEqual((await formKeys([md("y"), inPage, md("x"), dialog("a"), dialog("b")])).slice(1), keys.slice(1));
+  const twins = await formKeys([dialog("a"), dialog("a")]);
+  assert.equal(new Set(twins).size, 2, "two windows that are the same thing still get two keys");
+});
+
+// Review of #427: a key by rank among the windows let a window B drawn in the place of a window A (same rank, no step without a window in between) reuse A's React
+// instance: A's fields, answer and state showed in B. The key now says what the window is (its action and the item it edits).
+test("another window drawn in the place of the open one (same rank) gets another key; the same window keeps its key", async () => {
+  const [a] = await formKeys([md("List"), dialog("editProduct")]);
+  const [b] = await formKeys([md("List"), dialog("editShipping")]);
+  assert.notEqual(b, a, "another action at the same rank: a new window, nothing of A carried into B");
+  const item = (id) => ({ ...dialog("editProduct"), fields: [{ name: "id", kind: "hidden", value: id }, ...dialog().fields] });
+  const [one] = await formKeys([md("List"), item("p1")]);
+  const [two] = await formKeys([md("List"), item("p2")]);
+  assert.notEqual(two, one, "the same action on another item: a new window");
+  const [oneAfterSave] = await formKeys([banner, md("List"), md("Saved"), item("p1")]);
+  assert.equal(oneAfterSave, one, "the same window, blocks above changed by its save: same key (#427)");
+  const [, aWithOther] = await formKeys([dialog("editShipping"), dialog("editProduct")]);
+  assert.equal(aWithOther, a, "another window appearing beside it does not move its key");
 });
 
 test("a form with a file field (never a window) and a form of an entry editor keep their key by position", async () => {
