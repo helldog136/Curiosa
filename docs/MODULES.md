@@ -775,7 +775,7 @@ See [TRANSLATING.md](TRANSLATING.md) to add a language.
 | `clickAction` | `detail` (page de l'entrée) ou `external` (lien sortant). |
 | `features` | Champs proposés par l'éditeur : `cover`, `icon`, `summary`, `body`, `url`, `code`, `expiresAt`, `featured`, `tags`, and (core 0.45.0, `"minCore": "0.45.0"`) `skin`: "Skin for this page", a select in the entry editor's "Options", drawn only when more than one site skin is installed; see [PAGE-SKIN.md](PAGE-SKIN.md). |
 | `fieldSchema` | Champs personnalisés (20 au plus) : `{ key, label, type, topic? }`, `type` ∈ `text`, `url`, `number`, `boolean`, `ref` (référence vers un sujet, voir plus bas). |
-| `allowGoLinks` | Active les liens courts `/go/<instance>/<entrée>`. |
+| `allowGoLinks` | Active les liens courts `/go/<instance>/<entrée>`. When the entry is not there (deleted, unpublished, never existed, or an unsafe address), the core answers a 404 in place with ONE page, the same for every case: « This link doesn't exist, or no longer does » and a « See {instance name} » button to the instance's list; the destination is never shown. The entry page `/<basePath>/<slug>` of any content instance does the same; an unknown instance, an instance without `allowGoLinks`, a deeper path and a root-mounted instance keep the usual 404. Nothing to declare in the module. |
 | `fallbackToDefault` | Retomber sur la langue par défaut quand une entrée n'est pas traduite. |
 | `basePath` | Chemin public proposé à la création d'une instance. |
 | `showInNav` | **Suggère** que la page de l'instance soit au menu du site (même effet que `suggestInMenu`, qui l'emporte s'il est déclaré). Depuis cette version le cœur n'ajoute plus rien au menu sans la décision de la personne. |

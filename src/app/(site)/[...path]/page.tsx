@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { hasPublicPage } from "@/core/modules/publicPage";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { pickDescription, pickName, type InstanceView } from "@/core/instances";
 import { pageScriptTags } from "@/core/modules/pageScripts";
 import { pageRobots } from "@/core/modules/pageMeta";
-import { getActiveInstances, type ActiveInstance } from "@/core/modules/registry";
-import { mountedAtRoot, mountedOnBase } from "@/core/modules/mountOrder";
-import { RESERVED_PATHS, siteUrl } from "@/core/config";
+import { siteUrl } from "@/core/config";
 import { pickLogo } from "@/core/logos";
 import { breadcrumbDocument, jsonLd, languageAlternates, pageUrl, socialMeta, type BreadcrumbItem } from "@/core/seo";
-import { entryPath, findEntryBySlug, listEntriesPage, MAX_PER_PAGE, PER_PAGE, type EntryView } from "@/core/content/entries";
+import { entryPath, listEntriesPage, MAX_PER_PAGE, PER_PAGE, type EntryView } from "@/core/content/entries";
 import { pageHref, parsePageParam } from "@/core/content/pagination";
 import { makeTranslator } from "@/core/i18n/dictionary";
 import { getVisitorLocale } from "@/core/i18n/request";
@@ -20,8 +17,9 @@ import { isPrefetchRequest } from "@/core/redirectStats";
 import { filterEntryBody, runPage, runSlot } from "@/core/modules/runtime";
 import { getSetting, getSiteConfig } from "@/core/settings";
 import { entrySearchText, effectiveSearch, parseListQuery, searchSettingKey } from "@/core/content/search";
-import { prisma } from "@/core/db";
 import { isSafeExternalUrl } from "@/core/url";
+import { goOutcome, lookupEntry, resolveSitePath } from "@/core/content/sitePath";
+import { goneInstanceFor, goneLinkView } from "@/core/content/goneLink";
 import { Blocks } from "@/components/site/Blocks";
 import { CopyCode } from "@/components/site/CopyCode";
 import { EntryIcon } from "@/components/site/EntryIcon";
@@ -44,45 +42,6 @@ const loadListPage = cache(async (instance: InstanceView, locale: string, page: 
 /** Le champ « Rechercher » de la liste est-il affiché ? (réglage de l'instance, sinon `content.search` du module, sinon : oui en affichage « list »). */
 const listHasSearch = async (instance: InstanceView, manifestDefault?: boolean) => effectiveSearch(await getSetting(searchSettingKey(instance.id)), instance.display, manifestDefault);
 
-type Resolved =
-  | { kind: "list"; active: ActiveInstance }
-  | { kind: "entry"; active: ActiveInstance; slug: string }
-  | { kind: "module"; active: ActiveInstance; segments: string[] }
-  | { kind: "go"; instanceKey: string; slug: string }
-  | { kind: "redirect"; path: string }
-  | { kind: "none" };
-
-/**
- * Ordre de résolution d'une URL : /go/<instance>/<entrée>, instance montée sur ce
- * chemin (page propre au module, sinon liste + entrées du cœur), redirections
- * externes autorisées, enfin la page d'une instance montée à la racine.
- */
-async function resolve(segments: string[]): Promise<Resolved> {
-  const segs = segments.map((s) => decodeURIComponent(s).toLowerCase());
-  const first = segs[0] ?? "";
-  if (first === "go" && segs.length === 3) return { kind: "go", instanceKey: segs[1]!, slug: segs[2]! };
-  if (RESERVED_PATHS.has(first)) return { kind: "none" };
-
-  const mounted = (await getActiveInstances()).filter(hasPublicPage);
-  const serve = (active: ActiveInstance, rest: string[], root: boolean): Resolved => {
-    if (active.mod.def.page) return { kind: "module", active, segments: rest };
-    if (!active.mod.manifest.content) return { kind: "none" };
-    if (root) return rest.length === 1 ? { kind: "entry", active, slug: rest[0]! } : { kind: "none" };
-    if (rest.length === 0) return { kind: "list", active };
-    return rest.length === 1 ? { kind: "entry", active, slug: rest[0]! } : { kind: "none" };
-  };
-
-  const byBase = mountedOnBase(mounted, first);
-  if (byBase) return serve(byBase, segs.slice(1), false);
-
-  // Un lien court désactivé se comporte exactement comme un lien qui n'existe pas (même réponse, même repli) : seuls les actifs réclament le chemin.
-  if (await prisma.redirect.findFirst({ where: { path: segs.join("/"), active: true }, select: { id: true } })) {
-    return { kind: "redirect", path: segs.join("/") };
-  }
-  const root = mountedAtRoot(mounted);
-  return root ? serve(root, segs, true) : { kind: "none" };
-}
-
 function prefixed(path: string, locale: string, defaultLocale: string): string {
   return locale === defaultLocale ? path : `/${locale}${path}`;
 }
@@ -102,10 +61,13 @@ function pageMeta(opts: { siteName: string; title: string; description?: string;
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { path } = await params;
-  const resolved = await resolve(path);
+  const resolved = await resolveSitePath(path);
   const locale = await getVisitorLocale();
   const config = await getSiteConfig(locale);
   const site = await getSiteConfig();
+  // "Gone link" page (404, rendered by not-found.tsx): its own title, never indexed, never followed, no referrer.
+  const gone = await goneInstanceFor(path, locale);
+  if (gone) return { title: goneLinkView(gone, locale, site.defaultLocale).title, robots: { index: false, follow: false }, referrer: "no-referrer" };
   const share = pickLogo(config.logos, "share", false);
   const all = (p: string) => languageAlternates(siteUrl, site.locales, locale, site.defaultLocale, p);
   if (resolved.kind === "list") {
@@ -137,7 +99,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     return pageMeta({ siteName: config.name, title: page.title || config.name, description: page.description, image: share, canonical: alt.canonical, languages: alt.languages, locale, noindex: pageRobots(page.robots) === "noindex" });
   }
   if (resolved.kind === "entry") {
-    const found = await findEntryBySlug(resolved.active.instance, locale, resolved.slug);
+    const found = await lookupEntry(resolved.active.instance, locale, resolved.slug);
     if (found.kind !== "found") return {};
     const e = found.entry;
     const languages = Object.fromEntries(
@@ -161,7 +123,7 @@ function BreadcrumbLd({ items }: { items: BreadcrumbItem[] }) {
 
 export default async function CatchAllPage({ params, searchParams }: Props) {
   const { path } = await params;
-  const resolved = await resolve(path);
+  const resolved = await resolveSitePath(path);
   const locale = await getVisitorLocale();
   const config = await getSiteConfig(locale);
   const t = makeTranslator(locale);
@@ -178,11 +140,10 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
     }
 
     case "go": {
-      const active = (await getActiveInstances()).find((a) => a.instance.key === resolved.instanceKey);
-      if (!active || !active.instance.allowGoLinks) notFound();
-      const found = await findEntryBySlug(active.instance, locale, resolved.slug);
-      if (found.kind !== "found" || !isSafeExternalUrl(found.entry.url)) notFound();
-      return redirect(found.entry.url!);
+      // Unknown instance or no /go links: the usual 404. Missing, unpublished or unsafe entry: the "gone link" page (not-found.tsx), also a 404.
+      const go = await goOutcome(resolved.instanceKey, resolved.slug, locale);
+      if (go.kind !== "redirect") notFound();
+      return redirect(go.url);
     }
 
     case "module": {
@@ -242,7 +203,8 @@ export default async function CatchAllPage({ params, searchParams }: Props) {
 
     case "entry": {
       const { instance } = resolved.active;
-      const found = await findEntryBySlug(instance, locale, resolved.slug);
+      const found = await lookupEntry(instance, locale, resolved.slug);
+      // Missing entry: a 404; under a base path, not-found.tsx shows the "gone link" page (entryIsGone).
       if (found.kind === "missing") notFound();
       if (found.kind === "other-locale") {
         const target = `${instance.basePath ? `/${instance.basePath}` : ""}/${found.slug}`;
