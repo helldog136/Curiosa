@@ -14,7 +14,7 @@ Twelve rules for any CSS that ships with the core, a module or a skin. Part 1 is
 3. **Keep durations short.** Press feedback 100 to 160 ms, tooltip 125 to 200 ms, menu 150 to 250 ms, dialog or drawer 200 to 500 ms. Skin limits: a transition lasts at most `BOUNDS.maxTransitionMs`; an animation lasts at most `BOUNDS.maxAnimationMs`; it repeats at most `BOUNDS.maxAnimationIterations` times unless it is `infinite`; an infinite loop turns no faster than `BOUNDS.minLoopMs` per turn (about 3 times a second).
 4. **Animate `transform` and `opacity` only.** They do not move the layout. Never write `transition: all`: list the properties. Never start from `scale(0)`: start from 0.9 or more. Skin limit: `scale()` stays between `BOUNDS.minScale` and `BOUNDS.maxScale`.
 5. **Start visible, end natural.** Content never starts below 60 % opacity (skin limit: `BOUNDS.minContentOpacity`, also inside `@keyframes`), and the end state of an animation is the normal state of the element, so nothing stays hidden when the animation does not run.
-6. **Hover only where hover exists.** Put hover effects under `@media (hover: hover) and (pointer: fine)`. On touch screens nothing may exist only on hover (R28).
+6. **Hover only where hover exists.** Put hover effects under `@media (hover: hover) and (pointer: fine)`. On touch screens nothing may exist only on hover (R27).
 7. **Respect reduced motion, and let people stop motion.** Every animation lives under `@media (prefers-reduced-motion: no-preference)`, or is cut under `reduce`. A motion that never ends has a pause (WCAG 2.2.2): hover, focus or a control.
 
 ## Finish
