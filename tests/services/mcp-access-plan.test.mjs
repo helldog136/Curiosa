@@ -71,7 +71,7 @@ test("my_access: granted tools, tools NOT granted with the right to tick, ceilin
   const r = (await call(token, "maintenance_my_access")).value;
   assert.deepEqual([r.access.name, r.access.ceiling], ["Camille", "write"]);
   assert.equal(r.approvalSetting.value, "ask_first");
-  assert.deepEqual(r.approvalSetting.alwaysAskedWhateverTheSetting, ["maintenance_module_install", "maintenance_skin_install", "maintenance_instance_add"]);
+  assert.deepEqual(r.approvalSetting.alwaysAskedWhateverTheSetting, ["maintenance_module_install", "maintenance_skin_install", "maintenance_skin_update", "maintenance_skins_update_all", "maintenance_instance_add"]);
   const granted = r.granted.map((g) => g.tool);
   assert.ok(["maintenance_my_access", "maintenance_status", "maintenance_module_install", "maintenance_backup_run"].every((n) => granted.includes(n)));
   assert.ok(!granted.includes("maintenance_font_set") && !granted.includes("maintenance_module_uninstall"));

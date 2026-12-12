@@ -20,6 +20,7 @@ import type { ModulesReport } from "@/core/modules/bulkUpdate";
 import { currentLock } from "./background";
 import { deps } from "./deps";
 import { within } from "./within";
+import { skinUpdates, type SkinUpdateLine } from "./skins";
 import { nodeSupport, type NodeSupport } from "./nodeSupport";
 import { contentSummary } from "./content/service";
 import { publicRepo, redactSecrets, tailLines } from "./redact";
@@ -249,6 +250,10 @@ export async function modules(opts: { updates?: Promise<UpdateReport> } = {}): P
 export type UpdatesView = {
   core: { current: string; channel: string; install?: string; canUpdateFromAdmin: boolean; /** Docker: what the owner runs, in order (nothing is executed from here). */ docker?: { steps: string[]; commands: string[] }; latestStable: string | null; available: boolean; level?: string; notes?: string; note?: string };
   modules: { id: string; current: string; target: string; level?: string; needsCore?: string; aiCanUpdate: boolean; reason?: string; /** Cette version précise a déjà été essayée et refusée (elle ne se charge pas). */ alreadyRefused?: { at: string; cause: string } }[];
+  /** (0.61.0) Installed site skins with a newer version in the skin catalogue; `canUpdateByAssistant` false comes with `why` (maintenance_skin_update refuses it). */
+  skins: SkinUpdateLine[];
+  /** What is not known about skin updates (catalogue unreachable, skins from a personal repository or a file). */
+  skinsNote?: string;
   unchecked: string[];
   checkedAt: string | null;
   /** The module data above comes from an older check (the new one was not over in time and goes on in the background). */
@@ -298,6 +303,8 @@ export async function updates(opts: { updates?: Promise<UpdateReport>; waitMs?: 
     }
   } catch { core.note = "the release list could not be reached"; }
 
+  // The skin catalogue is a network read too: same limit, and the answer says when it is unknown.
+  const skinsP = within(waitMs, () => skinUpdates());
   const rows = new Map((await listModuleRows()).map((r) => [r.id, r]));
   const personal = await personalIndex();
   const beta = await betaIndex();
@@ -315,6 +322,7 @@ export async function updates(opts: { updates?: Promise<UpdateReport>; waitMs?: 
       const reason = base ?? (alreadyRefused ? `version ${o.target} was already tried on ${alreadyRefused.at.slice(0, 10)} and refused because it does not load on this site (${alreadyRefused.cause}): wait for a fixed version` : undefined);
       return { id: o.id, current: o.current, target: o.target, ...(o.level ? { level: o.level } : {}), ...(o.needsCore ? { needsCore: o.needsCore } : {}), aiCanUpdate: !reason, ...(reason ? { reason } : {}), ...(alreadyRefused ? { alreadyRefused } : {}) };
     }),
+    ...(await skinsP.then((s) => (s.ok ? { skins: s.value.skins, ...(s.value.note ? { skinsNote: s.value.note } : {}) } : { skins: [], skinsNote: s.reason === "timeout" ? "the skin catalogue did not answer in time: skin updates are unknown for now" : "the skin updates could not be checked" }))),
     unchecked: report?.unchecked ?? [],
     checkedAt: report ? new Date(report.checkedAt).toISOString() : null,
     ...(stale ? { stale: true as const } : {}),

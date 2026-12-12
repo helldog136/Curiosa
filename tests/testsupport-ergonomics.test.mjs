@@ -445,6 +445,19 @@ test("assertConnectionStates : les trois états doivent être présents et corre
   assert.throws(() => assertConnectionStates({ notConfigured: okSetup, configured: [], degraded: okDeg }), /aucun bloc « connection »/);
 });
 
+test("assertConnectionStates, degraded: two buttons to different places pass; a fix to the address of the edit button (ONE button) passes; no fix at all fails", () => {
+  const okSetup = [conn("notConfigured", { reason: "Aucun identifiant n'est enregistré", edit: undefined, setup: [{ type: "copy", text: "https://exemple.test/retour" }] })];
+  const okConf = [conn("configured", { summary: "Client …a1b2" })];
+  const deg = (extra) => [conn("degraded", { summary: "Module de démonstration", reason: "Le module choisi n'est plus prêt", ...extra })];
+  // Two different places: the fix (the module's own page) and Edit (the window of this page).
+  assert.doesNotThrow(() => assertConnectionStates({ notConfigured: okSetup, configured: okConf, degraded: deg({ primary: { label: "Ouvrir le module", href: "/admin/instances/demo" }, edit: { href: "?payment=1" } }) }));
+  // The same place: the edit button leads where the fix leads; the core shows ONE button (the fix), the kit accepts it.
+  assert.doesNotThrow(() => assertConnectionStates({ notConfigured: okSetup, configured: okConf, degraded: deg({ primary: { label: "Ouvrir le module", href: "/admin/instances/demo" }, edit: { href: "/admin/instances/demo" } }) }));
+  // Still strict: no fix at all, or no edit button at all.
+  assert.throws(() => assertConnectionStates({ notConfigured: okSetup, configured: okConf, degraded: deg({ primary: undefined }) }), /marche à suivre/);
+  assert.throws(() => assertConnectionStates({ notConfigured: okSetup, configured: okConf, degraded: deg({ primary: { label: "Ouvrir le module", href: "/admin/instances/demo" }, edit: undefined }) }), /« Modifier »/);
+});
+
 test("l'exigence admin.ergonomics trie R33a… après R29 et décrit R33 ; chaque règle R33 a son texte", async () => {
   const { RULES } = await import("../testsupport/ergonomics.mjs");
   for (const r of ["R33a", "R33b", "R33c", "R33d", "R33e", "R33f", "R33g"]) assert.ok(RULES[r], r);

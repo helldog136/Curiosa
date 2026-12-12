@@ -13,7 +13,7 @@ import type { Plan } from "./requests";
 import { homeSectionsSet } from "./siteHome";
 import { navigationSet } from "./siteNavigation";
 import { siteSettingsSet } from "./siteSettings";
-import { skinActivate, skinCustomize, skinInstall, skinRemove, skinSetOptions } from "./skins";
+import { skinActivate, skinCustomize, skinInstall, skinRemove, skinSetOptions, skinsUpdateAll, skinUpdate } from "./skins";
 import type { SlotClass } from "./slots";
 
 /**
@@ -26,7 +26,7 @@ import type { SlotClass } from "./slots";
  */
 const REGISTRY: { readonly [K in Level3Action]: Level3Def } = {
   module_update: moduleUpdate, modules_update_all: modulesUpdateAll, core_update: coreUpdate, module_uninstall: moduleUninstall,
-  module_install: moduleInstall, skin_install: skinInstall, skin_activate: skinActivate, skin_remove: skinRemove,
+  module_install: moduleInstall, skin_install: skinInstall, skin_activate: skinActivate, skin_remove: skinRemove, skin_update: skinUpdate, skins_update_all: skinsUpdateAll,
   font_set: fontSet, skin_set_options: skinSetOptions, skin_customize: skinCustomize, instance_add: instanceAdd,
   entry_publish: entryPublish, entry_unpublish: entryUnpublish, site_settings_set: siteSettingsSet, navigation_set: navigationSet, home_sections_set: homeSectionsSet,
 };
