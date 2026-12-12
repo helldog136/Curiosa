@@ -15,8 +15,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Nouveautés
 
-- **Une page claire pour un lien disparu.** Un lien qui n'existe pas ou plus mène à une page claire avec un bouton vers la liste, au lieu d'une page vide.
-- **(English) A clear page for a missing link.** A link that does not exist or no longer exists leads to a clear page with a button to the list, instead of an empty page.
+- **Une page claire pour un lien disparu.** Un lien qui n'existe pas ou plus mène à une page claire avec un bouton vers la liste, au lieu de la page 404 habituelle.
+- **(English) A clear page for a missing link.** A link that does not exist or no longer exists leads to a clear page with a button to the list, instead of the usual 404 page.
 - **Des skins mis à jour par votre assistant IA.** Votre assistant IA peut vous demander de mettre à jour vos skins du catalogue, un par un ou jusqu'à 12 à la fois ; les mises à jour majeures restent à faire par vous dans Apparence.
 - **(English) Skins updated by your AI assistant.** Your AI assistant can ask you to update your catalogue skins, one by one or up to 12 at a time; major updates remain for you to do in Appearance.
 
