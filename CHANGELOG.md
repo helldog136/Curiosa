@@ -7,6 +7,24 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.61.0 — 2026-12-12
+
+**En bref.** Un lien qui n'existe plus mène à une page claire, et votre assistant IA peut mettre à jour vos skins du catalogue.
+
+**In short.** A link that no longer exists leads to a clear page, and your AI assistant can update your catalogue skins.
+
+### Nouveautés
+
+- **Une page claire pour un lien disparu.** Un lien qui n'existe pas ou plus mène à une page claire avec un bouton vers la liste, au lieu de la page 404 habituelle.
+- **(English) A clear page for a missing link.** A link that does not exist or no longer exists leads to a clear page with a button to the list, instead of the usual 404 page.
+- **Des skins mis à jour par votre assistant IA.** Votre assistant IA peut vous demander de mettre à jour vos skins du catalogue, un par un ou jusqu'à 12 à la fois ; les mises à jour majeures restent à faire par vous dans Apparence.
+- **(English) Skins updated by your AI assistant.** Your AI assistant can ask you to update your catalogue skins, one by one or up to 12 at a time; major updates remain for you to do in Appearance.
+
+### Pour les développeurs
+
+- Bloc `connection` à l'état `degraded` : quand `primary.href` est la même adresse que `edit.href`, la carte n'affiche que le correctif, avec son propre libellé (un seul bouton par destination). Aucune nouvelle clé ; un cœur plus ancien affiche les deux boutons.
+- **(English)** `connection` block in the `degraded` state: when `primary.href` is the same address as `edit.href`, the card shows only the fix, with its own label (one button per destination). No new key; an older core shows both buttons.
+
 ## 0.60.0 — 2026-12-11
 
 **En bref.** L'administration s'utilise mieux au clavier et au toucher : Ctrl+K ouvre n'importe quelle page, la réponse d'une action s'écrit près du bouton, les fenêtres gardent le clavier et les zones à toucher grandissent.
