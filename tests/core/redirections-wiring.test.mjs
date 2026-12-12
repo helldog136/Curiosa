@@ -15,7 +15,8 @@ test("proxy : la porte des liens terminés est bornée dans le temps et ne touch
 
 test("page publique : un lien désactivé ne réclame pas le chemin (même réponse qu'un lien inconnu) ; l'équipe connectée et les aperçus ne comptent pas", () => {
   const page = read("src/app/(site)/[...path]/page.tsx");
-  assert.match(page, /path: segs\.join\("\/"\), active: true/);
+  // The address resolver of the public pages (moved out of the page, shared with its not-found UI).
+  assert.match(read("src/core/content/sitePath.ts"), /path: segs\.join\("\/"\), active: true/);
   assert.match(page, /"gone" in target\) notFound\(\)/);
   assert.match(page, /isPrefetchRequest/); assert.match(page, /team:/);
 });

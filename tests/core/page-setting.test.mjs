@@ -104,9 +104,9 @@ test("manifeste : pageSetting doit nommer un réglage booléen de ce module, d'u
 
 test("branchements : tous les endroits publics passent par hasPublicPage (plus aucun filtre sur basePath seul)", () => {
   const read = (f) => fs.readFileSync(f, "utf8");
-  for (const f of ["src/core/sitemap.ts", "src/core/llms.ts", "src/core/menuCatalog.ts", "src/core/menuResolve.ts", "src/app/(site)/[...path]/page.tsx", "src/app/m/[instance]/page-script/[name]/route.ts"]) {
+  for (const f of ["src/core/sitemap.ts", "src/core/llms.ts", "src/core/menuCatalog.ts", "src/core/menuResolve.ts", "src/core/content/sitePath.ts", "src/app/m/[instance]/page-script/[name]/route.ts"]) {
     assert.match(read(f), /hasPublicPage/, f);
   }
   assert.ok(!/a\.instance\.basePath !== null\)/.test(read("src/core/sitemap.ts")));
-  assert.ok(!/filter\(\(a\) => a\.instance\.basePath !== null\)/.test(read("src/app/(site)/[...path]/page.tsx")));
+  for (const f of ["src/app/(site)/[...path]/page.tsx", "src/core/content/sitePath.ts"]) assert.ok(!/filter\(\(a\) => a\.instance\.basePath !== null\)/.test(read(f)), f);
 });
