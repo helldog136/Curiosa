@@ -179,7 +179,7 @@ test("C-T38-6: core update, module update(s), uninstall and skin removal wait fo
   assert.equal(await OPS.approvalOf({}, freeId), "direct");
   assert.equal(AP.alwaysAsksFirst("core_update", false), false);
   assert.equal(AP.alwaysAsksFirst("module_install", false), true);
-  assert.deepEqual(AP.alwaysAskedTools(false), ["maintenance_module_install", "maintenance_skin_install", "maintenance_instance_add"]);
+  assert.deepEqual(AP.alwaysAskedTools(false), ["maintenance_module_install", "maintenance_skin_install", "maintenance_skin_update", "maintenance_skins_update_all", "maintenance_instance_add"]);
 });
 
 test("P1 (coexistence): full powers + 'direct' on a strict personal key: the white list goes without a person, everything else waits, by ONE rule used by the run and by the description", async () => {
@@ -438,7 +438,7 @@ test("R2: 'act without asking' is a white list for a strict personal key: only t
   assert.equal(AP.toolAlwaysAsks("maintenance_font_set", true), true);
   assert.equal(AP.toolAlwaysAsks("site_settings_set", true), false);
   // independent and legacy accesses are unchanged
-  for (const d of LEVEL3) assert.equal(AP.alwaysAsksFirst(d.name, false), ["module_install", "skin_install", "instance_add"].includes(d.name), d.name);
+  for (const d of LEVEL3) assert.equal(AP.alwaysAsksFirst(d.name, false), ["module_install", "skin_install", "skin_update", "skins_update_all", "instance_add"].includes(d.name), d.name);
   assert.equal(AP.toolAlwaysAsks("blog__publish", false), false);
   // real calls: the three go, a direct strict key still waits for the others (the operations list says the same)
   await allow();

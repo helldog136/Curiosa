@@ -14,6 +14,8 @@ export const PLAN_SAMPLES = [
   ["skin_install", { skin: "aurore", name: "Aurore", to: "1.0.0" }],
   ["skin_activate", { skin: "aurore", name: "Aurore", from: "basic" }],
   ["skin_remove", { skin: "aurore", name: "Aurore", from: "1.0.0" }],
+  ["skin_update", { skin: "aurore", name: "Aurore", from: "1.0.0", to: "1.1.0", level: "minor" }],
+  ["skins_update_all", { skins: [{ id: "aurore", name: "Aurore", from: "1.0.0", to: "1.0.1", level: "patch" }, { id: "lune-douce", name: "Lune douce", from: "2.0.0", to: "2.1.0", level: "minor" }], skinsLeft: [{ id: "etoile-nord", why: "it is a major update" }] }],
   ["font_set", { fonts: { titles: "lib:lora", names: "titles: Lora" } }],
   ["skin_set_options", { skin: "aurore", options: { mode: "dark", colors: { accent: "#112233", background: "" }, names: "colours (dark mode): accent #112233, background skin's own" }, fonts: { text: "sys:serif", names: "text: system serif" } }],
   ["skin_set_options", { skin: "aurore", options: { colors: { textColor: "#ffffff" }, names: "colours: textColor #ffffff" } }],

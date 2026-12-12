@@ -16,7 +16,9 @@
   "entry_unpublish",
   "site_settings_set",
   "navigation_set",
-  "home_sections_set"
+  "home_sections_set",
+  "skin_update",
+  "skins_update_all"
  ],
  "LEVEL3_CLASS": {
   "module_update": "risky",
@@ -35,17 +37,23 @@
   "entry_unpublish": "content",
   "site_settings_set": "content",
   "navigation_set": "content",
-  "home_sections_set": "content"
+  "home_sections_set": "content",
+  "skin_update": "risky",
+  "skins_update_all": "risky"
  },
  "BACKGROUND_LEVEL3": [
   "module_update",
   "modules_update_all",
   "module_install",
-  "skin_install"
+  "skin_install",
+  "skin_update",
+  "skins_update_all"
  ],
  "ALWAYS_HUMAN": [
   "module_install",
   "skin_install",
+  "skin_update",
+  "skins_update_all",
   "instance_add"
  ],
  "LEVEL3_INPUT": {
@@ -308,6 +316,22 @@
    "required": [
     "sections"
    ]
+  },
+  "skin_update": {
+   "type": "object",
+   "properties": {
+    "skin": {
+     "type": "string",
+     "maxLength": 41,
+     "description": "Skin identifier, as listed by maintenance_skin_list (for example paper-ink). The basic skin is basic."
+    }
+   },
+   "required": [
+    "skin"
+   ]
+  },
+  "skins_update_all": {
+   "type": "object"
   }
  },
  "DESTRUCTIVE_LEVEL3": [
@@ -494,6 +518,12 @@
   },
   "media_set_alt": {
    "tier": "editor"
+  },
+  "maintenance_skin_update": {
+   "right": "core:modules.install"
+  },
+  "maintenance_skins_update_all": {
+   "right": "core:modules.install"
   }
  },
  "requirementOfAction": {
@@ -547,6 +577,12 @@
   },
   "home_sections_set": {
    "tier": "admin"
+  },
+  "skin_update": {
+   "right": "core:modules.install"
+  },
+  "skins_update_all": {
+   "right": "core:modules.install"
   }
  },
  "PROFILE_TOOLS": {
@@ -604,6 +640,8 @@
    "maintenance_instance_add",
    "maintenance_skin_install",
    "maintenance_skin_activate",
+   "maintenance_skin_update",
+   "maintenance_skins_update_all",
    "maintenance_font_set",
    "maintenance_skin_set_options",
    "maintenance_skin_customize"
@@ -824,6 +862,20 @@
    "request": true
   },
   {
+   "name": "maintenance_skin_update",
+   "level": 3,
+   "readOnly": false,
+   "destructive": false,
+   "request": true
+  },
+  {
+   "name": "maintenance_skins_update_all",
+   "level": 3,
+   "readOnly": false,
+   "destructive": false,
+   "request": true
+  },
+  {
    "name": "maintenance_skin_activate",
    "level": 3,
    "readOnly": false,
@@ -980,7 +1032,7 @@
    "request": false,
    "source": "maintenance",
    "audited": true,
-   "sha": "befe7365524d50f6"
+   "sha": "ac68619c7616d05b"
   },
   {
    "name": "maintenance_diagnose",
@@ -1236,6 +1288,28 @@
    "sha": "81473e2e5013337c"
   },
   {
+   "name": "maintenance_skin_update",
+   "readOnly": false,
+   "default": false,
+   "profileDefault": false,
+   "destructive": false,
+   "request": true,
+   "source": "maintenance",
+   "audited": true,
+   "sha": "493ae2529e8ae4ac"
+  },
+  {
+   "name": "maintenance_skins_update_all",
+   "readOnly": false,
+   "default": false,
+   "profileDefault": false,
+   "destructive": false,
+   "request": true,
+   "source": "maintenance",
+   "audited": true,
+   "sha": "b35237addcacc07b"
+  },
+  {
    "name": "maintenance_skin_activate",
    "readOnly": false,
    "default": false,
@@ -1445,6 +1519,18 @@
    "audit": "aurore",
    "en": "Remove the “Aurore” skin. Your content does not change.",
    "fr": "Retirer le skin « Aurore ». Votre contenu ne change pas."
+  },
+  {
+   "action": "skin_update",
+   "audit": "aurore 1.0.0>1.1.0",
+   "en": "Update the “Aurore” skin from version 1.0.0 to version 1.1.0.",
+   "fr": "Mettre à jour le skin « Aurore » de la version 1.0.0 vers la version 1.1.0."
+  },
+  {
+   "action": "skins_update_all",
+   "audit": "aurore 1.0.0>1.0.1, lune-douce 2.0.0>2.1.0",
+   "en": "Update 2 skins: Aurore (1.0.0 → 1.0.1), Lune douce (2.0.0 → 2.1.0).",
+   "fr": "Mettre à jour 2 skins : Aurore (1.0.0 → 1.0.1), Lune douce (2.0.0 → 2.1.0)."
   },
   {
    "action": "font_set",

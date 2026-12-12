@@ -129,7 +129,7 @@ test("the coarse ceiling: a migrated access keeps EXACTLY the tools list it had 
     await POL.setPersonOverride(only.id, "allow");
     const asAdmin = await names(token);
     const left = before.filter((n) => !asAdmin.includes(n));
-    assert.deepEqual(left.sort(), ["maintenance_backup_run", "maintenance_catalog_get", "maintenance_catalog_list", "maintenance_catalog_plan", "maintenance_check_updates", "maintenance_core_update", "maintenance_instance_add", "maintenance_module_install", "maintenance_module_reinstall", "maintenance_module_restart", "maintenance_module_uninstall", "maintenance_module_update", "maintenance_modules_update_all", "maintenance_skin_activate", "maintenance_skin_install", "maintenance_skin_remove"], "only the tools that need a reserved right");
+    assert.deepEqual(left.sort(), ["maintenance_backup_run", "maintenance_catalog_get", "maintenance_catalog_list", "maintenance_catalog_plan", "maintenance_check_updates", "maintenance_core_update", "maintenance_instance_add", "maintenance_module_install", "maintenance_module_reinstall", "maintenance_module_restart", "maintenance_module_uninstall", "maintenance_module_update", "maintenance_modules_update_all", "maintenance_skin_activate", "maintenance_skin_install", "maintenance_skin_remove", "maintenance_skin_update", "maintenance_skins_update_all"], "only the tools that need a reserved right");
     assert.ok(asAdmin.includes("later_1__plain") && asAdmin.includes("later_1__write") && asAdmin.includes("later_1__declared"), "module tools with no declared right stay for an administrator");
     // an editor would lose the admin-tier fallback (it is the documented ceiling), never more than that
     await db.prisma.user.update({ where: { id: only.id }, data: columnsOf("editor") });

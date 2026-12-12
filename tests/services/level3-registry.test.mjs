@@ -33,7 +33,7 @@ const sorted = (a) => [...a].sort();
 
 // ── The derived tables equal the hand-written ones they replaced ─────────────────────────────────────────
 
-test("the names of the level 3 actions: the same 17 as before (the order is the one of the core tool list)", () => {
+test("the names of the level 3 actions: the 17 of core 0.47.0, plus skin_update and skins_update_all (0.61.0)", () => {
   assert.deepEqual(sorted(Q.LEVEL3_ACTIONS), sorted(golden.LEVEL3_ACTIONS));
   assert.deepEqual(sorted(R.LEVEL3.map((d) => d.name)), sorted(golden.LEVEL3_ACTIONS));
   assert.equal(new Set(Q.LEVEL3_ACTIONS).size, Q.LEVEL3_ACTIONS.length);
@@ -142,7 +142,7 @@ async function spied(action, { prepare, execute = async () => ({ ok: true, messa
 }
 
 const KINDS = {
-  again: ["core_update", "module_update", "modules_update_all", "module_uninstall", "module_install", "skin_install", "skin_activate", "skin_remove", "font_set", "instance_add", "entry_publish", "entry_unpublish"],
+  again: ["core_update", "module_update", "modules_update_all", "module_uninstall", "module_install", "skin_install", "skin_activate", "skin_remove", "skin_update", "skins_update_all", "font_set", "instance_add", "entry_publish", "entry_unpublish"],
   inside: ["skin_set_options", "skin_customize", "site_settings_set", "navigation_set", "home_sections_set"],
   stepwise: ["module_install"],
 };
