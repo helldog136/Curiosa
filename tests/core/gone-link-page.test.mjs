@@ -17,6 +17,7 @@ const { goOutcome, entryIsGone, lookupEntry, resolveSitePath } = await import("@
 const { goneInstanceFor, goneLinkView } = await import("@/core/content/goneLink");
 const { GoneLinkPage } = await import("@/components/site/GoneLinkPage");
 const React = (await import("react")).default;
+const { resetModuleRegistry } = await import("@/core/modules/registry");
 const { renderToStaticMarkup } = await import("react-dom/server");
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -143,4 +144,27 @@ test("wiring: the catch-all page sends both cases to notFound(), its not-found U
     assert.match(d["site.goGone.button"], /\{name\}/);
     for (const k of ["title", "message"]) assert.ok(d[`site.goGone.${k}`].split(/\s+/).length <= 20, "20 words at most");
   }
+});
+
+test("no public list page (page setting off): the page has no button, never a link to a 404; root-mounted keeps its home button", async () => {
+  const s = await sponsors();
+  // The module gets an optional page, switched off: the list address answers a 404, so the page must not point to it.
+  const file = path.join(db.dir, "modules", "links", "module.json");
+  const m = JSON.parse(fs.readFileSync(file, "utf8"));
+  m.settings = [...(m.settings ?? []), { key: "publicPage", type: "boolean", label: "Public page", default: false }];
+  m.pageSetting = "publicPage";
+  fs.writeFileSync(file, JSON.stringify(m));
+  resetModuleRegistry();
+  const inst = await goneInstanceFor(["go", s.key, "nope"], "fr");
+  assert.ok(inst, "still gone: the /go answer does not depend on the list page");
+  assert.equal(inst.hasList, false);
+  const view = goneLinkView(inst, "fr", "fr");
+  assert.equal(view.button, null);
+  const html = page(view);
+  assert.match(html, /Ce lien n&#x27;existe pas ou plus|Ce lien n'existe pas ou plus/);
+  assert.doesNotMatch(html, /<a\b/, "no button");
+  assert.equal(page(goneLinkView({ ...view, key: "x", names: {}, basePath: "sponsoring", hasList: false }, "fr", "fr")).includes("<a"), false);
+  // Page switched on: the button is back.
+  await setSetting(`instance.${s.id}.publicPage`, true);
+  assert.equal((await goneInstanceFor(["go", s.key, "nope"], "fr")).hasList, true);
 });
