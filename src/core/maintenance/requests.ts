@@ -43,6 +43,9 @@ export type Plan = {
   permissions?: string[];
   /** Skins (installer, utiliser, retirer) : l'identifiant du skin ; `name` est son nom lisible, `to` la version à installer, `from` le skin en place (utiliser) ou la version installée (retirer). */
   skin?: string;
+  /** (0.61.0) `skins_update_all`: the skins to update (at most 12), in order, and the installed skins left out with the reason (`skinsLeft`). */
+  skins?: { id: string; name: string; from: string; to: string; level?: string }[];
+  skinsLeft?: { id: string; why: string }[];
   /** Polices (`font_set`) : ce qui change (`titles`, `text` : valeur choisie, "" = celle du skin ; absent = inchangé) et son résumé lisible pour la personne propriétaire. */
   fonts?: { titles?: string; text?: string; names: string };
   /** Installation of several modules at once (one request, one approval): one plan per module, in the order they will be installed. */

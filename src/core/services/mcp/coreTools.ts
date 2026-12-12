@@ -91,6 +91,8 @@ export const CORE_TOOLS = [
   defineCoreTool({ name: "maintenance_instance_add", requires: INSTALL, profile: "full", level3: "instance_add" }),
   defineCoreTool({ name: "maintenance_skin_install", requires: INSTALL, profile: "full", level3: "skin_install" }),
   defineCoreTool({ name: "maintenance_skin_activate", requires: INSTALL, profile: "full", level3: "skin_activate" }),
+  defineCoreTool({ name: "maintenance_skin_update", requires: INSTALL, profile: "full", level3: "skin_update" }),
+  defineCoreTool({ name: "maintenance_skins_update_all", requires: INSTALL, profile: "full", level3: "skins_update_all" }),
   defineCoreTool({ name: "maintenance_font_set", requires: ADMIN, profile: "full", level3: "font_set" }),
   defineCoreTool({ name: "maintenance_skin_set_options", requires: ADMIN, profile: "full", level3: "skin_set_options" }),
   defineCoreTool({ name: "maintenance_skin_customize", requires: ADMIN, profile: "full", level3: "skin_customize" }),

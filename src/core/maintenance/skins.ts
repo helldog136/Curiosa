@@ -10,9 +10,14 @@ import { issueText } from "@/core/skins/messages";
 import { probableIllegibility, type ProbableIssue } from "@/core/skins/readability";
 import { SKIN_ID_RE } from "@/core/skins/allowlist";
 import * as skins from "@/core/skins/service";
+import type { CatalogueItem } from "@/core/skins/service";
+import { readRows, type SkinRow } from "@/core/skins/registry";
+import { classify } from "@/core/skins/semver";
+import { sameRepoUrl } from "@/core/skins/source";
+import { isCommitRef } from "@/core/modules/installer";
 import { isHexColor } from "@/core/color";
 import { fontStatus, prepareFont } from "./fonts";
-import type { Outcome } from "./background";
+import type { Outcome, RunContext } from "./background";
 import { defineLevel3 } from "./level3";
 import type { Plan } from "./requests";
 
@@ -21,7 +26,7 @@ import type { Plan } from "./requests";
  *
  *  - niveau 1, lecture seule : `skin_status` (le skin actif, les retouches de la personne, le bouton Clair / Sombre, les couleurs ajustées pour être lues) et
  *    `skin_list` (les skins installés et ceux du catalogue officiel que le site n'a pas encore) ;
- *  - niveau 3, DEMANDES que la personne propriétaire approuve dans l'administration : `skin_install` (un skin du catalogue officiel), `skin_activate`, `skin_remove`.
+ *  - niveau 3, DEMANDES que la personne propriétaire approuve dans l'administration : `skin_install` (un skin du catalogue officiel), `skin_activate`, `skin_remove`, and (0.61.0) `skin_update` / `skins_update_all` (see below).
  *
  * Jamais : installer un dépôt personnel ou une adresse donnée par l'IA (elle ne donne qu'un identifiant du catalogue officiel, comme pour les modules), installer
  * sans l'accord de la personne propriétaire (même pour un jeton en « exécution directe »), toucher au contenu (un skin ne définit que l'apparence : changer ou retirer un
@@ -71,6 +76,9 @@ const REASONS: Record<string, string> = {
   "skins.error.clone": "the skin source could not be downloaded", "skins.error.core": "it needs a newer version of Curiosa", "skins.error.contract": "it was written for a newer version of Curiosa",
   "skins.error.invalid": "it does not follow the rules for skins", "skins.error.unreadable": "its text would be too hard to read on its background",
   "skins.error.personalConfirm": "it does not come from the verified catalogue (only the owner can add it by hand in Admin > Appearance)", "skins.error.failed": "the action failed",
+  "skins.error.majorConfirm": "it is a major update: only the owner can accept a major update, in Admin > Appearance", "skins.error.uptodate": "it is already up to date",
+  "skins.error.sameVersion": "the new version does not have a higher number than the current one", "skins.error.pinned": "it is pinned to a fixed version",
+  "skins.error.uploaded": "it was added from a file (only the owner can update it, in Admin > Appearance)", "skins.error.access": "its repository refused access",
 };
 const reason = (code: string | undefined) => (code && REASONS[code]) || "the action failed";
 
@@ -372,4 +380,167 @@ export const skinCustomize = defineLevel3({
   execute: ({ plan, by }) => executeSkinCustomize(plan, by),
   audit: (plan) => `${plan.skin}`,
   summarize: (p, t) => t("aim.req.skin_customize", { list: p.customize?.names ?? "?" }),
+});
+
+/* ───────────── skin_update, skins_update_all ───────────── */
+
+/**
+ * (0.61.0) UPDATING AN INSTALLED SKIN, asked by an AI: the same function as the "Update" button of Admin > Appearance (`skins.update`), never with `acceptMajor`.
+ * Only a skin of the OFFICIAL catalogue, installed from it (not a personal repository, an uploaded file or an additional catalogue), to the stable version the catalogue
+ * pins; a MAJOR update is left to the owner. The new version is checked like an installation (rules, license, readability) and placed next to the old one: on any failure
+ * nothing changes (`kept`). The registry row keeps its id, so an active skin stays active and the owner's adjustments (`theme.*`, `skin.custom.<id>`) are untouched;
+ * the previous version stays on disk for "Back to the previous version".
+ */
+export const MAX_SKINS_PER_REQUEST = 12;
+
+export type SkinUpdateLine = {
+  id: string; name: string; current: string; target: string; level?: string;
+  source: "official catalogue" | "additional catalogue" | "personal repository" | "uploaded file";
+  canUpdateByAssistant: boolean; why?: string;
+};
+
+const OWNER_UPDATES = "only the owner can update it, in Admin > Appearance";
+
+/** Where an installed skin comes from, as an AI is told, and whether it is the official catalogue entry it was installed from. */
+function originOfRow(row: SkinRow, entry: CatalogueItem | undefined): { source: SkinUpdateLine["source"]; official: boolean } {
+  if (row.upload) return { source: "uploaded file", official: false };
+  const official = !!entry && entry.origin === "official" && row.source === "catalogue" && sameRepoUrl(entry.repo, row.repo) && (entry.subdir ?? null) === (row.subdir ?? null);
+  if (official) return { source: "official catalogue", official: true };
+  return { source: entry?.origin === "extra" ? "additional catalogue" : "personal repository", official: false };
+}
+
+/** Why an AI may not apply this available update (undefined: it may, with the owner's approval). The order is the one the AI is told. */
+function skinUpdateRefusal(row: SkinRow, entry: CatalogueItem, official: boolean, source: SkinUpdateLine["source"]): string | undefined {
+  if (!official) return source === "uploaded file" ? `it was added from a file: ${OWNER_UPDATES}, by adding the new file` : `it does not come from the official catalogue (${source}): ${OWNER_UPDATES}`;
+  if (!entry.version && isCommitRef(entry.ref)) return `the catalogue pins it to a fixed commit, not a stable version: ${OWNER_UPDATES}`;
+  if (entry.needsNewerCore) return `it needs Curiosa ${entry.needsNewerCore} or newer: update the core first`;
+  if (!entry.compatible) return "it was written for a newer version of Curiosa";
+  if (!entry.version) return "the target is not a stable release (pre-releases and snapshots are never installed by an AI)";
+  if (classify(row.version, entry.version) === "major") return "it is a major update (the look can change a lot): only the owner can accept a major update, in Admin > Appearance";
+  return undefined;
+}
+
+/** The update of one installed site skin, as an AI is told; null when the catalogue knows no newer version of it. */
+function updateLine(row: SkinRow, items: CatalogueItem[]): SkinUpdateLine | null {
+  const entry = items.find((i) => i.id === row.id);
+  if (!entry?.updateAvailable) return null;
+  const { source, official } = originOfRow(row, entry);
+  const why = skinUpdateRefusal(row, entry, official, source);
+  const level = entry.version ? classify(row.version, entry.version) : null;
+  return { id: row.id, name: entry.name.en, current: row.version, target: entry.version ?? entry.ref ?? "?", ...(level ? { level } : {}), source, canUpdateByAssistant: !why, ...(why ? { why } : {}) };
+}
+
+const siteRows = async () => (await readRows()).filter((r) => r.kind !== "overlay");
+
+/** For `maintenance_updates`: the installed site skins the catalogue has a newer version of, and the skins it cannot tell about (personal repository, uploaded file). */
+export async function skinUpdates(): Promise<{ skins: SkinUpdateLine[]; note?: string }> {
+  const [rows, cat] = await Promise.all([siteRows(), skins.listCatalogue()]);
+  if (cat.unreachable) return { skins: [], note: "the skin catalogue could not be reached: skin updates are unknown for now" };
+  const lines = rows.map((r) => updateLine(r, cat.items)).filter((l): l is SkinUpdateLine => !!l);
+  const unknown = rows.filter((r) => !cat.items.some((i) => i.id === r.id)).length;
+  return { skins: lines, ...(unknown ? { note: `${unknown} installed skin(s) from a personal repository or a file are not checked here: ${OWNER_UPDATES}` } : {}) };
+}
+
+const refuseUpdate = (m: string): never => { throw new McpToolError(m); };
+
+/** Level 3, preparation of `skin_update` (read only): every refusal is said before the owner is asked; the plan freezes the versions. */
+export async function prepareSkinUpdate(args: { skin?: unknown }): Promise<Plan> {
+  const id = skinId(args.skin);
+  if (id === BASIC_ID) return refuseUpdate("The basic skin is built in: it is updated with Curiosa itself.");
+  const row = (await siteRows()).find((r) => r.id === id);
+  if (!row) return refuseUpdate(`Unknown skin "${id}": it is not installed (see maintenance_skin_list).`);
+  const notOfficial = (source: SkinUpdateLine["source"]) => refuseUpdate(`Skin "${id}" cannot be updated by an AI: ${skinUpdateRefusal(row, {} as CatalogueItem, false, source)}.`);
+  if (row.upload) return notOfficial("uploaded file");
+  const cat = await skins.listCatalogue();
+  if (cat.unreachable) return refuseUpdate("The skin catalogue cannot be reached right now. Try again later.");
+  const entry = cat.items.find((i) => i.id === id);
+  const { source, official } = originOfRow(row, entry);
+  if (!official) return notOfficial(source);
+  if (!entry!.updateAvailable) return refuseUpdate(`Skin "${id}" is already up to date (version ${row.version}).`);
+  const why = skinUpdateRefusal(row, entry!, true, source);
+  if (why) return refuseUpdate(`Skin "${id}" cannot be updated by an AI: ${why}.`);
+  const level = classify(row.version, entry!.version!);
+  return { skin: id, name: entry!.name.en, from: row.version, to: entry!.version!, ...(level ? { level } : {}) };
+}
+
+type SkinRunItem = { id: string; status: "updated" | "failed" | "skipped"; from?: string; to?: string; reason?: string; kept?: string };
+
+/** Updates ONE skin through the same function as the admin, without `acceptMajor`; a failure keeps the current version and says why. */
+async function updateOne(id: string, by: string): Promise<SkinRunItem> {
+  const r = await skins.update(id, { actor: by });
+  if (r.ok) return { id, status: "updated", from: r.from, to: r.version };
+  const issue = (r.issues ?? []).find((i) => i.severity === "error");
+  return { id, status: "failed", reason: `${reason(r.error)}${issue ? ` (${issueText(issue, "en")})` : ""}`, ...(r.kept ? { kept: r.kept } : {}) };
+}
+
+/** Level 3, preparation of `skins_update_all`: every update an AI may apply, at most MAX_SKINS_PER_REQUEST; the others are in the plan with their reason. */
+export async function prepareSkinsUpdateAll(): Promise<Plan> {
+  const [rows, cat] = await Promise.all([siteRows(), skins.listCatalogue()]);
+  if (cat.unreachable) return refuseUpdate("The skin catalogue cannot be reached right now. Try again later.");
+  const lines = rows.map((r) => updateLine(r, cat.items)).filter((l): l is SkinUpdateLine => !!l).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const eligible = lines.filter((l) => l.canUpdateByAssistant);
+  const left = lines.filter((l) => !l.canUpdateByAssistant).map((l) => ({ id: l.id, why: l.why! }));
+  for (const l of eligible.slice(MAX_SKINS_PER_REQUEST)) left.push({ id: l.id, why: `at most ${MAX_SKINS_PER_REQUEST} skins per request: ask again once this one is done` });
+  const chosen = eligible.slice(0, MAX_SKINS_PER_REQUEST).map((l) => ({ id: l.id, name: l.name, from: l.current, to: l.target, ...(l.level ? { level: l.level } : {}) }));
+  if (!chosen.length) return refuseUpdate(`No skin can be updated by an AI right now${left.length ? `: ${left.map((l) => `${l.id} (${l.why})`).join("; ")}` : " (every installed skin is up to date)"}.`);
+  return { skins: chosen, ...(left.length ? { skinsLeft: left } : {}) };
+}
+
+/** Level 3, execution of `skins_update_all`: one skin after the other; a failure never stops the others; each one is reported. */
+async function executeSkinsUpdateAll(plan: Plan, fresh: Plan | undefined, by: string, ctx: RunContext | undefined): Promise<Outcome> {
+  const wanted = plan.skins ?? [];
+  const still = new Map((fresh?.skins ?? []).map((s) => [s.id, s.to]));
+  const items: SkinRunItem[] = [];
+  for (const s of wanted) {
+    const item: SkinRunItem = still.get(s.id) !== s.to ? { id: s.id, status: "skipped", reason: "it changed since the request (ask again)" } : await updateOne(s.id, by);
+    items.push(item);
+    ctx?.step(wanted.length, { id: item.id, status: item.status, ...(item.reason ? { reason: item.reason } : {}) });
+  }
+  const updated = items.filter((i) => i.status === "updated");
+  const failed = items.filter((i) => i.status === "failed");
+  const skipped = items.filter((i) => i.status === "skipped");
+  const left = plan.skinsLeft ?? [];
+  const parts = [
+    updated.length ? `updated: ${updated.map((i) => `${i.id} ${i.from} → ${i.to}`).join(", ")}` : "",
+    failed.length ? `failed, nothing changed: ${failed.map((i) => `${i.id} (${i.reason}${i.kept ? `; still ${i.kept}` : ""})`).join(", ")}` : "",
+    skipped.length ? `skipped: ${skipped.map((i) => `${i.id} (${i.reason})`).join(", ")}` : "",
+    left.length ? `not included: ${left.map((l) => `${l.id} (${l.why})`).join(", ")}` : "",
+  ].filter(Boolean);
+  return {
+    ok: failed.length === 0 && updated.length > 0,
+    message: `${parts.join("; ") || "Nothing was updated."}${updated.length ? " Active skins stay active and the owner's adjustments are kept; the owner can go back to the previous version in Admin > Appearance." : ""}`,
+    details: {
+      updated: updated.map((i) => ({ id: i.id, from: i.from, to: i.to })),
+      ...(failed.length ? { failed: failed.map((i) => ({ id: i.id, reason: i.reason, ...(i.kept ? { kept: i.kept } : {}) })) } : {}),
+      ...(skipped.length ? { skipped: skipped.map((i) => ({ id: i.id, reason: i.reason })) } : {}),
+      ...(left.length ? { notIncluded: left } : {}),
+    },
+  };
+}
+
+export const skinUpdate = defineLevel3({
+  name: "skin_update", input: SKIN_ARG, slot: "risky", background: true,
+  // New files of a skin reach every public page: like an installation, never without the owner's approval, whatever the approval setting of the access.
+  alwaysHuman: true,
+  prepare: (args) => prepareSkinUpdate({ skin: args.skin }),
+  recheck: (plan) => ({
+    kind: "again", args: { skin: plan.skin }, gated: true,
+    same: (fresh) => (fresh.to !== plan.to ? `Not done: the version of skin "${plan.skin ?? ""}" in the catalogue changed since the request (was ${plan.to}, now ${fresh.to}). Ask again.` : null),
+  }),
+  async execute({ plan, by }) {
+    const r = await updateOne(plan.skin ?? "", by);
+    if (r.status !== "updated") return { ok: false, message: `Update of skin "${plan.skin}" failed: ${r.reason}. Nothing changed${r.kept ? `: version ${r.kept} stays in place` : ""}.`, details: { failed: { id: r.id, reason: r.reason, ...(r.kept ? { kept: r.kept } : {}) } } };
+    return { ok: true, message: `Skin "${plan.name ?? plan.skin}" is updated from ${r.from} to ${r.to}. If it was in use it still is, and the owner's adjustments are kept; the owner can go back to the previous version in Admin > Appearance.`, details: { updated: { id: r.id, from: r.from, to: r.to } } };
+  },
+  audit: (plan) => `${plan.skin} ${plan.from}>${plan.to}`,
+  summarize: (p, t) => t("aim.req.skin_update", { name: p.name ?? p.skin ?? "?", from: p.from ?? "?", to: p.to ?? "?" }),
+});
+
+export const skinsUpdateAll = defineLevel3({
+  name: "skins_update_all", input: { type: "object" }, slot: "risky", background: true, alwaysHuman: true,
+  prepare: () => prepareSkinsUpdateAll(),
+  recheck: () => ({ kind: "again", args: {}, gated: true }),
+  execute: ({ plan, fresh, by, ctx }) => executeSkinsUpdateAll(plan, fresh, by, ctx),
+  audit: (plan) => (plan.skins ?? []).map((s) => `${s.id} ${s.from}>${s.to}`).join(", "),
+  summarize: (p, t) => t("aim.req.skins_update_all", { n: p.skins?.length ?? 0, list: (p.skins ?? []).map((s) => `${s.name} (${s.from} → ${s.to})`).join(", ") }),
 });
