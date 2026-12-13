@@ -588,6 +588,12 @@ export type ModuleApi = {
     generation(): Promise<number>;
     remove(id: string): Promise<void>;
     count(collection: string): Promise<number>;
+    /** Atomic insert-if-absent of the document `id` of `collection`: `true` for the single caller that created it (version 1), `false` otherwise; never overwrites. */
+    addIfAbsent(collection: string, id: string, value: Record<string, unknown>): Promise<boolean>;
+    /** The document made by `addIfAbsent`, with its current version; `null` if absent. */
+    getWithVersion(collection: string, id: string): Promise<{ id: string; createdAt: Date; value: Record<string, unknown>; version: number } | null>;
+    /** Atomic compare-and-set on the version: `{ ok: true, version }`, or `{ ok: false, reason: "conflict", version }` (reread and retry), or `{ ok: false, reason: "not-found" }`. */
+    updateIf(collection: string, id: string, expectedVersion: number, value: Record<string, unknown>): Promise<{ ok: true; version: number } | { ok: false; reason: "conflict"; version: number } | { ok: false; reason: "not-found" }>;
   };
   /** Appel d'un service offert par un autre module (voir `requires` / `offers`). Ne lève jamais. */
   services: {
