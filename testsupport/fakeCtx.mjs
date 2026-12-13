@@ -132,6 +132,23 @@ export function fakeCtx(opts = {}) {
     async getByKey(collection, key) { return [...rows.values()].filter((r) => r.collection === collection && r.key === key).sort((a, b) => a.createdAt - b.createdAt).map(view)[0] ?? null; },
     async listByKey(collection, key, o) { return store.page(collection, { ...o, key }); },
     async addMany(collection, list) { const ids = []; for (const r of list) ids.push(await store.add(collection, r.data, { key: r.key })); return ids; },
+    // Conditional writes (same contract as the core; single-threaded, so trivially atomic). Documents made by addIfAbsent carry a version.
+    async addIfAbsent(collection, id, value) {
+      const rowId = `cas:${collection.length}:${collection}:${id}`;
+      if (rows.has(rowId)) return false;
+      calls.writes.push({ op: "addIfAbsent", collection });
+      rows.set(rowId, { id: rowId, collection, createdAt: new Date(Date.now() + ++seq), data: structuredClone(value), key: null, version: 1 });
+      return true;
+    },
+    async getWithVersion(collection, id) { const r = rows.get(`cas:${collection.length}:${collection}:${id}`); return r ? { id: r.id, createdAt: r.createdAt, value: structuredClone(r.data), version: r.version } : null; },
+    async updateIf(collection, id, expectedVersion, value) {
+      const r = rows.get(`cas:${collection.length}:${collection}:${id}`);
+      if (!r) return { ok: false, reason: "not-found" };
+      if (r.version !== expectedVersion) return { ok: false, reason: "conflict", version: r.version };
+      calls.writes.push({ op: "updateIf", collection });
+      r.data = structuredClone(value); r.version += 1;
+      return { ok: true, version: r.version };
+    },
     async generation() { return 0; },
     async remove(id) { calls.writes.push({ op: "remove", collection: rows.get(id)?.collection }); rows.delete(id); },
     async count(collection) { return [...rows.values()].filter((r) => r.collection === collection).length; },

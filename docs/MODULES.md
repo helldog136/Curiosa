@@ -1506,6 +1506,32 @@ Deux familles : les **services** du cœur (génériques, voir [PLATFORM.md](PLAT
 | `ctx.api.store.generation()` | service | entier propre à l'instance, **augmenté par le cœur** quand ses données sont remplacées de l'extérieur (restauration d'une sauvegarde, annulation d'une migration, reprise de données gardées). Vos propres écritures ne le changent pas. Comparez-le à la valeur notée quand vous avez construit un index en mémoire : s'il a changé, reconstruisez. |
 | `ctx.api.store.remove(id)` | service | supprime (sans erreur si absent) |
 | `ctx.api.store.count(collection)` | service | nombre de documents |
+| `ctx.api.store.addIfAbsent(collection, id, value)` | service | (next core release) atomic insert-if-absent, see "Conditional writes" below |
+| `ctx.api.store.getWithVersion(collection, id)` | service | (next core release) `{ id, createdAt, value, version }` or `null` |
+| `ctx.api.store.updateIf(collection, id, expectedVersion, value)` | service | (next core release) atomic compare-and-set on the version |
+
+#### Store: conditional writes (safe with several processes)
+
+`get` then `update` is a read-then-write: two processes can both read 5 and both write 6. Use these three calls whenever the result must not be lost or granted twice (counters, reservations, quotas, sign-up limits, one-vote-per-person):
+
+- `addIfAbsent(collection, id, value)` creates the document named `id` and returns `true`, or returns `false` if it already exists. It never overwrites; with many callers exactly one gets `true`. `value` is a plain object. The new document is at version 1.
+- `getWithVersion(collection, id)` returns `{ id, createdAt, value, version }` or `null`.
+- `updateIf(collection, id, expectedVersion, value)` replaces the document only if its version is still `expectedVersion`. Result: `{ ok: true, version }` (the new version), `{ ok: false, reason: "conflict", version }` (someone wrote first: read again, recompute, retry) or `{ ok: false, reason: "not-found" }`.
+
+`id` and `collection` are non-empty strings of at most 200 characters. The documents are ordinary documents of the collection (`list`, `page` and `count` see them; the version is never shown in `data`). The field name `__casVersion` is reserved. A plain `update` of such a document still moves its version. Removing a document and creating it again restarts at version 1. Same space and rules as `get` / `update`: private to the instance, no extra permission.
+
+```js
+// A counter that never loses an increment, whatever the number of processes
+async function increment(ctx, name) {
+  await ctx.api.store.addIfAbsent("counters", name, { n: 0 });   // false when it already exists: fine
+  for (;;) {
+    const cur = await ctx.api.store.getWithVersion("counters", name);
+    const res = await ctx.api.store.updateIf("counters", name, cur.version, { n: cur.value.n + 1 });
+    if (res.ok) return cur.value.n + 1;
+    // conflict: another writer got in first, read again
+  }
+}
+```
 | `ctx.api.topics.collect(sujet, { limit? })` | service | éléments des sources auxquelles l'instance est abonnée (le sujet doit figurer dans `consumes`, sinon erreur) |
 | `ctx.api.topics.collectPage(sujet, { limit?, cursor? })` | service | comme `collect`, page par page : `{ items, next }` (200 au plus par page ; `cursor` = le `next` précédent, opaque ; `next: null` = fini). Seul `core.entry` est lu par curseur (du plus récent au plus ancien, expirées écartées) ; un sujet fourni par un module n'a qu'une page. Curseur illisible : erreur. |
 | `ctx.api.mail.configured()` | service | un serveur d'e-mail est-il réglé ? |
