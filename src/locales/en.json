@@ -484,6 +484,7 @@
   "audit.action.login.recovery": "Signed in with a backup code",
   "audit.action.login.passkey": "Signed in with a passkey",
   "audit.action.login.locked": "Sign-in blocked after too many attempts",
+  "audit.action.ratelimit.locked": "Blocked after too many failed attempts by a module",
   "audit.action.setup.completed": "Site created",
   "audit.action.user.create": "Person added to the team",
   "audit.action.user.delete": "Account deleted",

@@ -1528,6 +1528,7 @@ Deux familles : les **services** du cœur (génériques, voir [PLATFORM.md](PLAT
 | `ctx.api.entries.list({ instance?, locale?, limit? })` | lecture | entrées publiées (`EntrySummary`) ; par défaut celles de l'instance courante ; **200 au plus** (sans `limit`, ou au-delà : 200), dans l'ordre de la liste publique (non expirées d'abord, puis expirées) ; pour tout lire, passez par `ctx.api.topics.collectPage` |
 | `ctx.api.siteUrl` | lecture | adresse publique du site, sans `/` final |
 | `ctx.api.links.measured(url, opts?)` | service | (cœur après 0.5.0, aucune permission) l'adresse à mettre dans un **bouton qui mène hors du site** : si la personne qui gère le site a activé « Compter les clics sur mes liens » et possède un lien court **actif** (ni coupé, ni terminé) vers cette destination, vous recevez le chemin de ce lien court (`/ig`), sinon `url` telle quelle. `{ absolute: true }` donne l'adresse complète (e-mail, flux). Seules les adresses `http(s)` vers un autre site sont concernées. Ne lève jamais et ne lit rien de la personne qui visite : `<a href={await ctx.api.links.measured(url)}>`. Le cœur applique déjà la même règle au menu, à l'en-tête (dont les boutons de réseaux fournis par le sujet `social.link`) et aux listes de contenus ; ce service sert aux boutons que votre module écrit lui-même. Déclarez `minCore` avec la version qui le contient. |
+| `ctx.api.rateLimit.check(scope, key?)` / `fail` / `succeed` | service | (core after 0.61.0, no permission; declare the `minCore` of the release that ships it) a limiter for FAILED attempts, so that a module never writes its own. See [Rate-limiting failed attempts](#rate-limiting-failed-attempts-ctxapiratelimit). |
 | `ctx.api.visitor.fingerprint(request, scope?)` | service | (cœur 0.2.6, aucune permission) une **empreinte** de 22 caractères de la personne à l'origine de la requête (celle d'une `route`, ou ses `Headers`), pour une limite de débit : `const who = ctx.api.visitor.fingerprint(request, "envoi")`. **À utiliser à la place de la lecture de `X-Forwarded-For`**, dont le début est écrit par la personne qui visite (un robot change d'adresse inventée à chaque envoi et passe sous la limite). Le cœur prend l'entrée ajoutée par SON proxy (règle de [SECURITE.md](SECURITE.md#derrière-un-reverse-proxy) ; IPv6 par réseau /64) et rend un HMAC avec un sel au hasard, gardé en mémoire, renouvelé chaque jour, propre à votre module et à `scope` : non réversible, jamais l'adresse. Le cœur ne garde rien par personne ; bornez vos propres compteurs (par exemple 5 000 empreintes, les plus anciennes oubliées) et ne gardez que l'empreinte. Sans proxy devant le site, toutes les personnes qui visitent ont la même empreinte. Le kit signale (conseil `routes.visitorIp`) la lecture directe de ces en-têtes. |
 | `ctx.api.log.write({ action, target?, level?, data? })` | écriture | (cœur 0.6.0, aucune permission) écrit une ligne au journal du cœur : renvoie `true`/`false`, ne lève jamais. Voir `logEvents` : champs non déclarés écartés, acteur déduit par le cœur, bornes à l'écriture. |
 | `ctx.api.overlays.placement(element?)` | read | (core 0.26.0, no permission) where THIS instance's overlay elements are placed: `{ placed, onActivePage, pages: [{ name, active }] }` (visible elements, 20 pages at most, never an address). For an honest "placed on an active overlay page" step in your own list of what is left to do. Absent on an older core: `await ctx.api.overlays?.placement?.("alerts")`. Test kit: `fakeCtx({ overlayPlacement: [{ name, active, elements }] })`. |
@@ -2604,3 +2605,28 @@ avant d'activer. L'installation et la mise à jour sont réservées à la person
 Pour la personne qui écrit un module : tout ce qui vient d'une personne qui visite (formulaire, requête, `segments`, `query`) est une donnée non fiable — validez à
 l'entrée, échappez à la sortie (surtout dans un bloc `html`), n'utilisez jamais `eval` ni `new Function`, ne journalisez ni secret ni contenu
 privé, n'acceptez dans un lien que `https:`, `http:`, `mailto:` ou un chemin du site. Voir la checklist du tutoriel : [CREATE-A-MODULE.md](CREATE-A-MODULE.md#checklist-avant-de-publier).
+
+## Rate-limiting failed attempts (`ctx.api.rateLimit`)
+
+Use it for anything a person can guess: a code entry, a form answer, a giveaway claim, a poll access code. Do not write a limiter of your own. It needs no permission: it can only reach the counters of your own module.
+
+```js
+const rl = ctx.api.rateLimit;
+const who = ctx.api.visitor.fingerprint(request, "claim");   // or a code, or nothing for one global counter
+const gate = await rl.check("claim", who);                   // BEFORE looking at the attempt
+if (!gate.allowed) return { status: 429, headers: { "Retry-After": String(gate.retryAfterSec) } };
+if (!codeIsRight) { await rl.fail("claim", who); return { status: 403 }; }
+await rl.succeed("claim", who);                               // right attempt: counters back to zero
+```
+
+| Call | Answer |
+|---|---|
+| `check(scope, key?)` | `{ allowed, retryAfterSec }`; changes nothing |
+| `fail(scope, key?)` | `{ allowed, retryAfterSec, blocked }`; `blocked` is true when this very failure started a block |
+| `succeed(scope, key?)` | resets the counters and lifts a block |
+
+- **Tiers** are the sign-in ones ([SECURITE.md](SECURITE.md#essais-ratés--des-blocages-qui-ne-sont-jamais-définitifs)): 5 failures in a row block the key for 1 hour, the next 5 for 3 hours, then 5, 8, 13, 21, 34, 55 and 89 hours (capped). A block is never permanent; a pause of more than 1 hour between two failures starts a new series; 7 days without a failure lowers the tiers.
+- **`scope`** is 1 to 40 letters, digits, `.`, `_` or `-` (for example `"claim"`). It is private to your module: another module, or the sign-in counters, can use the same words and never meet yours. **`key`** is any string up to 500 characters (omitted or empty: one counter for the whole scope). Only a keyed hash of it is stored. A wrong `scope` or `key` throws a `TypeError`.
+- Counting is **atomic** (one SQL statement): parallel failures all count. The state is in the database and survives a restart. Calling `fail` while blocked still counts, so check first.
+- Each new block writes one line in the audit log (`ratelimit.locked`: module, scope, tier, end of the block). The key and any address are never written.
+- Unit tests: `fakeCtx()` gives the same API in memory with the same tiers.

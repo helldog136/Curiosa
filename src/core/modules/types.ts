@@ -426,6 +426,17 @@ export type ModuleApi = {
     declarations(): Promise<PrivacyDeclarations>;
   };
   /**
+   * Limiter of FAILED attempts (a wrong code, a wrong answer), no permission. The tiers are the sign-in ones (docs/SECURITE.md, "Essais ratés"): 5 failures in a row
+   * block the key for 1 hour, then 3, 5, 8, 13, 21, 34, 55 and 89 hours; never permanent. `scope` (1 to 40 letters, digits, `.`, `_`, `-`) is private to your module; `key`
+   * (500 characters at most; omitted or empty = one global counter) may be a code, a fingerprint from `ctx.api.visitor.fingerprint`, anything: only a keyed hash is stored.
+   * Call `check` before looking at the attempt, `fail` when it was wrong, `succeed` when it was right (resets). A bad `scope` or `key` throws a TypeError (a bug in the module).
+   */
+  rateLimit: {
+    check(scope: string, key?: string): Promise<{ allowed: boolean; retryAfterSec: number }>;
+    fail(scope: string, key?: string): Promise<{ allowed: boolean; retryAfterSec: number; blocked: boolean }>;
+    succeed(scope: string, key?: string): Promise<void>;
+  };
+  /**
    * Le visiteur d'une requête, SANS jamais voir son adresse (cœur 0.2.6, aucune permission). À utiliser pour une limite de débit au lieu de lire
    * `X-Forwarded-For` (dont le début est inventé par le visiteur).
    */

@@ -390,6 +390,28 @@ export function fakeCtx(opts = {}) {
           }));
         },
       },
+      // ctx.api.rateLimit (core after 0.61.0): same tiers as the core (5 failures in a row: 1 h, then 3, 5, 8, 13, 21, 34, 55, 89 h), in memory; the clock is real.
+      rateLimit: (() => {
+        const HOURS = [1, 3, 5, 8, 13, 21, 34, 55, 89], rows = new Map();
+        const id = (scope, key) => {
+          if (typeof scope !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(scope)) throw new TypeError("rateLimit: scope must be 1 to 40 letters, digits, '.', '_' or '-'");
+          if (key !== undefined && (typeof key !== "string" || key.length > 500)) throw new TypeError("rateLimit: key must be a string of at most 500 characters");
+          return `${scope}\n${key || "*"}`;
+        };
+        const state = (r) => (r?.until > Date.now() ? { allowed: false, retryAfterSec: Math.ceil((r.until - Date.now()) / 1000) } : { allowed: true, retryAfterSec: 0 });
+        return {
+          check: async (scope, key) => state(rows.get(id(scope, key))),
+          fail: async (scope, key) => {
+            const k = id(scope, key), now = Date.now(), r = rows.get(k) ?? { failures: 0, strikes: 0, last: 0, until: 0 };
+            if (r.last && now - r.last > 7 * 24 * 3_600_000) { r.failures = 0; r.strikes = 0; } else if (r.last && now - r.last > 3_600_000) r.failures = 0;
+            r.failures += 1; r.last = now; let blocked = false;
+            if (r.failures >= 5) { r.strikes += 1; r.failures = 0; r.until = now + HOURS[Math.min(r.strikes, HOURS.length) - 1] * 3_600_000; blocked = true; }
+            rows.set(k, r);
+            return { ...state(r), blocked };
+          },
+          succeed: async (scope, key) => { rows.delete(id(scope, key)); },
+        };
+      })(),
       visitor: {
         fingerprint: (request, scope) => {
           const h = request?.headers ?? request;
