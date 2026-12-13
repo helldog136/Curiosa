@@ -101,3 +101,24 @@ test("audit: scope and tier only, never the key, the raw IP or the row key", asy
   assert.match(text, /module:giveaway/);
   for (const r of await rows()) assert.doesNotMatch(r.key, /198\.51|secret-code/, "key stored hashed only");
 });
+
+test("purge: removes only this module's idle rows, by a key range; other modules and sign-in rows are untouched", async () => {
+  const t = clock;
+  const old = new Date(t - L.STRIKES_FORGOTTEN_MS - H);
+  const mkRow = (key, extra = {}) => db.prisma.authLock.create({ data: { key, failures: 2, strikes: 0, lastFailureAt: old, updatedAt: old, ...extra } });
+  await mkRow("rl:giveaway:code:idle1");
+  await mkRow("rl:giveaway:code:idle2");
+  await mkRow("rl:giveaway:code:locked", { lockedUntil: new Date(t + H) });
+  await mkRow("rl:giveaway:code:recent", { lastFailureAt: new Date(t - 1000) });
+  await mkRow("rl:giveaway2:code:idle");          // sorts just before the prefix "rl:giveaway:"
+  await mkRow("rl:giveaway;x:code:idle");         // the character right after ':'
+  await mkRow("rl:other:code:idle");
+  await mkRow("ip:203.0.113.9");
+  await mkRow("email:camille@example.test");
+  const random = Math.random;
+  Math.random = () => 0;
+  try { await mk("giveaway").fail("code", "trigger"); } finally { Math.random = random; }
+  const left = (await db.prisma.authLock.findMany({ select: { key: true } })).map((r) => r.key).filter((k) => !k.startsWith("rl:giveaway:code:") || /locked|recent/.test(k) || k.length > 40).sort();
+  assert.ok(!left.includes("rl:giveaway:code:idle1") && !left.includes("rl:giveaway:code:idle2"), "idle rows of the module are gone");
+  for (const k of ["rl:giveaway:code:locked", "rl:giveaway:code:recent", "rl:giveaway2:code:idle", "rl:giveaway;x:code:idle", "rl:other:code:idle", "ip:203.0.113.9", "email:camille@example.test"]) assert.ok(left.includes(k), `${k} kept`);
+});

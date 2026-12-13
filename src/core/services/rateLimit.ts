@@ -79,8 +79,10 @@ export function createRateLimit(owner: { moduleId: string }, now: () => number =
       }
       if (Math.random() < 0.02) {
         // Housekeeping: forget this module's idle rows (no block running, nothing for a week).
+        // A range on the primary key (key >= prefix AND key < prefix with its last character incremented), not a substr() scan of the whole table.
         const prefix = `rl:${moduleId}:`;
-        await prisma.$executeRawUnsafe(`DELETE FROM AuthLock WHERE substr(key, 1, ${prefix.length}) = ? AND (lockedUntil IS NULL OR lockedUntil < ${Math.trunc(t)}) AND lastFailureAt < ${Math.trunc(t) - STRIKES_FORGOTTEN_MS}`, prefix).catch(() => 0);
+        const end = `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;
+        await prisma.$executeRawUnsafe(`DELETE FROM AuthLock WHERE key >= ? AND key < ? AND (lockedUntil IS NULL OR lockedUntil < ${Math.trunc(t)}) AND lastFailureAt < ${Math.trunc(t) - STRIKES_FORGOTTEN_MS}`, prefix, end).catch(() => 0);
       }
       return { ...retry(until, t), blocked };
     },

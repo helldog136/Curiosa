@@ -121,3 +121,52 @@ test("CONCURRENCY across real processes: 4 processes x 25 increments on one coun
   assert.equal(fin.value.n, 100);
   assert.equal(fin.version, 101);
 });
+
+test("getWithVersion returns the logical id the module gave, never the internal row id or the instance id", async () => {
+  await A.addIfAbsent("c", "x", { n: 1 });
+  const r = await A.getWithVersion("c", "x");
+  assert.deepEqual(Object.keys(r).sort(), ["createdAt", "id", "value", "version"]);
+  assert.equal(r.id, "x");
+  assert.ok(r.createdAt instanceof Date);
+  assert.ok(!JSON.stringify(r).includes("inst-a"));
+  // the logical id keeps driving updateIf / addIfAbsent; the row id listed by list() keeps driving get / update / remove
+  assert.equal(await A.addIfAbsent("c", "x", { n: 2 }), false);
+  assert.deepEqual(await A.updateIf("c", r.id, r.version, { n: 3 }), { ok: true, version: 2 });
+  const row = (await A.list("c"))[0];
+  assert.ok(!row.id.includes("inst-a"), "the internal row id does not carry the instance id");
+  assert.deepEqual((await A.get(row.id)).data, { n: 3 });
+  await A.remove(row.id);
+  assert.equal(await A.getWithVersion("c", "x"), null);
+  assert.equal(await A.addIfAbsent("c", "x", { n: 4 }), true, "removed then created again: version 1");
+  assert.equal((await A.getWithVersion("c", "x")).version, 1);
+});
+
+test("restore keeps the instance id, so addIfAbsent stays unique: rows copied back verbatim are still found and not created twice", async () => {
+  await A.addIfAbsent("c", "once", { n: 1 });
+  const saved = await db.prisma.moduleRecord.findMany();
+  await db.prisma.moduleRecord.deleteMany();
+  // what the restore does (backup/conversion/stage.ts replaceData): the rows come back with the same id and the same instanceId
+  await db.prisma.moduleRecord.createMany({ data: saved });
+  assert.equal(await A.addIfAbsent("c", "once", { n: 2 }), false);
+  assert.deepEqual((await A.getWithVersion("c", "once")).value, { n: 1 });
+});
+
+test("LIMIT: data copied under a NEW instance id lets addIfAbsent create the same name a second time", async () => {
+  await A.addIfAbsent("c", "once", { n: 1 });
+  const N = S.createStore("inst-new");
+  assert.equal(await N.addIfAbsent("c", "once", { n: 2 }), true, "a different instance id is a different space");
+});
+
+test("mixed rows: ones made by addIfAbsent (raw insert) and by add (Prisma) sort together by createdAt and id", async () => {
+  const base = Date.now() - 10_000;
+  await A.add("m", { k: "prisma-old" });
+  await db.prisma.moduleRecord.updateMany({ where: { collection: "m" }, data: { createdAt: new Date(base) } });
+  await A.addIfAbsent("m", "raw", { k: "raw" });
+  await db.prisma.moduleRecord.create({ data: { instanceId: "inst-a", collection: "m", data: JSON.stringify({ k: "prisma-new" }), createdAt: new Date(Date.now() + 5_000) } });
+  const desc = (await A.list("m")).map((r) => r.data.k);
+  assert.deepEqual(desc, ["prisma-new", "raw", "prisma-old"]);
+  const asc = await A.page("m", { order: "asc", limit: 2 });
+  assert.deepEqual(asc.items.map((r) => r.data.k), ["prisma-old", "raw"]);
+  assert.deepEqual((await A.page("m", { order: "asc", cursor: asc.next })).items.map((r) => r.data.k), ["prisma-new"]);
+  assert.ok((await A.getWithVersion("m", "raw")).createdAt instanceof Date);
+});
