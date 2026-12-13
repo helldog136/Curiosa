@@ -22,6 +22,7 @@ import { collect, collectPage } from "@/core/services/topics";
 import { getSiteConfig } from "@/core/settings";
 import { remainingBudgetMs } from "./budget";
 import { callService, callServiceAll, providersOf, serviceAvailable } from "./dependencies";
+import { createRateLimit } from "@/core/services/rateLimit";
 import { visitorFingerprint } from "./visitorFingerprint";
 import { privacyDeclarations } from "./privacyDeclarations";
 import { getActiveInstances, getModule, type ActiveInstance } from "./registry";
@@ -110,6 +111,9 @@ export function makeApi(instance: InstanceView, locale: string, permissions: rea
 
     // Empreinte salée, non réversible et cloisonnée du visiteur d'une requête (limites de débit) : jamais l'adresse, jamais la première entrée de X-Forwarded-For.
     visitor: { fingerprint: (request, scope) => visitorFingerprint(instance.moduleId, request, scope) },
+
+    // (core after 0.61.0) Limiter of FAILED attempts, namespaced by the module id the core knows: no permission, cannot reach another module or the sign-in counters.
+    rateLimit: createRateLimit({ moduleId: instance.moduleId }),
 
     // (core 0.26.0) Where this instance's overlay elements are placed: page names and states only, never an address. No permission (it reads only about this instance).
     overlays: { placement: (element?: string) => placementOf(instance.key, typeof element === "string" ? element.slice(0, 60) : undefined) },

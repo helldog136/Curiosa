@@ -12,6 +12,8 @@ Après **5 mots de passe faux de suite**, la connexion est bloquée **1 heure**.
 - Tout est gardé **en base** : redémarrer le site ne débloque personne. Chaque blocage est inscrit dans le journal d'audit.
 - La personne propriétaire peut **débloquer** quelqu'un depuis *Équipe* (le message « Bloqué jusqu'à… » et le bouton *Débloquer* apparaissent à côté de son e-mail).
 
+Les modules n'écrivent pas leur propre limite d'essais ratés : ils demandent `ctx.api.rateLimit` (`check`, `fail`, `succeed`), qui réutilise ces mêmes paliers, par module, sans jamais toucher aux compteurs de la connexion. Voir [MODULES.md](MODULES.md#rate-limiting-failed-attempts-ctxapiratelimit).
+
 ### Derrière un reverse proxy
 
 L'adresse de la personne qui visite est lue dans l'en-tête `X-Forwarded-For`, **à la fin** : c'est l'entrée que **votre proxy** ajoute (voir la configuration nginx du [README](../README.md#installation-manuelle-avancé)). Le début de l'en-tête vient de la personne qui visite et peut être inventé, il est ignoré. Si plusieurs proxys se suivent devant le site, indiquez leur nombre avec `CURIOSA_TRUSTED_PROXIES` (1 par défaut). Une adresse IPv6 compte pour tout son réseau /64.

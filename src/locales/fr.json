@@ -484,6 +484,7 @@
   "audit.action.login.recovery": "Connexion avec un code de secours",
   "audit.action.login.passkey": "Connexion avec une clé d'accès",
   "audit.action.login.locked": "Connexion bloquée après trop d'essais",
+  "audit.action.ratelimit.locked": "Module bloqué après trop d'essais ratés",
   "audit.action.setup.completed": "Site créé",
   "audit.action.user.create": "Personne ajoutée à l'équipe",
   "audit.action.user.delete": "Compte supprimé",

@@ -14,9 +14,9 @@ import { record } from "../auditRecord";
  */
 export const LOCK_HOURS = [1, 3, 5, 8, 13, 21, 34, 55, 89];
 export const MAX_FAILURES = 5;
-const HOUR = 3_600_000;
-const FAILURE_CHAIN_MS = HOUR;          // deux erreurs espacées de plus d'une heure ne font pas partie de la même série
-const STRIKES_FORGOTTEN_MS = 7 * 24 * HOUR;
+export const HOUR = 3_600_000;
+export const FAILURE_CHAIN_MS = HOUR;          // deux erreurs espacées de plus d'une heure ne font pas partie de la même série
+export const STRIKES_FORGOTTEN_MS = 7 * 24 * HOUR;
 const TRUST_MS = 30 * 24 * HOUR;
 const MAX_TRUSTED = 8;
 
