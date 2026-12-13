@@ -140,7 +140,7 @@ export function fakeCtx(opts = {}) {
       rows.set(rowId, { id: rowId, collection, createdAt: new Date(Date.now() + ++seq), data: structuredClone(value), key: null, version: 1 });
       return true;
     },
-    async getWithVersion(collection, id) { const r = rows.get(`cas:${collection.length}:${collection}:${id}`); return r ? { id: r.id, createdAt: r.createdAt, value: structuredClone(r.data), version: r.version } : null; },
+    async getWithVersion(collection, id) { const r = rows.get(`cas:${collection.length}:${collection}:${id}`); return r ? { id, createdAt: r.createdAt, value: structuredClone(r.data), version: r.version } : null; },
     async updateIf(collection, id, expectedVersion, value) {
       const r = rows.get(`cas:${collection.length}:${collection}:${id}`);
       if (!r) return { ok: false, reason: "not-found" };

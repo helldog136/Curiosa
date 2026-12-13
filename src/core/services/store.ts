@@ -22,7 +22,7 @@ export type Store = {
    * (it never overwrites). The new document starts at version 1. `value` is a plain object.
    */
   addIfAbsent(collection: string, id: string, value: Record<string, unknown>): Promise<boolean>;
-  /** The document created by `addIfAbsent`, with its current version; `null` if absent. */
+  /** The document created by `addIfAbsent`, with its current version; `null` if absent. `id` is the name the module gave (collection-relative), never the internal row id. */
   getWithVersion(collection: string, id: string): Promise<VersionedRecord | null>;
   /**
    * Atomic compare-and-set: replaces the document only if its version is still `expectedVersion`. On success `{ ok: true, version }` (the new
@@ -171,8 +171,9 @@ export function createStore(instanceId: string): Store {
     if (data && typeof data === "object" && VERSION_FIELD in data) delete data[VERSION_FIELD];
     return { id: r.id, createdAt: r.createdAt, data, key: r.key ?? null };
   };
-  /** Row id of a conditional document: derived from the instance, the collection (length-prefixed: no ambiguity) and the name. */
-  const casId = (collection: string, id: string) => `${CAS_PREFIX}${instanceId}:${collection.length}:${collection}:${id}`;
+  /** Row id of a conditional document: derived from a hash of the instance (the instance id itself is never written into it), the collection (length-prefixed: no ambiguity) and the name. */
+  const instanceTag = crypto.createHash("sha256").update(instanceId).digest("hex").slice(0, 16);
+  const casId = (collection: string, id: string) => `${CAS_PREFIX}${instanceTag}:${collection.length}:${collection}:${id}`;
   const versionOf = (data: string): number => { try { const n = Number(JSON.parse(data)?.[VERSION_FIELD]); return Number.isSafeInteger(n) && n > 0 ? n : 0; } catch { return 0; } };
 
   async function page(collection: string, opts: { limit?: number; cursor?: string | null; order?: "desc" | "asc"; key?: string } = {}): Promise<StorePage> {
@@ -250,9 +251,10 @@ export function createStore(instanceId: string): Store {
       return n > 0;
     },
     async getWithVersion(collection, id) {
-      const r = await prisma.moduleRecord.findFirst({ where: { id: casId(cleanName("collection", collection), cleanName("id", id)), instanceId } });
+      const logical = cleanName("id", id);
+      const r = await prisma.moduleRecord.findFirst({ where: { id: casId(cleanName("collection", collection), logical), instanceId } });
       if (!r) return null;
-      return { id: r.id, createdAt: r.createdAt, value: parse(r).data, version: versionOf(r.data) };
+      return { id: logical, createdAt: r.createdAt, value: parse(r).data, version: versionOf(r.data) };
     },
     async updateIf(collection, id, expectedVersion, value) {
       const rowId = casId(cleanName("collection", collection), cleanName("id", id));

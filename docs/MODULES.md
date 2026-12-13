@@ -1507,7 +1507,7 @@ Deux familles : les **services** du cœur (génériques, voir [PLATFORM.md](PLAT
 | `ctx.api.store.remove(id)` | service | supprime (sans erreur si absent) |
 | `ctx.api.store.count(collection)` | service | nombre de documents |
 | `ctx.api.store.addIfAbsent(collection, id, value)` | service | (next core release) atomic insert-if-absent, see "Conditional writes" below |
-| `ctx.api.store.getWithVersion(collection, id)` | service | (next core release) `{ id, createdAt, value, version }` or `null` |
+| `ctx.api.store.getWithVersion(collection, id)` | service | (next core release) `{ id, createdAt, value, version }` or `null`; `id` is the name you gave |
 | `ctx.api.store.updateIf(collection, id, expectedVersion, value)` | service | (next core release) atomic compare-and-set on the version |
 
 #### Store: conditional writes (safe with several processes)
@@ -1515,10 +1515,10 @@ Deux familles : les **services** du cœur (génériques, voir [PLATFORM.md](PLAT
 `get` then `update` is a read-then-write: two processes can both read 5 and both write 6. Use these three calls whenever the result must not be lost or granted twice (counters, reservations, quotas, sign-up limits, one-vote-per-person):
 
 - `addIfAbsent(collection, id, value)` creates the document named `id` and returns `true`, or returns `false` if it already exists. It never overwrites; with many callers exactly one gets `true`. `value` is a plain object. The new document is at version 1.
-- `getWithVersion(collection, id)` returns `{ id, createdAt, value, version }` or `null`.
+- `getWithVersion(collection, id)` returns `{ id, createdAt, value, version }` or `null`: `id` is the name you passed (not the row id that `list` shows), `createdAt` a `Date`, `value` the plain object, `version` a positive integer.
 - `updateIf(collection, id, expectedVersion, value)` replaces the document only if its version is still `expectedVersion`. Result: `{ ok: true, version }` (the new version), `{ ok: false, reason: "conflict", version }` (someone wrote first: read again, recompute, retry) or `{ ok: false, reason: "not-found" }`.
 
-`id` and `collection` are non-empty strings of at most 200 characters. The documents are ordinary documents of the collection (`list`, `page` and `count` see them; the version is never shown in `data`). The field name `__casVersion` is reserved. A plain `update` of such a document still moves its version. Removing a document and creating it again restarts at version 1. Same space and rules as `get` / `update`: private to the instance, no extra permission.
+`id` and `collection` are non-empty strings of at most 200 characters. The documents are ordinary documents of the collection (`list`, `page` and `count` see them; the version is never shown in `data`). The field name `__casVersion` is reserved. A plain `update` of such a document still moves its version. Removing a document and creating it again restarts at version 1. Same space and rules as `get` / `update`: private to the instance, no extra permission. `get`, `update` and `remove` take the row id that `list` / `page` give; `getWithVersion` and `updateIf` take the name. A backup restore and a module reinstall keep the instance id, so a document created by `addIfAbsent` is never created a second time. The only exception: data copied by hand under a NEW instance id is a different space, and `addIfAbsent` creates the same name there once more.
 
 ```js
 // A counter that never loses an increment, whatever the number of processes
@@ -2654,5 +2654,7 @@ await rl.succeed("claim", who);                               // right attempt: 
 - **Tiers** are the sign-in ones ([SECURITE.md](SECURITE.md#essais-ratés--des-blocages-qui-ne-sont-jamais-définitifs)): 5 failures in a row block the key for 1 hour, the next 5 for 3 hours, then 5, 8, 13, 21, 34, 55 and 89 hours (capped). A block is never permanent; a pause of more than 1 hour between two failures starts a new series; 7 days without a failure lowers the tiers.
 - **`scope`** is 1 to 40 letters, digits, `.`, `_` or `-` (for example `"claim"`). It is private to your module: another module, or the sign-in counters, can use the same words and never meet yours. **`key`** is any string up to 500 characters (omitted or empty: one counter for the whole scope). Only a keyed hash of it is stored. A wrong `scope` or `key` throws a `TypeError`.
 - Counting is **atomic** (one SQL statement): parallel failures all count. The state is in the database and survives a restart. Calling `fail` while blocked still counts, so check first.
+- **Always keep a GLOBAL counter too** (call with the key omitted) besides the per-visitor one: a row is deleted only after 7 days without a failure, so someone who rotates keys (for example IPv6 addresses) creates rows without limit, and only the global counter still stops them.
+- Counters belong to the MODULE, not to the instance: two instances of one module share them.
 - Each new block writes one line in the audit log (`ratelimit.locked`: module, scope, tier, end of the block). The key and any address are never written.
 - Unit tests: `fakeCtx()` gives the same API in memory with the same tiers.

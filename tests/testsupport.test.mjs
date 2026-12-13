@@ -550,3 +550,12 @@ test("ctx.timezone (cœur 0.6.4) : lecture sans repli = conseil ; typeof, `??`, 
   // le réglage « timezone » lu par ctx.setting, ou le champ d'un autre objet, ne sont pas ctx.timezone
   assert.equal(status(await checkModule(read("export const z = (ctx, it) => [ctx.setting('timezone'), it.timezone];"), { siblings: [] }), "compat.minCoreAdvice").status, "na");
 });
+
+test("fakeCtx store: getWithVersion answers the logical id and the documented shape", async () => {
+  const ctx = fakeCtx();
+  assert.equal(await ctx.api.store.addIfAbsent("c", "x", { n: 1 }), true);
+  const r = await ctx.api.store.getWithVersion("c", "x");
+  assert.deepEqual(Object.keys(r).sort(), ["createdAt", "id", "value", "version"]);
+  assert.equal(r.id, "x");
+  assert.deepEqual(await ctx.api.store.updateIf("c", r.id, r.version, { n: 2 }), { ok: true, version: 2 });
+});
