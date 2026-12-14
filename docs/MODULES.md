@@ -1506,6 +1506,32 @@ Deux familles : les **services** du cœur (génériques, voir [PLATFORM.md](PLAT
 | `ctx.api.store.generation()` | service | entier propre à l'instance, **augmenté par le cœur** quand ses données sont remplacées de l'extérieur (restauration d'une sauvegarde, annulation d'une migration, reprise de données gardées). Vos propres écritures ne le changent pas. Comparez-le à la valeur notée quand vous avez construit un index en mémoire : s'il a changé, reconstruisez. |
 | `ctx.api.store.remove(id)` | service | supprime (sans erreur si absent) |
 | `ctx.api.store.count(collection)` | service | nombre de documents |
+| `ctx.api.store.addIfAbsent(collection, id, value)` | service | (core 0.62.0) atomic insert-if-absent, see "Conditional writes" below |
+| `ctx.api.store.getWithVersion(collection, id)` | service | (core 0.62.0) `{ id, createdAt, value, version }` or `null`; `id` is the name you gave |
+| `ctx.api.store.updateIf(collection, id, expectedVersion, value)` | service | (core 0.62.0) atomic compare-and-set on the version |
+
+#### Store: conditional writes (safe with several processes)
+
+`get` then `update` is a read-then-write: two processes can both read 5 and both write 6. Use these three calls whenever the result must not be lost or granted twice (counters, reservations, quotas, sign-up limits, one-vote-per-person):
+
+- `addIfAbsent(collection, id, value)` creates the document named `id` and returns `true`, or returns `false` if it already exists. It never overwrites; with many callers exactly one gets `true`. `value` is a plain object. The new document is at version 1.
+- `getWithVersion(collection, id)` returns `{ id, createdAt, value, version }` or `null`: `id` is the name you passed (not the row id that `list` shows), `createdAt` a `Date`, `value` the plain object, `version` a positive integer.
+- `updateIf(collection, id, expectedVersion, value)` replaces the document only if its version is still `expectedVersion`. Result: `{ ok: true, version }` (the new version), `{ ok: false, reason: "conflict", version }` (someone wrote first: read again, recompute, retry) or `{ ok: false, reason: "not-found" }`.
+
+`id` and `collection` are non-empty strings of at most 200 characters. The documents are ordinary documents of the collection (`list`, `page` and `count` see them; the version is never shown in `data`). The field name `__casVersion` is reserved. A plain `update` of such a document still moves its version. Removing a document and creating it again restarts at version 1. Same space and rules as `get` / `update`: private to the instance, no extra permission. `get`, `update` and `remove` take the row id that `list` / `page` give; `getWithVersion` and `updateIf` take the name. A backup restore and a module reinstall keep the instance id, so a document created by `addIfAbsent` is never created a second time. The only exception: data copied by hand under a NEW instance id is a different space, and `addIfAbsent` creates the same name there once more.
+
+```js
+// A counter that never loses an increment, whatever the number of processes
+async function increment(ctx, name) {
+  await ctx.api.store.addIfAbsent("counters", name, { n: 0 });   // false when it already exists: fine
+  for (;;) {
+    const cur = await ctx.api.store.getWithVersion("counters", name);
+    const res = await ctx.api.store.updateIf("counters", name, cur.version, { n: cur.value.n + 1 });
+    if (res.ok) return cur.value.n + 1;
+    // conflict: another writer got in first, read again
+  }
+}
+```
 | `ctx.api.topics.collect(sujet, { limit? })` | service | éléments des sources auxquelles l'instance est abonnée (le sujet doit figurer dans `consumes`, sinon erreur) |
 | `ctx.api.topics.collectPage(sujet, { limit?, cursor? })` | service | comme `collect`, page par page : `{ items, next }` (200 au plus par page ; `cursor` = le `next` précédent, opaque ; `next: null` = fini). Seul `core.entry` est lu par curseur (du plus récent au plus ancien, expirées écartées) ; un sujet fourni par un module n'a qu'une page. Curseur illisible : erreur. |
 | `ctx.api.mail.configured()` | service | un serveur d'e-mail est-il réglé ? |
@@ -1528,6 +1554,7 @@ Deux familles : les **services** du cœur (génériques, voir [PLATFORM.md](PLAT
 | `ctx.api.entries.list({ instance?, locale?, limit? })` | lecture | entrées publiées (`EntrySummary`) ; par défaut celles de l'instance courante ; **200 au plus** (sans `limit`, ou au-delà : 200), dans l'ordre de la liste publique (non expirées d'abord, puis expirées) ; pour tout lire, passez par `ctx.api.topics.collectPage` |
 | `ctx.api.siteUrl` | lecture | adresse publique du site, sans `/` final |
 | `ctx.api.links.measured(url, opts?)` | service | (cœur après 0.5.0, aucune permission) l'adresse à mettre dans un **bouton qui mène hors du site** : si la personne qui gère le site a activé « Compter les clics sur mes liens » et possède un lien court **actif** (ni coupé, ni terminé) vers cette destination, vous recevez le chemin de ce lien court (`/ig`), sinon `url` telle quelle. `{ absolute: true }` donne l'adresse complète (e-mail, flux). Seules les adresses `http(s)` vers un autre site sont concernées. Ne lève jamais et ne lit rien de la personne qui visite : `<a href={await ctx.api.links.measured(url)}>`. Le cœur applique déjà la même règle au menu, à l'en-tête (dont les boutons de réseaux fournis par le sujet `social.link`) et aux listes de contenus ; ce service sert aux boutons que votre module écrit lui-même. Déclarez `minCore` avec la version qui le contient. |
+| `ctx.api.rateLimit.check(scope, key?)` / `fail` / `succeed` | service | (core 0.62.0, no permission; declare `"minCore": "0.62.0"`) a limiter for FAILED attempts, so that a module never writes its own. See [Rate-limiting failed attempts](#rate-limiting-failed-attempts-ctxapiratelimit). |
 | `ctx.api.visitor.fingerprint(request, scope?)` | service | (cœur 0.2.6, aucune permission) une **empreinte** de 22 caractères de la personne à l'origine de la requête (celle d'une `route`, ou ses `Headers`), pour une limite de débit : `const who = ctx.api.visitor.fingerprint(request, "envoi")`. **À utiliser à la place de la lecture de `X-Forwarded-For`**, dont le début est écrit par la personne qui visite (un robot change d'adresse inventée à chaque envoi et passe sous la limite). Le cœur prend l'entrée ajoutée par SON proxy (règle de [SECURITE.md](SECURITE.md#derrière-un-reverse-proxy) ; IPv6 par réseau /64) et rend un HMAC avec un sel au hasard, gardé en mémoire, renouvelé chaque jour, propre à votre module et à `scope` : non réversible, jamais l'adresse. Le cœur ne garde rien par personne ; bornez vos propres compteurs (par exemple 5 000 empreintes, les plus anciennes oubliées) et ne gardez que l'empreinte. Sans proxy devant le site, toutes les personnes qui visitent ont la même empreinte. Le kit signale (conseil `routes.visitorIp`) la lecture directe de ces en-têtes. |
 | `ctx.api.log.write({ action, target?, level?, data? })` | écriture | (cœur 0.6.0, aucune permission) écrit une ligne au journal du cœur : renvoie `true`/`false`, ne lève jamais. Voir `logEvents` : champs non déclarés écartés, acteur déduit par le cœur, bornes à l'écriture. |
 | `ctx.api.overlays.placement(element?)` | read | (core 0.26.0, no permission) where THIS instance's overlay elements are placed: `{ placed, onActivePage, pages: [{ name, active }] }` (visible elements, 20 pages at most, never an address). For an honest "placed on an active overlay page" step in your own list of what is left to do. Absent on an older core: `await ctx.api.overlays?.placement?.("alerts")`. Test kit: `fakeCtx({ overlayPlacement: [{ name, active, elements }] })`. |
@@ -2604,3 +2631,30 @@ avant d'activer. L'installation et la mise à jour sont réservées à la person
 Pour la personne qui écrit un module : tout ce qui vient d'une personne qui visite (formulaire, requête, `segments`, `query`) est une donnée non fiable — validez à
 l'entrée, échappez à la sortie (surtout dans un bloc `html`), n'utilisez jamais `eval` ni `new Function`, ne journalisez ni secret ni contenu
 privé, n'acceptez dans un lien que `https:`, `http:`, `mailto:` ou un chemin du site. Voir la checklist du tutoriel : [CREATE-A-MODULE.md](CREATE-A-MODULE.md#checklist-avant-de-publier).
+
+## Rate-limiting failed attempts (`ctx.api.rateLimit`)
+
+Use it for anything a person can guess: a code entry, a form answer, a giveaway claim, a poll access code. Do not write a limiter of your own. It needs no permission: it can only reach the counters of your own module.
+
+```js
+const rl = ctx.api.rateLimit;
+const who = ctx.api.visitor.fingerprint(request, "claim");   // or a code, or nothing for one global counter
+const gate = await rl.check("claim", who);                   // BEFORE looking at the attempt
+if (!gate.allowed) return { status: 429, headers: { "Retry-After": String(gate.retryAfterSec) } };
+if (!codeIsRight) { await rl.fail("claim", who); return { status: 403 }; }
+await rl.succeed("claim", who);                               // right attempt: counters back to zero
+```
+
+| Call | Answer |
+|---|---|
+| `check(scope, key?)` | `{ allowed, retryAfterSec }`; changes nothing |
+| `fail(scope, key?)` | `{ allowed, retryAfterSec, blocked }`; `blocked` is true when this very failure started a block |
+| `succeed(scope, key?)` | resets the counters and lifts a block |
+
+- **Tiers** are the sign-in ones ([SECURITE.md](SECURITE.md#essais-ratés--des-blocages-qui-ne-sont-jamais-définitifs)): 5 failures in a row block the key for 1 hour, the next 5 for 3 hours, then 5, 8, 13, 21, 34, 55 and 89 hours (capped). A block is never permanent; a pause of more than 1 hour between two failures starts a new series; 7 days without a failure lowers the tiers.
+- **`scope`** is 1 to 40 letters, digits, `.`, `_` or `-` (for example `"claim"`). It is private to your module: another module, or the sign-in counters, can use the same words and never meet yours. **`key`** is any string up to 500 characters (omitted or empty: one counter for the whole scope). Only a keyed hash of it is stored. A wrong `scope` or `key` throws a `TypeError`.
+- Counting is **atomic** (one SQL statement): parallel failures all count. The state is in the database and survives a restart. Calling `fail` while blocked still counts, so check first.
+- **Always keep a GLOBAL counter too** (call with the key omitted) besides the per-visitor one: a row is deleted only after 7 days without a failure, so someone who rotates keys (for example IPv6 addresses) creates rows without limit, and only the global counter still stops them.
+- Counters belong to the MODULE, not to the instance: two instances of one module share them.
+- Each new block writes one line in the audit log (`ratelimit.locked`: module, scope, tier, end of the block). The key and any address are never written.
+- Unit tests: `fakeCtx()` gives the same API in memory with the same tiers.

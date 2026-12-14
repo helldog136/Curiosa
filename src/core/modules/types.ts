@@ -401,8 +401,9 @@ export type ModuleApi = {
    * Apparence de l'ADMINISTRATION pour les pages secrètes d'un module (télécommande, dock OBS…) (cœur après 0.6.6 ; aucune permission). Ne lève jamais, ne lit rien du site.
    * `css` : variables `--cur-*` seulement (jamais d'adresse ni de police externe), à poser dans un `<style nonce>` ; `scheme` : le mode obtenu ; `wordmark` : le nom « Curiosa »
    * (`html` + `css`) à utiliser tel quel. Un cœur plus ancien n'a pas `ctx.api.adminTheme` : écrire `ctx.api.adminTheme?.(…)` et garder ses couleurs de repli.
+   * `festive` (core after 0.61.0, optional): "christmas" gives the accent values of the admin's December decoration; absent or unknown, the usual accents (an older core ignores it).
    */
-  adminTheme(opts?: { scheme?: "light" | "dark" | "auto" }): ModuleAdminTheme;
+  adminTheme(opts?: { scheme?: "light" | "dark" | "auto"; festive?: "christmas" | null }): ModuleAdminTheme;
   instances: {
     /** `id` et `adminPath` (« /admin/instances/<id> ») : pour renvoyer l'administrateur vers les réglages d'une instance d'un autre module. */
     list(opts?: { locale?: string; module?: string }): Promise<{ id: string; key: string; module: string; basePath: string | null; name: string; adminPath: string }[]>;
@@ -424,6 +425,17 @@ export type ModuleApi = {
    */
   privacy: {
     declarations(): Promise<PrivacyDeclarations>;
+  };
+  /**
+   * Limiter of FAILED attempts (a wrong code, a wrong answer), no permission. The tiers are the sign-in ones (docs/SECURITE.md, "Essais ratés"): 5 failures in a row
+   * block the key for 1 hour, then 3, 5, 8, 13, 21, 34, 55 and 89 hours; never permanent. `scope` (1 to 40 letters, digits, `.`, `_`, `-`) is private to your module; `key`
+   * (500 characters at most; omitted or empty = one global counter) may be a code, a fingerprint from `ctx.api.visitor.fingerprint`, anything: only a keyed hash is stored.
+   * Call `check` before looking at the attempt, `fail` when it was wrong, `succeed` when it was right (resets). A bad `scope` or `key` throws a TypeError (a bug in the module).
+   */
+  rateLimit: {
+    check(scope: string, key?: string): Promise<{ allowed: boolean; retryAfterSec: number }>;
+    fail(scope: string, key?: string): Promise<{ allowed: boolean; retryAfterSec: number; blocked: boolean }>;
+    succeed(scope: string, key?: string): Promise<void>;
   };
   /**
    * Le visiteur d'une requête, SANS jamais voir son adresse (cœur 0.2.6, aucune permission). À utiliser pour une limite de débit au lieu de lire
@@ -588,6 +600,12 @@ export type ModuleApi = {
     generation(): Promise<number>;
     remove(id: string): Promise<void>;
     count(collection: string): Promise<number>;
+    /** Atomic insert-if-absent of the document `id` of `collection`: `true` for the single caller that created it (version 1), `false` otherwise; never overwrites. */
+    addIfAbsent(collection: string, id: string, value: Record<string, unknown>): Promise<boolean>;
+    /** The document made by `addIfAbsent`, with its current version; `null` if absent. */
+    getWithVersion(collection: string, id: string): Promise<{ id: string; createdAt: Date; value: Record<string, unknown>; version: number } | null>;
+    /** Atomic compare-and-set on the version: `{ ok: true, version }`, or `{ ok: false, reason: "conflict", version }` (reread and retry), or `{ ok: false, reason: "not-found" }`. */
+    updateIf(collection: string, id: string, expectedVersion: number, value: Record<string, unknown>): Promise<{ ok: true; version: number } | { ok: false; reason: "conflict"; version: number } | { ok: false; reason: "not-found" }>;
   };
   /** Appel d'un service offert par un autre module (voir `requires` / `offers`). Ne lève jamais. */
   services: {

@@ -7,6 +7,30 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.62.0 — 2026-12-14
+
+**En bref.** En décembre, l'administration prend des couleurs de fête sans rien changer d'autre, et le tableau de bord vous propose d'activer le mode Noël de votre site.
+
+**In short.** In December, the administration takes festive colours with nothing else changed, and the dashboard offers to turn on the Christmas mode of your site.
+
+### Nouveautés
+
+- **Un décor de fête en décembre.** Du 1er au 31 décembre, l'administration prend des couleurs d'hiver et une fine guirlande en haut de la page, sans rien changer d'autre. Chaque personne peut le désactiver dans Mon compte › Préférences, et tout le site dans Réglages, en mode avancé.
+- **(English) A festive look in December.** From 1 to 31 December, the admin takes winter colours and a thin garland at the top of the page, with nothing else changed. Each person can turn it off in My account › Preferences, and the whole site in Settings, in advanced mode.
+- **Le mode Noël du site en un clic.** En décembre, si votre skin propose un « Mode Noël », le tableau de bord vous invite à l'activer pour le site public, si vous pouvez personnaliser l'apparence. « Plus tard » cache l'invitation dans ce navigateur jusqu'au 1er janvier.
+- **(English) Christmas mode of the site in one click.** In December, when your skin offers a "Christmas mode", the dashboard invites you to turn it on for the public site, if you can customize the appearance. "Later" hides the invitation in this browser until 1 January.
+
+### Pour les développeurs
+
+- `ctx.api.store.addIfAbsent`, `getWithVersion` et `updateIf` : des écritures conditionnelles atomiques (créer si absent, remplacer si la version n'a pas changé) pour qu'un module n'écrive plus son propre verrou. Déclarez `"minCore": "0.62.0"` pour vous y fier.
+- **(English)** `ctx.api.store.addIfAbsent`, `getWithVersion` and `updateIf`: atomic conditional writes (create if absent, replace if the version has not changed), so that a module no longer writes its own lock. Declare `"minCore": "0.62.0"` to rely on them.
+- `ctx.api.rateLimit.check`, `fail` et `succeed` : un limiteur d'essais ratés fourni par le cœur (saisie d'un code, réponse d'un formulaire, tirage au sort), sans permission. Déclarez `"minCore": "0.62.0"` pour vous y fier.
+- **(English)** `ctx.api.rateLimit.check`, `fail` and `succeed`: a limiter for failed attempts provided by the core (entering a code, a form answer, a giveaway claim), with no permission. Declare `"minCore": "0.62.0"` to rely on it.
+- `ctx.api.adminTheme({ scheme, festive: "christmas" })` rend les couleurs d'accent du décor de décembre ; sans `festive`, rien ne change. Les noms des jetons `--cur-*` restent les mêmes ; seule la famille de l'accent change de valeur pendant la période.
+- **(English)** `ctx.api.adminTheme({ scheme, festive: "christmas" })` returns the accent colours of the December decoration; without `festive`, nothing changes. The `--cur-*` token names stay the same; only the accent family changes value during the period.
+- Un skin qui déclare dans `customize` un contrôle `toggle` d'identifiant `noel` reçoit l'invitation de décembre du tableau de bord ; le bouton l'active par la même sauvegarde que la page Personnaliser. Voir docs/SKINS-CUSTOMIZE.md.
+- **(English)** A skin that declares a `toggle` control of id `noel` in `customize` gets the December invitation of the dashboard; the button turns it on through the same save as the Customize page. See docs/SKINS-CUSTOMIZE.md.
+
 ## 0.61.0 — 2026-12-12
 
 **En bref.** Un lien qui n'existe plus mène à une page claire, et votre assistant IA peut mettre à jour vos skins du catalogue.

@@ -1,75 +1,75 @@
-# Vie privée et cookies : ce que Curiosa dépose, et ce qu'il faut dire
+# Privacy and cookies: what Curiosa stores, and what to say
 
-Ce document décrit ce que le framework stocke chez les personnes qui visitent votre site et dans sa base, pour que vous puissiez écrire la page de confidentialité de votre site. **Ce n'est pas un avis juridique** : pour un site qui traite des données sensibles, ou pour un doute, demandez à un juriste (en Belgique, l'Autorité de protection des données publie des lignes directrices sur les cookies).
+This document describes what the framework stores in the browsers of the people who visit your site and in its database, so that you can write the privacy page of your site. **It is not legal advice**: for a site that handles sensitive data, or when in doubt, ask a lawyer (in Belgium, the Data Protection Authority publishes guidelines on cookies).
 
-## En bref : pas de bandeau de cookies
+## In short: no cookie banner
 
-La règle européenne (directive ePrivacy, RGPD) exige l'accord de la personne qui visite avant de déposer ou lire quelque chose dans son navigateur, **sauf** ce qui est strictement nécessaire au service qu'elle demande ou qu'elle a choisi elle-même. Curiosa est conçu pour rester dans ces exceptions : **tant que vous n'ajoutez pas de module qui dépose autre chose, aucun bandeau n'est nécessaire.**
+The European rule (ePrivacy directive, GDPR) requires the consent of the visitor before anything is stored in or read from their browser, **except** what is strictly necessary for the service they ask for or what they chose themselves. Curiosa is designed to stay within these exceptions: **as long as you do not add a module that stores something else, no banner is needed.**
 
-## La page « Politique de confidentialité » est fournie par le cœur
+## The "Privacy policy" page is provided by the core
 
-Chaque site Curiosa a une page `/privacy`, liée en permanence dans le pied de page. Le cœur l'écrit lui-même d'après ce que **votre** site fait vraiment : cookies, statistiques activées ou non, bandeau de cookies (« nouveautés »), et ce que déclare chaque module actif (champ `privacy` de son manifeste, par exemple le formulaire de contact).
+Every Curiosa site has a `/privacy` page, always linked in the footer. The core writes it itself from what **your** site really does: cookies, statistics on or off, cookie banner ("news"), and what each active module declares (the `privacy` field of its manifest, for example the contact form).
 
-- Le texte obligatoire **ne peut pas être modifié ni retiré** : il suit le fonctionnement réel du site, il ne peut donc pas être faux.
-- Vous pouvez **ajouter** vos propres informations (responsable du traitement, durée de conservation, comment exercer ses droits…) dans Réglages → Confidentialité : elles s'affichent à la fin, par langue.
-- Le chemin `/privacy` est réservé : une page ou une collection ne peut pas le prendre.
+- The mandatory text **cannot be changed or removed**: it follows how the site really works, so it cannot be wrong.
+- You can **add** your own information (data controller, retention period, how to exercise one's rights…) in Settings → Privacy: it is shown at the end, per language.
+- The `/privacy` path is reserved: a page or a collection cannot take it.
 
-## Ce que le framework dépose chez une personne qui visite
+## What the framework stores in a visitor's browser
 
-| Quoi | Quand | Durée | Pourquoi c'est sans consentement |
+| What | When | Lifetime | Why it needs no consent |
 |---|---|---|---|
-| `curiosa_locale` | quand la personne qui visite choisit une langue | 1 an | c'est son choix de langue, nécessaire pour la lui montrer |
-| `curiosa_news` | quand la personne qui visite clique sur « Accepter les cookies » dans le bandeau qui monte du bas de l'écran (facultatif, à activer dans Réglages → Confidentialité) | 1 an | c'est le choix explicite de la personne qui visite, et rien d'autre n'est déposé tant qu'elle n'a pas accepté |
-| `curiosa_seen` et `curiosa_since` | seulement si `curiosa_news` existe | 1 an / la session | la personne qui visite a donné son accord ; elles ne contiennent qu'une date (sa dernière visite). « Retirer mon accord » les efface |
-| `curiosa_cookies` | quand la personne qui visite répond « Non merci » (30 jours), ou ferme le bandeau avec Échap (le temps de la session) | 30 jours / la session | simple souvenir de la réponse (« no » ou « later ») pour ne pas redemander à chaque page ; il n'identifie personne |
+| `curiosa_locale` | when the visitor chooses a language | 1 year | it is their choice of language, needed to show it to them |
+| `curiosa_news` | when the visitor clicks "Accept cookies" in the banner that rises from the bottom of the screen (optional, turned on in Settings → Privacy) | 1 year | it is the explicit choice of the visitor, and nothing else is stored until they accept |
+| `curiosa_seen` and `curiosa_since` | only if `curiosa_news` exists | 1 year / the session | the visitor gave their consent; they only hold a date (their last visit). "Withdraw my consent" deletes them |
+| `curiosa_cookies` | when the visitor answers "No thanks" (30 days), or closes the banner with Escape (for the session) | 30 days / the session | a plain memory of the answer ("no" or "later") so as not to ask again on every page; it identifies no one |
 
-Le bandeau n'existe que si le réglage est actif. Il s'affiche tant que la personne qui visite n'a pas répondu, puis plus du tout ; un lien « Cookies » dans le pied de page (et un contrôle sur `/privacy`) le rouvre pour **retirer l'accord**. Refuser est aussi simple qu'accepter. Réglage désactivé : ni bandeau ni lien, car rien de facultatif n'est déposé.
+The banner only exists if the setting is on. It is shown until the visitor answers, then never again; a "Cookies" link in the footer (and a control on `/privacy`) opens it again to **withdraw consent**. Refusing is as easy as accepting. Setting off: no banner and no link, since nothing optional is stored.
 
-### Le choix « clair / sombre » de la personne qui visite (skins à deux modes)
+### The visitor's "light / dark" choice (two-mode skins)
 
-Quand le skin du site fournit les deux apparences (clair et sombre), l'en-tête propose à la personne qui visite un sélecteur « Automatique / Clair / Sombre ». Si elle choisit « Clair » ou « Sombre », son choix est gardé dans le **stockage local de son navigateur** (clé `curiosa-mode`, valeur `light` ou `dark`). Ce n'est **pas un cookie** : il n'est jamais envoyé au serveur ni à personne, il ne contient aucun identifiant et ne sert qu'à afficher les pages comme la personne qui visite l'a demandé. C'est une préférence d'affichage strictement fonctionnelle, choisie par la personne qui visite elle-même : elle ne demande pas de consentement et **le bandeau de cookies ne change pas**. Sans choix, le site suit le réglage de l'appareil (`prefers-color-scheme`). Le petit script du cœur qui la lit (`/skins/mode.js`, même origine, servi par le cœur, jamais par un skin) ne fait aucune requête. Cette ligne est ajoutée à la page `/privacy` seulement quand le sélecteur existe (skin à deux modes) ; le skin de base, qui n'a qu'un mode, ne le propose pas.
+When the skin of the site provides both looks (light and dark), the header offers visitors an "Automatic / Light / Dark" selector. If they choose "Light" or "Dark", their choice is kept in the **local storage of their browser** (key `curiosa-mode`, value `light` or `dark`). It is **not a cookie**: it is never sent to the server or to anyone, it holds no identifier and only serves to show the pages the way the visitor asked. It is a strictly functional display preference, chosen by the visitor themselves: it needs no consent and **the cookie banner does not change**. Without a choice, the site follows the device setting (`prefers-color-scheme`). The small core script that reads it (`/skins/mode.js`, same origin, served by the core, never by a skin) makes no request. This line is added to the `/privacy` page only when the selector exists (two-mode skin); the base skin, which has one mode, does not offer it.
 
-### Le choix « avec ou sans son » du son de fond
+### The "with or without sound" choice of the background sound
 
-Si vous activez un son de fond (Réglages › Son de fond), le petit bouton « Son » garde le choix de la personne qui visite (`on` ou `off`) dans le **stockage local de son navigateur** (clé `curiosa-sound`), **seulement quand elle appuie sur le bouton**. Comme pour le choix clair/sombre : ce n'est pas un cookie, rien n'est envoyé au site ni à personne, aucun identifiant, et c'est une préférence que la personne demande elle-même ; elle ne demande donc pas de consentement et **le bandeau de cookies ne change pas**. La ligne correspondante est ajoutée à la page `/privacy` seulement quand un son de fond est actif. Le fichier son vient du site lui-même (aucun service tiers).
+If you turn on a background sound (Settings › Background sound), the small "Sound" button keeps the visitor's choice (`on` or `off`) in the **local storage of their browser** (key `curiosa-sound`), **only when they press the button**. As for the light/dark choice: it is not a cookie, nothing is sent to the site or to anyone, no identifier, and it is a preference the visitor asks for themselves; so it needs no consent and **the cookie banner does not change**. The matching line is added to the `/privacy` page only when a background sound is on. The sound file comes from the site itself (no third-party service).
 
-Rien d'autre côté public : pas de cookie publicitaire, pas d'identifiant, pas de service tiers (polices, statistiques, vidéos intégrées…).
+Nothing else on the public side: no advertising cookie, no identifier, no third-party service (fonts, statistics, embedded videos…).
 
-L'équipe du site, elle, reçoit un cookie de **session** à la connexion à l'admin (strictement nécessaire).
+The site team, for its part, receives a **session** cookie when signing in to the admin (strictly necessary). In the admin only, a few cookies remember display choices made by the person: `curiosa_admin_theme` (admin theme, one year), `curiosa_nav_groups` (menu groups open or closed) and `curiosa_admin_festive` (`off` when the person turns off the December decoration, one year) and `curiosa_admin_festive_invite` (the year, when the person answers "Later" to the December card of the dashboard, until 1 January). They identify no one and are never set for visitors.
 
-## Les statistiques de visite
+## Visit statistics
 
-- Elles ne déposent **rien** dans le navigateur : le navigateur envoie seulement la page vue, et le serveur compte.
-- Pour ne compter qu'une fois une personne qui visite par jour, le serveur calcule une empreinte à partir de son adresse IP et de son navigateur, **mélangée à un sel tiré au hasard chaque jour** ; l'adresse IP n'est jamais enregistrée, l'empreinte est supprimée le lendemain avec le sel de la veille. Il est impossible de reconnaître quelqu'un d'un jour à l'autre.
-- Les robots (moteurs de recherche, intelligences artificielles, aperçus de liens, outils) ne sont pas mêlés aux personnes : chaque visite de robot ajoute 1 à un compteur par jour et par catégorie (4 lignes par jour au plus). Rien d'autre n'est gardé d'eux : ni navigateur, ni adresse IP, ni empreinte, ni page. La page `/privacy` le dit.
-- Ne sont pas comptés du tout : les personnes qui visitent qui envoient « Do Not Track » ou « Global Privacy Control », et l'équipe connectée à l'admin.
-- Elles se coupent dans Réglages → Confidentialité.
+- They store **nothing** in the browser: the browser only sends the page viewed, and the server counts.
+- To count a visitor only once per day, the server computes a fingerprint from their IP address and browser, **mixed with a salt drawn at random every day**; the IP address is never recorded, and the fingerprint is deleted the next day with the previous day's salt. It is impossible to recognise someone from one day to the next.
+- Robots (search engines, artificial intelligences, link previews, tools) are not mixed with people: each robot visit adds 1 to a counter per day and per category (4 rows per day at most). Nothing else is kept about them: no browser, no IP address, no fingerprint, no page. The `/privacy` page says so.
+- Not counted at all: visitors who send "Do Not Track" or "Global Privacy Control", and the team signed in to the admin.
+- They are turned off in Settings → Privacy.
 
-## La recherche dans le site
+## Search in the site
 
-La recherche des personnes qui visitent (`/search`, champ dans l'en-tête) ne dépose **aucun cookie** et ne garde **rien** : ni le texte cherché, ni la date, ni un compteur par mot, ni un journal. Il n'existe aucune statistique de recherches : la personne qui gère le site ne peut pas savoir ce que les personnes qui visitent ont cherché. Pour qu'un robot ne fasse pas travailler le site sans fin, une limite de 30 recherches par minute et par visiteur est tenue **en mémoire du serveur seulement** (une empreinte salée et non réversible, jamais l'adresse, oubliée au bout d'une minute et au redémarrage). La page de résultats n'est pas indexée par les moteurs de recherche. Elle est servie sans mise en cache partagée. Quand la recherche est active, la page `/privacy` le dit en deux phrases. (Comme pour toute page, l'adresse `/fr/search` pose le cookie de langue `curiosa_locale` décrit plus haut : c'est un choix de langue fait par la personne qui visite, pas la recherche.)
+Visitor search (`/search`, field in the header) stores **no cookie** and keeps **nothing**: not the searched text, not the date, not a counter per word, not a log. There are no search statistics: the person who runs the site cannot know what visitors searched for. So that a robot cannot keep the site busy endlessly, a limit of 30 searches per minute per visitor is kept **in the server's memory only** (a salted, non-reversible fingerprint, never the address, forgotten after a minute and on restart). The results page is not indexed by search engines. It is served without shared caching. When search is on, the `/privacy` page says so in two sentences. (As for any page, the address `/fr/search` sets the language cookie `curiosa_locale` described above: it is a choice of language made by the visitor, not the search.)
 
-## Les liens courts
+## Short links
 
-Un lien court (`/twitch`) ne dépose aucun cookie. Chaque passage ajoute 1 au compteur du lien pour le jour en cours (heure du site) et à son total : rien d'autre n'est gardé, ni adresse IP, ni navigateur, ni provenance, ni identifiant de la personne qui visite. Les robots, les aperçus de messagerie et les personnes connectées à l'administration ne sont pas comptés. Le détail par jour est gardé 120 jours. Détails : [PLATFORM.md](PLATFORM.md), « Liens courts ».
+A short link (`/twitch`) stores no cookie. Each visit adds 1 to the link's counter for the current day (site time) and to its total: nothing else is kept, no IP address, no browser, no referrer, no identifier of the visitor. Robots, messaging previews and people signed in to the admin are not counted. The detail per day is kept 120 days. Details: [PLATFORM.md](PLATFORM.md), "Liens courts" (short links).
 
-Le total par destination additionne ces mêmes compteurs : aucune donnée de plus. Si la personne qui gère le site active « Compter les clics sur mes liens », certains boutons de son site passent par un lien court ; le clic est alors compté comme n'importe quel passage par ce lien, sans rien de plus.
+The total per destination adds up these same counters: no extra data. If the person who runs the site turns on "Count clicks on my links", some buttons of their site go through a short link; the click is then counted like any visit through that link, with nothing more.
 
-## Les robots IA et le fichier llms.txt
+## AI robots and the llms.txt file
 
-- Les **robots de réponse** des assistants IA (ceux qui lisent une page pour répondre à une question) sont autorisés par défaut ; les robots d'**entraînement** sont bloqués par défaut. Les deux se règlent dans Réglages › Confidentialité (voir [GEO.md](GEO.md)).
-- Ces robots ne lisent que des **pages publiques**, comme n'importe quelle personne : rien de privé n'est exposé (l'admin, l'API et les routes des modules sont exclus par `robots.txt`).
-- Le fichier `/llms.txt` est construit uniquement à partir de ce qui est déjà public (nom, description, pages et publications, liens de réseaux sociaux). Il ne contient ni adresse e-mail, ni brouillon, ni page non publiée. Il se désactive dans les mêmes réglages.
-- Le cœur n'envoie rien à ces services : ce sont eux qui viennent lire le site.
+- The **answer robots** of AI assistants (those that read a page to answer a question) are allowed by default; **training** robots are blocked by default. Both are set in Settings › Privacy (see [GEO.md](GEO.md)).
+- These robots only read **public pages**, like anyone: nothing private is exposed (the admin, the API and the module routes are excluded by `robots.txt`).
+- The `/llms.txt` file is built only from what is already public (name, description, pages and posts, social network links). It contains no e-mail address, no draft and no unpublished page. It is turned off in the same settings.
+- The core sends nothing to these services: they are the ones who come and read the site.
 
-## Ce que vous devriez écrire dans votre page de confidentialité
+## What you should write in your privacy page
 
-- que le site compte ses visites de façon anonyme, sans cookie, sans conserver l'adresse IP, et que c'est désactivable ;
-- que la langue choisie est mémorisée dans un cookie ;
-- si le bandeau de cookies est activé : qu'il mémorise la date de la dernière visite dans le navigateur, avec l'accord de la personne qui visite seulement, retirable à tout moment (lien « Cookies » du pied de page) ;
-- les données que **vos** modules collectent (par exemple le formulaire de contact : nom, e-mail, message ; combien de temps vous les gardez ; comment on demande leur suppression) ;
-- un moyen de vous contacter.
+- that the site counts its visits anonymously, without a cookie, without keeping the IP address, and that this can be turned off;
+- that the chosen language is remembered in a cookie;
+- if the cookie banner is on: that it remembers the date of the last visit in the browser, only with the visitor's consent, which can be withdrawn at any time ("Cookies" link in the footer);
+- the data that **your** modules collect (for example the contact form: name, e-mail, message; how long you keep them; how to ask for their deletion);
+- a way to contact you.
 
-## Si vous installez des modules
+## If you install modules
 
-Un module peut déposer des cookies ou charger un service tiers (lecteur vidéo, widget). Le catalogue décrit ce que chaque module demande avant l'installation ; dès qu'un module dépose quelque chose de non essentiel, **un consentement préalable devient nécessaire** pour cette partie. Le framework n'ajoute aucun bandeau de lui-même. Une image, une police ou un script d'un autre domaine chargé par la page contacte ce tiers depuis le navigateur de la personne qui visite : le site n'envoie aucune politique de sécurité de contenu qui l'empêcherait, c'est donc au module de ne pas le faire sans consentement (modèle : une route du module qui sert l'image depuis le site, voir [PUBLIER-SON-MODULE.md](PUBLIER-SON-MODULE.md#vie-privée)).
+A module may store cookies or load a third-party service (video player, widget). The catalogue describes what each module asks for before installation; as soon as a module stores something non-essential, **prior consent becomes necessary** for that part. The framework adds no banner by itself. An image, a font or a script from another domain loaded by the page contacts that third party from the visitor's browser: the site sends no content security policy that would prevent it, so it is up to the module not to do so without consent (model: a module route that serves the image from the site, see [PUBLIER-SON-MODULE.md](PUBLIER-SON-MODULE.md#vie-privée)).

@@ -8,6 +8,7 @@ import { isSiteEntity } from "@/core/seo";
 import { audit } from "@/core/permissions";
 import { deleteSetting, setSetting } from "@/core/settings";
 import { isTimezone, TIMEZONE_SETTING } from "@/core/siteTime";
+import { FESTIVE_SETTING, parseFestivePreference } from "@/core/adminFestive";
 import type { ActionState } from "@/components/admin/ActionForm";
 
 const TRANSLATABLE = ["site.name", "site.tagline", "site.about", "footer.text", "privacy.extra"];
@@ -42,6 +43,9 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
     const adminLocale = String(formData.get("adminLocale") ?? "");
     if (isKnownLocale(adminLocale)) await setSetting("i18n.adminDefault", adminLocale);
     await setSetting("i18n.autoDetect", formData.get("autoDetect") === "on");
+    // Festive decoration of the admin: "auto" is the default, so only "off" is stored.
+    if (parseFestivePreference(formData.get("adminFestive")) === "off") await setSetting(FESTIVE_SETTING, "off");
+    else await deleteSetting(FESTIVE_SETTING);
   }
   // Robots IA et fichier pour les IA : le formulaire les envoie dans les deux versions de l'admin (marqueur `__ai`).
   // Les deux choix sont enregistrés ensemble ; l'ancien réglage unique est retiré (les nouveaux le remplacent).

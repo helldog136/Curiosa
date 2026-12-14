@@ -13,7 +13,7 @@ import { ModulePill } from "@/components/admin/ModulePill";
 import { dashboardEntryCounts, listDrafts, unlistedEntries, type EntryCount } from "@/core/content/dashboardCounts";
 import { dashboardPlan } from "@/core/dashboard/layout";
 import React from "react";
-import { ActivityBlock, CardsBlock, CreateBlock, HealthPill, SetupBlock, Slot, StatsQuestionBlock, StorageBlock, TodoBlock, VisitsBlock, type BlockCtx } from "@/components/admin/dashboard/Blocks";
+import { ActivityBlock, CardsBlock, CreateBlock, FestiveSkinBlock, HealthPill, SetupBlock, Slot, StatsQuestionBlock, StorageBlock, TodoBlock, VisitsBlock, type BlockCtx } from "@/components/admin/dashboard/Blocks";
 import { DRAFTS_HREF, REDIRECTS_HREF, entriesHref, entryHref, entryNewHref } from "@/core/adminLinks";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
@@ -121,6 +121,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <React.Fragment key="todo">
         <Slot label={t("dash.loading")}><TodoBlock c={c} withHealth={plan.blocks.includes("health")} /></Slot>
         <Slot label={t("dash.loading")} height="h-24"><StatsQuestionBlock c={c} /></Slot>
+        {/* December only: the Christmas mode of the site's skin (src/core/dashboard/festiveSkin.ts). */}
+        <Slot label={t("dash.loading")} height="h-20"><FestiveSkinBlock c={c} /></Slot>
       </React.Fragment>
     ),
     drafts: draftsBlock,

@@ -15,7 +15,9 @@ import { loadSetup } from "@/core/dashboard/setup";
 import { loadHealth } from "@/core/dashboard/health";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { topLinks, topPagesTitled, visitsOverview, type Comparison } from "@/core/dashboard/visits";
-import { hideSetup, refreshStorage } from "@/app/admin/(panel)/dashboardActions";
+import { enableFestiveSkinAction, hideSetup, laterFestiveSkinInvite, refreshStorage } from "@/app/admin/(panel)/dashboardActions";
+import { cookies } from "next/headers";
+import { FESTIVE_INVITE_COOKIE, loadFestiveSkinInvite } from "@/core/dashboard/festiveSkin";
 import { buildPayload, statsQuestionVisible } from "@/core/usageStats";
 import { previewLines } from "@/core/usageStatsPreview";
 import { answerUsageStats } from "@/app/admin/(panel)/settings/stats-actions";
@@ -91,6 +93,31 @@ export async function StatsQuestionBlock({ c }: { c: BlockCtx }) {
         <span className={ui.help}>{t("stats.step.edit")}<HelpTip help={t("stats.help")} name={t("stats.card.title")} always /></span>
       </form>
     </section>
+  );
+}
+
+// ── December: the Christmas mode of the site's skin, a card of its own ─────────────────────────
+// A core card, not a module task: it sits under "To do" (whose first screen holds TODO_VISIBLE lines), so the first screen never carries more than
+// ATTENTION_VISIBLE_MAX action cards. Drawn only for a person who can open Appearance › Customize (R35); the action checks that right again.
+
+/** Action cards on the first screen of "To do": its visible lines plus this card. */
+export const ATTENTION_VISIBLE_MAX = 6;
+export const CUSTOMIZE_HREF = `${APPEARANCE_HREF}/customize`;
+
+export async function FestiveSkinBlock({ c, now }: { c: BlockCtx; /** Tests only: the instant to decide for. */ now?: Date }) {
+  const allowed = canOpen(c.user, CUSTOMIZE_HREF, c.owners);
+  if (!allowed) return null;
+  const invite = await loadFestiveSkinInvite({ allowed, now, cookie: (await cookies()).get(FESTIVE_INVITE_COOKIE)?.value }).catch(() => null);
+  if (!invite) return null;
+  const { t } = c;
+  return (
+    <AttentionCard testid="festive-skin" tone="info" level={2} title={t("dash.festiveSkin.title")} reason={t("dash.festiveSkin.reason")}
+      action={(
+        <>
+          <form action={enableFestiveSkinAction}><PendingButton variant="primary" pendingLabel={t("dash.festiveSkin.enabling")} testid="festive-skin-enable">{t("dash.festiveSkin.enable")}</PendingButton></form>
+          <form action={laterFestiveSkinInvite}><PendingButton variant="link" testid="festive-skin-later">{t("dash.festiveSkin.later")}</PendingButton></form>
+        </>
+      )} />
   );
 }
 

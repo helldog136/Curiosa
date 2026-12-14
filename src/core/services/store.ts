@@ -17,7 +17,22 @@ export type Store = {
   generation(): Promise<number>;
   remove(id: string): Promise<void>;
   count(collection: string): Promise<number>;
+  /**
+   * Atomic insert-if-absent of the document named `id` in `collection`: `true` for the single caller that created it, `false` for every other
+   * (it never overwrites). The new document starts at version 1. `value` is a plain object.
+   */
+  addIfAbsent(collection: string, id: string, value: Record<string, unknown>): Promise<boolean>;
+  /** The document created by `addIfAbsent`, with its current version; `null` if absent. `id` is the name the module gave (collection-relative), never the internal row id. */
+  getWithVersion(collection: string, id: string): Promise<VersionedRecord | null>;
+  /**
+   * Atomic compare-and-set: replaces the document only if its version is still `expectedVersion`. On success `{ ok: true, version }` (the new
+   * version). Otherwise `{ ok: false, reason: "conflict", version }` (someone wrote first: reread, recompute, retry) or `{ ok: false, reason: "not-found" }`.
+   */
+  updateIf(collection: string, id: string, expectedVersion: number, value: Record<string, unknown>): Promise<UpdateIfResult>;
 };
+
+export type VersionedRecord = { id: string; createdAt: Date; value: Record<string, unknown>; version: number };
+export type UpdateIfResult = { ok: true; version: number } | { ok: false; reason: "conflict"; version: number } | { ok: false; reason: "not-found" };
 
 /** Plafonds durs (documentés dans docs/PLATFORM.md). */
 export const STORE_LIST_DEFAULT = 100;
@@ -101,6 +116,24 @@ function idMaker() {
 
 const warned = new Set<string>();
 
+/**
+ * Per-document version of the conditional writes, kept INSIDE the stored JSON (no column, no migration: the backup formats and every existing row stay
+ * as they are). Only documents made by `addIfAbsent` carry it; `parse` hides it from every read.
+ */
+const VERSION_FIELD = "__casVersion";
+const CAS_PREFIX = "cas:";
+
+function cleanName(what: string, v: unknown): string {
+  if (typeof v !== "string" || !v || v.length > STORE_KEY_MAX) throw new Error(`store: ${what} must be a non-empty string of at most ${STORE_KEY_MAX} characters`);
+  return v;
+}
+
+function versionedJson(value: unknown, version: number): string {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("store: the value must be a plain object");
+  if (VERSION_FIELD in (value as object)) throw new Error(`store: the field name ${VERSION_FIELD} is reserved`);
+  return JSON.stringify({ ...(value as object), [VERSION_FIELD]: version });
+}
+
 const KEY_INDEX = "ModuleRecord_instanceId_collection_key_idx";
 
 /**
@@ -133,7 +166,15 @@ async function readByKey(instanceId: string, collection: string, key: string, or
  */
 export function createStore(instanceId: string): Store {
   type Row = { id: string; createdAt: Date; data: string; key: string | null };
-  const parse = (r: Row): StoreRecord => ({ id: r.id, createdAt: r.createdAt, data: JSON.parse(r.data), key: r.key ?? null });
+  const parse = (r: Row): StoreRecord => {
+    const data = JSON.parse(r.data);
+    if (data && typeof data === "object" && VERSION_FIELD in data) delete data[VERSION_FIELD];
+    return { id: r.id, createdAt: r.createdAt, data, key: r.key ?? null };
+  };
+  /** Row id of a conditional document: derived from a hash of the instance (the instance id itself is never written into it), the collection (length-prefixed: no ambiguity) and the name. */
+  const instanceTag = crypto.createHash("sha256").update(instanceId).digest("hex").slice(0, 16);
+  const casId = (collection: string, id: string) => `${CAS_PREFIX}${instanceTag}:${collection.length}:${collection}:${id}`;
+  const versionOf = (data: string): number => { try { const n = Number(JSON.parse(data)?.[VERSION_FIELD]); return Number.isSafeInteger(n) && n > 0 ? n : 0; } catch { return 0; } };
 
   async function page(collection: string, opts: { limit?: number; cursor?: string | null; order?: "desc" | "asc"; key?: string } = {}): Promise<StorePage> {
     const limit = clampLimit(opts.limit, STORE_PAGE_DEFAULT, STORE_PAGE_MAX);
@@ -163,6 +204,13 @@ export function createStore(instanceId: string): Store {
     async update(id, data, opts) {
       const patch: { data: string; key?: string | null } = { data: JSON.stringify(data) };
       if (opts && "key" in opts && opts.key !== undefined) patch.key = cleanKey(opts.key);
+      if (id.startsWith(CAS_PREFIX)) {
+        // A conditional document written through the plain update keeps counting: its version still moves, so a stale updateIf cannot slip through.
+        if (!data || typeof data !== "object" || Array.isArray(data) || VERSION_FIELD in data) return false;
+        const n = await prisma.$executeRawUnsafe(`UPDATE "ModuleRecord" SET data = json_set(?, '$.${VERSION_FIELD}', COALESCE(json_extract(data, '$.${VERSION_FIELD}'), 0) + 1) WHERE id = ? AND instanceId = ?`, patch.data, id, instanceId);
+        if (n > 0 && "key" in patch) await prisma.moduleRecord.updateMany({ where: { id, instanceId }, data: { key: patch.key } });
+        return n > 0;
+      }
       return (await prisma.moduleRecord.updateMany({ where: { id, instanceId }, data: patch })).count > 0;
     },
     async list(collection, opts) {
@@ -194,6 +242,29 @@ export function createStore(instanceId: string): Store {
       for (let i = 0; i < prepared.length; i += ADD_MANY_CHUNK) ops.push(prisma.moduleRecord.createMany({ data: prepared.slice(i, i + ADD_MANY_CHUNK) }));
       await prisma.$transaction(ops);
       return prepared.map((r) => r.id);
+    },
+    async addIfAbsent(collection, id, value) {
+      const rowId = casId(cleanName("collection", collection), cleanName("id", id));
+      const json = versionedJson(value, 1);
+      // One statement: the primary key decides the single winner, whatever the number of processes.
+      const n = await prisma.$executeRawUnsafe(`INSERT INTO "ModuleRecord" (id, instanceId, collection, data, createdAt, key) VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT(id) DO NOTHING`, rowId, instanceId, collection, json, Date.now());
+      return n > 0;
+    },
+    async getWithVersion(collection, id) {
+      const logical = cleanName("id", id);
+      const r = await prisma.moduleRecord.findFirst({ where: { id: casId(cleanName("collection", collection), logical), instanceId } });
+      if (!r) return null;
+      return { id: logical, createdAt: r.createdAt, value: parse(r).data, version: versionOf(r.data) };
+    },
+    async updateIf(collection, id, expectedVersion, value) {
+      const rowId = casId(cleanName("collection", collection), cleanName("id", id));
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new Error("store: expectedVersion must be a positive integer");
+      const json = versionedJson(value, expectedVersion + 1);
+      // One statement: the version test and the write cannot be separated by another writer.
+      const n = await prisma.$executeRawUnsafe(`UPDATE "ModuleRecord" SET data = ? WHERE id = ? AND instanceId = ? AND json_extract(data, '$.${VERSION_FIELD}') = ?`, json, rowId, instanceId, expectedVersion);
+      if (n > 0) return { ok: true, version: expectedVersion + 1 };
+      const cur = await prisma.moduleRecord.findFirst({ where: { id: rowId, instanceId }, select: { data: true } });
+      return cur ? { ok: false, reason: "conflict", version: versionOf(cur.data) } : { ok: false, reason: "not-found" };
     },
     async generation() {
       return (await readGenerations([instanceId])).get(instanceId) ?? 0;

@@ -49,6 +49,8 @@ The page shows the looks and the (at most two) featured controls; **every group 
 
 **`toggle`**: `default` (boolean), `on` and `off` (token maps). Variable `--sk-cz-<id>`: `1` or `0`.
 
+A `toggle` of id **`noel`** (by convention in a group `fete`, label "Mode Noël" / "Christmas mode", `default: false`) is the switch the December card of the dashboard waits for: the core invites the team to turn it on during December ([ADMIN-NAVIGATION.md](ADMIN-NAVIGATION.md), "Festive decoration").
+
 **`slider`**: `min`, `max`, `step`, `unit` (`""`, `px`, `rem`, `%`, `deg`, `ms`), `default`. The core formats the value itself (`0.5rem`).
 
 **`image`**: `alternatives` (`{ id, file, label }`, files of `images/` declared in `assets`), `default` (`none` or an alternative), `fit` (`cover`, `contain`, `tile`), optional `upload` (`formats` among `png`, `jpg`, `webp`, `gif`, `svg`; `maxKb`; `ratio`; `ratioTolerance`; `minPx`; `maxPx`; `focal`; `animated`, true by default) and `textOver: { color, min }` (a text colour drawn on the picture). Variables: `--sk-cz-<id>` (`url(...)` or `none`), `-size`, `-repeat`, `-pos`. Use them in layers: `background-image: var(--sk-cz-banner-image, none); background-size: var(--sk-cz-banner-image-size, cover);`.

@@ -132,6 +132,23 @@ export function fakeCtx(opts = {}) {
     async getByKey(collection, key) { return [...rows.values()].filter((r) => r.collection === collection && r.key === key).sort((a, b) => a.createdAt - b.createdAt).map(view)[0] ?? null; },
     async listByKey(collection, key, o) { return store.page(collection, { ...o, key }); },
     async addMany(collection, list) { const ids = []; for (const r of list) ids.push(await store.add(collection, r.data, { key: r.key })); return ids; },
+    // Conditional writes (same contract as the core; single-threaded, so trivially atomic). Documents made by addIfAbsent carry a version.
+    async addIfAbsent(collection, id, value) {
+      const rowId = `cas:${collection.length}:${collection}:${id}`;
+      if (rows.has(rowId)) return false;
+      calls.writes.push({ op: "addIfAbsent", collection });
+      rows.set(rowId, { id: rowId, collection, createdAt: new Date(Date.now() + ++seq), data: structuredClone(value), key: null, version: 1 });
+      return true;
+    },
+    async getWithVersion(collection, id) { const r = rows.get(`cas:${collection.length}:${collection}:${id}`); return r ? { id, createdAt: r.createdAt, value: structuredClone(r.data), version: r.version } : null; },
+    async updateIf(collection, id, expectedVersion, value) {
+      const r = rows.get(`cas:${collection.length}:${collection}:${id}`);
+      if (!r) return { ok: false, reason: "not-found" };
+      if (r.version !== expectedVersion) return { ok: false, reason: "conflict", version: r.version };
+      calls.writes.push({ op: "updateIf", collection });
+      r.data = structuredClone(value); r.version += 1;
+      return { ok: true, version: r.version };
+    },
     async generation() { return 0; },
     async remove(id) { calls.writes.push({ op: "remove", collection: rows.get(id)?.collection }); rows.delete(id); },
     async count(collection) { return [...rows.values()].filter((r) => r.collection === collection).length; },
@@ -390,6 +407,28 @@ export function fakeCtx(opts = {}) {
           }));
         },
       },
+      // ctx.api.rateLimit (core after 0.61.0): same tiers as the core (5 failures in a row: 1 h, then 3, 5, 8, 13, 21, 34, 55, 89 h), in memory; the clock is real.
+      rateLimit: (() => {
+        const HOURS = [1, 3, 5, 8, 13, 21, 34, 55, 89], rows = new Map();
+        const id = (scope, key) => {
+          if (typeof scope !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(scope)) throw new TypeError("rateLimit: scope must be 1 to 40 letters, digits, '.', '_' or '-'");
+          if (key !== undefined && (typeof key !== "string" || key.length > 500)) throw new TypeError("rateLimit: key must be a string of at most 500 characters");
+          return `${scope}\n${key || "*"}`;
+        };
+        const state = (r) => (r?.until > Date.now() ? { allowed: false, retryAfterSec: Math.ceil((r.until - Date.now()) / 1000) } : { allowed: true, retryAfterSec: 0 });
+        return {
+          check: async (scope, key) => state(rows.get(id(scope, key))),
+          fail: async (scope, key) => {
+            const k = id(scope, key), now = Date.now(), r = rows.get(k) ?? { failures: 0, strikes: 0, last: 0, until: 0 };
+            if (r.last && now - r.last > 7 * 24 * 3_600_000) { r.failures = 0; r.strikes = 0; } else if (r.last && now - r.last > 3_600_000) r.failures = 0;
+            r.failures += 1; r.last = now; let blocked = false;
+            if (r.failures >= 5) { r.strikes += 1; r.failures = 0; r.until = now + HOURS[Math.min(r.strikes, HOURS.length) - 1] * 3_600_000; blocked = true; }
+            rows.set(k, r);
+            return { ...state(r), blocked };
+          },
+          succeed: async (scope, key) => { rows.delete(id(scope, key)); },
+        };
+      })(),
       visitor: {
         fingerprint: (request, scope) => {
           const h = request?.headers ?? request;
