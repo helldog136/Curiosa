@@ -205,7 +205,7 @@ test("module secret pages: ctx.api.adminTheme can follow the decoration; token n
 
 /* ───────────── garland ───────────── */
 
-test("garland: pure CSS in the flow, no pointer events, no animation or image, gone on a phone, in print, in high contrast and forced colours", () => {
+test("garland: pure CSS laid over the first 8 px (absolute: no room taken, no scrollbar), no pointer events, no animation or image, gone on a phone, in print, in high contrast and forced colours", () => {
   const css = read("src/app/globals.css");
   const rule = /:root\[data-admin-festive="christmas"\] body::before \{([^}]*)\}/.exec(css);
   assert.ok(rule, "the garland rule");
@@ -213,7 +213,9 @@ test("garland: pure CSS in the flow, no pointer events, no animation or image, g
   assert.match(body, /content: "";/, "no text on the decoration");
   assert.match(body, /pointer-events: none/);
   assert.match(body, /animation: none/);
-  assert.ok(!/url\(|position:\s*(fixed|absolute)/.test(body), "no image, never over the page");
+  assert.ok(!/url\(/.test(body), "no image");
+  assert.match(body, /position: absolute; inset: 0 0 auto 0/, "out of the flow: it adds no height to a short page");
+  assert.ok(!/position:\s*fixed/.test(body), "it scrolls away with the page, never follows it");
   assert.match(body, /height: 8px/);
   assert.match(css, /@media \(max-width: 47\.99rem\), print, \(prefers-contrast: more\), \(forced-colors: active\) \{\s*:root\[data-admin-festive\] body::before \{ content: none; display: none; \}/);
   assert.ok(!/@keyframes[^{]*festive|fx-/.test(css.replace(/--fx-[a-z]+/g, "")), "no festive animation");
