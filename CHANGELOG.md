@@ -7,6 +7,18 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Un décor de fête en décembre.** Du 1er au 31 décembre, l'administration prend des couleurs d'hiver et une fine guirlande en haut de la page, sans rien changer d'autre. Chaque personne peut le désactiver dans Mon compte › Préférences, et tout le site dans Réglages, en mode avancé.
+- **(English) A festive look in December.** From 1 to 31 December, the admin takes winter colours and a thin garland at the top of the page, with nothing else changed. Each person can turn it off in My account › Preferences, and the whole site in Settings, in advanced mode.
+
+### Pour les développeurs
+
+- `ctx.api.adminTheme({ scheme, festive: "christmas" })` rend les couleurs d'accent du décor de décembre ; sans `festive`, rien ne change. Les noms des jetons `--cur-*` restent les mêmes ; seule la famille de l'accent change de valeur pendant la période.
+- **(English)** `ctx.api.adminTheme({ scheme, festive: "christmas" })` returns the accent colours of the December decoration; without `festive`, nothing changes. The `--cur-*` token names stay the same; only the accent family changes value during the period.
+
 ## 0.61.0 — 2026-12-12
 
 **En bref.** Un lien qui n'existe plus mène à une page claire, et votre assistant IA peut mettre à jour vos skins du catalogue.

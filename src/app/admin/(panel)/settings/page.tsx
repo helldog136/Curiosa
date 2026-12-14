@@ -2,6 +2,7 @@ import { floatingLabels } from "@/components/admin/floating";
 import { adminCtx } from "@/core/admin";
 import { getSettingByLocale, getSetting } from "@/core/settings";
 import { systemTimezone, TIMEZONE_SETTING } from "@/core/siteTime";
+import { FESTIVE_CHOICES, FESTIVE_SETTING, parseFestivePreference } from "@/core/adminFestive";
 import { KNOWN_LOCALES, localeName } from "@/core/i18n/locales";
 import { UI_LOCALES } from "@/core/i18n/dictionary";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -73,6 +74,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   const entity = await getSiteEntity();
   const i18n = await i18nStatus();
   const sound = await getSoundConfig();
+  const festive = parseFestivePreference(await getSetting(FESTIVE_SETTING));
 
   // Icône de l'onglet et image de partage : dans la grille en mode avancé, sous « Plus d'images » en mode simple (sans eux le site se débrouille).
   const extraLogos = (
@@ -159,6 +161,13 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
             <MoreOptions title={t("settings.contactCard")} summary={config.contactEmail || undefined} defaultOpen={Boolean(config.contactEmail || Object.values(values["footer.text"] ?? {}).some(Boolean))}>
               {contactFields}
             </MoreOptions>
+          )}
+          {/* Advanced only (R7): the festive decoration of the admin (December), on by default; "Off" turns it off for the whole team. */}
+          {advanced && (
+            <div className={ui.card} data-testid="settings-admin-festive">
+              <Segmented name="adminFestive" label={t("settings.adminFestive")} defaultValue={festive}
+                options={FESTIVE_CHOICES.map((v) => ({ value: v, label: t(`settings.adminFestive.${v}`), ...(v === "auto" ? { tip: t("settings.adminFestive.autoTip") } : {}) }))} />
+            </div>
           )}
         </section>
 

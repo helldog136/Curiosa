@@ -1,5 +1,6 @@
 import { CREDIT_URL } from "./credit";
 import { buildPalette } from "./color";
+import { FESTIVE_ACCENTS, FESTIVE_IDS, type FestiveId } from "./adminFestive";
 
 /**
  * THÈME DE L'ADMIN — clair (papier crème), sombre, ou « auto » (suit le réglage du système). Indépendant du thème du site.
@@ -97,11 +98,11 @@ const ADMIN_READS: Record<string, AdminToken> = Object.fromEntries([
 
 const PALETTES: Record<AdminScheme, Record<string, string>> = { light: LIGHT, dark: DARK };
 
-/** Les valeurs de TOUS les jetons d'un mode. */
-export function adminTokens(scheme: AdminScheme): Record<AdminToken, string> {
+/** The values of ALL the tokens of a mode; with a festive period, its accent values replace the accent family (src/core/adminFestive.ts). */
+export function adminTokens(scheme: AdminScheme, festive?: FestiveId | null): Record<AdminToken, string> {
   const p = PALETTES[scheme];
   const colors = Object.fromEntries(ADMIN_COLOR_TOKENS.map((t) => [t, p[COLOR_SOURCE[t]]!]));
-  return { ...colors, ...SHAPE } as Record<AdminToken, string>;
+  return { ...colors, ...SHAPE, ...(festive ? FESTIVE_ACCENTS[festive][scheme] : {}) } as Record<AdminToken, string>;
 }
 
 const declare = (o: Record<string, string>) => Object.entries(o).map(([k, v]) => `${k}:${v}`).join(";");
@@ -127,6 +128,18 @@ export function adminThemeCss(): string {
   return `:root{${mode("light")}}${dark(':root[data-admin-theme="dark"]')}@media (prefers-color-scheme: dark){${dark(':root[data-admin-theme="auto"]')}}`;
 }
 
+/**
+ * Festive accents of the admin, scoped by `<html data-admin-festive="…">` (written by the layout only during the period, see adminFestive.ts): light by
+ * default, dark when the theme is dark, or "auto" on a dark system. Only accent tokens: the `--v-*` variables already read them, nothing else changes.
+ */
+export function adminFestiveCss(): string {
+  const block = (id: FestiveId, s: AdminScheme) => declare(FESTIVE_ACCENTS[id][s]);
+  return FESTIVE_IDS.map((id) => {
+    const root = `:root[data-admin-festive="${id}"]`;
+    return `${root}{${block(id, "light")}}${root}[data-admin-theme="dark"]{${block(id, "dark")}}@media (prefers-color-scheme: dark){${root}[data-admin-theme="auto"]{${block(id, "dark")}}}`;
+  }).join("");
+}
+
 /** Ce que `ctx.api.adminTheme()` rend à un module (cœur après 0.6.6). */
 export type ModuleAdminTheme = {
   /** Variables `--cur-*` (et `color-scheme`) seulement : aucune adresse, aucune police, aucun `@import`. À poser dans un `<style nonce>`. */
@@ -143,10 +156,14 @@ const WORDMARK_CSS = '.cur-wordmark{--cur-wordmark-font:Fraunces,ui-serif,Georgi
 const WORDMARK_NAME = "Curiosa";
 const WORDMARK_HTML = `<a class="cur-wordmark" data-curiosa-wordmark="" href="${CREDIT_URL}" target="_blank" rel="noopener">${WORDMARK_NAME}</a>`;
 
-/** Les jetons de l'admin pour la page secrète d'un module. `scheme` inconnu ou absent : `auto`. Pur et borné : même entrée, même sortie. */
-export function moduleAdminTheme(opts?: { scheme?: unknown }): ModuleAdminTheme {
+/**
+ * Les jetons de l'admin pour la page secrète d'un module. `scheme` inconnu ou absent : `auto`. Pur et borné : même entrée, même sortie.
+ * `festive` (optional, a festive period id such as "christmas"): the same accent values as the admin during that period; unknown or absent: the usual accents.
+ */
+export function moduleAdminTheme(opts?: { scheme?: unknown; festive?: unknown }): ModuleAdminTheme {
   const scheme = parseAdminTheme(opts?.scheme);
-  const block = (s: AdminScheme) => declare(adminTokens(s));
+  const festive = (FESTIVE_IDS as string[]).includes(String(opts?.festive)) ? (opts!.festive as FestiveId) : null;
+  const block = (s: AdminScheme) => declare(adminTokens(s, festive));
   const css =
     scheme === "light" ? `:root{${block("light")};color-scheme:light}`
     : scheme === "dark" ? `:root{${block("dark")};color-scheme:dark}`

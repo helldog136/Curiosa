@@ -122,7 +122,7 @@ test("nom « Curiosa » pour un module : un lien verrouillé (repère, Fraunces 
 test("ctx.api.adminTheme : dans l'API des modules, le faux contexte et la documentation", () => {
   const read = (p) => fs.readFileSync(p, "utf8");
   assert.match(read("src/core/modules/api.ts"), /adminTheme: \(opts\) => moduleAdminTheme\(opts\)/);
-  assert.match(read("src/core/modules/types.ts"), /adminTheme\(opts\?: \{ scheme\?: "light" \| "dark" \| "auto" \}\): ModuleAdminTheme/);
+  assert.match(read("src/core/modules/types.ts"), /adminTheme\(opts\?: \{ scheme\?: "light" \| "dark" \| "auto"(?:; festive\?: "christmas" \| null)? \}\): ModuleAdminTheme/);
   assert.match(read("testsupport/fakeCtx.mjs"), /adminTheme: \(o\) =>/);
   for (const f of ["docs/MODULES.md", "docs/CREATE-A-MODULE.md"]) assert.ok(read(f).includes("adminTheme"), `${f} documente adminTheme`);
   assert.match(read("docs/MODULES.md"), /Thème de l'admin pour vos pages secrètes/);

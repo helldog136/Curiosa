@@ -141,7 +141,22 @@ Modules that declare **places** ([PLACES.md](PLACES.md)) get pages built by the 
 
 ## Preferences in My account
 
-The admin mode (simple or advanced) and the admin theme (auto, light, dark) are set in the **Preferences** panel of `/admin/account` (`AdminPreferences`), not in the sidebar. Each choice is a button in its own form (`setAdminMode`, `setAdminTheme` in `(panel)/mode/actions.ts`), so it works without a script. The mode is stored on the account; the theme is a cookie of the browser. `/admin/mode` explains the difference and is linked from the panel. "My account" opens with a list of links to each of its sections. The sign-in pages (sign in, invitation, forgot or reset password, first password, no access) share one frame, `AuthShell`.
+The admin mode (simple or advanced) and the admin theme (auto, light, dark) are set in the **Preferences** panel of `/admin/account` (`AdminPreferences`), not in the sidebar. Each choice is a button in its own form (`setAdminMode`, `setAdminTheme` in `(panel)/mode/actions.ts`), so it works without a script. The mode is stored on the account; the theme is a cookie of the browser. During December the panel also has a **Festive decoration** group (see below). `/admin/mode` explains the difference and is linked from the panel. "My account" opens with a list of links to each of its sections. The sign-in pages (sign in, invitation, forgot or reset password, first password, no access) share one frame, `AuthShell`.
+
+## Festive decoration (December)
+
+From 1 to 31 December, in the **site** time zone, the admin wears a sober festive look: the accent tokens change and a thin garland is drawn at the very top of the page. It is a dimension of its own, independent of the theme (auto, light, dark), and it is never on the public site.
+
+- **Period**: `FESTIVE_PERIODS.christmas = "12-01/12-31"` in `src/core/adminFestive.ts`, read with the period logic of the admin kit (`parsePeriod` and `periodContains`, the rules of a `period` setting "every year"). It is a named constant, not a setting (R7).
+- **Attribute**: the admin layout writes `<html data-admin-festive="christmas">` only when `festiveActive` says so: the period is on, the site setting `admin.festive` is not `"off"` and the browser cookie `curiosa_admin_festive` is not `"off"`. Without the attribute nothing changes, byte for byte.
+- **Tokens**: only the existing accent family changes (`--cur-accent`, `--cur-accent-fg`, `--cur-accent-text`, `--cur-accent-tint`, `--cur-focus`; `FESTIVE_ACCENTS`, emitted by `adminFestiveCss()` for light, dark and auto). No token is added or removed; success, warning and error keep their values. The accent is a deep blue-green, at least 30° of OKLCH hue from the state colours, so it never reads as a state; red and gold appear only in the garland, which carries no text. Contrast and hue distance are tested in `tests/core/admin-festive.test.mjs`.
+- **Garland**: `body::before` in `globals.css`, 8 px in the flow (it covers nothing), gradients only, `pointer-events: none`, no animation. Hidden below 768 px, in print, with `prefers-contrast: more` and in forced colours.
+- **Switches**: per person, the **Festive decoration** group of Preferences (Automatic / Off), shown only during the period and while the site has not turned it off; `setAdminFestive` writes `curiosa_admin_festive=off` for a year or removes the cookie. For everyone, **Festive decoration of the admin** in Settings, advanced mode, tab "Name and logo"; only `"off"` is stored.
+- **Module secret pages**: `ctx.api.adminTheme({ scheme, festive: "christmas" })` returns the same accent values; without `festive` (or with an unknown value) the usual accents.
+
+### Cookies of the admin
+
+These cookies are set only for the team, in the admin, and only on a choice of the person: `curiosa_admin_theme` (theme, one year), `curiosa_nav_groups` (open or closed menu groups), `curiosa_admin_festive` (`off` only, one year). None identifies anyone; see also [PRIVACY.md](PRIVACY.md).
 
 ## First run: three screens, then "Getting started"
 
