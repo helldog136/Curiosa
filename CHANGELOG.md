@@ -7,7 +7,11 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
-## Prochaine version (non publiée)
+## 0.62.0 — 2026-12-14
+
+**En bref.** En décembre, l'administration prend des couleurs de fête sans rien changer d'autre, et le tableau de bord vous propose d'activer le mode Noël de votre site.
+
+**In short.** In December, the administration takes festive colours with nothing else changed, and the dashboard offers to turn on the Christmas mode of your site.
 
 ### Nouveautés
 
@@ -18,6 +22,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Pour les développeurs
 
+- `ctx.api.store.addIfAbsent`, `getWithVersion` et `updateIf` : des écritures conditionnelles atomiques (créer si absent, remplacer si la version n'a pas changé) pour qu'un module n'écrive plus son propre verrou. Déclarez `"minCore": "0.62.0"` pour vous y fier.
+- **(English)** `ctx.api.store.addIfAbsent`, `getWithVersion` and `updateIf`: atomic conditional writes (create if absent, replace if the version has not changed), so that a module no longer writes its own lock. Declare `"minCore": "0.62.0"` to rely on them.
+- `ctx.api.rateLimit.check`, `fail` et `succeed` : un limiteur d'essais ratés fourni par le cœur (saisie d'un code, réponse d'un formulaire, tirage au sort), sans permission. Déclarez `"minCore": "0.62.0"` pour vous y fier.
+- **(English)** `ctx.api.rateLimit.check`, `fail` and `succeed`: a limiter for failed attempts provided by the core (entering a code, a form answer, a giveaway claim), with no permission. Declare `"minCore": "0.62.0"` to rely on it.
 - `ctx.api.adminTheme({ scheme, festive: "christmas" })` rend les couleurs d'accent du décor de décembre ; sans `festive`, rien ne change. Les noms des jetons `--cur-*` restent les mêmes ; seule la famille de l'accent change de valeur pendant la période.
 - **(English)** `ctx.api.adminTheme({ scheme, festive: "christmas" })` returns the accent colours of the December decoration; without `festive`, nothing changes. The `--cur-*` token names stay the same; only the accent family changes value during the period.
 - Un skin qui déclare dans `customize` un contrôle `toggle` d'identifiant `noel` reçoit l'invitation de décembre du tableau de bord ; le bouton l'active par la même sauvegarde que la page Personnaliser. Voir docs/SKINS-CUSTOMIZE.md.
