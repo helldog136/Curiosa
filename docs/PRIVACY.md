@@ -35,7 +35,7 @@ If you turn on a background sound (Settings › Background sound), the small "So
 
 Nothing else on the public side: no advertising cookie, no identifier, no third-party service (fonts, statistics, embedded videos…).
 
-The site team, for its part, receives a **session** cookie when signing in to the admin (strictly necessary). In the admin only, a few cookies remember display choices made by the person: `curiosa_admin_theme` (admin theme, one year), `curiosa_nav_groups` (menu groups open or closed) and `curiosa_admin_festive` (`off` when the person turns off the December decoration, one year). They identify no one and are never set for visitors.
+The site team, for its part, receives a **session** cookie when signing in to the admin (strictly necessary). In the admin only, a few cookies remember display choices made by the person: `curiosa_admin_theme` (admin theme, one year), `curiosa_nav_groups` (menu groups open or closed) and `curiosa_admin_festive` (`off` when the person turns off the December decoration, one year) and `curiosa_admin_festive_invite` (the year, when the person answers "Later" to the December card of the dashboard, until 1 January). They identify no one and are never set for visitors.
 
 ## Visit statistics
 
