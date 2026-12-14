@@ -401,8 +401,9 @@ export type ModuleApi = {
    * Apparence de l'ADMINISTRATION pour les pages secrètes d'un module (télécommande, dock OBS…) (cœur après 0.6.6 ; aucune permission). Ne lève jamais, ne lit rien du site.
    * `css` : variables `--cur-*` seulement (jamais d'adresse ni de police externe), à poser dans un `<style nonce>` ; `scheme` : le mode obtenu ; `wordmark` : le nom « Curiosa »
    * (`html` + `css`) à utiliser tel quel. Un cœur plus ancien n'a pas `ctx.api.adminTheme` : écrire `ctx.api.adminTheme?.(…)` et garder ses couleurs de repli.
+   * `festive` (core after 0.61.0, optional): "christmas" gives the accent values of the admin's December decoration; absent or unknown, the usual accents (an older core ignores it).
    */
-  adminTheme(opts?: { scheme?: "light" | "dark" | "auto" }): ModuleAdminTheme;
+  adminTheme(opts?: { scheme?: "light" | "dark" | "auto"; festive?: "christmas" | null }): ModuleAdminTheme;
   instances: {
     /** `id` et `adminPath` (« /admin/instances/<id> ») : pour renvoyer l'administrateur vers les réglages d'une instance d'un autre module. */
     list(opts?: { locale?: string; module?: string }): Promise<{ id: string; key: string; module: string; basePath: string | null; name: string; adminPath: string }[]>;

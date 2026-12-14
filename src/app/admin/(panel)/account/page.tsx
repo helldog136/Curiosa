@@ -19,6 +19,8 @@ import { ownAccessStates } from "@/core/personalAi/service";
 import { AdminPreferences } from "@/components/admin/AdminPreferences";
 import { cookies } from "next/headers";
 import { ADMIN_THEME_COOKIE, parseAdminTheme } from "@/core/adminTheme";
+import { FESTIVE_COOKIE, FESTIVE_SETTING, festiveFor, parseFestivePreference } from "@/core/adminFestive";
+import { siteTimezone } from "@/core/siteTime";
 import { changePassword, confirmTwoFactor, disableMyTwoFactor, finishPasskeyRegistration, regenerateMyRecoveryCodes, removeMyPasskey, renameMyPasskey, signOutEverywhere, startPasskeyRegistration, startTwoFactor, updateProfile } from "./actions";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
@@ -29,7 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ need2fa?: string }> }) {
   const { t, locale, user, config, advanced } = await adminCtx("member", { allowUnenrolled: true });
-  const theme = parseAdminTheme((await cookies()).get(ADMIN_THEME_COOKIE)?.value);
+  const jar = await cookies();
+  const theme = parseAdminTheme(jar.get(ADMIN_THEME_COOKIE)?.value);
+  // The festive choice exists only during its period and while the site has not turned the decoration off for everyone.
+  const festive = festiveFor(new Date(), await siteTimezone()) && parseFestivePreference(await getSetting(FESTIVE_SETTING)) !== "off" ? parseFestivePreference(jar.get(FESTIVE_COOKIE)?.value) : null;
   const { need2fa } = await searchParams;
   const enforced = (await getSetting<boolean>("security.require2fa")) === true;
   const remaining = user.totp ? await remainingRecoveryCodes(user.id) : 0;
@@ -60,7 +65,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </ActionForm>
       </Panel>
 
-      <AdminPreferences t={t} advanced={advanced} theme={theme} />
+      <AdminPreferences t={t} advanced={advanced} theme={theme} festive={festive} />
 
       <Panel title={t("account.password")} help={t("account.passwordHelp")} id="password" testid="password-card">
         <ActionForm action={changePassword} submitLabel={t("account.passwordButton")}>

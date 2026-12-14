@@ -266,6 +266,24 @@ html:has([data-skin-region="shell"]) { scroll-padding-top: 4rem; }
 .shares-pct-input { -moz-appearance: textfield; appearance: textfield; }
 
 
+/* Festive decoration of the admin (src/core/adminFestive.ts): `<html data-admin-festive="christmas">` only during its period and unless turned off.
+   The accents come from the tokens (adminFestiveCss); here only a thin garland at the very top of the page, in the flow (it covers nothing), drawn with
+   gradients: no image, no script, no animation, no text, no pointer events. Gone on a phone, in print, in high contrast and in forced colours. */
+:root[data-admin-festive="christmas"] { --fx-wire: #b9ad9c; --fx-red: #9b1d4a; --fx-green: #1f6b57; --fx-gold: #8a5a00; }
+:root[data-admin-festive="christmas"][data-admin-theme="dark"] { --fx-wire: #4a4658; --fx-red: #ff8fa8; --fx-green: #6fd6b8; --fx-gold: #f2c14e; }
+@media (prefers-color-scheme: dark) { :root[data-admin-festive="christmas"][data-admin-theme="auto"] { --fx-wire: #4a4658; --fx-red: #ff8fa8; --fx-green: #6fd6b8; --fx-gold: #f2c14e; } }
+:root[data-admin-festive="christmas"] body::before {
+  content: ""; display: block; height: 8px; pointer-events: none; animation: none;
+  background:
+    radial-gradient(circle at 50% 5px, var(--fx-red) 0 2.5px, transparent 3px) 0 0 / 48px 8px repeat-x,
+    radial-gradient(circle at 50% 5px, var(--fx-green) 0 2.5px, transparent 3px) 16px 0 / 48px 8px repeat-x,
+    radial-gradient(circle at 50% 5px, var(--fx-gold) 0 2.5px, transparent 3px) 32px 0 / 48px 8px repeat-x,
+    linear-gradient(var(--fx-wire), var(--fx-wire)) 0 2px / 100% 1px no-repeat;
+}
+@media (max-width: 47.99rem), print, (prefers-contrast: more), (forced-colors: active) {
+  :root[data-admin-festive] body::before { content: none; display: none; }
+}
+
 /* Accueil fluide : les morceaux s'écoulent à la ligne, chacun avec une taille naturelle (voir src/core/home.ts). */
 .vh-flow { display: flex; flex-wrap: wrap; gap: var(--sk-flow-gap, 2rem 1.5rem); align-items: stretch; }
 .vh-cell { min-width: 0; flex: 1 1 var(--vh-basis); max-width: min(100%, var(--vh-max)); }
