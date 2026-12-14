@@ -13,11 +13,15 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 - **Un décor de fête en décembre.** Du 1er au 31 décembre, l'administration prend des couleurs d'hiver et une fine guirlande en haut de la page, sans rien changer d'autre. Chaque personne peut le désactiver dans Mon compte › Préférences, et tout le site dans Réglages, en mode avancé.
 - **(English) A festive look in December.** From 1 to 31 December, the admin takes winter colours and a thin garland at the top of the page, with nothing else changed. Each person can turn it off in My account › Preferences, and the whole site in Settings, in advanced mode.
+- **Le mode Noël du site en un clic.** En décembre, si votre skin propose un « Mode Noël », le tableau de bord vous invite à l'activer pour le site public, si vous pouvez personnaliser l'apparence. « Plus tard » cache l'invitation dans ce navigateur jusqu'au 1er janvier.
+- **(English) Christmas mode of the site in one click.** In December, when your skin offers a "Christmas mode", the dashboard invites you to turn it on for the public site, if you can customize the appearance. "Later" hides the invitation in this browser until 1 January.
 
 ### Pour les développeurs
 
 - `ctx.api.adminTheme({ scheme, festive: "christmas" })` rend les couleurs d'accent du décor de décembre ; sans `festive`, rien ne change. Les noms des jetons `--cur-*` restent les mêmes ; seule la famille de l'accent change de valeur pendant la période.
 - **(English)** `ctx.api.adminTheme({ scheme, festive: "christmas" })` returns the accent colours of the December decoration; without `festive`, nothing changes. The `--cur-*` token names stay the same; only the accent family changes value during the period.
+- Un skin qui déclare dans `customize` un contrôle `toggle` d'identifiant `noel` reçoit l'invitation de décembre du tableau de bord ; le bouton l'active par la même sauvegarde que la page Personnaliser. Voir docs/SKINS-CUSTOMIZE.md.
+- **(English)** A skin that declares a `toggle` control of id `noel` in `customize` gets the December invitation of the dashboard; the button turns it on through the same save as the Customize page. See docs/SKINS-CUSTOMIZE.md.
 
 ## 0.61.0 — 2026-12-12
 
