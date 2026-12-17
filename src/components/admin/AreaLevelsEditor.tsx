@@ -137,18 +137,22 @@ export function AreaLevelsEditor({ rows, starts, action, labels, floating, excep
         <Segmented label={labels.start} name="start" defaultValue={initialStart} options={labels.startOptions} help={labels.startHelp} />
       </div>
       <p role="status" aria-live="polite" className="text-[15px]" data-testid="area-preview">{changed ? fill(labels.preview, { after, before }) : ""}</p>
+      <div className="relative overflow-x-auto">
       <table className={TABLE} data-testid="area-table">
         <colgroup className="max-sm:hidden"><col className="w-[38%]" /><col className="w-[34%]" /><col /></colgroup>
         {head}
         <tbody className="max-sm:block">{open.map(line)}</tbody>
       </table>
+      </div>
       {rest.length > 0 && (
         <MoreOptions title={fill(labels.more, { n: rest.length })} summary={restSummary} defaultOpen={rest.some((r) => levels[r.area] !== r.level)}>
-          <table className={TABLE} data-testid="area-table-more">
+          <div className="relative overflow-x-auto">
+            <table className={TABLE} data-testid="area-table-more">
             <colgroup className="max-sm:hidden"><col className="w-[38%]" /><col className="w-[34%]" /><col /></colgroup>
             {head}
             <tbody className="max-sm:block">{rest.map(line)}</tbody>
           </table>
+          </div>
         </MoreOptions>
       )}
     </ActionForm>

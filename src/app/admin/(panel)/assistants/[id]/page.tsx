@@ -293,8 +293,9 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
         </section>
       )}
 
-      {!fullPowers && <div id="grants-editor"><GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
-        riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} /></div>}
+      {!fullPowers && <span id="grants-editor" aria-hidden="true" />}
+      {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
+        riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} />}
 
       {!revoked && (
         <section className={`${ui.card} space-y-3`} aria-labelledby="limits-title" data-testid="access-limits">
