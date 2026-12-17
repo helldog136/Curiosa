@@ -82,6 +82,15 @@ test("« Always » is never offered when it could not work, and says why: reserv
   for (const t of X.exceptionAreas(access({ content: "manage" }, { personal: ownerEditor }), CAT).flatMap((a) => a.tools)) assert.equal(t.blocked.never, undefined, t.name);
 });
 
+test("a tool moved to another area or whose level changed (`areaPending`) is waiting for agreement: its area does not open it, an exception still decides", () => {
+  const moved = CAT.map((t) => (t.name === "blog__create_draft" ? { ...t, areaPending: true } : t));
+  const v = X.exceptionToolOf(access({ content: "manage" }), moved, "blog__create_draft");
+  assert.deepEqual([v.effect, v.pending, v.blocked.always], ["pending", true, undefined], "« Always » works: canUse lets an exception through");
+  const kept = X.exceptionToolOf(access({ content: "manage" }, { grants: { "blog__create_draft": true } }), moved, "blog__create_draft");
+  assert.deepEqual([kept.effect, kept.noEffect], ["allowed", undefined]);
+  assert.notEqual(v.fingerprint, X.exceptionToolOf(access({ content: "manage" }), CAT, "blog__create_draft").fingerprint);
+});
+
 test("« Always » already chosen but refused: the pill says not allowed, and the reason is given (owner's ceiling, pause)", () => {
   const ed = tool(access({}, { personal: ownerEditor, grants: { "blog__delete_entry": true } }), "blog__delete_entry");
   assert.deepEqual([ed.state, ed.effect, ed.noEffect, ed.blocked.always], ["always", "refused", "owner", undefined], "the current choice is never blocked");
@@ -131,7 +140,7 @@ const owner = (k) => ({ ...baseline.owners[k], rights: new Set(baseline.owners[k
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }
 
 test("property: the pill is canUse; an offered « Always » works; « Never » refuses; after « Follows the area » an old core never allows more (C3)", () => {
-  const tools = baseline.tools.map((t, i) => (i % 17 === 5 ? { ...t, ackPending: true } : t));
+  const tools = baseline.tools.map((t, i) => (i % 17 === 5 ? { ...t, ackPending: true } : i % 19 === 7 ? { ...t, areaPending: true } : t));
   const rand = rng(456);
   let checked = 0;
   for (const kind of ["strictOwner", "strictAdmin", "strictEditor", "strictInert", "oauth"]) for (const scope of ["read", "write"]) for (let round = 0; round < 6; round++) {
@@ -144,7 +153,8 @@ test("property: the pill is canUse; an offered « Always » works; « Never » r
       const entries = tools.filter((x) => x.name === t.name);
       const allowed = entries.some((x) => A.canUse(x, acc));
       assert.equal(t.effect === "allowed", allowed, `${kind} ${scope} ${t.name}: pill`);
-      if (t.effect === "pending") assert.ok(entries.some((x) => x.ackPending), t.name);
+      if (t.effect === "pending") assert.ok(entries.some((x) => x.ackPending || x.areaPending), t.name);
+      if (!allowed && entries.some((x) => x.ackPending || x.areaPending)) assert.equal(t.effect, "pending", `${t.name}: waiting for agreement`);
       assert.equal(t.state, X.exceptionStateOf(grants, t.name));
       assert.equal(t.blocked[t.state], undefined, "the current choice is never blocked");
       if (t.blocked.always === undefined && t.state !== "always") {

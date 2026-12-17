@@ -84,7 +84,9 @@ function toolView(name: string, entries: readonly ScreenTool[], access: ScreenAc
   const grants = access.grants;
   const state = exceptionStateOf(grants, name);
   const allowed = entries.some((t) => canUse(t, access));
-  const pending = entries.some((t) => t.ackPending === true);
+  // Waiting for the owner's agreement: a new right (`ackPending`), or a tool moved to another area or whose level changed (`areaPending`, which only closes what an
+  // area would grant: an exception still decides). The pill says it only when `canUse` refuses the tool.
+  const pending = entries.some((t) => t.ackPending === true || t.areaPending === true);
   const effect: ToolEffect = allowed ? "allowed" : pending ? "pending" : "refused";
   const level = entries.reduce<ToolLevel>((m, t) => (levelRank(levelOf(t)) > levelRank(m) ? levelOf(t) : m), levelOf(first));
   // The owner as active: a pause stops the access, it does not narrow what may be chosen (same rule as the screen by area).
@@ -115,7 +117,7 @@ function toolView(name: string, entries: readonly ScreenTool[], access: ScreenAc
     ...view,
     fingerprint: fingerprintOf({
       view, scope: access.scope, area: access.categoryLevels[area] ?? "none", owner: access.personal ? 1 : 0,
-      tools: entries.map((t) => `${categoryOf(t)}:${levelOf(t)}:${isThemeDelegable(t) ? 1 : 0}:${t.ackPending ? 1 : 0}:${t.default ? 1 : 0}:${t.readOnly ? 1 : 0}`),
+      tools: entries.map((t) => `${categoryOf(t)}:${levelOf(t)}:${isThemeDelegable(t) ? 1 : 0}:${t.ackPending ? 1 : 0}:${t.areaPending ? 1 : 0}:${t.default ? 1 : 0}:${t.readOnly ? 1 : 0}`),
     }),
   };
 }
