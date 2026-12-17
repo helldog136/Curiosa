@@ -13,10 +13,15 @@ export const fitsSegmented = (count: number): boolean => count >= SEGMENTED_MIN 
  * « 2 sur 3 ») posés sous un habillage de bouton : aucun JavaScript, le choix part avec le formulaire sous `name`. Les libellés ne sont JAMAIS tronqués ni coupés au milieu d'un mot : chaque bouton prend au moins la largeur de son plus long mot, et c'est
  * le bouton entier qui passe à la ligne quand la place manque. Chaque bouton fait au moins 44 px.
  */
-export function Segmented({ label, name, options, defaultValue, help, example, error, required }: {
+export function Segmented({ label, name, options, defaultValue, help, example, error, required, labelHidden }: {
   label: string; name: string; defaultValue?: string; help?: string; example?: string; error?: string; required?: boolean;
-  /** `tip` (optional): what this one choice means, in the "?" bubble right after its button (R32), never inside the button (a button in a label would pick the choice). */
-  options: { value: string; label: string; tip?: string }[];
+  /**
+   * `tip` (optional): what this one choice means, in the "?" bubble right after its button (R32), never inside the button (a button in a label would pick the choice).
+   * `disabled` (T-095 part 6): a choice that cannot do what it says is shown but not offered (R24: never an impossible choice); its `tip` says why.
+   */
+  options: { value: string; label: string; tip?: string; disabled?: boolean }[];
+  /** The name stays for screen readers only: the row around the choice already shows it (a list where each row has its own choice). */
+  labelHidden?: boolean;
 }) {
   // `defaultValue: ""`: no choice is selected at first (a starting point that the current values match none of); otherwise the first one is.
   const current = options.some((o) => o.value === defaultValue) ? defaultValue : defaultValue === "" ? undefined : options[0]?.value;
@@ -24,12 +29,12 @@ export function Segmented({ label, name, options, defaultValue, help, example, e
   const note = [!tip ? help : undefined, example].filter(Boolean).join(" ");
   return (
     <fieldset id={`${name}__group`} tabIndex={-1} data-segmented="" aria-describedby={[note ? `${name}__note` : "", error ? `err-${name}` : ""].filter(Boolean).join(" ") || undefined} className="min-w-0">
-      <legend className={`${ui.label} max-w-full`}>{label}<HelpTip help={tip} name={label} /></legend>
+      <legend className={labelHidden ? "sr-only" : `${ui.label} max-w-full`}>{label}<HelpTip help={tip} name={label} /></legend>
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-line-strong bg-bg p-1" role="presentation">
         {options.map((o) => {
           const choice = (
-            <label key={o.value} className="relative flex min-h-11 min-w-fit max-w-full flex-auto cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
-              <input type="radio" name={name} value={o.value} defaultChecked={o.value === current} required={required} className="peer sr-only" />
+            <label key={o.value} className="relative flex min-h-11 min-w-fit max-w-full flex-auto cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:text-muted has-[:disabled]:line-through has-[:disabled]:decoration-1 has-[:disabled]:hover:bg-transparent">
+              <input type="radio" name={name} value={o.value} defaultChecked={o.value === current} required={required} disabled={o.disabled || undefined} className="peer sr-only" />
               <span className="[overflow-wrap:break-word] [hyphens:none]">{o.label}</span>
             </label>
           );
