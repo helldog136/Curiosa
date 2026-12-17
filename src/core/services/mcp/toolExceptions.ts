@@ -20,7 +20,7 @@
  *    `false` stays and the choice says why. Once the area opens the tool, « follows the area » is offered again (an old core then allows what the new one allows).
  * `never` is always possible: it only takes away.
  */
-import { canUse, defaultFor, grantedByAreas, withinCeiling, type Grants } from "./access";
+import { ALWAYS_LISTED, canUse, defaultFor, grantedByAreas, withinCeiling, type Grants } from "./access";
 import { areaRows, type ScreenAccess, type ScreenTool } from "./areaScreen";
 import { fingerprintOf } from "./areaConversion";
 import { categoryOf, isThemeDelegable, levelOf, levelRank, type McpCategory, type McpLevel, type ToolLevel } from "./categories";
@@ -103,7 +103,8 @@ function toolView(name: string, entries: readonly ScreenTool[], access: ScreenAc
     const opens = (t: ScreenTool) => grantedByAreas(t, { scope: access.scope, grants: rest, categoryLevels: access.categoryLevels });
     const byArea = entries.some(opens);
     // C3: an old core reads `grants` + defaults. Without this `false` it would allow a tool (any of its entries) that the area, so the access, does not open.
-    if (state === "never" && entries.some((t) => defaultFor(t, rest) === true && !opens(t))) blocked.area = "protects";
+    // (T-095 part 8) Not for a tool listed whatever the rights (`ALWAYS_LISTED`): an old core lists it with or without this `false`.
+    if (state === "never" && !ALWAYS_LISTED.has(name) && entries.some((t) => defaultFor(t, rest) === true && !opens(t))) blocked.area = "protects";
     // An access without owner may only lose rights: handing a refused tool back to an area that opens it would widen it.
     else if (state === "never" && byArea && !access.personal) blocked.area = "noOwner";
   }

@@ -1,6 +1,8 @@
 import { makeTranslator, type Translator } from "@/core/i18n/dictionary";
-import { canUse, withinCeiling } from "@/core/services/mcp/access";
-import { COARSE_FALLBACK, ownerCeilingAllows, requirementOf, type ToolRequirement } from "@/core/services/mcp/ownerCeiling";
+import { canUse, type AccessToken } from "@/core/services/mcp/access";
+import { areaLines, refusalOf } from "@/core/services/mcp/areaReasons";
+import { categoryLabelKey, categoryOf, levelLabelKey, levelOf, type McpCategory, type McpLevel } from "@/core/services/mcp/categories";
+import { COARSE_FALLBACK, requirementOf, type ToolRequirement } from "@/core/services/mcp/ownerCeiling";
 import { getTokenGrants } from "@/core/services/mcp/tokens";
 import { SETUP_TOOLS } from "@/core/services/mcp/profileTexts";
 import type { McpTool } from "@/core/services/mcp/types";
@@ -76,7 +78,24 @@ export async function approvalOf(token: { personal?: unknown; coarse?: boolean; 
   return resolveApproval(tokenId ? await approvalSubject(tokenId) : token, (await getPersonalPolicy()).allowDirect, await getApprovalMode(tokenId));
 }
 
-type Operation = { tool: string; kind: OperationKind; status: OperationStatus; needs: string; needsAssumed?: true; why?: string; what: string };
+/** (T-095 part 8) The names of areas and levels in the site language (« Contenu », « Préparer »), the words of the screen. */
+export function areaWords(t: Translator): { area: (a: McpCategory) => string; level: (l: McpLevel) => string } {
+  return { area: (a) => t(categoryLabelKey(a)), level: (l) => t(levelLabelKey(l)) };
+}
+
+/**
+ * (T-095 part 8) For an access set by area: one line per area that has tools on this site, with its level in words (« Contenu : Préparer ») and how many of its
+ * actions the access gets now (`canUse`). The same for both description tools.
+ */
+export function areasView(tools: readonly McpTool[], token: AccessToken, t: Translator): { meaning: string; levels: { area: McpCategory; name: string; level: McpLevel; levelName: string; says: string; allowed: number; of: number }[] } {
+  const w = areaWords(t);
+  return {
+    meaning: t("aim.my.area.meaning"),
+    levels: areaLines(tools, token, (tool) => canUse(tool, token)).map((l) => ({ area: l.area, name: w.area(l.area), level: l.level, levelName: w.level(l.level), says: t("aim.my.area.says", { area: w.area(l.area), level: w.level(l.level) }), allowed: l.allowed, of: l.total })),
+  };
+}
+
+type Operation = { tool: string; kind: OperationKind; status: OperationStatus; needs: string; needsAssumed?: true; why?: string; what: string; area?: string; level?: string; ask?: string };
 type Group = { module: string; name: string; operations: Operation[]; howToGrant?: string };
 
 export async function availableOperations(actor: { name: string; tokenId?: string }, rawArgs: Record<string, unknown> = {}): Promise<unknown> {
@@ -100,18 +119,24 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   // The content tools of an instance do not carry their module: it is read from the live instances (the same ones that built the list).
   const moduleOfInstance = new Map((await getActiveInstances()).map(({ instance, mod }) => [instance.id, mod.manifest.id]));
 
-  const statusOf = (tool: McpTool): { status: OperationStatus; why?: string } => {
+  // (T-095 part 8) An access set by AREA: every operation also says its area and the level it needs, a refusal says why by area, and `ask` is the sentence to tell the
+  // owner (« Donner le niveau Préparer au domaine Contenu »). An access of the OLD model gets exactly the answer it always got.
+  const byArea = token.categoryLevels !== undefined;
+  const words = areaWords(t);
+  const statusOf = (tool: McpTool): { status: OperationStatus; why?: string; ask?: string } => {
     if (canUse(tool, token)) {
       // A request (level 3, publishing) waits for the owner unless the access acts without asking; installing code or adding an instance always waits.
       const asks = tool.request === true && (approval === "human" || toolAlwaysAsks(tool.name, isStrictPersonal(token)));
       return { status: asks ? "needs_approval" : "allowed" };
     }
-    // (T-095, rightAck.ts) Held back only because the owner has not agreed to the right a module declared yet: the owner can open it, so it is "not granted", with its reason.
-    // (T-095 part 5) Or only because it moved to another area since the owner agreed: an area would open it once the owner agrees again.
-    if (tool.areaPending === true && canUse({ ...tool, areaPending: false }, token)) return { status: "not_granted", why: "awaiting_owner_ack" };
-    if (token.personal && tool.ackPending === true && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse }) && ownerCeilingAllows({ ...tool, ackPending: false }, token.personal, { coarse: token.coarse })) return { status: "not_granted", why: "awaiting_owner_ack" };
-    if (token.personal && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) return { status: "above_owner_ceiling", ...(requirementOf(tool) === undefined && !token.coarse ? { why: "module_declares_no_right" } : {}) };
-    return { status: "not_granted", why: withinCeiling(tool, token.scope) ? "box_not_ticked" : "access_is_read_only" };
+    // The same reason as maintenance_my_access (areaReasons.ts `refusalOf`). By area, `ask` is the sentence to tell the owner.
+    const r = refusalOf(tool, token);
+    if (r.why === "above_owner_rights") return { status: "above_owner_ceiling", ...(requirementOf(tool) === undefined && !token.coarse ? { why: "module_declares_no_right" } : {}) };
+    if (r.why === "never_for_this_access") return { status: "not_granted", why: r.why, ask: t("aim.my.area.never") };
+    if (r.why === "awaiting_owner_ack") return { status: "not_granted", why: r.why, ...(byArea ? { ask: r.pending === "area_or_level_changed" ? t("aim.my.awaitingAck.area", { area: words.area(categoryOf(tool)), level: words.level(levelOf(tool)) }) : t("aim.my.awaitingAck") } : {}) };
+    if (r.why === "no_area_opens") return { status: "not_granted", why: r.why, ask: t("aim.my.area.reserved") };
+    if (r.why === "area_level_too_low") return { status: "not_granted", why: r.why, ask: t("aim.my.area.give", { level: words.level(r.level), area: words.area(r.area) }) };
+    return { status: "not_granted", why: r.why };
   };
 
   const counts: Record<OperationStatus, number> = { allowed: 0, needs_approval: 0, not_granted: 0, above_owner_ceiling: 0 };
@@ -120,12 +145,12 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   for (const tool of tools) {
     const modId = tool.moduleId ?? (tool.instanceId ? moduleOfInstance.get(tool.instanceId) : undefined) ?? "core";
     if (moduleFilter && moduleFilter !== modId && moduleFilter !== tool.source) continue;
-    const { status, why } = statusOf(tool);
+    const { status, why, ask } = statusOf(tool);
     counts[status]++;
     if (statusFilter && statusFilter !== status) continue;
     const { needs, assumed } = needsOf(tool);
     if (!groups.has(modId)) groups.set(modId, { module: modId, name: modId === "core" ? t("aim.ops.core") : names.get(modId) ?? modId, operations: [] });
-    matches.push({ group: modId, op: { tool: tool.name, kind: operationKind(tool), status, needs, ...(assumed ? { needsAssumed: true as const } : {}), ...(why ? { why } : {}), what: oneLine(plainTool(tool, t)) } });
+    matches.push({ group: modId, op: { tool: tool.name, kind: operationKind(tool), status, needs, ...(assumed ? { needsAssumed: true as const } : {}), ...(why ? { why } : {}), what: oneLine(plainTool(tool, t)), ...(byArea ? { area: words.area(categoryOf(tool)), level: words.level(levelOf(tool)) } : {}), ...(ask ? { ask } : {}) } });
   }
   const page = matches.slice(offset, offset + limit);
   for (const { group, op } of page) groups.get(group)!.operations.push(op);
@@ -134,7 +159,13 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   for (const g of shown) {
     const present = new Set(g.operations.map((o) => o.status));
     const parts: string[] = [];
-    if (g.operations.some((o) => o.status === "not_granted" && o.why !== "awaiting_owner_ack")) parts.push(t(token.personal ? "aim.ops.how.personal" : "aim.ops.how.box"));
+    if (g.operations.some((o) => o.status === "not_granted" && (byArea && !token.personal ? o.why === "box_not_ticked" : o.why !== "awaiting_owner_ack"))) parts.push(t(token.personal ? "aim.ops.how.personal" : "aim.ops.how.box"));
+    // (T-095 part 8) A personal access says where its owner changes it, whatever its model (Account > My AI accesses); by area, an independent one says the areas below.
+    // (T-095 part 8) By area: the distinct sentences to tell the owner, once each.
+    const raise = [...new Set(g.operations.filter((o) => o.why === "area_level_too_low" && o.ask).map((o) => o.ask!))];
+    if (raise.length) parts.push(t("aim.ops.how.areas", { list: raise.join(" ; ") }));
+    if (g.operations.some((o) => o.why === "never_for_this_access")) parts.push(t("aim.ops.how.never"));
+    if (g.operations.some((o) => o.why === "no_area_opens")) parts.push(t("aim.ops.how.reserved"));
     if (g.operations.some((o) => o.why === "awaiting_owner_ack")) parts.push(t("aim.ops.how.ack"));
     if (g.operations.some((o) => o.why === "access_is_read_only")) parts.push(t("aim.ops.how.readOnly"));
     if (present.has("needs_approval")) parts.push(t("aim.ops.how.approval"));
@@ -144,7 +175,7 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   const next = offset + page.length < matches.length ? offset + page.length : undefined;
   return {
     meaning: t("aim.ops.meaning"),
-    access: { name: actor.name, ceiling: token.scope, approvalSetting: approval === "direct" ? "act_without_asking" : "ask_first", ...(token.personal ? { personal: true } : {}) },
+    access: { name: actor.name, ceiling: token.scope, approvalSetting: approval === "direct" ? "act_without_asking" : "ask_first", ...(token.personal ? { personal: true } : {}), ...(byArea ? { areas: areasView(tools, token, t) } : {}) },
     counts: { total: counts.allowed + counts.needs_approval + counts.not_granted + counts.above_owner_ceiling, ...counts },
     ...(moduleFilter || statusFilter || offset ? { filter: { ...(moduleFilter ? { module: moduleFilter } : {}), ...(statusFilter ? { status: statusFilter } : {}), ...(offset ? { offset } : {}) } } : {}),
     ...(moduleFilter && matches.length === 0 && counts.allowed + counts.needs_approval + counts.not_granted + counts.above_owner_ceiling === 0 ? { note: t("aim.ops.noModule", { module: moduleFilter }) } : {}),

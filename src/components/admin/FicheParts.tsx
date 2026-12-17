@@ -2,22 +2,35 @@ import type { Translator } from "@/core/i18n/dictionary";
 import type { AddItem } from "@/core/modules/ficheView";
 import type { GalleryLabels } from "./PreviewGallery";
 import { ui } from "./ui";
+import { HelpTip } from "./HelpTip";
 
 /**
  * Pièces de la fiche d'une extension (page entière et fenêtre du catalogue). Serveur seulement : aucun script, sauf le bouton d'installation (InstallButton) placé dedans.
  */
 
 /** « Ce que ce module ajoute » : une ligne par chose ajoutée (page, réglages, éléments d'overlay, outils pour l'assistant IA). Rien à dire : rien d'affiché. */
-export function AddsList({ items, t }: { items: AddItem[]; t: Translator }) {
-  if (items.length === 0) return null;
+/**
+ * (T-095 part 8) `reach`: what the assistants would get, computed on the server (mcpReach.ts), one line per area and level, each with its « ? » (where the area comes
+ * from, that installing is not an agreement, the actions by name). When given, it replaces the plain number of tools; an empty list keeps the plain number.
+ */
+export function AddsList({ items, t, reach }: { items: AddItem[]; t: Translator; reach?: { text: string; help: string }[] }) {
+  const lines = reach && reach.length > 0 ? reach : null;
+  const shown = lines ? items.filter((a) => a.kind !== "tools") : items;
+  if (shown.length === 0 && !lines) return null;
   return (
     <section aria-labelledby="adds-title" data-testid="module-adds" className={`${ui.card} space-y-3`}>
       <h2 id="adds-title" className="text-lg font-semibold">{t("fiche.adds.title")}</h2>
       <ul className="space-y-2 text-[15px]">
-        {items.map((a) => (
+        {shown.map((a) => (
           <li key={a.kind} className="flex items-start gap-3">
             <span aria-hidden className="mt-0.5">{a.icon}</span>
             <span>{t(`fiche.adds.${a.kind}`, { n: a.n ?? 0, names: a.names ?? "" })}</span>
+          </li>
+        ))}
+        {lines?.map((r) => (
+          <li key={r.text} className="flex items-start gap-3" data-testid="module-reach">
+            <span aria-hidden className="mt-0.5">🤖</span>
+            <span className="min-w-0">{r.text} <HelpTip always name={t("fiche.reach.name")} help={r.help} /></span>
           </li>
         ))}
       </ul>

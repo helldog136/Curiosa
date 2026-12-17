@@ -2,6 +2,10 @@ import { toolDescriptionLang, toolGrantedByDefault } from "@/core/modules/mcpPro
 import type { ParsedManifest } from "@/core/modules/manifest";
 import { MAINTENANCE_PROFILE, neverUnderFullPowers, withinCeiling, type Grants, type Scope } from "@/core/services/mcp/access";
 import type { Translator } from "@/core/i18n/dictionary";
+import { canUse, type AccessToken } from "@/core/services/mcp/access";
+import { areaRefusalOf } from "@/core/services/mcp/areaReasons";
+import { categoryLabelKey, levelLabelKey } from "@/core/services/mcp/categories";
+import type { ReachTool } from "@/core/modules/mcpReach";
 
 /**
  * The AI tools a module ADDS, read from its manifest (`mcp` + the `i18n` overlay): no data entry per module. Used by the catalogue sheet and plan, so that an assistant can say
@@ -20,8 +24,10 @@ export type DeclaredTool = {
   kind: "read" | "write" | "destructive";
   summary: string;
   grantedByDefault: boolean;
-  forYourAccess?: "granted_once_installed" | "owner_must_tick" | "access_is_read_only";
+  forYourAccess?: "granted_once_installed" | "owner_must_tick" | "access_is_read_only" | "awaiting_owner_ack";
   rightToTick?: string;
+  /** (T-095 part 8) For an access set by area: the area of the tool and the level it needs, in words. */
+  area?: string; level?: string;
   textLanguage?: string;
 };
 
@@ -55,17 +61,46 @@ export function declaredTools(manifest: Pick<ParsedManifest, "mcp" | "i18n">, op
   });
 }
 
+/**
+ * (T-095 part 8) For an access set by AREA (`categoryLevels`), `forYourAccess` comes from `canUse` on the tool as the module providers would serve it (mcpReach.ts): granted
+ * right after the install, after the owner's agreement only (`awaiting_owner_ack`: installing is never an agreement), or not granted, with the sentence that would open it
+ * (« Donner le niveau Préparer au domaine Contenu », or the reason no level helps). An access of the old model keeps `declaredTools` as it is.
+ */
+export function withAreas(tools: DeclaredTool[], reach: readonly ReachTool[], access: AccessToken, t: Translator): DeclaredTool[] {
+  if (access.categoryLevels === undefined) return tools;
+  const byName = new Map(reach.filter((r) => !r.engine).map((r) => [r.name, r]));
+  return tools.map((tool) => {
+    const r = byName.get(tool.name);
+    if (!r) return tool;
+    const rest: DeclaredTool = { ...tool };
+    delete rest.rightToTick;
+    delete rest.forYourAccess;
+    const words = { area: t(categoryLabelKey(r.area)), level: t(levelLabelKey(r.level)) };
+    if (canUse(r.now, access)) return { ...rest, forYourAccess: "granted_once_installed", ...words };
+    if (canUse(r.after, access)) return { ...rest, forYourAccess: "awaiting_owner_ack", rightToTick: t("aim.mod.area.ack"), ...words };
+    if (access.scope === "read" && r.level !== "read") return { ...rest, forYourAccess: "access_is_read_only", ...words };
+    const why = areaRefusalOf(r.after, access);
+    const say = why?.why === "area_level_too_low" ? t("aim.my.area.give", { level: t(levelLabelKey(why.level)), area: t(categoryLabelKey(why.area)) }) : why?.why === "no_area_opens" ? t("aim.my.area.reserved") : why?.why === "never_for_this_access" ? t("aim.my.area.never") : t("aim.my.aboveOwner");
+    return { ...rest, forYourAccess: "owner_must_tick", rightToTick: say, ...words };
+  });
+}
+
 /** The whole block for a sheet: the tools, how many lack a text in the site language, and one sentence ready to tell the owner. Empty when the module adds no tool. */
 export function toolsBlock(name: string, tools: DeclaredTool[], t: Translator, wantedLanguage: string): { tools: DeclaredTool[]; note: string; languageGap?: string; sayToTheOwner?: string } | null {
   if (!tools.length) return null;
   const shown = (list: DeclaredTool[]) => list.slice(0, 4).map((x) => x.summary.replace(/[.!?]$/, "")).join("; ") + (list.length > 4 ? "…" : "");
   const now = tools.filter((x) => x.forYourAccess === "granted_once_installed");
-  const tick = tools.filter((x) => x.forYourAccess === "owner_must_tick");
+  const tick = tools.filter((x) => x.forYourAccess === "owner_must_tick" && !x.area);
+  // (T-095 part 8) By area: the distinct sentences to tell the owner, and the actions that open only after the owner's agreement.
+  const raise = [...new Set(tools.filter((x) => x.forYourAccess === "owner_must_tick" && x.area && x.rightToTick).map((x) => x.rightToTick!))];
+  const waits = tools.filter((x) => x.forYourAccess === "awaiting_owner_ack");
   const blocked = tools.filter((x) => x.forYourAccess === "access_is_read_only");
   const untranslated = tools.filter((x) => x.textLanguage).length;
   const say = [
     now.length ? t("aim.mod.say.now", { name, list: shown(now) }) : "",
     tick.length ? t("aim.mod.say.tick", { list: shown(tick) }) : "",
+    raise.length ? t("aim.mod.say.areas", { list: raise.slice(0, 4).join(" ; ") }) : "",
+    waits.length ? t("aim.mod.say.ack", { list: shown(waits) }) : "",
     blocked.length ? t("aim.mod.say.readonly", { n: blocked.length }) : "",
   ].filter(Boolean).join(" ");
   return {

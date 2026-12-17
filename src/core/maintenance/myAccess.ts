@@ -1,10 +1,11 @@
 import { makeTranslator } from "@/core/i18n/dictionary";
-import { canUse, withinCeiling } from "@/core/services/mcp/access";
-import { ownerCeilingAllows } from "@/core/services/mcp/ownerCeiling";
+import { canUse } from "@/core/services/mcp/access";
+import { refusalOf } from "@/core/services/mcp/areaReasons";
+import { categoryOf, levelOf } from "@/core/services/mcp/categories";
 import { getTokenGrants } from "@/core/services/mcp/tokens";
 import type { McpTool } from "@/core/services/mcp/types";
 import { getSiteConfig } from "@/core/settings";
-import { approvalOf, plainTool } from "./operations";
+import { approvalOf, areasView, areaWords, plainTool } from "./operations";
 import { alwaysAskedTools, isStrictPersonal } from "./approval";
 import { reconnectView } from "./reconnect";
 import { remainingSlots } from "./slots";
@@ -38,17 +39,26 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
 
   const plain = (tool: McpTool): string => plainTool(tool, t);
 
-  const granted: { tool: string; kind: string; summary: string }[] = [];
-  const notGranted: { tool: string; kind: string; why: "access_is_read_only" | "box_not_ticked" | "above_owner_rights" | "awaiting_owner_ack"; rightToTick: string }[] = [];
+  // (T-095 part 8) An access set by AREA: each entry also says its area and the level it needs, in words, and the reasons by area (areaReasons.ts). An access of the
+  // OLD model (`categoryLevels` absent) gets exactly the answer it always got.
+  const byArea = token.categoryLevels !== undefined;
+  const words = areaWords(t);
+  const where = (tool: McpTool) => (byArea ? { area: words.area(categoryOf(tool)), level: words.level(levelOf(tool)) } : {});
+  type Why = "access_is_read_only" | "box_not_ticked" | "above_owner_rights" | "awaiting_owner_ack" | "never_for_this_access" | "no_area_opens" | "area_level_too_low";
+  const granted: { tool: string; kind: string; summary: string; area?: string; level?: string }[] = [];
+  const notGranted: { tool: string; kind: string; why: Why; rightToTick: string; area?: string; level?: string; pendingReason?: "new_right" | "area_or_level_changed" }[] = [];
+  const refuse = (tool: McpTool, why: Why, rightToTick: string, extra: { pendingReason?: "new_right" | "area_or_level_changed" } = {}) => notGranted.push({ tool: tool.name, kind: kindOf(tool), why, rightToTick, ...where(tool), ...extra });
   for (const tool of tools) {
-    if (canUse(tool, token)) granted.push({ tool: tool.name, kind: kindOf(tool), summary: plain(tool) });
-    // (T-095, rightAck.ts) Held back only until the owner agrees to the right its module declared.
-    // (T-095 part 5) Or only until the owner agrees again to a tool that moved to another area.
-    else if (tool.areaPending === true && canUse({ ...tool, areaPending: false }, token)) notGranted.push({ tool: tool.name, kind: kindOf(tool), why: "awaiting_owner_ack", rightToTick: t("aim.my.awaitingAck") });
-    else if (token.personal && tool.ackPending === true && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse }) && ownerCeilingAllows({ ...tool, ackPending: false }, token.personal, { coarse: token.coarse })) notGranted.push({ tool: tool.name, kind: kindOf(tool), why: "awaiting_owner_ack", rightToTick: t("aim.my.awaitingAck") });
-    // A personal AI (0.46.0): a tool above its owner's rights is not a box to tick; it needs an administrator, and no tick would help.
-    else if (token.personal && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) notGranted.push({ tool: tool.name, kind: kindOf(tool), why: "above_owner_rights", rightToTick: t("aim.my.aboveOwner") });
-    else notGranted.push({ tool: tool.name, kind: kindOf(tool), why: withinCeiling(tool, token.scope) ? "box_not_ticked" : "access_is_read_only", rightToTick: plain(tool) });
+    if (canUse(tool, token)) { granted.push({ tool: tool.name, kind: kindOf(tool), summary: plain(tool), ...where(tool) }); continue; }
+    // The same reason as maintenance_available_operations (areaReasons.ts `refusalOf`), with the sentence to tell the owner.
+    const r = refusalOf(tool, token);
+    if (r.why === "never_for_this_access") refuse(tool, r.why, t("aim.my.area.never"));
+    else if (r.why === "awaiting_owner_ack") refuse(tool, r.why, byArea && r.pending === "area_or_level_changed" ? t("aim.my.awaitingAck.area", { area: words.area(categoryOf(tool)), level: words.level(levelOf(tool)) }) : t("aim.my.awaitingAck"), byArea ? { pendingReason: r.pending } : {});
+    else if (r.why === "above_owner_rights") refuse(tool, r.why, t("aim.my.aboveOwner"));
+    else if (r.why === "access_is_read_only") refuse(tool, r.why, byArea ? t("aim.my.area.readOnly") : plain(tool));
+    else if (r.why === "no_area_opens") refuse(tool, r.why, t("aim.my.area.reserved"));
+    else if (r.why === "area_level_too_low") refuse(tool, r.why, t("aim.my.area.give", { level: words.level(r.level), area: words.area(r.area) }));
+    else refuse(tool, "box_not_ticked", plain(tool));
   }
   // Module tools whose text is not in the site language (the module has no translation): shown in English, and said so, so that nobody blames the site.
   const wanted = (config.adminLocale ?? config.defaultLocale).split("-")[0]!;
@@ -96,7 +106,9 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
     // (0.35.0) Present only when the owner gave this access full powers: every tool of the catalogue is granted, now and later, except what is kept out (accesses, secrets).
     ...(token.fullPowers || token.keyPowers ? { fullPowers: { on: true, meaning: t(token.keyPowers ? "aim.my.fullPowers.personal" : "aim.my.fullPowers"), keptOut: t("aim.my.fullPowers.out") } } : {}),
     ...(token.personal ? { personalAssistant: { meaning: t("aim.my.personal"), ownerRightsFingerprint: token.personal.fingerprint } } : {}),
-    howToGetMore: notGranted.length ? t(token.personal ? "aim.my.howToGetMore.personal" : "aim.my.howToGetMore") : t("aim.my.nothingMissing"),
+    // (T-095 part 8) Set by area: the level of each area in words (« Content: Prepare »), and how many of its actions this access gets.
+    ...(byArea ? { areas: areasView(tools, token, t) } : {}),
+    howToGetMore: notGranted.length ? t(byArea ? "aim.my.howToGetMore.areas" : token.personal ? "aim.my.howToGetMore.personal" : "aim.my.howToGetMore") : t("aim.my.nothingMissing"),
     ...(inEnglish.length ? { textsNotInYourLanguage: { count: inEnglish.length, tools: inEnglish.slice(0, 10), note: t("aim.my.lang.gap", { n: inEnglish.length, lang: wanted }) } } : {}),
     reconnect: t("aim.my.reconnect"),
     discover: t("aim.my.discover"),
