@@ -376,3 +376,32 @@ test("rows (R14, R16, R27, R37): only the exception is written; the full state i
   assert.match(page, /\.\.\.\(x\.level !== a\.level \? \{ levelText:/, "the level only when it differs from the area's");
   assert.match(fs.readFileSync("src/components/admin/Segmented.tsx", "utf8"), /min-h-11/, "targets of 44 px");
 });
+
+test("content engine tools moved to another area (`areaPending`, #458) are waiting for agreement in the editor; an exception still decides", async () => {
+  const path = await import("node:path");
+  const RS = await import("@/core/modules/mcpRightAck");
+  const { createInstance } = await import("@/core/instanceService");
+  const { parseManifest } = await import("@/core/modules/manifest");
+  await db.fixture("blog");
+  const file = path.join(db.dir, "modules", "blog", "module.json");
+  const parsed = parseManifest(JSON.parse(fs.readFileSync(file, "utf8")));
+  assert.ok(parsed.ok, parsed.error);
+  const key = (await createInstance(prisma, { manifest: parsed.manifest, names: { en: "News" } })).key;
+  assert.equal(await RS.recordRightBaselineOnce(), true);
+  // A new version moves the content module to `live`: its engine tools wait for the owner's click.
+  const { mcpCategory: _gone, ...m } = JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.writeFileSync(file, JSON.stringify({ ...m, version: "1.1.0", mcpCategory: "live" }));
+  await prisma.module.update({ where: { id: "blog" }, data: { version: "1.1.0" } });
+  const a = await byArea(U.owner, { live: "manage" });
+  await T.saveTokenGrants(a.id, {});
+  const name = `${key}__create_draft`;
+  const v = await viewOf(a.id, name);
+  assert.ok(v, "the engine tool is in the editor");
+  assert.deepEqual([v.area, v.effect, v.pending, v.blocked.always], ["live", "pending", true, undefined]);
+  assert.ok(!(await listed(a.code)).includes(name), "the pill says what the assistant gets");
+  // « Always »: an exception goes through the guard of areas (it never closes an exception), through the real canUse path.
+  as(U.owner);
+  assert.ok((await Actions.setToolExceptionAction(a.id, name, v.fingerprint, "always")).ok);
+  assert.equal((await viewOf(a.id, name)).effect, "allowed");
+  assert.ok((await listed(a.code)).includes(name));
+});
