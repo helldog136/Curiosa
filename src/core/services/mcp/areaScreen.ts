@@ -6,7 +6,7 @@
  *  - One row per area that HAS tools on this site (a tool withdrawn from MCP by its instance counts nowhere), the largest first. An empty area is not shown.
  *  - For each tool of a row, `allowedAt[rank]` says whether `canUse` allows it when the area is at that level (the other areas as stored). Everything that `canUse`
  *    reads is in it: the exception of the tool (`grants`), the ceiling of the access (`scope`), the owner's ceiling, what no area may open (C1), and a tool whose
- *    right waits for the owner's agreement (`pending`: never counted as allowed by its area). So the count « n of m » the screen shows is what the assistant gets.
+ *    right, area or level in the areas waits for the owner's agreement (`pending`: `ackPending` or `areaPending`, never counted as allowed by its area). So the count « n of m » the screen shows is what the assistant gets.
  *  - `max`: the highest level the list offers. A read-only access: "read" (reason `scope`). An access with an owner: below the first level whose tools here the owner
  *    may give NONE of (reason `owner`; a level with no tool here does not stop it). An access without owner may only lose rights: its stored level (reason `noOwner`).
  *    `clipLevel` applies it on the server: a level is never raised above `max`; keeping or lowering the stored level is always possible.
@@ -23,7 +23,7 @@ export type ScreenAccess = AccessToken & { categoryLevels: AreaLevels };
 
 export type AreaTool = {
   name: string; title: string; level: ToolLevel;
-  /** Its right waits for the owner's agreement: shown as such, never as allowed by its area. */
+  /** Its right, area or level in the areas waits for the owner's agreement (`ackPending` or `areaPending`): shown as such, never as allowed by its area. */
   pending: boolean;
   /** An exception on this tool (`grants`): always allowed (true) or always refused (false), whatever the level of its area. */
   exception?: boolean;
@@ -44,7 +44,7 @@ function ownerMax(tools: readonly ScreenTool[], access: ScreenAccess): McpLevel 
   let max: McpLevel = "manage";
   let previous: McpLevel = "none";
   for (const level of TOOL_LEVELS) {
-    const here = tools.filter((t) => levelOf(t) === level && t.ackPending !== true && isThemeDelegable(t));
+    const here = tools.filter((t) => levelOf(t) === level && t.ackPending !== true && t.areaPending !== true && isThemeDelegable(t));
     if (here.length > 0 && !here.some((t) => ownerCeilingAllows(t, owner, { coarse: access.coarse }))) { max = previous; break; }
     previous = level;
   }
@@ -64,7 +64,7 @@ export function areaRows(access: ScreenAccess, catalogue: readonly ScreenTool[])
       const first = entries[0]!;
       return {
         name, title: first.title || name, level: entries.reduce<ToolLevel>((m, t) => (levelRank(levelOf(t)) > levelRank(m) ? levelOf(t) : m), levelOf(first)),
-        pending: entries.some((t) => t.ackPending === true),
+        pending: entries.some((t) => t.ackPending === true || t.areaPending === true),
         ...(Object.hasOwn(access.grants, name) ? { exception: access.grants[name] === true } : {}),
         allowedAt: MCP_LEVELS.map((level) => entries.some((t) => canUse(t, { ...access, categoryLevels: { ...levels, [area]: level } }))),
       };
