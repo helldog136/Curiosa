@@ -19,7 +19,8 @@
  *    assistant may never hold (`PERSONAL_FORBIDDEN_RIGHTS`), or a tool that full powers never grant (`neverUnderFullPowers`, `neverForPersonal`). Such a tool stays a
  *    one-by-one choice of the owner (an exception per tool), and its approval rules (ALWAYS_HUMAN...) are unchanged.
  *
- * Words shown to people: the locale keys `aim.theme.<category>` and `aim.themeLevel.<level>` (glossary: docs/TRANSLATING.md, GLOSSARY.md).
+ * Words shown to people: a theme is called an AREA (« Domaine » in French, key `aim.areaName`; never « thème », which names the colour theme); the locale keys
+ * `aim.area.<category>` and `aim.areaLevel.<level>` hold the names (glossary: docs/TRANSLATING.md, GLOSSARY.md). The code keeps the words category and theme.
  */
 import { neverForPersonal, neverUnderFullPowers, PERSONAL_FORBIDDEN_RIGHTS } from "./access";
 import { CORE_TOOL_ROWS, type CoreToolRight } from "./coreTools";
@@ -33,8 +34,10 @@ export type McpCategory = (typeof MCP_CATEGORIES)[number];
 const CATEGORY_SET: ReadonlySet<string> = new Set(MCP_CATEGORIES);
 export const isMcpCategory = (v: unknown): v is McpCategory => typeof v === "string" && CATEGORY_SET.has(v);
 
+/** The locale key of the word for the grouping itself (« Domaine » / « Area »). */
+export const AREA_WORD_KEY = "aim.areaName";
 /** The locale key of a theme's name (EN and FR in src/locales). */
-export const categoryLabelKey = (c: McpCategory): string => `aim.theme.${c}`;
+export const categoryLabelKey = (c: McpCategory): string => `aim.area.${c}`;
 
 // ── Levels ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -52,7 +55,7 @@ export const levelRank = (l: McpLevel): number => MCP_LEVELS.indexOf(l);
 export const levelCovers = (given: McpLevel, needed: McpLevel): boolean => levelRank(given) >= levelRank(needed);
 
 /** The locale key of a level's name (EN and FR in src/locales). */
-export const levelLabelKey = (l: McpLevel): string => `aim.themeLevel.${l}`;
+export const levelLabelKey = (l: McpLevel): string => `aim.areaLevel.${l}`;
 
 // ── The level of a tool ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -128,6 +131,8 @@ export const PEOPLE_TOOLS: ReadonlySet<string> = new Set([
   "supporters_list", "supporters_file_contacts", "supporters_forget",
   // who decided what in an audience room
   "audience_journal",
+  // viewers' names: the latest channel events, the actions viewers triggered at home, the people shown on the thank-you wall
+  "twitch_events_list", "ha_journal", "wall_people",
 ]);
 
 /** The short name of a tool: the part after `<instance>__` for a module tool, the name itself for a core tool. */

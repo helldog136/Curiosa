@@ -39,16 +39,19 @@ test("themes: ten, in a fixed order, `other` last; levels: none < read < prepare
 });
 
 test("words: every theme and every level has a name in EN and FR (exact parity, no variable)", () => {
-  const keys = [...C.MCP_CATEGORIES.map(C.categoryLabelKey), ...C.MCP_LEVELS.map(C.levelLabelKey)];
+  const keys = [C.AREA_WORD_KEY, ...C.MCP_CATEGORIES.map(C.categoryLabelKey), ...C.MCP_LEVELS.map(C.levelLabelKey)];
   for (const k of keys) {
     assert.equal(typeof en[k], "string", `${k} is missing in en.json`);
     assert.equal(typeof fr[k], "string", `${k} is missing in fr.json`);
     assert.ok(en[k].length > 0 && en[k].length <= 60 && fr[k].length <= 60, `${k}: a short name`);
     assert.ok(!/[{}:!]/.test(en[k] + fr[k]), `${k}: no variable, colon or exclamation mark`);
   }
-  assert.equal(fr["aim.themeLevel.prepare"], "Préparer");
-  assert.equal(fr["aim.theme.live"], "En direct");
-  const themeKeys = (d) => Object.keys(d).filter((k) => k.startsWith("aim.theme")).sort();
+  assert.equal(fr["aim.areaLevel.prepare"], "Préparer");
+  assert.equal(fr["aim.area.live"], "En direct");
+  assert.equal(fr[C.AREA_WORD_KEY], "Domaine");
+  assert.equal(en[C.AREA_WORD_KEY], "Area");
+  assert.ok(!Object.keys(en).some((k) => k.startsWith("aim.theme")), "the visible word is area, never theme");
+  const themeKeys = (d) => Object.keys(d).filter((k) => k.startsWith("aim.area")).sort();
   assert.deepEqual(themeKeys(en), themeKeys(fr));
   assert.deepEqual(themeKeys(en), [...keys].sort(), "no stale theme key");
 });
@@ -158,11 +161,14 @@ test("C2: every tool of the closed list is in `people`, whatever the module or t
     }
   }
   assert.equal(C.categoryOf({ name: "log_list" }), "people");
-  for (const name of ["contacts_list", "contact_get", "contact_get_private", "contact_delete", "partner_get", "partner_link_contact", "log_list"]) assert.ok(C.PEOPLE_TOOLS.has(name), name);
+  for (const name of ["contacts_list", "contact_get", "contact_get_private", "contact_delete", "partner_get", "partner_link_contact", "log_list", "twitch_events_list", "ha_journal", "wall_people"]) assert.ok(C.PEOPLE_TOOLS.has(name), name);
 });
 
 test("C2: catalogue: no tool of the closed list is outside `people` (core rows included)", () => {
-  const outside = [...core, ...[...C.PEOPLE_TOOLS].map((n) => mod("contacts", { name: n }))].filter((t) => C.isPeopleTool(t) && C.categoryOf(t, { type: "content" }) !== "people").map((t) => t.name);
+  // Module tools as served (an instance key, the declared type): alerts overlay (overlay → live), home automation and thank-you wall (other).
+  const served = [alerts({ name: "twitch_events_list", readOnly: true, default: false }), mod("home-assistant", { name: "ha_journal", readOnly: true }), mod("thanks-wall", { name: "wall_people", readOnly: true })];
+  for (const t of served) for (const type of ["overlay", "integration", "widget"]) assert.equal(C.categoryOf(t, { type, mcpCategory: "live" }), "people", t.name);
+  const outside = [...core, ...served, ...[...C.PEOPLE_TOOLS].map((n) => mod("contacts", { name: n }))].filter((t) => C.isPeopleTool(t) && C.categoryOf(t, { type: "content" }) !== "people").map((t) => t.name);
   assert.deepEqual(outside, []);
   for (const r of CORE_TOOL_ROWS) if (C.PEOPLE_TOOLS.has(r.name)) assert.equal(r.category, "people", `${r.name}: its row must say people`);
 });
