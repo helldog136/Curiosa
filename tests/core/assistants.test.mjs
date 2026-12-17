@@ -109,8 +109,9 @@ test("textes : chaque clé « assistants.* » écrite dans le code existe en fra
     assert.equal(vars(fr[k]), vars(en[k]), k);
   }
   // Aucune clé de la section n'est restée sans emploi.
-  const code = files.map(read).join("\n") + read("src/core/maintenance/notify.ts");
-  const unused = Object.keys(fr).filter((k) => k.startsWith("assistants.") && !code.includes(`"${k}"`) && !/^assistants\.(can|tab)\./.test(k));
+  // (T-095 part 8) The agreement card's reason line is written by reachText.ts.
+  const code = files.map(read).join("\n") + read("src/core/maintenance/notify.ts") + read("src/core/modules/reachText.ts");
+  const unused = Object.keys(fr).filter((k) => k.startsWith("assistants.") && !code.includes(`"${k}"`) && !/^assistants\.(can|tab)\./.test(k) && !(k.endsWith(".one") && code.includes(`"${k.slice(0, -4)}"`)));
   assert.deepEqual(unused, []);
 });
 

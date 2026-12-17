@@ -21,7 +21,7 @@ export function reachLine(g: ReachGroup, mode: "install" | "update", t: Translat
 
 /** The text of the « ? » next to a line: where the area comes from, that installing is not an agreement, and the actions by their short label (toolLabels.ts, never the code name). */
 export function reachHelp(g: ReachGroup, t: Translator, locale: string, defaultLocale: string): string {
-  return t("fiche.reach.help", { names: g.labelled.map((l) => toolLabel(l, t, locale, defaultLocale)).join(", ") });
+  return [t("fiche.reach.help"), t("fiche.reach.helpAck"), t("fiche.reach.helpCount", { names: g.labelled.map((l) => toolLabel(l, t, locale, defaultLocale)).join(", ") })].join(" ");
 }
 
 /**
