@@ -1,8 +1,8 @@
 import { buildContext } from "@/core/modules/context";
 import { providerInstance } from "@/core/modules/dependencies";
 import { declaredRequirement } from "@/core/services/mcp/ownerCeiling";
-import { isAckPending } from "@/core/services/mcp/rightAck";
-import { readAck } from "@/core/modules/mcpRightAck";
+import { rightFlags } from "@/core/services/mcp/rightAck";
+import { readRightState } from "@/core/modules/mcpRightAck";
 import { actionRight } from "@/core/auth/rights";
 import type { McpTool, McpToolProvider } from "@/core/services/mcp/types";
 import { validateArgs } from "@/core/services/mcp/validate";
@@ -25,7 +25,7 @@ export const rawgToolProvider: McpToolProvider = {
     const provider = await providerInstance(COVERS_SERVICE, COVERS_MODULE);
     if (!provider) return [];
     const tools: McpTool[] = [];
-    const ack = await readAck();
+    const rights = await readRightState();
     for (const name of ALIASES) {
       const decl = (provider.mod.manifest.mcp ?? []).find((d) => d.name === name);
       if (!decl || typeof provider.mod.def.mcp?.[name] !== "function") continue;
@@ -36,7 +36,7 @@ export const rawgToolProvider: McpToolProvider = {
         source: provider.instance.key, instanceId: provider.instance.id, moduleId: provider.mod.manifest.id,
         ...(decl.right !== undefined ? { requires: declaredRequirement(provider.mod.manifest.id, decl.right, actionRight) } : {}),
         // (T-095) The same agreement as the module's own tool (rightAck.ts): an alias never opens what the tool itself keeps closed.
-        ...(isAckPending(ack, provider.mod.manifest.id, decl, actionRight(provider.mod.manifest.id, decl.right)) ? { ackPending: true } : {}),
+        ...rightFlags(rights, provider.mod.manifest.id, decl, actionRight(provider.mod.manifest.id, decl.right)),
         // Le module est relu à chaque appel (il a pu être mis à jour ou retiré depuis la liste).
         call: async (args, actor) => {
           const now = await providerInstance(COVERS_SERVICE, COVERS_MODULE);

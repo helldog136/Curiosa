@@ -18,8 +18,10 @@ export type McpTool = {
    * a tool of a module declares it with `mcp[].right`. No requirement = the tool is hidden from personal AIs. Independent accesses ignore it.
    */
   requires?: ToolRequirement;
-  /** (T-095, rightAck.ts) The right declared by the module waits for the owner's agreement: personal accesses get at most what an undeclared tool gets. Set by the module providers only. */
+  /** (T-095, rightAck.ts) The right declared by the module waits for the owner's agreement: personal accesses get exactly what an undeclared tool gets. Set by the module providers only. */
   ackPending?: boolean;
+  /** (T-095, rightAck.ts) The declared right is newer than the baseline of the site: a legacy access keeps the admin fallback as well. Set by the module providers only. */
+  rightIsNew?: boolean;
   /** L'outil consigne lui-même son action dans l'audit : le serveur n'ajoute pas sa ligne générique. */
   audited?: boolean;
   /** Irreversible (deletion...): never granted by default, confirmation when granted. */

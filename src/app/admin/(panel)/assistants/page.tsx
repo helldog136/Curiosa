@@ -83,7 +83,7 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
       {toAgree.length > 0 && (
         <AttentionCard tone="warn" title={t("assistants.ack.title", { n: toAgree.length })} reason={agreeByModule.join(", ")} testid="ack-pending"
           action={(
-            <span className="flex items-center gap-2">
+            <span className="flex max-w-sm flex-wrap items-center gap-2">
               <ActionButton action={agreeToPendingAction.bind(null, pendingFingerprint(toAgree))} testid="ack-pending-grant">{t("assistants.ack.grant")}</ActionButton>
               <HelpTip always name={t("assistants.ack.name")} help={t("assistants.ack.help", { tools: toAgree.map((d) => d.name).join(", ") })} />
             </span>

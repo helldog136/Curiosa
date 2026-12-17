@@ -92,11 +92,13 @@ export const COARSE_FALLBACK: ToolRequirement = { tier: "admin" };
 
 /**
  * The ceiling: may an AI whose owner is in this state see and call this tool? (the other rules of the access are checked by `canUse`) `coarse`: the fallback above applies to undeclared tools.
- * (T-095, rightAck.ts) `ackPending`: a module declared a right the owner has not agreed to yet. The tool then gets AT MOST what it had when the module declared nothing:
- * hidden from a strict access; for a legacy one, the admin fallback AND the declared right must both hold. This can only take a tool away, never give one.
+ * (T-095, rightAck.ts) A module tool whose right is NEW (declared after the guard first ran on the site) never closes what it had before the right existed:
+ *  - `ackPending` (the owner has not agreed yet): exactly what an undeclared tool gets, i.e. hidden from a strict access, the admin fallback for a legacy one;
+ *  - `rightIsNew` once agreed: the declared right for a strict access; the fallback OR the declared right for a legacy one.
  */
-export function ownerCeilingAllows(tool: { name: string; requires?: ToolRequirement; instanceId?: string; moduleId?: string; ackPending?: boolean }, owner: OwnerState, opts: { coarse?: boolean } = {}): boolean {
-  if (tool.ackPending === true) return opts.coarse === true && owner.active && requirementMet(COARSE_FALLBACK, owner) && requirementMet(requirementOf(tool), owner);
+export function ownerCeilingAllows(tool: { name: string; requires?: ToolRequirement; instanceId?: string; moduleId?: string; ackPending?: boolean; rightIsNew?: boolean }, owner: OwnerState, opts: { coarse?: boolean } = {}): boolean {
+  if (tool.ackPending === true) return opts.coarse === true && requirementMet(COARSE_FALLBACK, owner);
+  if (tool.rightIsNew === true && opts.coarse === true) return requirementMet(COARSE_FALLBACK, owner) || requirementMet(requirementOf(tool), owner);
   const req = requirementOf(tool) ?? (opts.coarse ? COARSE_FALLBACK : undefined);
   return owner.active && requirementMet(req, owner);
 }

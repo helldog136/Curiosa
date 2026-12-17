@@ -25,6 +25,17 @@
         "fr": "modifier les notes",
         "en": "edit notes"
       }
+    },
+    {
+      "id": "notes.secret",
+      "label": {
+        "fr": "lire les notes privées",
+        "en": "read private notes"
+      },
+      "sensitive": true,
+      "default": {
+        "admin": false
+      }
     }
   ],
   "settings": [],

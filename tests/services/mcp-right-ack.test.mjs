@@ -25,6 +25,7 @@ const { columnsOf } = await import("@/core/auth/rights");
 const { createInstance } = await import("@/core/instanceService");
 const { parseManifest } = await import("@/core/modules/manifest");
 const { setSetting, getSetting } = await import("@/core/settings");
+const { installModule } = await import("@/core/modules/installer");
 const B = await import("@/core/backup/export");
 const Rs = await import("@/core/backup/restore");
 const F = await import("@/core/backup/format");
@@ -50,7 +51,7 @@ beforeEach(async () => {
   KEY = (await createInstance(db.prisma, { manifest: parsed.manifest, names: { en: "Notes" } })).key;
   const hash = bcrypt.hashSync(PASSWORD, 4);
   const mk = (name, level) => db.prisma.user.create({ data: { email: `${name}@example.org`, name, passwordHash: hash, ...columnsOf(level) } });
-  U = { owner: await mk("etoile_nord", "owner"), editor: await mk("lune_douce", "editor") };
+  U = { owner: await mk("etoile_nord", "owner"), editor: await mk("lune_douce", "editor"), admin: await mk("camille", "admin") };
   await Roles.syncSystemAssignments();
 });
 
@@ -219,15 +220,94 @@ test("pure rules: parse, coverage by right and level, and the guard only ever re
   for (const o of owners) for (const k of kinds) for (const scope of ["read", "write"]) for (const grants of [{}, { "i__t": true }, { "i__t": false }]) for (const base of tools) {
     const tool = { name: "i__t", instanceId: "i", moduleId: "m", requires: { right: "m:open" }, ...base };
     const token = { scope, grants, personal: o, ...k };
-    const open = A.canUse(tool, token);
-    const held = A.canUse({ ...tool, ackPending: true }, token);
-    assert.ok(!held || open, JSON.stringify({ o: o.tier, k, scope, grants, base }));
-    if (held) assert.ok(A.canUse({ ...tool, requires: undefined }, token), "and never more than an undeclared tool");
-    if (open && !held) removed++;
+    const declared = A.canUse(tool, token);
+    const undeclared = A.canUse({ ...tool, requires: undefined }, token);
+    const held = A.canUse({ ...tool, rightIsNew: true, ackPending: true }, token);
+    const agreed = A.canUse({ ...tool, rightIsNew: true }, token);
+    const what = JSON.stringify({ o: o.tier, k, scope, grants, base });
+    assert.equal(held, undeclared, `pending = exactly what the tool had with no right ${what}`);
+    assert.equal(agreed, k.coarse ? undeclared || declared : declared, `agreed: a legacy access loses nothing, a strict one follows the right ${what}`);
+    if (!k.coarse) assert.ok(!held || declared, `a strict access never gains by the guard ${what}`);
+    if (declared && !held) removed++;
     checked++;
   }
   assert.ok(checked > 500 && removed > 0);
   // An independent access never reads `right`: unchanged.
   const indep = { scope: "write", grants: {}, fullPowers: true };
-  assert.equal(A.canUse({ name: "i__t", readOnly: false, default: false, requires: { right: "m:open" }, ackPending: true }, indep), true);
+  assert.equal(A.canUse({ name: "i__t", readOnly: false, default: false, requires: { right: "m:open" }, rightIsNew: true, ackPending: true }, indep), true);
+  // rightFlags: nothing for a right of the baseline, new + pending otherwise, new only once agreed.
+  const st = { baseline: RA.withAgreed(RA.EMPTY_ACK, [{ moduleId: "m", version: "1", name: "old", right: "m:open" }]), ack: RA.withAgreed(RA.EMPTY_ACK, [{ moduleId: "m", version: "2", name: "ok", right: "m:open" }]) };
+  assert.deepEqual(RA.rightFlags(st, "m", { name: "old" }, "m:open"), {});
+  assert.deepEqual(RA.rightFlags(st, "m", { name: "old", destructive: true }, "m:open"), { rightIsNew: true, ackPending: true }, "a higher level than the baseline is new");
+  assert.deepEqual(RA.rightFlags(st, "m", { name: "ok" }, "m:open"), { rightIsNew: true });
+  assert.deepEqual(RA.rightFlags(st, "m", { name: "fresh", readOnly: true }, "m:open"), { rightIsNew: true, ackPending: true });
+});
+
+test("rights declared BEFORE the guard keep their behaviour: the baseline is recorded once (start-up or first module change), never rewritten, and covers nothing when unreadable", async () => {
+  // The published catalogue before the modules change: a module that already declares rights.
+  await release("1.0.1", RIGHTS);
+  const a = await accesses();
+  assert.equal(await RS.recordRightBaselineOnce(), true, "first run of the guard on this site");
+  assert.equal(await RS.recordRightBaselineOnce(), false, "once only");
+  assert.deepEqual(await RS.pendingAcks(), [], "nothing to click for what already existed");
+  assert.deepEqual(await names(a.strict), ["notes_read"], "exactly as before the guard (the write box was unticked at creation)");
+  assert.deepEqual(await names(a.powers), ["notes_read", "notes_write"]);
+  assert.equal(await callable(a.powers, "notes_write"), true);
+  // The modules change afterwards: only the new declaration waits.
+  await release("1.1.0", [...RIGHTS, { ...WIPE, right: "notes.edit" }]);
+  assert.deepEqual((await RS.pendingAcks()).map((d) => d.name), ["notes_wipe"]);
+  assert.deepEqual(await names(a.powers), ["notes_read", "notes_write"]);
+  // A higher level than the baseline is new too.
+  await release("1.2.0", [{ ...READ, readOnly: false, right: "open" }, { ...WRITE, right: "notes.edit" }]);
+  assert.deepEqual((await RS.pendingAcks()).map((d) => d.name), ["notes_read"]);
+  // An unreadable baseline covers nothing (fail closed) and is not rewritten.
+  await release("1.0.1", RIGHTS);
+  await db.prisma.setting.update({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } }, data: { value: "{not json" } });
+  assert.deepEqual((await RS.pendingAcks()).map((d) => d.name), ["notes_read", "notes_write"]);
+  assert.deepEqual(await names(a.powers), []);
+  assert.equal(await RS.recordRightBaselineOnce(), false);
+  // A module install or update writes it first when start-up could not (here: an install that fails on its address still records it).
+  await db.prisma.setting.delete({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } } });
+  await installModule("not an address");
+  assert.ok(await getSetting(RA.BASELINE_KEY), "recorded before the module change");
+  assert.deepEqual(await RS.pendingAcks(), []);
+});
+
+test("a legacy access of an administrator WITHOUT the module right loses nothing; a strict one gains nothing", async () => {
+  // Before the modules change: the read declares `open` (baseline), the write declares nothing (the admin fallback gives it to the legacy access).
+  await release("1.0.1", [{ ...READ, right: "open" }, WRITE]);
+  assert.equal(await RS.recordRightBaselineOnce(), true);
+  const legacy = await T.createToken("Legacy admin", "write", "camille@example.org");
+  await db.prisma.apiToken.update({ where: { id: await T.findTokenId(legacy) }, data: { ownerId: U.admin.id, coarseCeiling: true } });
+  const strict = await PA.createPersonalAccess(U.admin.id, { password: PASSWORD, level: "assistant", name: "Strict admin" });
+  assert.equal(strict.ok, true);
+  const before = { legacy: await names(legacy), strict: await names(strict.code) };
+  assert.deepEqual(before, { legacy: ["notes_read", "notes_write"], strict: ["notes_read"] });
+  // The modules change: the write and a new irreversible action declare a right the administrator does NOT hold (`default.admin: false`).
+  await release("1.1.0", [{ ...READ, right: "open" }, { ...WRITE, right: "notes.secret" }, { ...WIPE, right: "notes.secret" }]);
+  assert.deepEqual(await names(legacy), before.legacy, "pending: the fallback it always had (the irreversible action is not ticked)");
+  assert.deepEqual(await names(strict.code), ["notes_read"], "the strict access gains nothing");
+  await agreeNow();
+  assert.deepEqual(await names(legacy), before.legacy, "agreed: still nothing lost");
+  assert.equal(await callable(legacy, "notes_write"), true);
+  assert.deepEqual(await names(strict.code), ["notes_read"], "agreed: the strict access follows the declared right, which its owner does not hold");
+});
+
+test("a restore keeps the site's own baseline and never reads one from a file; a site without one gets an empty one", async () => {
+  await release("1.0.1", RIGHTS);
+  await RS.recordRightBaselineOnce();
+  const own = (await db.prisma.setting.findUnique({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } } })).value;
+  const made = await B.createBackup("a-solid-backup-password", { iterations: 1000 });
+  const files = Object.fromEntries(readTarGz(made.plain).map((f) => [f.path, f.content]));
+  assert.ok(!JSON.parse(files[F.DATA_FILES.settings].toString("utf8")).some((s) => s.key === RA.BASELINE_KEY), "not in the file");
+  const opened = Rs.openBackup(made.buffer, "a-solid-backup-password", 1000);
+  opened.backup.data.settings.push({ key: RA.BASELINE_KEY, locale: "", value: { tools: { [`${MOD}/notes_wipe`]: { right: `${MOD}:notes.edit`, level: 3, version: "9" } } } });
+  assert.equal((await Rs.applyRestore(opened.backup, { confirmCustom: [], actor: "etoile_nord@example.org" })).ok, true);
+  assert.equal((await db.prisma.setting.findUnique({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } } })).value, own, "the site's own, not the file's");
+  // Another site, which never recorded one: the restored modules are NOT taken as declared before the guard.
+  await db.prisma.setting.delete({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } } });
+  assert.equal((await Rs.applyRestore(Rs.openBackup(made.buffer, "a-solid-backup-password", 1000).backup, { confirmCustom: [], actor: "etoile_nord@example.org" })).ok, true);
+  assert.deepEqual(RA.parseAck(await getSetting(RA.BASELINE_KEY)), RA.EMPTY_ACK);
+  assert.equal(await RS.recordRightBaselineOnce(), false);
+  assert.deepEqual((await RS.pendingAcks()).map((d) => d.name), ["notes_read", "notes_write"], "they wait for the click on that site");
 });
