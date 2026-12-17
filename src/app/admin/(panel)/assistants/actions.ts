@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { listMcpToolCatalogue } from "@/core/platform";
-import { defaultFor, MAINTENANCE_PROFILE, setGrant, withinCeiling, type Grants } from "@/core/services/mcp/access";
-import { applyGrantChanges, type GrantRejection } from "@/core/services/mcp/grantChanges";
+import { defaultFor, MAINTENANCE_PROFILE, withinCeiling, type Grants } from "@/core/services/mcp/access";
+import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/services/mcp/grantChanges";
+import { proposeAreas } from "@/core/services/mcp/areaConversion";
+import { KEPT_TEXT } from "./areaLabels";
 import { createAccess } from "@/core/mcpAccess";
-import { getTokenGrants, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
+import { convertTokenToAreas, getTokenGrants, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
 import { audit } from "@/core/permissions";
 import { setNotifyMode } from "@/core/maintenance/settings";
 import { setSetting } from "@/core/settings";
@@ -94,7 +96,7 @@ export async function setGrantAction(tokenId: string, toolName: string, enabled:
   if (!token || !tool || (enabled && !token.ownerId)) return { ok: false };
   // Plafond : on n'accorde pas une action qui écrit à un jeton « lecture seule ».
   if (enabled && !withinCeiling(tool, token.scope)) return { ok: false };
-  await saveTokenGrants(tokenId, setGrant(token.grants, tool, enabled));
+  await saveTokenGrants(tokenId, setGrantInModel(token.grants, tool, enabled, token.categoryLevels !== undefined));
   await audit(user.email, `mcp.grant.${enabled ? "on" : "off"}`, `${tokenId}:${toolName}`);
   revalidatePath(accessHref(tokenId));
   revalidatePath(TEAM_HREF);
@@ -111,7 +113,7 @@ export async function applyGrantsAction(tokenId: string, changes: Record<string,
   if (!token) return { ok: false, applied: [], rejected: [] };
   // No owner: turning rights OFF only (0.47.0).
   const clean = Object.fromEntries(Object.entries(changes ?? {}).slice(0, 500).filter(([, v]) => typeof v === "boolean" && (token.ownerId || v === false)));
-  const result = applyGrantChanges(token.grants, token.scope, catalogue, clean);
+  const result = applyGrantChanges(token.grants, token.scope, catalogue, clean, token.categoryLevels !== undefined);
   if (result.applied.length) {
     await saveTokenGrants(tokenId, result.grants);
     const on = result.applied.filter((n) => clean[n]);
@@ -128,8 +130,11 @@ export async function resetGrantsAction(tokenId: string, instanceKey: string | n
   const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const [token, catalogue] = await Promise.all([getTokenGrants(tokenId), listMcpToolCatalogue()]);
   if (!token || (!token.ownerId && mode === "defaults")) return { error: t("myai.error.missing") };
+  // (T-095 part 4) An access set by area has no module defaults to go back to: its areas decide. Turning everything off stays possible (exceptions "refused").
+  const byArea = token.categoryLevels !== undefined;
+  if (byArea && mode === "defaults") return { error: t("assistants.areas.noDefaults") };
   let grants: Grants = token.grants;
-  for (const tool of catalogue.filter((t) => instanceKey === null || t.source === instanceKey)) grants = setGrant(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false);
+  for (const tool of catalogue.filter((t) => instanceKey === null || t.source === instanceKey)) grants = setGrantInModel(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false, byArea);
   await saveTokenGrants(tokenId, grants);
   await audit(user.email, `mcp.grants.${mode}`, `${tokenId}:${instanceKey ?? "all"}`);
   revalidatePath(accessHref(tokenId));
@@ -208,4 +213,30 @@ export async function agreeToPendingAction(fingerprint: string): Promise<ActionS
   if (!agreed) return { error: t("assistants.ack.changed") };
   await audit(user.email, "mcp.categories.ack", agreed.map((d) => `${d.moduleId}@${d.version}/${d.name}`).join(", ").slice(0, 1000));
   return { ok: t("assistants.ack.done", { n: agreed.length }) };
+}
+
+/**
+ * (T-095 part 4) Converts an access of the old model to rights BY AREA, with the same rights (services/mcp/areaConversion.ts). Right `core:mcp.tokens`, checked here
+ * again. The proposal is computed again on the server from the row and the catalogue of NOW; it is written only if it is the one the preview showed (`fingerprint`),
+ * and in one statement that also checks the row did not change in between. Already converted: nothing written, said as done (idempotent). An access whose rights do
+ * not go through the boxes (full powers, legacy, no owner) is never converted. The approval setting of the access is not touched.
+ */
+export async function convertToAreasAction(tokenId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const id = String(tokenId ?? "");
+  const row = await prisma.apiToken.findUnique({ where: { id } });
+  if (!row || row.revokedAt || !row.ownerId) return { error: t("assistants.areas.kept.noOwner") };
+  const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
+  if (!token) return { error: t("myai.error.missing") };
+  if (token.categoryLevels !== undefined) return { ok: t("assistants.areas.done") };
+  const proposal = proposeAreas(token, catalogue);
+  if (!proposal.ok) return { error: t(KEPT_TEXT[proposal.reason]) };
+  if (proposal.fingerprint !== String(formData.get("fingerprint") ?? "")) return { error: t("assistants.areas.changed") };
+  const written = await convertTokenToAreas(id, { scope: row.scope, grants: row.grants, ownerId: row.ownerId }, proposal.levels, proposal.grants);
+  if (!written) return { error: t("assistants.areas.changed") };
+  const levels = Object.entries(proposal.levels).map(([area, level]) => `${area}=${level}`).join(", ") || "none";
+  await audit(user.email, "mcp.areas.convert", `${row.name}: ${proposal.before} allowed before, ${proposal.after} after; ${levels}; exceptions +${proposal.allowedApart.length} -${proposal.refusedApart.length}`.slice(0, 1000));
+  revalidatePath(accessHref(id));
+  revalidatePath(TEAM_HREF);
+  return { ok: t("assistants.areas.done") };
 }

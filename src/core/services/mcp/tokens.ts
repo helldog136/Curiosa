@@ -135,6 +135,20 @@ export async function saveTokenCategoryLevels(id: string, levels: AreaLevels | n
   await prisma.apiToken.updateMany({ where: { id, revokedAt: null }, data: { categoryLevels: value } });
 }
 
+/**
+ * (T-095 part 4) Writes a conversion to rights by area (`areaConversion.ts`) in ONE statement: the levels and the new exceptions together, and only if the row is still
+ * exactly the one the conversion was computed from (not revoked, still in the old model, same scope, same `grants` text, same owner, not legacy). Returns false when
+ * nothing was written (the row changed in between, or was converted already). Strict: an unknown area or level throws and nothing is written.
+ */
+export async function convertTokenToAreas(id: string, from: { scope: string; grants: string; ownerId: string }, levels: AreaLevels, grants: Grants): Promise<boolean> {
+  const value = serializeCategoryLevels(levels);
+  const done = await prisma.apiToken.updateMany({
+    where: { id, revokedAt: null, categoryLevels: null, coarseCeiling: false, scope: from.scope, grants: from.grants, ownerId: from.ownerId },
+    data: { categoryLevels: value, grants: JSON.stringify(grants) },
+  });
+  return done.count === 1;
+}
+
 /** Is this access a personal AI (does it belong to a user)? */
 export async function isPersonalToken(id: string): Promise<boolean> {
   const row = await prisma.apiToken.findUnique({ where: { id }, select: { ownerId: true } });
@@ -295,9 +309,13 @@ async function oauthRowLive(row: { id: string; kind: string; ownerId: string | n
   return !!grant && grant.apiTokenId === row.id && !grant.revokedAt && grant.absoluteExpiresAt.getTime() > Date.now();
 }
 
-/** Sets the LEVEL of an access (scope and grants together). Any level change also turns full powers off: a level is a fresh start, never a level plus leftover powers. */
+/**
+ * Sets the LEVEL of an access (scope and grants together). Any level change also turns full powers off: a level is a fresh start, never a level plus leftover powers.
+ * (T-095 part 4) For the same reason it puts the access back in the OLD model (`categoryLevels` null): the boxes of a level are computed for the old rule, and areas left
+ * from before would otherwise keep allowing what the new level leaves out.
+ */
 export async function saveTokenLevel(id: string, scope: TokenScope, grants: Grants): Promise<void> {
-  await prisma.apiToken.updateMany({ where: { id, revokedAt: null }, data: { scope, grants: JSON.stringify(grants) } });
+  await prisma.apiToken.updateMany({ where: { id, revokedAt: null }, data: { scope, grants: JSON.stringify(grants), categoryLevels: null } });
   await setFullPowers(id, false);
 }
 
