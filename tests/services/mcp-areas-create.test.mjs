@@ -250,21 +250,27 @@ test("setup step: « Read only » and « Assistant » are born by area, « Full 
 test("a change of level on an access set by area rewrites the levels AND the exceptions from the new preset in one write; full powers off; an old access keeps the old model; the preview counts what the save gives", async () => {
   const a = await PA.createPersonalAccess(U.owner.id, { password: PASSWORD, level: "assistant", name: "Switch" });
   assert.equal(await FP.setPersonalKeyFullPowers(a.id), true);
-  await T.saveTokenGrants(a.id, { ...JSON.parse((await rowOf(a.id)).grants), redirects_list: false });
+  const stored = JSON.parse((await rowOf(a.id)).grants);
+  await T.saveTokenGrants(a.id, { ...stored, redirects_list: false, media_list: true });
   const previews = await PA.levelChangePreviews(U.owner.id);
+  assert.equal(previews.get(a.id).dropped, 1, "the preview says that the action allowed apart goes");
   assert.ok(previews.get(a.id).after.read > 0);
   assert.equal((await PA.setOwnAccessLevel(U.owner.id, a.id, "read")).ok, true);
   const row = await rowOf(a.id);
   const expected = await PA.personalLevelGrants(U.owner.id, "read");
   assert.equal(row.scope, "read");
   assert.deepEqual(await levelsOf(a.id), expected.categoryLevels, "the levels of the new preset, nothing kept from « Assistant »");
-  assert.deepEqual(JSON.parse(row.grants), expected.grants, "the exceptions of the new preset (the hand-made refusal goes with the old level, as in the old model)");
+  const storedBefore = { ...stored, redirects_list: false, media_list: true };
+  const keptFalses = Object.fromEntries(Object.entries(storedBefore).filter(([, v]) => v === false));
+  assert.deepEqual(JSON.parse(row.grants), { ...expected.grants, ...keptFalses }, "the exceptions of the new preset, and every refusal it had stays (a false is never dropped)");
+  assert.equal(JSON.parse(row.grants).redirects_list, false, "the refusal chosen by hand");
   assert.equal(await FP.hasFullPowers(a.id), false);
   assert.equal((await listed(a.code)).length, previews.get(a.id).after.read, "the assistant lists what the preview counted");
   const personal = (await T.getTokenGrants(a.id)).personal;
   const counted = new Set((await P.listMcpToolCatalogue()).filter((t) => !t.instanceOptedOut && A.canUse(t, { scope: row.scope, grants: JSON.parse(row.grants), categoryLevels: expected.categoryLevels, personal })).map((t) => t.name)).size;
   assert.equal(previews.get(a.id).after.read, counted, "the preview line counts exactly what the save gives");
-  assert.ok(await prisma.auditLog.findFirst({ where: { action: "mcp.personal.rights", target: "Switch: level read, by area" } }));
+  assert.equal(JSON.parse(row.grants).media_list, undefined, "an action allowed apart is not carried over: the new level never gives more than its preset");
+  assert.ok(await prisma.auditLog.findFirst({ where: { action: "mcp.personal.rights", target: "Switch: level read, by area; 1 allowed apart no more (media_list)" } }));
   // An access of the old model keeps it (moving to areas is the conversion, with its own preview).
   const o = await PA.createPersonalAccess(U.owner.id, { password: PASSWORD, level: "read", name: "Old" });
   const old = await PA.legacyLevelRights(U.owner.id, "read");
@@ -314,7 +320,7 @@ test("texts: same keys and variables in French and English, no forbidden word, t
   const { forbiddenWords, toneProblems, labelProblems } = await import("../../testsupport/ergonomics.mjs");
   const fr = JSON.parse(fs.readFileSync("src/locales/fr.json", "utf8"));
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
-  const keys = ["aim.preset.title", "aim.preset.tip", "aim.preset.line", "aim.preset.others", "assistants.areas.screen.start.assistant", "assistants.areas.screen.start.assistant.tip", "ai.profile.assistant.l4", "connect.level.assistant"];
+  const keys = ["myai.levelDropped", "myai.levelDropped.one", "aim.preset.title", "aim.preset.tip", "aim.preset.line", "aim.preset.others", "assistants.areas.screen.start.assistant", "assistants.areas.screen.start.assistant.tip", "ai.profile.assistant.l4", "connect.level.assistant"];
   const vars = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
   for (const [lang, d] of [["fr", fr], ["en", en]]) for (const k of keys) {
     assert.ok(typeof d[k] === "string" && d[k].length > 0, `${lang} ${k}`);
@@ -331,6 +337,7 @@ test("texts: same keys and variables in French and English, no forbidden word, t
   assert.match(fs.readFileSync("src/app/admin/(panel)/account/MyAccessesCard.tsx", "utf8"), /tip: t\(PRESET_TIP_KEY/);
   assert.match(fs.readFileSync("src/components/admin/McpTokenCreator.tsx", "utf8"), /labels\.profile\.areas && /);
   assert.match(fs.readFileSync("src/components/admin/MyAccesses.tsx", "utf8"), /data-testid="my-access-level-preview"/);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/account/MyAccessesCard.tsx", "utf8"), /myai\.levelDropped/);
 });
 
 test("ergonomics: the creation forms keep their budget (R4: at most 5 visible fields) and their choices (R19: 2 to 4)", () => {

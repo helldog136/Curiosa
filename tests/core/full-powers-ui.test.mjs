@@ -99,7 +99,7 @@ test("wiring: the chip is on the access row and the page header while any access
   assert.match(access, /owner && writes && \(fullPowers/);
   assert.match(access, /<FullPowersWindow/);
   assert.match(access, /data-testid="fullpowers-all"/, "the per-tool checkboxes give way to one read-only line, in the same card");
-  assert.match(access, /\{!fullPowers && <GrantsEditor/);
+  assert.match(access, /\{!fullPowers && !toolAreas && <GrantsEditor/);
   assert.match(access, /fullpowers\.help/, "the approval note is a tooltip");
   assert.match(access, /<HelpTip[^>]*always/);
 });

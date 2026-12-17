@@ -215,10 +215,26 @@ export async function setOwnAccessLevel(userId: string, tokenId: string, level: 
   const byArea = row.categoryLevels !== null;
   const next = await rightsForLevel(user.id, level, { model: byArea ? "areas" : "old" });
   if (byArea && next.categoryLevels) {
-    if (!(await saveTokenPreset(row.id, next.scope, next.grants, next.categoryLevels))) return { ok: false, reason: "missing" };
-  } else await saveTokenLevel(row.id, next.scope, next.grants); // also turns full powers off: a new level starts from the level alone
+    const { grants, dropped } = keepRefusals(parseGrants(row.grants), next.grants);
+    if (!(await saveTokenPreset(row.id, next.scope, grants, next.categoryLevels))) return { ok: false, reason: "missing" };
+    await journal(user.email, "mcp.personal.rights", `${row.name}: level ${level}, by area${dropped.length ? `; ${dropped.length} allowed apart no more (${dropped.slice(0, 20).join(", ")})` : ""}`);
+    return { ok: true, level };
+  }
+  await saveTokenLevel(row.id, next.scope, next.grants); // also turns full powers off: a new level starts from the level alone
   await journal(user.email, "mcp.personal.rights", `${row.name}: level ${level}${next.categoryLevels ? ", by area" : ""}`);
   return { ok: true, level };
+}
+
+/**
+ * (T-095 part 7) The exceptions of an access set by area after a change of level: the new preset's ones, plus every REFUSAL the access already had (a `false` is never
+ * dropped: an exception chosen by hand, or a protective one, stays). An action ALLOWED apart (`true`) is not carried over: a new level starts from its preset and never
+ * gives more than it; `dropped` names them (the preview line and the journal say so). The maintenance marker follows the new level only.
+ */
+export function keepRefusals(stored: Grants, preset: Grants): { grants: Grants; dropped: string[] } {
+  const grants: Grants = { ...preset };
+  for (const [name, on] of Object.entries(stored)) if (on === false && name !== MAINTENANCE_PROFILE) grants[name] = false;
+  const dropped = Object.entries(stored).filter(([name, on]) => on === true && name !== MAINTENANCE_PROFILE).map(([name]) => name).sort();
+  return { grants, dropped };
 }
 
 /**
@@ -226,8 +242,8 @@ export async function setOwnAccessLevel(userId: string, tokenId: string, level: 
  * this person may give (`after`), computed exactly as `setOwnAccessLevel` would write them (same model, same preset, the owner's ceiling as seen now). Counted by name, on
  * the tools not withdrawn from MCP.
  */
-export async function levelChangePreviews(userId: string): Promise<Map<string, { before: number; after: Partial<Record<AccessLevel, number>> }>> {
-  const out = new Map<string, { before: number; after: Partial<Record<AccessLevel, number>> }>();
+export async function levelChangePreviews(userId: string): Promise<Map<string, { before: number; after: Partial<Record<AccessLevel, number>>; dropped: number }>> {
+  const out = new Map<string, { before: number; after: Partial<Record<AccessLevel, number>>; dropped: number }>();
   const levels = await levelsFor(userId);
   const catalogue = await listMcpToolCatalogue();
   const owner = await resolvePersonalOwner(userId);
@@ -242,10 +258,12 @@ export async function levelChangePreviews(userId: string): Promise<Map<string, {
     for (const level of levels) {
       const key = `${level}:${byArea ? "areas" : "old"}`;
       if (!cache.has(key)) cache.set(key, await rightsForLevel(userId, level, { model: byArea ? "areas" : "old" }));
-      const next = cache.get(key)!;
+      const preset = cache.get(key)!;
+      // Exactly what `setOwnAccessLevel` writes: for an access set by area, the refusals it already has are kept.
+      const next = byArea && preset.categoryLevels ? { ...preset, grants: keepRefusals(parseGrants(row.grants), preset.grants).grants } : preset;
       after[level] = count({ scope: next.scope, grants: next.grants, personal: owner, coarse: row.coarseCeiling, ...(next.categoryLevels ? { categoryLevels: next.categoryLevels } : {}), ...(row.kind === KEY_KIND ? {} : { oauth: true }) });
     }
-    out.set(row.id, { before: count(now), after });
+    out.set(row.id, { before: count(now), after, dropped: byArea ? keepRefusals(parseGrants(row.grants), {}).dropped.length : 0 });
   }
   return out;
 }

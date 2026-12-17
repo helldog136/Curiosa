@@ -36,7 +36,8 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
     ...(o.connection ? { connection: connectionView(t, locale, o.connection) } : {}),
     ...(allowDirect && o.key && o.strict && o.state !== "inert" ? { approval: { current: o.approval, labels: personalApprovalLabels(t, o.name) } } : {}),
     ...(o.fullPowers ? { fullPowers: { pill: t("myai.fullpowers.pill"), why: t("myai.fullpowers.why") } } : {}),
-    ...(previews.has(o.id) ? { previews: Object.fromEntries(Object.entries(previews.get(o.id)!.after).map(([level, n]) => [level, t("assistants.areas.screen.preview", { after: n as number, before: previews.get(o.id)!.before })])) } : {}),
+    // The preview line of each level; for an access set by area, the actions allowed apart that the new level drops are said too (its refusals stay).
+    ...(previews.has(o.id) ? { previews: Object.fromEntries(Object.entries(previews.get(o.id)!.after).map(([level, n]) => { const p = previews.get(o.id)!; return [level, [t("assistants.areas.screen.preview", { after: n as number, before: p.before }), p.dropped ? t(p.dropped === 1 ? "myai.levelDropped.one" : "myai.levelDropped", { n: p.dropped }) : ""].filter(Boolean).join(" ")]; })) } : {}),
   }));
   const labels = { ...(Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`myai.${k}`)])) as Omit<MyAccessesLabels, "config">), config: Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, t(k)])) as CopyConfigTexts } as MyAccessesLabels;
   return (

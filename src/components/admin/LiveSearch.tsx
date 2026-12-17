@@ -82,13 +82,15 @@ type Props = {
   busyLabel?: string;
   /** (C5h) Server mode: the count of the page being shown ("3 of 12"), written by the page while a search or a filter is active. */
   serverCount?: string;
+  /** (T-095 part 6) Page mode: the pills chosen when the page opens (an address such as `?tools=exception` that links to a filtered list), by filter key. */
+  initialPills?: Record<string, string>;
   className?: string;
 };
 
-export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLabel, filters = [], mode = "page", action, keep = {}, param = "q", initialQuery = "", busyLabel, serverCount, className = "" }: Props) {
+export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLabel, filters = [], mode = "page", action, keep = {}, param = "q", initialQuery = "", busyLabel, serverCount, initialPills, className = "" }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
-  const [pills, setPills] = useState<Record<string, string>>({});
+  const [pills, setPills] = useState<Record<string, string>>(initialPills ?? {});
   const [none, setNone] = useState(false);
   const [counts, setCounts] = useState<{ shown: number; total: number } | null>(null);
   const [serverNone, setServerNone] = useState(false);
@@ -101,6 +103,7 @@ export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLab
     if (mode !== "page") return;
     const words = queryWords(query);
     let shown = 0, total = 0;
+    const filtering = words.length > 0 || Object.values(pills).some((v) => v !== "all");
     document.querySelectorAll<HTMLElement>(`[data-live-item="${CSS.escape(scope)}"]`).forEach((el) => {
       total++;
       const hay = foldText(el.dataset.search ?? el.textContent ?? "");
@@ -108,6 +111,8 @@ export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLab
       const pillsOk = Object.entries(pills).every(([key, want]) => want === "all" || (el.getAttribute(`data-live-${key}`) ?? "").split(" ").includes(want));
       el.hidden = !(textOk && pillsOk);
       if (!el.hidden) shown++;
+      // A search never hides a result in a folded group: the group that holds it opens (closing it again stays possible).
+      if (filtering && !el.hidden) for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
     });
     document.querySelectorAll<HTMLElement>(`[data-live-group="${CSS.escape(scope)}"]`).forEach((g) => {
       g.hidden = g.querySelectorAll(`[data-live-item="${CSS.escape(scope)}"]:not([hidden])`).length === 0;
