@@ -3101,7 +3101,7 @@
   "owners.pendingOpen": "Choisir les propriétaires",
   "assistants.ack.title": "Nouvelles actions de modules à accorder : {n}",
   "assistants.ack.module": "{module} ({n})",
-  "assistants.ack.help": "Tant que vous n'avez pas donné votre accord, aucun accès IA existant ne peut s'en servir, même avec tous les pouvoirs. Actions : {tools}.",
+  "assistants.ack.help": "Avant votre accord, aucun assistant ne gagne ces actions, même avec tous les pouvoirs ; un accès plus ancien garde seulement ce qu'il avait déjà. Actions : {tools}.",
   "assistants.ack.name": "Nouvelles actions de modules",
   "assistants.ack.grant": "Accorder les nouvelles actions",
   "assistants.ack.done": "Accordées : {n}. Les assistants les voient après une reconnexion.",

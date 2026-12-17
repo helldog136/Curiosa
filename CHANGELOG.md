@@ -7,6 +7,20 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Les nouvelles actions des modules attendent votre accord.** Quand un module donne une nouvelle action à vos assistants IA, aucun accès existant ne la gagne avant votre clic sur « Accorder les nouvelles actions », dans Assistants IA. Les actions que vos assistants avaient déjà ne changent pas.
+- **(English) New module actions wait for your agreement.** When a module gives your AI assistants a new action, no existing access gains it until you click "Grant the new actions" in AI assistants. The actions your assistants already had do not change.
+- **Une action modifiée attend de nouveau votre accord.** Si une mise à jour change le droit qu'une action demande ou la fait monter (lecture, écriture, suppression), elle se referme jusqu'à votre clic ; un accès plus ancien garde ce qu'il avait. Mêmes actions, mêmes droits, même niveau ou plus bas : aucun clic.
+- **(English) A changed action waits for your agreement again.** If an update changes the right an action asks for or raises it (reading, writing, deleting), it closes until your click; an older access keeps what it had. Same actions, same rights, same or lower level: no click.
+
+### Pour les développeurs
+
+- Un `mcp[].right` déclaré après le premier démarrage d'un cœur avec cette garde (nouvel outil, droit changé, niveau relevé) attend l'accord ; les droits déjà déclarés à ce moment forment la base du site (`mcp.rightBaseline`, écrite une fois) et ne changent pas. Une version de module qui ajoute des `right` déclare ce cœur en `minCore`.
+- **(English)** An `mcp[].right` declared after a core with this guard first started (new tool, changed right, higher level) waits for the agreement; the rights already declared then form the site's baseline (`mcp.rightBaseline`, written once) and do not change. A module version that adds `right` declares this core as `minCore`.
+
 ## 0.62.0 — 2026-12-14
 
 **En bref.** En décembre, l'administration prend des couleurs de fête sans rien changer d'autre, et le tableau de bord vous propose d'activer le mode Noël de votre site.
