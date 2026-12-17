@@ -37,6 +37,20 @@
  * behaviour before the rule); `withAreas` completes such entries ONCE with the area and the level each tool has at that moment and marks the state (mcpRightAck.ts
  * `recordAreasOnce`: at start-up and before any module install or update, like the baseline). In a marked state, a missing one covers nothing (fail closed).
  *
+ * ENGINE TOOLS (T-095 part 6). The content engine builds its tools (list_entries, get_entry, create_draft, update_draft, publish, unpublish, update_published_meta) for
+ * every content instance (content/mcp.ts, content/engineTools.ts). Their right is fixed by the core, but their AREA comes from the module manifest (`mcpCategory`, or
+ * its type) and their level in the areas from the core: an update can move them, with no right declared anywhere. The same rule applies to them: a change of the area
+ * or of the level in the areas since the baseline or the agreement makes the tool `areaPending` (the same card, the same click). Nothing else: an engine tool is
+ * never `ackPending` nor `rightIsNew` (its right is not a module's new declaration), so only what an AREA would grant is held back.
+ * The KEY is the module and the kind (`<module>/content:<kind>`, `engineKey`), never the instance: a second blog of an agreed module serves the very tools the
+ * owner already agreed to, in the same area at the same level, so it needs no click; anything a new instance could change (the area, the level) is the module's
+ * and is checked anyway. A colon never appears in a module action name, so the key never meets a module's own tool. A content module installed later has no entry:
+ * its engine tools wait for the click, like the new actions of any module added later.
+ * Coverage is exact: an entry covers the tool when it records this very area and this very level (a missing one covers nothing; there is no older shape of them).
+ * Migration: the baseline is marked `content: true` once it records the engine tools (`withEngineTools`, mcpRightAck.ts `recordEngineToolsOnce`, at start-up and
+ * before any module install or update; a baseline written from now on is marked at once). While a READABLE baseline is not marked, engine tools are not checked
+ * (exactly the behaviour before this rule, `RightState.engineOpen`); an absent, unreadable or malformed baseline checks them and covers none (fail closed).
+ *
  * Fail closed: an absent, unreadable or malformed setting covers nothing (every declared right is then pending, until the owner agrees). Neither setting is ever
  * written in a backup (backup/export.ts); a restore drops the agreement carried by a file and keeps the site's own baseline (backup/conversion/stage.ts).
  */
@@ -50,7 +64,8 @@ export type AckLevel = 1 | 2 | 3;
 /** `areaLevel`: the tool's effective level in the areas when it was agreed (categories.ts `levelOf`); absent in an entry written before it was recorded. */
 export type AckEntry = { right: string; level: AckLevel; version: string; area?: string; areaLevel?: string };
 /** `areas: true`: every entry was written with its area and its level in the areas, or completed once (`withAreas`); a missing one then covers nothing. */
-export type AckState = { tools: Record<string, AckEntry>; areas?: true };
+/** `content: true` (baseline only): the engine tools of the content modules are recorded (ENGINE TOOLS above). */
+export type AckState = { tools: Record<string, AckEntry>; areas?: true; content?: true };
 
 export const EMPTY_ACK: AckState = { tools: {} };
 
@@ -77,7 +92,17 @@ export function parseAck(raw: unknown): AckState {
     if (typeof right !== "string" || right.length === 0 || !isLevel(level)) continue;
     out[key] = { right, level, version: typeof version === "string" ? version : "", ...(typeof area === "string" && area.length > 0 ? { area } : {}), ...(typeof areaLevel === "string" && areaLevel.length > 0 ? { areaLevel } : {}) };
   }
-  return (v as { areas?: unknown }).areas === true ? { tools: out, areas: true } : { tools: out };
+  return { tools: out, ...((v as { areas?: unknown }).areas === true ? { areas: true as const } : {}), ...((v as { content?: unknown }).content === true ? { content: true as const } : {}) };
+}
+
+/** (ENGINE TOOLS) Is this raw baseline a readable one written before engine tools were recorded? Only then are they left unchecked; anything else checks them. */
+export function engineOpenOf(raw: unknown): boolean {
+  let v = raw;
+  if (typeof v === "string") { try { v = JSON.parse(v); } catch { return false; } }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const tools = (v as { tools?: unknown }).tools;
+  if (!tools || typeof tools !== "object" || Array.isArray(tools)) return false;
+  return (v as { content?: unknown }).content !== true;
 }
 
 const covers = (e: { right: string; level: AckLevel } | undefined, right: string, level: AckLevel): boolean => !!e && e.right === right && e.level >= level;
@@ -95,8 +120,8 @@ const coversValue = (state: AckState, recorded: string | undefined, now: string 
 /** Does this entry of `state` cover the area and the level in the areas of now? */
 const coversArea = (state: AckState, e: AckEntry, area: string, areaLevel: string | undefined): boolean => coversValue(state, e.area, area) && coversValue(state, e.areaLevel, areaLevel);
 
-/** The baseline of the site and the owner's agreement, as read on each list. */
-export type RightState = { baseline: AckState; ack: AckState };
+/** The baseline of the site and the owner's agreement, as read on each list. `engineOpen`: the baseline predates the engine tools (`engineOpenOf`): they are not checked. */
+export type RightState = { baseline: AckState; ack: AckState; engineOpen?: true };
 export const EMPTY_RIGHT_STATE: RightState = { baseline: EMPTY_ACK, ack: EMPTY_ACK };
 
 /**
@@ -120,22 +145,42 @@ export function rightFlags(state: RightState, moduleId: string, tool: { name: st
   return areaAgreed ? flags : { ...flags, areaPending: true };
 }
 
-/** A tool declared by a module, as the agreement card and the admin action see it. `area`, `areaLevel`: its area and level in the areas now (categories.ts). */
-export type DeclaredTool = { moduleId: string; version: string; name: string; readOnly?: boolean; destructive?: boolean; right: string; area: string; areaLevel: string };
+/** The key of an engine tool of a content module: by module and kind, never by instance (see ENGINE TOOLS). */
+export const engineKey = (moduleId: string, kind: string): string => ackToolKey(moduleId, `content:${kind}`);
+
+/**
+ * (ENGINE TOOLS) The flag an engine tool carries: `areaPending` when neither the baseline nor the agreement records this area AND this level in the areas for its
+ * module and kind. Nothing while the baseline predates engine tools (`engineOpen`). Never `ackPending` nor `rightIsNew`.
+ */
+export function engineFlags(state: RightState, moduleId: string, kind: string, area: string, areaLevel: string): { areaPending?: true } {
+  if (state.engineOpen === true) return {};
+  const key = engineKey(moduleId, kind);
+  const agreed = [state.baseline, state.ack].some((s) => { const e = entryOf(s, key); return !!e && e.area === area && e.areaLevel === areaLevel; });
+  return agreed ? {} : { areaPending: true };
+}
+
+/**
+ * A tool declared by a module, as the agreement card and the admin action see it. `area`, `areaLevel`: its area and level in the areas now (categories.ts).
+ * `engine`: a tool of the content engine (`name` is then its kind, the name the assistant sees after `<instance>__`); its key is `engineKey`.
+ */
+export type DeclaredTool = { moduleId: string; version: string; name: string; readOnly?: boolean; destructive?: boolean; right: string; area: string; areaLevel: string; engine?: true };
+
+/** The key of a declared tool in the baseline and the agreement. */
+export const declaredKey = (d: Pick<DeclaredTool, "moduleId" | "name" | "engine">): string => (d.engine ? engineKey(d.moduleId, d.name) : ackToolKey(d.moduleId, d.name));
 
 /** The tools still waiting (a new right, a higher level, another area or another level in the areas), sorted (module, then tool), each once even if the module has several instances. */
 export function pendingOf(state: RightState, declared: readonly DeclaredTool[]): DeclaredTool[] {
   const seen = new Map<string, DeclaredTool>();
   for (const d of declared) {
-    const f = rightFlags(state, d.moduleId, d, d.right, d.area, d.areaLevel);
-    if (f.ackPending || f.areaPending) seen.set(ackToolKey(d.moduleId, d.name), d);
+    const f: { ackPending?: true; areaPending?: true } = d.engine ? engineFlags(state, d.moduleId, d.name, d.area, d.areaLevel) : rightFlags(state, d.moduleId, d, d.right, d.area, d.areaLevel);
+    if (f.ackPending || f.areaPending) seen.set(declaredKey(d), d);
   }
-  return [...seen.values()].sort((a, b) => a.moduleId.localeCompare(b.moduleId) || a.name.localeCompare(b.name));
+  return [...seen.values()].sort((a, b) => a.moduleId.localeCompare(b.moduleId) || declaredKey(a).localeCompare(declaredKey(b)));
 }
 
 /** A short fingerprint of a pending list: the admin action refuses to agree to a list that changed after the page was drawn. */
 export function pendingFingerprint(pending: readonly DeclaredTool[]): string {
-  return pending.map((d) => `${ackToolKey(d.moduleId, d.name)}=${d.right}#${ackLevelOf(d)}~${d.area}^${d.areaLevel}@${d.version}`).join("|");
+  return pending.map((d) => `${declaredKey(d)}=${d.right}#${ackLevelOf(d)}~${d.area}^${d.areaLevel}@${d.version}`).join("|");
 }
 
 const lacksArea = (state: AckState): boolean => Object.values(state.tools).some((e) => e.area === undefined || e.areaLevel === undefined);
@@ -147,8 +192,18 @@ const lacksArea = (state: AckState): boolean => Object.values(state.tools).some(
 export function withAgreed(ack: AckState, pending: readonly DeclaredTool[]): AckState {
   const marked = ack.areas === true || !lacksArea(ack);
   const tools = { ...ack.tools };
-  for (const d of pending) tools[ackToolKey(d.moduleId, d.name)] = { right: d.right, level: ackLevelOf(d), version: d.version, ...(typeof d.area === "string" && d.area.length > 0 ? { area: d.area } : {}), ...(typeof d.areaLevel === "string" && d.areaLevel.length > 0 ? { areaLevel: d.areaLevel } : {}) };
-  return marked ? { tools, areas: true } : { tools };
+  for (const d of pending) tools[declaredKey(d)] = { right: d.right, level: ackLevelOf(d), version: d.version, ...(typeof d.area === "string" && d.area.length > 0 ? { area: d.area } : {}), ...(typeof d.areaLevel === "string" && d.areaLevel.length > 0 ? { areaLevel: d.areaLevel } : {}) };
+  return { tools, ...(marked ? { areas: true as const } : {}), ...(ack.content === true ? { content: true as const } : {}) };
+}
+
+/**
+ * (ENGINE TOOLS) THE ONE-TIME RECORD of the engine tools in a baseline written before they were recorded: each engine tool installed NOW (`engine`) gets an entry with
+ * the area and level it has, unless its key already has one, and the baseline is marked `content: true`. `null` when already marked. Nothing open closes by this.
+ */
+export function withEngineTools(baseline: AckState, engine: readonly DeclaredTool[]): AckState | null {
+  if (baseline.content === true) return null;
+  const fresh = engine.filter((d) => !Object.hasOwn(baseline.tools, declaredKey(d)));
+  return { ...withAgreed(baseline, fresh), content: true };
 }
 
 /**
@@ -165,5 +220,5 @@ export function withAreas(state: AckState, now: ReadonlyMap<string, { area: stri
     const areaLevel = e.areaLevel ?? cur?.areaLevel;
     tools[key] = { ...e, ...(area !== undefined ? { area } : {}), ...(areaLevel !== undefined ? { areaLevel } : {}) };
   }
-  return { tools, areas: true };
+  return { tools, areas: true, ...(state.content === true ? { content: true as const } : {}) };
 }

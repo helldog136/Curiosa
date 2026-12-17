@@ -3117,7 +3117,7 @@
   "owners.pendingOpen": "Choose the owners",
   "assistants.ack.title": "New module actions to grant: {n}",
   "assistants.ack.module": "{module} ({n})",
-  "assistants.ack.help": "Until you agree, no assistant key or connection gains these actions, even with full powers; a legacy access can have a new one only if its owner administers the site. An action declared by a module that moved to another area, or whose level in its area changed, waits too. Actions: {tools}.",
+  "assistants.ack.help": "Until you agree, no assistant key or connection gains a new action, even with full powers; a legacy access can have one only if its owner administers the site. A content or module action moved to another area, or whose level in its area changed, is held back only for accesses set by area. Actions: {tools}.",
   "assistants.ack.name": "New module actions",
   "assistants.ack.grant": "Grant the new actions",
   "assistants.ack.done": "Granted: {n}. Assistants see them after they reconnect.",
