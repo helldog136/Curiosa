@@ -289,3 +289,27 @@ test("pure rules: the area of an entry, the one-time completion, and the guard o
   }
   assert.ok(checked > 1000 && removed > 0, `${checked} ${removed}`);
 });
+
+test("the area screen and the conversion preview treat a moved or level-changed tool like a tool whose right waits: never counted as allowed by its area", async () => {
+  const S = await import("@/core/services/mcp/areaScreen");
+  const AC = await import("@/core/services/mcp/areaConversion");
+  const owner = { ownerId: "o", active: true, tier: "owner", rights: new Set(), fingerprint: "x" };
+  const tool = (name, extra = {}) => ({ name: `bot__${name}`, title: name, readOnly: true, default: true, destructive: false, instanceId: "i-bot", moduleId: "bot", category: "live", requires: { tier: "editor" }, ...extra });
+  const cat = [tool("commands_list"), tool("timers_list", { areaPending: true })];
+  // The screen: shown as pending, never counted as allowed, whatever the level of its area.
+  const live = S.areaRows({ scope: "write", grants: {}, personal: owner, categoryLevels: { live: "manage" } }, cat).find((r) => r.area === "live");
+  assert.equal(live.tools.find((t) => t.name === "bot__timers_list").pending, true);
+  for (const level of CAT.MCP_LEVELS.slice(1)) assert.deepEqual(S.areaCount(live, level), { allowed: 1, total: 2, exceptions: 0, pending: 1 }, level);
+  // The conversion of an access of the old model that holds it: the same rights before and after (E' = E), the moved tool kept by an exception, never by its area.
+  const before = { scope: "write", grants: {}, personal: owner };
+  const p = AC.proposeAreas(before, cat);
+  assert.equal(p.ok, true, p.reason);
+  assert.equal(p.before, p.after);
+  assert.deepEqual(p.allowedApart, ["bot__timers_list"]);
+  assert.equal(AC.sameRights(before, { ...before, grants: p.grants, categoryLevels: p.levels }, cat), true);
+  const byArea = A.grantedByAreas(cat[1], { scope: "write", grants: {}, categoryLevels: p.levels });
+  assert.equal(byArea, false, "its area alone does not give it");
+  // Without the flag the same tool is counted by its area (the flag is what holds it back).
+  const free = S.areaRows({ scope: "write", grants: {}, personal: owner, categoryLevels: { live: "read" } }, cat.map((t) => ({ ...t, areaPending: undefined }))).find((r) => r.area === "live");
+  assert.deepEqual(S.areaCount(free, "read"), { allowed: 2, total: 2, exceptions: 0, pending: 0 });
+});
