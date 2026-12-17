@@ -106,6 +106,8 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
       const asks = tool.request === true && (approval === "human" || toolAlwaysAsks(tool.name, isStrictPersonal(token)));
       return { status: asks ? "needs_approval" : "allowed" };
     }
+    // (T-095, rightAck.ts) Held back only because the owner has not agreed to the right a module declared yet: the owner can open it, so it is "not granted", with its reason.
+    if (token.personal && tool.ackPending === true && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse }) && ownerCeilingAllows({ ...tool, ackPending: false }, token.personal, { coarse: token.coarse })) return { status: "not_granted", why: "awaiting_owner_ack" };
     if (token.personal && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) return { status: "above_owner_ceiling", ...(requirementOf(tool) === undefined && !token.coarse ? { why: "module_declares_no_right" } : {}) };
     return { status: "not_granted", why: withinCeiling(tool, token.scope) ? "box_not_ticked" : "access_is_read_only" };
   };
@@ -130,7 +132,8 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   for (const g of shown) {
     const present = new Set(g.operations.map((o) => o.status));
     const parts: string[] = [];
-    if (present.has("not_granted")) parts.push(t(token.personal ? "aim.ops.how.personal" : "aim.ops.how.box"));
+    if (g.operations.some((o) => o.status === "not_granted" && o.why !== "awaiting_owner_ack")) parts.push(t(token.personal ? "aim.ops.how.personal" : "aim.ops.how.box"));
+    if (g.operations.some((o) => o.why === "awaiting_owner_ack")) parts.push(t("aim.ops.how.ack"));
     if (g.operations.some((o) => o.why === "access_is_read_only")) parts.push(t("aim.ops.how.readOnly"));
     if (present.has("needs_approval")) parts.push(t("aim.ops.how.approval"));
     if (present.has("above_owner_ceiling")) parts.push(t("aim.ops.how.ceiling"));

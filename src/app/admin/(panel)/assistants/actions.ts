@@ -10,6 +10,7 @@ import { getTokenGrants, saveTokenGrants, setUrlAccess, type TokenScope } from "
 import { audit } from "@/core/permissions";
 import { setNotifyMode } from "@/core/maintenance/settings";
 import { setSetting } from "@/core/settings";
+import { agreeToPending } from "@/core/modules/mcpRightAck";
 import { prisma } from "@/core/db";
 import { setPersonOverride, isOverride } from "@/core/personalAi/policy";
 import { revokeAccess } from "@/core/personalAi/revoke";
@@ -193,4 +194,18 @@ export async function pauseAccessAction(tokenId: string): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   await pausePersonalAccessById(String(tokenId), user.email);
   revalidatePath(ASSISTANTS_HREF);
+}
+
+/**
+ * (T-095, guard C-9-1) The owner agrees to the module actions whose declared right waits for an agreement (services/mcp/rightAck.ts). Right `core:mcp.tokens`, like
+ * every rights change on this page. Only the list the page showed is agreed to (`fingerprint`): a module updated in between writes nothing and says so.
+ */
+export async function agreeToPendingAction(fingerprint: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const agreed = await agreeToPending(String(fingerprint ?? ""));
+  revalidatePath(ASSISTANTS_HREF);
+  revalidatePath(TEAM_HREF);
+  if (!agreed) return { error: t("assistants.ack.changed") };
+  await audit(user.email, "mcp.categories.ack", agreed.map((d) => `${d.moduleId}@${d.version}/${d.name}`).join(", ").slice(0, 1000));
+  return { ok: t("assistants.ack.done", { n: agreed.length }) };
 }

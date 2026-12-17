@@ -6,6 +6,8 @@ import { validateArgs } from "@/core/services/mcp/validate";
 import { getSiteConfig } from "@/core/settings";
 import { declaredRequirement } from "@/core/services/mcp/ownerCeiling";
 import { moduleToolCategory } from "@/core/services/mcp/categories";
+import { rightFlags } from "@/core/services/mcp/rightAck";
+import { readRightState } from "@/core/modules/mcpRightAck";
 import { actionRight } from "@/core/auth/rights";
 import { chain } from "@/core/i18n/audit.mjs";
 
@@ -44,6 +46,8 @@ export const moduleActionProvider: McpToolProvider = {
     const tools: McpTool[] = [];
     const adminLocale = config.adminLocale ?? config.defaultLocale;
     const labeler = await getInstanceLabeler("en", config.defaultLocale);
+    // (T-095) The baseline of declared rights and the owner's agreement to new ones (rightAck.ts): read once per list, closed when absent.
+    const rights = await readRightState();
     for (const { instance, mod } of await getActiveInstances()) {
       const label = labeler.label(instance);
       for (const decl of mod.manifest.mcp ?? []) {
@@ -66,6 +70,7 @@ export const moduleActionProvider: McpToolProvider = {
           moduleId: mod.manifest.id,
           // (0.46.0) `mcp[].right`: what a personal AI needs from its owner. Absent: the tool is hidden from personal AIs (ownerCeiling.ts).
           ...(decl.right !== undefined ? { requires: declaredRequirement(mod.manifest.id, decl.right, actionRight) } : {}),
+          ...rightFlags(rights, mod.manifest.id, decl, actionRight(mod.manifest.id, decl.right)),
           // (T-095 part 2) The area and the declared level (nothing decides a right with them yet).
           category: moduleToolCategory(decl, mod.manifest),
           ...(decl.level !== undefined ? { level: decl.level } : {}),

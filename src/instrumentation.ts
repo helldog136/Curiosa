@@ -42,6 +42,13 @@ export async function register() {
   } catch (error) {
     console.error("[modules] feature adoption failed:", (error as Error)?.message);
   }
+  // (T-095) The baseline of the assistant rights declared by the installed modules, written once per site, before any module can be updated (mcpRightAck.ts). Never throws.
+  try {
+    const { recordRightBaselineOnce } = await import("@/core/modules/mcpRightAck");
+    if (await recordRightBaselineOnce()) console.log("[ai] baseline of declared module rights recorded");
+  } catch (error) {
+    console.error("[ai] baseline of declared module rights failed:", (error as Error)?.message);
+  }
   // Rôles (0.2.0) : les trois rôles prédéfinis existent et chaque personne a celui de son niveau (`User.role`). Idempotent, ne lève jamais.
   const { initRoles } = await import("@/core/auth/roles");
   await initRoles();

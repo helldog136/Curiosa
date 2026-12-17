@@ -7,6 +7,20 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+### Nouveautés
+
+- **Les nouvelles actions des modules attendent votre accord.** Aucune clé ni connexion d'assistant ne les gagne avant votre clic sur « Accorder les nouvelles actions », dans Assistants IA ; un accès hérité ne peut les avoir que si sa personne titulaire administre le site. Les actions déjà accordées ne changent pas.
+- **(English) New module actions wait for your agreement.** No assistant key or connection gains them until you click "Grant the new actions" in AI assistants; a legacy access can have them only if its owner administers the site. Actions already granted do not change.
+- **Une action modifiée attend de nouveau votre accord.** Si une mise à jour change le droit d'une action ou la fait monter (lecture, écriture, suppression), clés et connexions la perdent jusqu'à votre clic ; un accès hérité ne la garde que si sa personne titulaire administre le site. Même droit, même niveau ou moins : aucun clic.
+- **(English) A changed action waits for your agreement again.** If an update changes the right of an action or raises it (reading, writing, deleting), keys and connections lose it until your click; a legacy access keeps it only if its owner administers the site. Same right, same or lower level: no click.
+
+### Pour les développeurs
+
+- Un `mcp[].right` déclaré après le premier démarrage d'un cœur avec cette garde (nouvel outil, droit changé, niveau relevé) attend l'accord ; les droits déjà déclarés à ce moment forment la base du site (`mcp.rightBaseline`, écrite une fois) et ne changent pas. Une version de module qui ajoute des `right` déclare ce cœur en `minCore`.
+- **(English)** An `mcp[].right` declared after a core with this guard first started (new tool, changed right, higher level) waits for the agreement; the rights already declared then form the site's baseline (`mcp.rightBaseline`, written once) and do not change. A module version that adds `right` declares this core as `minCore`.
+
 ## 0.62.0 — 2026-12-14
 
 **En bref.** En décembre, l'administration prend des couleurs de fête sans rien changer d'autre, et le tableau de bord vous propose d'activer le mode Noël de votre site.
