@@ -10,7 +10,8 @@ import { getActiveInstances } from "@/core/modules/registry";
 import { siteUrl } from "@/core/config";
 import { canUse, grantedInModel, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
 import { proposeAreas } from "@/core/services/mcp/areaConversion";
-import { categoryLabelKey, levelLabelKey, MCP_LEVELS, shortToolName, STARTING_POINTS } from "@/core/services/mcp/categories";
+import { categoryLabelKey, levelLabelKey, MCP_LEVELS, STARTING_POINTS } from "@/core/services/mcp/categories";
+import { toolLabel, type LabelledTool } from "@/core/services/mcp/toolLabels";
 import { areaCount, areaRows, newlyManaged, screenFingerprint, startingRowLevels, type AreaTool } from "@/core/services/mcp/areaScreen";
 import { AreaLevelsEditor, type AreaRowView } from "@/components/admin/AreaLevelsEditor";
 import { floatingLabels } from "@/components/admin/floating";
@@ -105,6 +106,9 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   if (!advanced && publishing.length) shown.push(["publishing", publishing]);
   if (!advanced && setup.length) shown.push(["setup", setup]);
   const labelOfSource = (source: string) => { const i = instances.find((x) => x.key === source); return i ? labeler.label(i) : source; };
+  // (C-459-1) The short label of an action, the title of its row everywhere on this page (toolLabels.ts).
+  const actionLabel = (tool: LabelledTool) => toolLabel(tool, t, locale, config.defaultLocale);
+  const entryByName = new Map(catalogue.map((x) => [x.name, x]));
 
   // The rights page works on sections: the maintenance tools by level (the third one is "Risky actions", with its approval choice), then, in advanced mode, one per module.
   const sections: GrantSection[] = [];
@@ -120,13 +124,15 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       const short = tool.name.includes("__") ? tool.name.split("__")[1]! : tool.name;
       const plain = SETUP_TOOLS.includes(tool.name) ? t(`aim.tool.${tool.name}`) : isMaintenance ? t(`aim.tool.${short.replace(/^maintenance_/, "")}`) : isPublishing ? t(`aim.tool.${short}`, { name: labelOfSource(tool.source) }) : "";
       const placement = placementOf(tool);
+      // (C-459-1) The short label is the title of the row; the sentence of what it does stays in the "?", with the code name in advanced mode only.
+      const label = isPublishing ? `${actionLabel(tool)} · ${labelOfSource(tool.source)}` : actionLabel(tool);
       return {
-        name: tool.name, label: advanced ? `${title} — ${short}` : plain || short, code: advanced ? short : undefined,
-        help: isMaintenance || isPublishing || isSetup || SETUP_TOOLS.includes(tool.name) ? plain : advanced ? tool.description : undefined,
+        name: tool.name, label, code: advanced ? short : undefined,
+        help: (isMaintenance || isPublishing || isSetup || SETUP_TOOLS.includes(tool.name) ? plain : "") || (advanced ? tool.description : undefined),
         kind: tool.destructive ? "destructive" : tool.readOnly ? "read" : "write",
         kindLabel: tool.destructive ? t("mcp.destructive") : tool.readOnly ? t("mcp.action.read") : t("mcp.action.write"),
         initial: !ceilingBlocks && grantedInModel(tool, token), blocked: ceilingBlocks, locked: revoked || tool.instanceOptedOut,
-        confirm: tool.destructive ? t(advanced ? "mcp.confirmDestructive" : "assistants.confirmDestructive", { action: advanced ? short : t(`aim.action.${short.replace(/^maintenance_/, "")}`) }) : undefined,
+        confirm: tool.destructive ? t(advanced ? "mcp.confirmDestructive" : "assistants.confirmDestructive", { action: label }) : undefined,
         rank: placement === "read" || placement === "assistant" || placement === "full" ? placement : null,
       };
     };
@@ -162,14 +168,8 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
     const rows = areaRows(access, catalogue);
     return { rows, fingerprint: screenFingerprint(access, rows) };
   })() : null;
-  // The name of an action in plain words: its sentence of the rights page for a core tool (« installer un module du catalogue »), else the title its module gives it.
-  const toolWords = (tool: AreaTool) => {
-    if (!tool.name.includes("__")) {
-      const short = shortToolName(tool.name).replace(/^maintenance_/, "");
-      for (const key of [`aim.action.${short}`, `aim.tool.${short}`]) { const words = t(key); if (words !== key) return words.charAt(0).toUpperCase() + words.slice(1); }
-    }
-    return tool.title;
-  };
+  // The name of an action in plain words (C-459-1): its short label (toolLabels.ts), never its code name nor its description.
+  const toolWords = (tool: Pick<AreaTool, "name">) => actionLabel(entryByName.get(tool.name) ?? tool);
   const limitText = { scope: t("assistants.areas.screen.limit.scope"), owner: t("assistants.areas.screen.limit.owner"), noOwner: t("assistants.areas.screen.limit.noOwner") };
   const rowViews: AreaRowView[] = (screen?.rows ?? []).map((r) => {
     const counts = MCP_LEVELS.map((l) => { const c = areaCount(r, l); return { allowed: c.allowed, pending: c.pending }; });
@@ -184,7 +184,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   const startChoices = STARTING_POINTS.filter((s) => token.scope !== "read" || s !== "prepare");
   const starts = screen ? Object.fromEntries(startChoices.map((s) => [s, startingRowLevels(s, screen.rows)])) : {};
   const initialStart = Object.entries(starts).find(([, l]) => rowViews.every((r) => l[r.area] === r.level))?.[0] ?? "";
-  const toolList = (names: string[]) => (names.length > 30 ? `${names.slice(0, 30).join(", ")}…` : names.join(", ")) || "—";
+  const toolList = (names: string[]) => { const words = names.map((n) => toolWords({ name: n })); return (words.length > 30 ? `${words.slice(0, 30).join(", ")}…` : words.join(", ")) || "—"; };
   return (
     <div className="space-y-6">
       <div>

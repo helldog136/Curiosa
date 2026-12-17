@@ -212,6 +212,7 @@ Chaque fiche : ce qui est vérifié, pourquoi, comment corriger. L'identifiant e
 | [`mcp.safety`](#mcpsafety) | obligatoire | Les outils MCP déclarent honnêtement ce qu'ils font |
 | [`mcp.readOnly`](#mcpreadonly) | obligatoire | Une action « lecture seule » ne modifie rien |
 | [`mcp.described`](#mcpdescribed) | conseil | Les outils MCP sont bien décrits |
+| [`mcp.labelled`](#mcplabelled) | conseil | Every MCP action has a short label for people |
 | [`tasks.valid`](#tasksvalid) | obligatoire | Les tâches planifiées sont bien déclarées |
 | [`tasks.idempotent`](#tasksidempotent) | obligatoire | Lancer une tâche deux fois de suite ne duplique rien |
 | [`tasks.failure`](#tasksfailure) | conseil | Une tâche supporte un service indisponible |
@@ -236,7 +237,7 @@ Chaque fiche : ce qui est vérifié, pourquoi, comment corriger. L'identifiant e
 | [`dashboard.valid`](#dashboardvalid) | obligatoire | Ce que le module propose au tableau de bord est complet et valide |
 | [`dashboard.coreLinkRight`](#dashboardcorelinkright) | conseil | Une tâche, une action ou une carte qui mène à une page du cœur déclare le droit qu'elle demande |
 
-49 exigences obligatoires et 38 conseils.
+49 exigences obligatoires et 39 conseils.
 
 ### Le fichier module.json
 
@@ -773,6 +774,14 @@ Chaque fiche : ce qui est vérifié, pourquoi, comment corriger. L'identifiant e
 - **Ce qui est vérifié.** Chaque action a une description claire (une phrase) ; chaque paramètre est décrit, les textes ont une longueur maximale, et chaque paramètre « required » existe.
 - **Pourquoi.** L'assistant ne voit que ces descriptions pour choisir l'outil et remplir ses paramètres. Une description vague donne des erreurs et des appels inutiles.
 - **Comment corriger.** Complétez « description » de l'action et de chacun de ses paramètres, ajoutez "maxLength" aux textes, en anglais simple.
+
+#### `mcp.labelled`
+
+**Every MCP action has a short label for people** — niveau : **conseil**
+
+- **Ce qui est vérifié.** Each action of « mcp » declares « label »: { "en": "…", "fr": "…" }, a few words in plain language (40 characters at most, no colon, no underscore).
+- **Pourquoi.** The screens of assistant rights title every action with this label. Without it, the site shows a readable form of the action name (« Scenes list »), the same in every language.
+- **Comment corriger.** In module.json (« mcp »), add for example "label": { "en": "List the scenes", "fr": "Liste des scènes" } to each action.
 
 ### Les tâches planifiées
 

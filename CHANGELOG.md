@@ -23,6 +23,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) Set an assistant by area.** On the page of an assistant access, "Set by area" shows a preview: the same rights as before, the level of each area. After "Convert the access", a module added later is allowed by the level of its area, once its new actions are granted.
 - **Régler les domaines d'un assistant.** Un accès réglé par domaine montre un tableau « Par domaine » : un niveau par domaine et le nombre d'actions permises. « Point de départ » remplit tout d'un clic, sans jamais ouvrir les données privées ; rien ne change avant « Enregistrer les domaines ».
 - **(English) Set the areas of an assistant.** An access set by area shows a table "By area": a level per area and the number of actions allowed. "Starting point" fills everything in one click, never opening private data; nothing changes before "Save the areas".
+- **Chaque action d'un assistant porte un nom court.** Sur les pages des assistants IA, une action s'appelle « Installer un module » ou « Créer un brouillon », jamais par son nom de code ; ce qu'elle fait reste dans la bulle « ? ».
+- **(English) Every action of an assistant has a short name.** On the AI assistant pages, an action is called "Install a module" or "Create a draft", never by its code name; what it does stays in the "?" bubble.
 
 ### Pour les développeurs
 
@@ -42,6 +44,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** Screen by area (`areaScreen.ts`, `setAreaLevelsAction`, journal `mcp.areas.set` with the counts before and after): written only if the screen did not change; levels clipped to the ceiling; "Manage" confirmed; exceptions and approval untouched. `Segmented` accepts `defaultValue: ""`.
 - `AttentionCard` : son texte garde au moins 14rem ; sur téléphone l'action passe sous le texte au lieu de l'écraser (vaut pour les 8 autres cartes qui l'emploient). `setOwnPersonalGrants` (sans appelant hors tests) : pour un accès réglé par domaine, les cases envoyées s'ajoutent aux exceptions enregistrées au lieu de les remplacer ; un refus n'est jamais retiré.
 - **(English)** `AttentionCard`: its text keeps at least 14rem; on a phone the action goes under the text instead of squeezing it (applies to the 8 other cards that use it). `setOwnPersonalGrants` (no caller outside tests): for an access set by area, the boxes sent are added to the stored exceptions instead of replacing them; a refusal is never removed.
+- Nom court des actions (`services/mcp/toolLabels.ts`) : outils du cœur par `aim.label.<outil>`, moteur de contenu par `aim.label.entries.<sorte>`, module par `mcp[].label` (`{ en, fr }`, 40 caractères au plus, sans deux-points ni tiret bas ; un cœur plus ancien ignore la clé). Sans lui : une forme lisible du nom, et le conseil `mcp.labelled` du kit de test.
+- **(English)** Short name of actions (`services/mcp/toolLabels.ts`): core tools through `aim.label.<tool>`, the content engine through `aim.label.entries.<kind>`, modules through `mcp[].label` (`{ en, fr }`, 40 characters at most, no colon or underscore; an older core ignores the key). Without it: a readable form of the name, and the test kit advice `mcp.labelled`.
 
 ## 0.62.0 — 2026-12-14
 
