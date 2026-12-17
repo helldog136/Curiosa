@@ -160,6 +160,15 @@ export async function saveAreaLevelsIfUnchanged(id: string, from: { scope: strin
   return done.count === 1;
 }
 
+/**
+ * (T-095 part 6) Writes the exceptions per tool (`grants`) of an access ALREADY in the new model, in ONE statement, only if the row is still exactly the one the editor
+ * was computed from (not revoked, same stored levels, same exceptions, same scope). The levels by area are never touched. Returns false when nothing was written.
+ */
+export async function saveGrantsIfUnchanged(id: string, from: { scope: string; grants: string; categoryLevels: string }, grants: Grants): Promise<boolean> {
+  const done = await prisma.apiToken.updateMany({ where: { id, revokedAt: null, scope: from.scope, grants: from.grants, categoryLevels: from.categoryLevels }, data: { grants: JSON.stringify(grants) } });
+  return done.count === 1;
+}
+
 /** Is this access a personal AI (does it belong to a user)? */
 export async function isPersonalToken(id: string): Promise<boolean> {
   const row = await prisma.apiToken.findUnique({ where: { id }, select: { ownerId: true } });

@@ -138,6 +138,7 @@ Use the same word for the same thing everywhere.
 | None, Read, Prepare, Publish, Manage | Aucun, Lire, Préparer, Publier, Administrer | (T-095) the levels of an area, each one including the ones before it; Prepare = create and change without making anything public or losing data |
 | Starting point: Read everything, Prepare, Nothing | Point de départ : Lire tout, Préparer, Rien | (T-095) one choice that fills the level of every area of an assistant at once; never opens People and private data |
 | waiting for agreement | en attente d'accord | (T-095) an action whose right the owner has not agreed to yet: never counted as allowed |
+| exception: Follows the area, Always, Never | exception : Suit le domaine, Toujours, Jamais | (T-095) the choice for one action of an assistant set by area; an exception comes before the level of the area |
 
 A new word must be added to this glossary (and to the repository glossary) before it is used.
 
