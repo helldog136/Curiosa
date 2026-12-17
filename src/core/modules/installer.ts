@@ -436,6 +436,8 @@ export async function installModule(input: string, opts: {
   await (await import("./mcpRightAck")).recordRightBaselineOnce();
   // (T-095 part 5) And the areas of the entries written before areas were recorded, so that a tool this change moves to another area waits for the owner. Never throws.
   await (await import("./mcpRightAck")).recordAreasOnce();
+  // (T-095 part 6) And the content engine's tools with their area and level now, so that a content module this change moves waits for the owner. Never throws.
+  await (await import("./mcpRightAck")).recordEngineToolsOnce();
   const parsed = parseRepoUrl(input);
   if (!parsed.ok) return parsed;
   const { url, ref, subdir } = parsed.repo;
@@ -836,6 +838,8 @@ async function updateModuleWithin(id: string, chain: string[]): Promise<InstallR
   await (await import("./mcpRightAck")).recordRightBaselineOnce();
   // (T-095 part 5) And the areas of the entries written before areas were recorded, so that a tool this change moves to another area waits for the owner. Never throws.
   await (await import("./mcpRightAck")).recordAreasOnce();
+  // (T-095 part 6) And the content engine's tools with their area and level now, so that a content module this change moves waits for the owner. Never throws.
+  await (await import("./mcpRightAck")).recordEngineToolsOnce();
   const row = await prisma.module.findUnique({ where: { id } });
   if (row?.source === "bundled") return { ok: false, error: "modules.error.unknownSource" };   // très ancienne version : pas de source (page Entretien)
   if (!row || row.source !== "git" || !row.repoUrl) return { ok: false, error: "modules.error.notfound" };
