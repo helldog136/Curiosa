@@ -19,6 +19,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) An action moved to another area waits for your agreement too.** If an update puts an action declared by a module (mcp[]) in another area, or changes its level in its area, no access set by area gains it until you click "Grant the new actions". Nothing else changes.
 - **Régler un assistant par domaine.** Sur la page d'un accès d'assistant, « Régler par domaine » montre un aperçu : mêmes droits qu'avant, niveau de chaque domaine. Après « Convertir l'accès », un module ajouté plus tard est permis selon le niveau de son domaine, une fois ses nouvelles actions accordées.
 - **(English) Set an assistant by area.** On the page of an assistant access, "Set by area" shows a preview: the same rights as before, the level of each area. After "Convert the access", a module added later is allowed by the level of its area, once its new actions are granted.
+- **Régler les domaines d'un assistant.** Un accès réglé par domaine montre un tableau « Par domaine » : un niveau par domaine et le nombre d'actions permises. « Point de départ » remplit tout d'un clic, sans jamais ouvrir les données privées ; rien ne change avant « Enregistrer les domaines ».
+- **(English) Set the areas of an assistant.** An access set by area shows a table "By area": a level per area and the number of actions allowed. "Starting point" fills everything in one click, never opening private data; nothing changes before "Save the areas".
 
 ### Pour les développeurs
 
@@ -32,6 +34,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** Agreement guard, areas: entries of `mcp.rightBaseline` and `mcp.categoryAck` keep the tool's area and effective level (`area`, `areaLevel`); a tool moved or whose level changes is `areaPending`, refused by `grantedByAreas` only. Older entries get the current values once (`recordAreasOnce`, at start-up and before every module change): nothing open closes.
 - Garde d'accord, portée : seules les actions déclarées par un module (mcp[]) avec un `right` sont couvertes ; les outils du moteur de contenu (`content/mcp.ts`) ne le sont pas encore. Un cœur qui ajoute un nom à `PEOPLE_TOOLS` range l'outil dans `people` : la carte d'accord apparaît sans qu'aucun module ait changé.
 - **(English)** Agreement guard, scope: only actions declared by a module (mcp[]) with a `right` are covered; the content engine tools (`content/mcp.ts`) are not yet. A core that adds a name to `PEOPLE_TOOLS` puts the tool in `people`: the agreement card appears without any module being changed.
+- Écran par domaine (`areaScreen.ts`, `setAreaLevelsAction`, journal `mcp.areas.set` avec les comptes avant et après) : écrit seulement si l'écran n'a pas changé ; niveaux rognés au plafond ; « Administrer » confirmé ; exceptions et approbation intactes. `Segmented` accepte `defaultValue: ""`.
+- **(English)** Screen by area (`areaScreen.ts`, `setAreaLevelsAction`, journal `mcp.areas.set` with the counts before and after): written only if the screen did not change; levels clipped to the ceiling; "Manage" confirmed; exceptions and approval untouched. `Segmented` accepts `defaultValue: ""`.
+- `AttentionCard` : son texte garde au moins 14rem ; sur téléphone l'action passe sous le texte au lieu de l'écraser (vaut pour les 8 autres cartes qui l'emploient). `setOwnPersonalGrants` (sans appelant hors tests) : pour un accès réglé par domaine, les cases envoyées s'ajoutent aux exceptions enregistrées au lieu de les remplacer ; un refus n'est jamais retiré.
+- **(English)** `AttentionCard`: its text keeps at least 14rem; on a phone the action goes under the text instead of squeezing it (applies to the 8 other cards that use it). `setOwnPersonalGrants` (no caller outside tests): for an access set by area, the boxes sent are added to the stored exceptions instead of replacing them; a refusal is never removed.
 
 ## 0.62.0 — 2026-12-14
 
