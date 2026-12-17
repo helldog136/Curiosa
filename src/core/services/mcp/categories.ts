@@ -280,3 +280,11 @@ function everyThemeBut(level: McpLevel, people: McpLevel = "none"): CategoryLeve
 
 /** "Read everything": every theme at "read", except `people` (none). */
 export const READ_ALL_START: Readonly<CategoryLevels> = Object.freeze(everyThemeBut("read"));
+
+/** The starting points of the screen by area (part 5): one choice fills every area at once. `people` stays "none" in each of them (condition C2). */
+export const STARTING_POINTS = ["readAll", "prepare", "none"] as const;
+export type StartingPoint = (typeof STARTING_POINTS)[number];
+export const isStartingPoint = (v: unknown): v is StartingPoint => typeof v === "string" && (STARTING_POINTS as readonly string[]).includes(v);
+export function startingLevels(start: StartingPoint): Readonly<CategoryLevels> {
+  return start === "readAll" ? READ_ALL_START : start === "prepare" ? everyThemeBut("prepare") : everyThemeBut("none");
+}
