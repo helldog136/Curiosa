@@ -18,6 +18,8 @@ export type McpTool = {
    * a tool of a module declares it with `mcp[].right`. No requirement = the tool is hidden from personal AIs. Independent accesses ignore it.
    */
   requires?: ToolRequirement;
+  /** (T-095, rightAck.ts) The right declared by the module waits for the owner's agreement: personal accesses get at most what an undeclared tool gets. Set by the module providers only. */
+  ackPending?: boolean;
   /** L'outil consigne lui-même son action dans l'audit : le serveur n'ajoute pas sa ligne générique. */
   audited?: boolean;
   /** Irreversible (deletion...): never granted by default, confirmation when granted. */

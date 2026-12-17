@@ -15,6 +15,8 @@ export type ToolAccessInfo = {
   name: string; readOnly: boolean; default: boolean;
   /** (0.46.0) What a personal AI needs from its owner for this tool (ownerCeiling.ts). Absent: classified by name for a core tool, hidden from personal AIs otherwise. */
   requires?: ToolRequirement; instanceId?: string; moduleId?: string;
+  /** (T-095, rightAck.ts) The module declared a right the owner has not agreed to yet: the owner ceiling treats the tool as if no right were declared (never more). */
+  ackPending?: boolean;
   /** Défaut pour un jeton « maintenance » (voir MAINTENANCE_PROFILE) : seuls les outils de maintenance peuvent l'avoir à vrai. Absent = faux. */
   profileDefault?: boolean;
 };

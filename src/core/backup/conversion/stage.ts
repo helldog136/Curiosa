@@ -3,6 +3,7 @@ import path from "node:path";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { prisma, sqliteAdapter } from "@/core/db";
 import { FULL_POWERS_KEY } from "@/core/services/mcp/fullPowers";
+import { ACK_KEY } from "@/core/services/mcp/rightAck";
 import { isSystemKey } from "@/core/auth/rights";
 import { levelOf } from "@/core/auth/access";
 import { UPLOAD_NAME_RE } from "@/core/services/uploads";
@@ -75,7 +76,8 @@ export async function replaceData(tx: Db, d: Data, uploadNames: ReadonlySet<stri
   await tx.setting.deleteMany(); await tx.user.deleteMany(); await tx.retiredInstance.deleteMany(); await tx.uploadFile.deleteMany(); await tx.overlayPage.deleteMany();
 
   for (const c of chunks(d.users)) await tx.user.createMany({ data: c.map((r) => reviveDates(MODEL_BY_FILE.users, r)) as never });
-  for (const c of chunks(d.settings.filter((r) => String(r.key) !== FULL_POWERS_KEY))) await tx.setting.createMany({ data: c.map((r) => ({ key: String(r.key), locale: String(r.locale ?? ""), value: JSON.stringify(r.value) })) });
+  // Neither full powers nor the owner's agreement to declared module rights (T-095, rightAck.ts) come back from a file: both are given on THIS site only.
+  for (const c of chunks(d.settings.filter((r) => String(r.key) !== FULL_POWERS_KEY && String(r.key) !== ACK_KEY))) await tx.setting.createMany({ data: c.map((r) => ({ key: String(r.key), locale: String(r.locale ?? ""), value: JSON.stringify(r.value) })) });
   for (const c of chunks(d.instances)) await tx.moduleInstance.createMany({ data: c.map((r) => reviveDates(MODEL_BY_FILE.instances, r)) as never });
   for (const c of chunks(d.instanceTranslations)) await tx.instanceTranslation.createMany({ data: c as never });
   for (const c of chunks(d.entries)) await tx.entry.createMany({ data: c.map((r) => reviveDates(MODEL_BY_FILE.entries, r)) as never });

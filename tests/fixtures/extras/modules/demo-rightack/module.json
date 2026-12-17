@@ -1,0 +1,43 @@
+{
+  "apiVersion": 2,
+  "id": "demo-rightack",
+  "name": {
+    "en": "Demo notes",
+    "fr": "Démo notes"
+  },
+  "version": "1.0.0",
+  "main": "index.mjs",
+  "minCore": "0.2.0",
+  "description": {
+    "en": "Demo notes: a test module whose assistant actions declare rights in a later version.",
+    "fr": "Démo notes : un module de test dont les actions pour assistants déclarent des droits dans une version suivante."
+  },
+  "author": "Tests",
+  "license": "MIT",
+  "icon": "🧪",
+  "permissions": [
+    "mcp"
+  ],
+  "rights": [
+    {
+      "id": "notes.edit",
+      "label": {
+        "fr": "modifier les notes",
+        "en": "edit notes"
+      }
+    }
+  ],
+  "settings": [],
+  "mcp": [
+    {
+      "name": "notes_read",
+      "description": "Reads the notes.",
+      "readOnly": true
+    },
+    {
+      "name": "notes_write",
+      "description": "Writes a note.",
+      "default": true
+    }
+  ]
+}
