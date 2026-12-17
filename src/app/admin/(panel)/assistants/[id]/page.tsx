@@ -218,8 +218,9 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
           const choices = EXCEPTION_STATES.map((s) => ({ value: s, label: t(CHOICE_TEXT[s].label), ...(x.blocked[s] ? { disabled: true } : {}) }));
           const reasons = [...new Set(EXCEPTION_STATES.map((s) => x.blocked[s]).filter((b) => b !== undefined).map((b) => t(BLOCK_TEXT[b])))];
           return {
-            name: x.name, label, help: [e.description, code].filter(Boolean).join(" · "),
-            levelText: t("assistants.areas.tools.level", { level: needed }), levelTitle: t("assistants.areas.tools.levelTitle", { level: needed }),
+            name: x.name, label, help: [...new Set([label, e.description, code].filter(Boolean))].join(" · "),
+            ...(x.level !== a.level ? { levelText: t("assistants.areas.tools.level", { level: needed }) } : {}), levelTitle: t("assistants.areas.tools.levelTitle", { level: needed }),
+            stateName: `${effectText}. ${t("assistants.areas.tools.levelTitle", { level: needed })}`,
             state: x.state, choices, ...(reasons.length ? { blockedTip: reasons.join(" ") } : {}), effect: x.effect, effectText, ...(x.noEffect ? { noEffect: t(NO_EFFECT_TEXT[x.noEffect]) } : {}), fingerprint: x.fingerprint,
             search: [label, code, e.description, effectText, t(CHOICE_TEXT[x.state].label), needed].filter(Boolean).join(" "),
             filters: [x.state !== "area" ? "exception" : "", x.effect === "pending" ? "pending" : ""].filter(Boolean).join(" "),

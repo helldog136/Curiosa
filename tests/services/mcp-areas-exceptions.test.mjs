@@ -351,3 +351,28 @@ test("page: the editor by area replaces the editor by instance for an access in 
   assert.match(fs.readFileSync("src/components/admin/Segmented.tsx", "utf8"), /disabled=\{o\.disabled \|\| undefined\}/);
   assert.match(fs.readFileSync("src/components/admin/LiveSearch.tsx", "utf8"), /d\.open = true/, "a search never hides a result in a folded group");
 });
+
+test("rows (R14, R16, R27, R37): only the exception is written; the full state is in the name of the choice; the full name in the « ? »; one fixed-height line on every row", async () => {
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { ToolRow } = await import("@/components/admin/ToolExceptionsEditor");
+  const labels = { search: "s", none: "n", clear: "c", count: "{shown}", choiceName: "Choice for {action}", failed: "f" };
+  const choices = ["area", "always", "never"].map((v) => ({ value: v, label: v }));
+  const long = "See every operation the site offers, including the ones this access cannot use yet";
+  const base = { name: "t1", label: long, help: `${long} · Lists them. · t1`, levelTitle: "This action needs the level Read", state: "area", choices, fingerprint: "f", search: "x", filters: "" };
+  const html = (tool) => renderToStaticMarkup(React.createElement(ToolRow, { tool, save: async () => null, labels }));
+  const allowed = html({ ...base, effect: "allowed", effectText: "Allowed", stateName: "Allowed. This action needs the level Read" });
+  assert.ok(!/data-testid="tool-state-t1"/.test(allowed), "no « Allowed » pill repeated on every row");
+  assert.ok(!/Level Read/.test(allowed), "no level when it is the one of the area");
+  assert.match(allowed, /<legend class="sr-only">Choice for [^<]*\. Allowed\. This action needs the level Read<\/legend>/, "the full state stays in the accessible name");
+  assert.match(allowed, /class="mt-1 flex h-7 [^"]*" data-testid="tool-meta-t1"/, "the line of fixed height is there even when empty");
+  assert.ok(allowed.includes(`title="${long}"`), "the cut name keeps its full text in a title");
+  assert.ok(allowed.includes(long + " · Lists them."), "and in the « ? », reachable by keyboard");
+  const refused = html({ ...base, levelText: "Level Manage", effect: "pending", effectText: "Waiting for agreement", stateName: "Waiting for agreement. This action needs the level Manage" });
+  assert.match(refused, /data-testid="tool-state-t1"/);
+  assert.match(refused, /Waiting for agreement/);
+  assert.match(refused, /Level Manage/);
+  const page = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
+  assert.match(page, /\.\.\.\(x\.level !== a\.level \? \{ levelText:/, "the level only when it differs from the area's");
+  assert.match(fs.readFileSync("src/components/admin/Segmented.tsx", "utf8"), /min-h-11/, "targets of 44 px");
+});

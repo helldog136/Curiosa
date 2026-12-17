@@ -12,14 +12,16 @@ import { StatusPill } from "./StatusPill";
 /** One action as the page computed it (services/mcp/toolExceptions.ts): everything the browser shows, nothing to compute again. */
 export type ToolRowView = {
   name: string;
-  /** The name in plain words; `help`: what it does and its code name, in the "?" (R32). */
+  /** The name in plain words (cut with « … » on screen); `help`: the full name, what it does and its code name, in the "?" (R16, R32: reachable by keyboard). */
   label: string; help: string;
-  /** « Level Prepare », and the sentence in its title. */
-  levelText: string; levelTitle: string;
+  /** « Level Prepare », written only when it differs from the level of its area (R14); `levelTitle`: the sentence, always in the accessible name. */
+  levelText?: string; levelTitle: string;
   /** The current choice, and the three choices (a choice not offered is disabled); `blockedTip` says why, in a "?" next to the choice (never inside it: R16, rows of one height). */
   state: string; choices: { value: string; label: string; disabled?: boolean }[]; blockedTip?: string;
-  /** What the assistant gets now (`canUse`): the pill. `noEffect`: « Always » is chosen but gives nothing, and why. */
+  /** What the assistant gets now (`canUse`): the pill. `noEffect`: « Always » is chosen but gives nothing, and why (in the "?" next to the choice). */
   effect: "allowed" | "refused" | "pending"; effectText: string; noEffect?: string;
+  /** The full state for screen readers (« Allowed. This action needs the level Read »): the screen writes only the exception (R14, R37). */
+  stateName: string;
   fingerprint: string;
   /** Everything a search reads, and the filter pills the row answers (« exception », « pending »). */
   search: string; filters: string;
@@ -31,7 +33,7 @@ const TONE = { allowed: "ok", refused: "neutral", pending: "warn" } as const;
 const fill = (text: string, vars: Record<string, string>) => Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, v), text);
 
 /** One action: its name, what it gets now, the level it needs, and its choice in three states, saved at once (R17: the choice shows the state; R23: the answer next to it). */
-function ToolRow({ tool, save, labels }: { tool: ToolRowView; save: (name: string, fingerprint: string, state: string) => Promise<ActionState>; labels: ToolExceptionsLabels }) {
+export function ToolRow({ tool, save, labels }: { tool: ToolRowView; save: (name: string, fingerprint: string, state: string) => Promise<ActionState>; labels: ToolExceptionsLabels }) {
   const [pending, start] = useTransition();
   const { status, show } = useActionStatus();
   // Bumped after a refusal: the radios start again from the stored choice.
@@ -55,19 +57,20 @@ function ToolRow({ tool, save, labels }: { tool: ToolRowView; save: (name: strin
           <span className="truncate" title={tool.label}>{tool.label}</span>
           <HelpTip always name={tool.label} help={tool.help} />
         </p>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-          <StatusPill tone={TONE[tool.effect]} testid={`tool-state-${tool.name}`}>{tool.effectText}</StatusPill>
-          {tool.noEffect && <HelpTip always name={tool.effectText} help={tool.noEffect} />}
-          <span title={tool.levelTitle} className="whitespace-nowrap">{tool.levelText}</span>
+        {/* One line of fixed height on every row, empty when there is nothing out of the ordinary: rows keep one height (R16, R27). Only the exception is written:
+            « Not allowed », « Waiting for agreement », a level that is not the one of the area (R14, R37); the full state is in the name of the choice. */}
+        <p className="mt-1 flex h-7 min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden text-sm text-muted" data-testid={`tool-meta-${tool.name}`}>
+          {tool.effect !== "allowed" && <span aria-hidden="true" className="shrink-0"><StatusPill tone={TONE[tool.effect]} testid={`tool-state-${tool.name}`}>{tool.effectText}</StatusPill></span>}
+          {tool.levelText && <span aria-hidden="true" title={tool.levelTitle} className="shrink-0 whitespace-nowrap">{tool.levelText}</span>}
         </p>
       </div>
       <div className="min-w-0">
         <div className="flex items-center gap-1">
           <div className="min-w-0 flex-1" onChange={onChange} aria-busy={pending || undefined} data-testid={`tool-choice-${tool.name}`}>
-            <Segmented key={`${tool.state}:${round}`} label={fill(labels.choiceName, { action: tool.label })} labelHidden name={`exception.${tool.name}`} defaultValue={tool.state} options={tool.choices} />
+            <Segmented key={`${tool.state}:${round}`} label={`${fill(labels.choiceName, { action: tool.label })}. ${tool.stateName}`} labelHidden name={`exception.${tool.name}`} defaultValue={tool.state} options={tool.choices} />
           </div>
           {/* Same width on every row, with or without a reason: the choices stay aligned. */}
-          <span className="inline-flex w-7 shrink-0 justify-center" data-testid={tool.blockedTip ? `tool-blocked-${tool.name}` : undefined}>{tool.blockedTip && <HelpTip always name={fill(labels.choiceName, { action: tool.label })} help={tool.blockedTip} />}</span>
+          <span className="inline-flex w-7 shrink-0 justify-center" data-testid={tool.blockedTip || tool.noEffect ? `tool-blocked-${tool.name}` : undefined}>{(tool.blockedTip || tool.noEffect) && <HelpTip always name={fill(labels.choiceName, { action: tool.label })} help={[tool.noEffect, tool.blockedTip].filter(Boolean).join(" ")} />}</span>
         </div>
         <ActionStatus status={status} small testid={`tool-status-${tool.name}`} />
       </div>
