@@ -205,7 +205,12 @@ export async function resumeOwnPersonalAccess(userId: string, tokenId: string, p
   return { ok: true };
 }
 
-/** The person changes the rights of one of their own accesses: clipped to what they can do now. Returns how many are on after clipping. */
+/**
+ * The person changes the rights of one of their own accesses: clipped to what they can do now. Returns how many are on after clipping.
+ * (T-095 part 5) For an access set BY AREA (`categoryLevels`), `grants` holds exceptions, so the boxes sent are applied ON TOP of the stored ones instead of replacing
+ * them: a `false` is written (and an existing one is never dropped, condition C3), a `true` is written only when the owner may give it, and a box that is not sent
+ * keeps following its area. Replacing the whole map would remove refusals and hand those tools back to their area.
+ */
 export async function setOwnPersonalGrants(userId: string, tokenId: string, grants: Grants): Promise<PersonalResult<{ on: number }>> {
   const user = await prisma.user.findUnique({ where: { id: String(userId ?? "") }, select: { id: true, email: true } });
   const row = user ? await ownAccess(user.id, tokenId) : null;
@@ -213,6 +218,12 @@ export async function setOwnPersonalGrants(userId: string, tokenId: string, gran
   if (!(await resolvePersonalOwner(user.id)).active) return { ok: false, reason: "not_allowed" };
   const clean = Object.fromEntries(Object.entries(grants ?? {}).slice(0, 500).filter(([, v]) => typeof v === "boolean")) as Grants;
   const clipped = await clipGrantsToOwner(user.id, clean, row.scope === "write" ? "write" : "read");
+  if (row.categoryLevels !== null) {
+    const next: Grants = { ...parseGrants(row.grants), ...clipped };
+    await saveTokenGrants(row.id, next);
+    await journal(user.email, "mcp.personal.rights", `${row.name}: ${Object.values(clipped).filter(Boolean).length} on`);
+    return { ok: true, on: Object.values(clipped).filter(Boolean).length };
+  }
   await saveTokenGrants(row.id, clipped);
   await journal(user.email, "mcp.personal.rights", `${row.name}: ${Object.values(clipped).filter(Boolean).length} on`);
   return { ok: true, on: Object.values(clipped).filter(Boolean).length };

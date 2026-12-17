@@ -149,6 +149,17 @@ export async function convertTokenToAreas(id: string, from: { scope: string; gra
   return done.count === 1;
 }
 
+/**
+ * (T-095 part 5) Writes new levels by area for an access ALREADY in the new model, in ONE statement, only if the row is still exactly the one the screen was computed
+ * from (not revoked, same stored levels, same exceptions, same scope). The exceptions (`grants`) are never touched. Returns false when nothing was written.
+ * Strict: an unknown area or level throws and nothing is written.
+ */
+export async function saveAreaLevelsIfUnchanged(id: string, from: { scope: string; grants: string; categoryLevels: string }, levels: AreaLevels): Promise<boolean> {
+  const value = serializeCategoryLevels(levels);
+  const done = await prisma.apiToken.updateMany({ where: { id, revokedAt: null, scope: from.scope, grants: from.grants, categoryLevels: from.categoryLevels }, data: { categoryLevels: value } });
+  return done.count === 1;
+}
+
 /** Is this access a personal AI (does it belong to a user)? */
 export async function isPersonalToken(id: string): Promise<boolean> {
   const row = await prisma.apiToken.findUnique({ where: { id }, select: { ownerId: true } });

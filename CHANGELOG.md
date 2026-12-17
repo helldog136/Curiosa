@@ -17,6 +17,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) A changed action waits for your agreement again.** If an update changes the right of an action or raises it (reading, writing, deleting), keys and connections lose it until your click; a legacy access keeps it only if its owner administers the site. Same right, same or lower level: no click.
 - **Régler un assistant par domaine.** Sur la page d'un accès d'assistant, « Régler par domaine » montre un aperçu : mêmes droits qu'avant, niveau de chaque domaine. Après « Convertir l'accès », un module ajouté plus tard est permis selon le niveau de son domaine, une fois ses nouvelles actions accordées.
 - **(English) Set an assistant by area.** On the page of an assistant access, "Set by area" shows a preview: the same rights as before, the level of each area. After "Convert the access", a module added later is allowed by the level of its area, once its new actions are granted.
+- **Régler les domaines d'un assistant.** Un accès réglé par domaine montre un tableau « Par domaine » : un niveau par domaine et le nombre d'actions permises. « Point de départ » remplit tout d'un clic, sans jamais ouvrir les données privées ; rien ne change avant « Enregistrer les domaines ».
+- **(English) Set the areas of an assistant.** An access set by area shows a table "By area": a level per area and the number of actions allowed. "Starting point" fills everything in one click, never opening private data; nothing changes before "Save the areas".
 
 ### Pour les développeurs
 
@@ -26,6 +28,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** New column `ApiToken.categoryLevels` (additive migration, empty for every access): the rights by area an access may receive later. Empty, rights are computed exactly as before; no access is converted without your click.
 - Conversion en droits par domaine (`areaConversion.ts`, journal `mcp.areas.convert`) : écrite seulement si les droits restent identiques outil par outil et si l'aperçu n'a pas changé ; une case `false` n'est jamais supprimée. Les accès `fullPowers`, `keyPowers`, hérités ou sans propriétaire restent dans l'ancien modèle ; un changement de niveau y remet l'accès.
 - **(English)** Conversion to rights by area (`areaConversion.ts`, journal `mcp.areas.convert`): written only if the rights stay identical tool by tool and the preview did not change; a `false` box is never removed. Accesses with `fullPowers`, `keyPowers`, legacy ones and those without owner stay in the old model; a change of level puts the access back there.
+- Écran par domaine (`areaScreen.ts`, `setAreaLevelsAction`, journal `mcp.areas.set` avec les comptes avant et après) : écrit seulement si l'écran n'a pas changé ; niveaux rognés au plafond ; « Administrer » confirmé ; exceptions et approbation intactes. `Segmented` accepte `defaultValue: ""`.
+- **(English)** Screen by area (`areaScreen.ts`, `setAreaLevelsAction`, journal `mcp.areas.set` with the counts before and after): written only if the screen did not change; levels clipped to the ceiling; "Manage" confirmed; exceptions and approval untouched. `Segmented` accepts `defaultValue: ""`.
+- `AttentionCard` : son texte garde au moins 14rem ; sur téléphone l'action passe sous le texte au lieu de l'écraser (vaut pour les 8 autres cartes qui l'emploient). `setOwnPersonalGrants` (sans appelant hors tests) : pour un accès réglé par domaine, les cases envoyées s'ajoutent aux exceptions enregistrées au lieu de les remplacer ; un refus n'est jamais retiré.
+- **(English)** `AttentionCard`: its text keeps at least 14rem; on a phone the action goes under the text instead of squeezing it (applies to the 8 other cards that use it). `setOwnPersonalGrants` (no caller outside tests): for an access set by area, the boxes sent are added to the stored exceptions instead of replacing them; a refusal is never removed.
 
 ## 0.62.0 — 2026-12-14
 

@@ -18,7 +18,8 @@ export function Segmented({ label, name, options, defaultValue, help, example, e
   /** `tip` (optional): what this one choice means, in the "?" bubble right after its button (R32), never inside the button (a button in a label would pick the choice). */
   options: { value: string; label: string; tip?: string }[];
 }) {
-  const current = options.some((o) => o.value === defaultValue) ? defaultValue : options[0]?.value;
+  // `defaultValue: ""`: no choice is selected at first (a starting point that the current values match none of); otherwise the first one is.
+  const current = options.some((o) => o.value === defaultValue) ? defaultValue : defaultValue === "" ? undefined : options[0]?.value;
   const tip = isLongHelp(help) ? help : undefined;
   const note = [!tip ? help : undefined, example].filter(Boolean).join(" ");
   return (

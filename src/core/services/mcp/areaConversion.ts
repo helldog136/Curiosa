@@ -112,7 +112,7 @@ export function allowedCount(access: ConversionAccess, catalogue: readonly Conve
 }
 
 /** A short, stable text that changes when anything the preview shows or writes changes. */
-function fingerprintOf(parts: unknown): string {
+export function fingerprintOf(parts: unknown): string {
   const text = JSON.stringify(parts);
   // FNV-1a, 32 bits, twice (two seeds): enough to notice a change, never a secret.
   let a = 0x811c9dc5;
