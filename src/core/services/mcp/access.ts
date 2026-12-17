@@ -129,9 +129,14 @@ export function grantedByFullPowers(tool: ToolAccessInfo, token: AccessToken): b
 
 /**
  * Read-only tools that every valid access is shown and may call, whatever its rights: they only describe the access and what it could be given (no write, no secret, no approval).
- * Revoking one by hand (`grants[name] = false`) changes nothing. The ceiling of a personal AI does not apply either (they need nothing from the owner: `none`).
+ * For an access of the OLD model, revoking one by hand (`grants[name] = false`) changes nothing. The ceiling of a personal AI does not apply either (they need nothing from the owner: `none`).
+ * (T-095 part 8) For an access set by AREA, « Never » (`grants[name] === false`, chosen in the advanced editor) is the owner's explicit choice and is kept: the tool is
+ * refused, like any other tool set to « Never » (`alwaysListedFor`). « Follows the area » and « Always » keep it listed whatever the levels.
  */
 export const ALWAYS_LISTED: ReadonlySet<string> = new Set(["maintenance_my_access", "maintenance_available_operations"]);
+/** Is this tool listed whatever the rights of this access? (`ALWAYS_LISTED`, read only, and not set to « Never » on an access set by area.) */
+export const alwaysListedFor = (tool: Pick<ToolAccessInfo, "name" | "readOnly">, token: Pick<AccessToken, "grants" | "categoryLevels">): boolean =>
+  ALWAYS_LISTED.has(tool.name) && tool.readOnly && !(token.categoryLevels !== undefined && token.grants[tool.name] === false);
 
 /**
  * (T-095 part 3) The NEW model, for an access with `categoryLevels` (§3.5 of the plan), once every check that comes before it has passed (OAuth refusals, the owner's
@@ -161,7 +166,7 @@ export function grantedInModel(tool: ToolAccessInfo, token: Pick<AccessToken, "s
 
 /** Le jeton peut-il voir et appeler cette action ? */
 export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
-  if (ALWAYS_LISTED.has(tool.name) && tool.readOnly) return true;
+  if (alwaysListedFor(tool, token)) return true;
   if (token.oauth === true && neverForPersonal(tool)) return false;
   if (token.personal !== undefined) {
     // A personal AI: the owner's CURRENT rights are a ceiling on top of the ordinary rules, and full powers apply to a legacy access (`coarse`) and, since T-038, to a personal key that the owner gave them (`keyPowers`): in both cases the ceiling comes first.

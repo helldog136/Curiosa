@@ -48,12 +48,16 @@ function assertSame(token, p, where) {
   const after = converted(token, p);
   for (const t of tools) {
     assert.equal(A.canUse(t, after), A.canUse(t, token), `${where}: canUse ${t.name}`);
-    assert.equal(A.grantedInModel(t, after), A.isGranted(t, token.grants), `${where}: rule ${t.name}`);
+    // (part 8) Not for a tool listed whatever the rights: no rule ever decided it, `canUse` above is compared.
+    if (!A.ALWAYS_LISTED.has(t.name)) assert.equal(A.grantedInModel(t, after), A.isGranted(t, token.grants), `${where}: rule ${t.name}`);
     // An OLD core ignores categoryLevels and reads grants + defaults: never more than before (C3).
-    if (A.isGranted(t, p.grants)) assert.equal(A.isGranted(t, token.grants), true, `${where}: old core would widen ${t.name}`);
+    // (part 8) Not for a tool listed whatever the rights: every core lists it, its box never decided anything.
+    if (A.isGranted(t, p.grants) && !A.ALWAYS_LISTED.has(t.name)) assert.equal(A.isGranted(t, token.grants), true, `${where}: old core would widen ${t.name}`);
   }
   // C3: every `false` box survives; the maintenance marker too.
-  for (const [n, v] of Object.entries(token.grants)) if (v === false) assert.equal(p.grants[n], false, `${where}: false box ${n} kept`);
+  for (const [n, v] of Object.entries(token.grants)) if (v === false && !A.ALWAYS_LISTED.has(n)) assert.equal(p.grants[n], false, `${where}: false box ${n} kept`);
+  // (part 8) A `false` on a tool listed whatever the rights is dropped: by area « Never » would refuse it, in the old model it never did anything.
+  for (const n of A.ALWAYS_LISTED) assert.notEqual(p.grants[n], false, `${where}: ${n} stays listed`);
   if (token.grants[A.MAINTENANCE_PROFILE] === true) assert.equal(p.grants[A.MAINTENANCE_PROFILE], true);
   assert.equal(p.before, p.after, where);
   return tools.length * 3;

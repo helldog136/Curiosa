@@ -48,6 +48,8 @@ export type FicheProps = {
   /** Galerie lue après la fiche (dépôt distant) : remplace `gallery`, avec son propre emplacement réservé. */
   gallerySlot?: React.ReactNode;
   adds: AddItem[];
+  /** (T-095 part 8) What the assistants would get from this install or update, one line per area and level (mcpReach.ts); absent: the plain number of tools. */
+  reach?: { text: string; help: string }[];
   /** README déjà rendu (Markdown non fiable, sans HTML brut) ; null = pas de README. */
   readme: React.ReactNode;
   /** Une phrase tirée de la présentation, visible quand elle est repliée (mode simple). */
@@ -114,7 +116,7 @@ export function ExtensionFiche(p: FicheProps) {
       )}
 
       {p.gallerySlot ?? <PreviewGallery items={p.gallery} labels={p.galleryLabels} />}
-      <AddsList items={p.adds} t={t} />
+      <AddsList items={p.adds} t={t} reach={p.reach} />
 
       {p.readme && <ReadmeFold summary={p.readmeSummary} open={p.advanced} t={t}>{p.readme}</ReadmeFold>}
 

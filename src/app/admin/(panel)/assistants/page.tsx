@@ -24,6 +24,7 @@ import { adminTitle } from "@/core/adminTitle";
 import { pendingAcks } from "@/core/modules/mcpRightAck";
 import { pendingFingerprint } from "@/core/services/mcp/rightAck";
 import { moduleNames } from "@/core/modules/updateStatus";
+import { ackCardNames, ackCardReason } from "@/core/modules/reachText";
 import { agreeToPendingAction } from "./actions";
 import { ActionButton } from "@/components/admin/ActionButton";
 
@@ -49,9 +50,8 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
   const [{ pending }, fullPowers, unowned, toAgree] = await Promise.all([maintenanceSummary(), accessesWithFullPowers(), accessesWithoutOwner(), pendingAcks()]);
   // (T-095) Module actions whose declared right waits for the owner's agreement: one card with one button, nothing at all when none waits (R33).
   const agreeNames = toAgree.length > 0 ? await moduleNames(locale, config.defaultLocale).catch(() => new Map<string, string>()) : new Map<string, string>();
-  const agreeCounts = new Map<string, number>();
-  for (const d of toAgree) agreeCounts.set(d.moduleId, (agreeCounts.get(d.moduleId) ?? 0) + 1);
-  const agreeByModule = [...agreeCounts].map(([id, n]) => t("assistants.ack.module", { module: agreeNames.get(id) ?? id, n }));
+  // (T-095 part 8) Per module: how many actions, in which area, at which level (reachText.ts).
+  const agreeReason = ackCardReason(toAgree, agreeNames, t);
   const owner = isOwner(user);
   // Voir les demandes ou l'historique = avoir vu ce que les IA ont fait : la pastille du menu repart de zéro (les demandes en attente, elles, restent).
   if (tab !== "access" && tab !== "owners") await markSeen();
@@ -81,11 +81,11 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
           action={<a href={assistantsTabHref("owners")} className={ui.btn} data-testid="owners-pending-open">{t("owners.pendingOpen")}</a>} />
       )}
       {toAgree.length > 0 && (
-        <AttentionCard tone="warn" title={t("assistants.ack.title", { n: toAgree.length })} reason={agreeByModule.join(", ")} testid="ack-pending"
+        <AttentionCard tone="warn" title={t("assistants.ack.title", { n: toAgree.length })} reason={agreeReason} testid="ack-pending"
           action={(
             <span className="flex max-w-sm flex-wrap items-center gap-2">
               <ActionButton action={agreeToPendingAction.bind(null, pendingFingerprint(toAgree))} testid="ack-pending-grant">{t("assistants.ack.grant")}</ActionButton>
-              <HelpTip always name={t("assistants.ack.name")} help={t("assistants.ack.help", { tools: toAgree.map((d) => d.name).join(", ") })} />
+              <HelpTip always name={t("assistants.ack.name")} help={t("assistants.ack.help", { tools: ackCardNames(toAgree) })} />
             </span>
           )} />
       )}

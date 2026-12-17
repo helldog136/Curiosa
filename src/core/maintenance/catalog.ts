@@ -24,7 +24,8 @@ import { planTabs, settingTab } from "@/core/modules/tabs";
 import { localized } from "@/core/modules/types";
 import { McpToolError, validateArgs } from "@/core/services/mcp/validate";
 import { getTokenGrants } from "@/core/services/mcp/tokens";
-import { declaredTools, toolsBlock } from "./moduleTools";
+import { declaredTools, toolsBlock, withAreas } from "./moduleTools";
+import { reachForAccess } from "@/core/modules/mcpReachServer";
 import { deps } from "./deps";
 import { publicRepo, redactSecrets } from "./redact";
 
@@ -314,7 +315,11 @@ export async function catalogGet(args: Record<string, unknown>, actor?: { name: 
   // The AI tools this module adds, from its manifest: what you would get at once, what the owner would have to tick (for THIS access).
   const access = actor?.tokenId ? await getTokenGrants(actor.tokenId).catch(() => null) : null;
   const instanceKey = row ? instances[0]?.key : undefined;
-  const addedTools = manifest ? toolsBlock(L(manifest.name), declaredTools(manifest, { locale: adminLocale, main, access, instanceKey }), t, adminLocale.split("-")[0]!) : null;
+  // (T-095 part 8) An access set by area: what the tools would be for it, by the real rule (`canUse` on the tools as served, after the install), with the area and level.
+  const listed = manifest ? declaredTools(manifest, { locale: adminLocale, main, access, instanceKey }) : [];
+  const reach = manifest && actor?.tokenId && access?.categoryLevels !== undefined ? await reachForAccess(manifest, actor.tokenId).catch(() => null) : null;
+  const byArea = reach ? withAreas(listed, reach.tools, reach.access, t) : listed;
+  const addedTools = manifest ? toolsBlock(L(manifest.name), byArea, t, adminLocale.split("-")[0]!) : null;
 
   return {
     notice: NOTICE,

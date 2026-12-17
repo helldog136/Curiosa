@@ -163,10 +163,12 @@ test("property: the pill is canUse; an offered « Always » works; « Never » r
         assert.ok(entries.every((x) => C.isThemeDelegable(x)), "never a reserved action");
       }
       const never = X.grantsWithChoice(grants, t.name, "never");
-      assert.ok(!entries.some((x) => A.canUse(x, { ...acc, grants: never }) && !A.ALWAYS_LISTED.has(x.name)), `${t.name}: « Never » refuses`);
+      // (part 8) Every tool, the two that describe the access included: « Never » is the owner's explicit choice.
+      assert.ok(!entries.some((x) => A.canUse(x, { ...acc, grants: never })), `${t.name}: « Never » refuses`);
       if (t.blocked.area === undefined && t.state !== "area") {
         const g = X.grantsWithChoice(grants, t.name, "area");
-        for (const x of entries) if (A.isGranted(x, g) && !A.isGranted(x, grants)) assert.ok(A.grantedByAreas(x, { scope, grants: g, categoryLevels: levels }), `${t.name}: an old core never allows what the area refuses`);
+        // (part 8) Not for a tool listed whatever the rights: every core lists it, with or without the `false`.
+        for (const x of entries) if (A.isGranted(x, g) && !A.isGranted(x, grants) && !A.ALWAYS_LISTED.has(x.name)) assert.ok(A.grantedByAreas(x, { scope, grants: g, categoryLevels: levels }), `${t.name}: an old core never allows what the area refuses`);
       }
       checked++;
     }

@@ -30,6 +30,8 @@ import { previewUrl, readInstalledPreviews, type PreviewSource } from "@/core/mo
 import { describeMissing } from "@/core/modules/dependencyMessages";
 import { moduleHref } from "@/core/adminLinks";
 import { BETA_TEXT } from "@/core/modules/betaTexts";
+import { moduleReach } from "@/core/modules/mcpReachServer";
+import { reachHelp, reachLine } from "@/core/modules/reachText";
 
 /**
  * Avant d'installer : le README du module et ce qu'il demande (permissions, services), lus sans l'installer.
@@ -138,6 +140,9 @@ async function FicheBody({ embedded, entry, custom, target }: { embedded: boolea
     </ActionForm>
   );
   const firstProblem = planView?.problems[0];
+  // (T-095 part 8) What the assistants would get, for whoever may see the accesses (R35: the page of the assistants needs `core:mcp.tokens`); nothing when the module adds no action.
+  const reach = m && canDo(user, "core:mcp.tokens") ? await moduleReach(m) : null;
+  const reachLines = reach?.groups.map((g) => ({ text: reachLine(g, reach.mode, t), help: reachHelp(g, t) }));
 
   return (
     <ExtensionFiche t={t} embedded={embedded} advanced={advanced} origin={origin} beta={entry?.channel === "beta"} name={name} icon={icon}
@@ -145,7 +150,7 @@ async function FicheBody({ embedded, entry, custom, target }: { embedded: boolea
       description={entry ? L(entry.description) : m?.description ? L(m.description) : undefined}
       noModule={!!custom && !failed && !m} failed={failed} timedOut={timedOut} rateLimited={rateLimited} keptCount={kept.length}
       accessSlot={refused && custom && isOwner && accessTarget(custom.url) ? <PrivateRepoGate url={custom.url} access={await accessState(custom.url)} error={t("modules.error.access")} labels={Object.fromEntries(ACCESS_LABEL_KEYS.map((k) => [k, t(k)]))} /> : undefined}
-      gallery={gallery} gallerySlot={remoteGallery} galleryLabels={galleryLabels(t)} adds={m ? whatItAdds(m, L) : []}
+      gallery={gallery} gallerySlot={remoteGallery} galleryLabels={galleryLabels(t)} adds={m ? whatItAdds(m, L) : []} reach={reachLines}
       readmeSummary={preview?.readme ? readmeSummary(preview.readme, entry ? L(entry.description) : m?.description ? L(m.description) : "") : undefined}
       readme={preview?.readme ? (
         <article className="overflow-x-auto text-[16px] [&_h2:first-child]:mt-0 [&>div>*:first-child]:mt-0">
