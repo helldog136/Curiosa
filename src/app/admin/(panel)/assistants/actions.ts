@@ -8,9 +8,10 @@ import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/
 import { allowedCount, proposeAreas } from "@/core/services/mcp/areaConversion";
 import { areaRows, levelsToWrite, newlyManaged, screenFingerprint } from "@/core/services/mcp/areaScreen";
 import { isMcpLevel, levelRank, type McpLevel } from "@/core/services/mcp/categories";
-import { KEPT_TEXT } from "./areaLabels";
+import { BLOCK_TEXT, CHOICE_TEXT, KEPT_TEXT } from "./areaLabels";
 import { createAccess } from "@/core/mcpAccess";
-import { convertTokenToAreas, getTokenGrants, saveAreaLevelsIfUnchanged, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
+import { convertTokenToAreas, getTokenGrants, saveAreaLevelsIfUnchanged, saveGrantsIfUnchanged, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
+import { exceptionToolOf, grantsWithChoice, isExceptionState } from "@/core/services/mcp/toolExceptions";
 import { audit } from "@/core/permissions";
 import { setNotifyMode } from "@/core/maintenance/settings";
 import { setSetting } from "@/core/settings";
@@ -280,4 +281,39 @@ export async function setAreaLevelsAction(tokenId: string, fingerprint: string, 
   revalidatePath(accessHref(id));
   revalidatePath(TEAM_HREF);
   return { ok: t("assistants.areas.screen.saved", { n: after }) };
+}
+
+/**
+ * (T-095 part 6) ONE choice of the advanced editor of an access in the new model (services/mcp/toolExceptions.ts): « Follows the area », « Always » or « Never » for
+ * one action. Right `core:mcp.tokens`, checked here again.
+ *  - The tool is computed again on the server from the row and the catalogue of NOW; the choice is accepted only if it is the one the page showed (`fingerprint`),
+ *    and the write is one statement that also checks the row did not change in between.
+ *  - A choice the page did not offer is refused with its reason, whatever is sent: « Always » on a tool no area may open (a reserved right), on a tool the owner's
+ *    ceiling or the read-only scope would refuse anyway, or on an access without owner; « Follows the area » that would drop a `false` protecting an old core (C3).
+ *  - Only `grants[tool]` changes: the levels by area and the approval setting are never touched (a request still waits for a person exactly as before).
+ *  - Journal `mcp.areas.exception`: the access, the tool, the choice before and after.
+ */
+export async function setToolExceptionAction(tokenId: string, toolName: string, fingerprint: string, state: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const id = String(tokenId ?? "");
+  const name = String(toolName ?? "");
+  if (!isExceptionState(state)) return { error: t("assistants.areas.tools.unknown") };
+  const row = await prisma.apiToken.findUnique({ where: { id } });
+  if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
+  const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
+  if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
+  const access = { ...token, categoryLevels: token.categoryLevels };
+  const tool = exceptionToolOf(access, catalogue, name);
+  if (!tool) return { error: t("assistants.areas.tools.unknown") };
+  if (tool.fingerprint !== String(fingerprint ?? "")) return { error: t("assistants.areas.screen.changed") };
+  const label = tool.title;
+  if (tool.state === state) return { ok: t(CHOICE_TEXT[state].done, { action: label }) };
+  const block = tool.blocked[state];
+  if (block) return { error: t(BLOCK_TEXT[block]) };
+  const written = await saveGrantsIfUnchanged(id, { scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, grantsWithChoice(token.grants, name, state));
+  if (!written) return { error: t("assistants.areas.screen.changed") };
+  await audit(user.email, "mcp.areas.exception", `${row.name}: ${name} ${tool.state}>${state}`.slice(0, 1000));
+  revalidatePath(accessHref(id));
+  revalidatePath(TEAM_HREF);
+  return { ok: t(CHOICE_TEXT[state].done, { action: label }) };
 }

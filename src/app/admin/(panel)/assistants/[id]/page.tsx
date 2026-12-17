@@ -13,6 +13,8 @@ import { proposeAreas } from "@/core/services/mcp/areaConversion";
 import { categoryLabelKey, levelLabelKey, MCP_LEVELS, shortToolName, STARTING_POINTS } from "@/core/services/mcp/categories";
 import { areaCount, areaRows, newlyManaged, screenFingerprint, startingRowLevels, type AreaTool } from "@/core/services/mcp/areaScreen";
 import { AreaLevelsEditor, type AreaRowView } from "@/components/admin/AreaLevelsEditor";
+import { ToolExceptionsEditor, type ToolAreaView } from "@/components/admin/ToolExceptionsEditor";
+import { EXCEPTION_STATES, exceptionAreas, openAreas } from "@/core/services/mcp/toolExceptions";
 import { floatingLabels } from "@/components/admin/floating";
 import { AttentionCard } from "@/components/admin/AttentionCard";
 import { DialogLink } from "@/components/admin/EditDialog";
@@ -38,10 +40,10 @@ import { Callout, DangerZone } from "@/components/admin/Page";
 import { ui } from "@/components/admin/ui";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { accessHref } from "@/core/services/mcp/assistantsLinks";
-import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeTokenAction, setAreaLevelsAction, setUrlAccessAction } from "../actions";
+import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeTokenAction, setAreaLevelsAction, setToolExceptionAction, setUrlAccessAction } from "../actions";
 import { setFullPowersAction, turnOffFullPowersAction } from "../fullPowersActions";
 import { fullPowersLabels } from "../fullPowersLabels";
-import { KEPT_TEXT, START_TEXT } from "../areaLabels";
+import { BLOCK_TEXT, CHOICE_TEXT, EFFECT_TEXT, KEPT_TEXT, NO_EFFECT_TEXT, START_TEXT } from "../areaLabels";
 import { resetLimitsAction, saveLimitsAction, setApprovalAction } from "../requestsActions";
 import { remainingSlots } from "@/core/maintenance/slots";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -59,10 +61,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 /** Un accès : ce qu'il peut faire, comment les actions à risque sont validées, et (en mode avancé) chaque action de chaque module. Modifiable en direct. */
-export default async function AccessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ convert?: string }> }) {
+export default async function AccessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ convert?: string; tools?: string }> }) {
   const { t, locale, config, advanced, user } = await adminCtx({ right: "core:mcp.tokens" });
   const { id } = await params;
-  const wantsConversion = (await searchParams).convert === "1";
+  const query = await searchParams;
+  const wantsConversion = query.convert === "1";
+  // (T-095 part 6) `?tools=exception` (the « n exceptions » link of the screen by area) or `?tools=pending` opens the editor action by action with that filter, in either mode.
+  const toolsFilter = query.tools === "exception" || query.tools === "pending" ? query.tools : undefined;
   const row = await prisma.apiToken.findUnique({ where: { id } });
   // A personal AI (0.46.0) is managed by its owner, never from the sheet of an independent access.
   if (!row) notFound();
@@ -106,6 +111,13 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   if (!advanced && setup.length) shown.push(["setup", setup]);
   const labelOfSource = (source: string) => { const i = instances.find((x) => x.key === source); return i ? labeler.label(i) : source; };
 
+  // How the risky actions of this access are approved: in the section of the risky actions, or on its own next to the editor by area (T-095 part 6).
+  const approvalBlock = (
+    <div className="space-y-3 rounded-xl border border-line bg-bg p-4 text-sm" data-testid="maintenance-approval">
+      {revoked || askOnly || personalKey ? <p className="text-muted" data-testid={personalKey ? "personal-approval-state" : undefined}>{personalKey ? t(approval === "direct" && !askOnly ? "aim.approval.personalAct" : "aim.approval.personalAsk") : `${askOnly || approval === "human" ? t("aim.approval.askHelp") : t("aim.approval.actHelp")} ${t("aim.approval.installNote")}`}</p> : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalKey ? personalApprovalLabels(t, row.name) : approvalLabels(t, row.name)} />}
+      {advanced && token.grants[MAINTENANCE_PROFILE] === true && <p className="text-muted">{t("mcp.profile.maintenance")}</p>}
+    </div>
+  );
   // The rights page works on sections: the maintenance tools by level (the third one is "Risky actions", with its approval choice), then, in advanced mode, one per module.
   const sections: GrantSection[] = [];
   for (const [source, tools] of shown) {
@@ -146,12 +158,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       if (!here.length) continue;
       sections.push({
         id: `maintenance-${level}`, group: title, title: t(`aim.level.${level}`), help: t(`aim.level.${level}.help`), risky: level === 3, tools: here.map(toGrantTool),
-        header: level === 3 ? (
-          <div className="space-y-3 rounded-xl border border-line bg-bg p-4 text-sm" data-testid="maintenance-approval">
-            {revoked || askOnly || personalKey ? <p className="text-muted" data-testid={personalKey ? "personal-approval-state" : undefined}>{personalKey ? t(approval === "direct" && !askOnly ? "aim.approval.personalAct" : "aim.approval.personalAsk") : `${askOnly || approval === "human" ? t("aim.approval.askHelp") : t("aim.approval.actHelp")} ${t("aim.approval.installNote")}`}</p> : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalKey ? personalApprovalLabels(t, row.name) : approvalLabels(t, row.name)} />}
-            {advanced && token.grants[MAINTENANCE_PROFILE] === true && <p className="text-muted">{t("mcp.profile.maintenance")}</p>}
-          </div>
-        ) : level === 1 ? <>{reset}{optedOut}</> : undefined,
+        header: level === 3 ? approvalBlock : level === 1 ? <>{reset}{optedOut}</> : undefined,
       });
     }
   }
@@ -160,10 +167,13 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   const screen = screenAccess && screenAccess.categoryLevels !== undefined ? (() => {
     const access = { ...screenAccess, categoryLevels: screenAccess.categoryLevels! };
     const rows = areaRows(access, catalogue);
-    return { rows, fingerprint: screenFingerprint(access, rows) };
+    return { rows, fingerprint: screenFingerprint(access, rows), access };
   })() : null;
+  // (T-095 part 6) In advanced mode (or when a link asks for it), an access in the new model is set action by action BY AREA, with a choice in three states,
+  // instead of the editor by module instance: computed exactly as `setToolExceptionAction` computes it again (same access, same catalogue).
+  const toolAreas = screen && (advanced || toolsFilter) ? exceptionAreas(screen.access, catalogue) : null;
   // The name of an action in plain words: its sentence of the rights page for a core tool (« installer un module du catalogue »), else the title its module gives it.
-  const toolWords = (tool: AreaTool) => {
+  const toolWords = (tool: Pick<AreaTool, "name" | "title">) => {
     if (!tool.name.includes("__")) {
       const short = shortToolName(tool.name).replace(/^maintenance_/, "");
       for (const key of [`aim.action.${short}`, `aim.tool.${short}`]) { const words = t(key); if (words !== key) return words.charAt(0).toUpperCase() + words.slice(1); }
@@ -184,6 +194,42 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   const startChoices = STARTING_POINTS.filter((s) => token.scope !== "read" || s !== "prepare");
   const starts = screen ? Object.fromEntries(startChoices.map((s) => [s, startingRowLevels(s, screen.rows)])) : {};
   const initialStart = Object.entries(starts).find(([, l]) => rowViews.every((r) => l[r.area] === r.level))?.[0] ?? "";
+  const exceptionsText = (n: number) => (n === 0 ? "" : t(n === 1 ? "assistants.areas.screen.exceptions.one" : "assistants.areas.screen.exceptions", { n }));
+  const toolViews: ToolAreaView[] = (() => {
+    if (!toolAreas) return [];
+    const open = openAreas(toolAreas);
+    const entryOf = new Map(catalogue.map((x) => [x.name, x]));
+    return toolAreas.map((a) => {
+      const words = (name: string) => { const e = entryOf.get(name)!; return toolWords({ name, title: e.title || shortToolName(name) }); };
+      const seen = new Map<string, number>();
+      for (const x of a.tools) seen.set(words(x.name), (seen.get(words(x.name)) ?? 0) + 1);
+      const level = t(levelLabelKey(a.level));
+      return {
+        area: a.area, name: t(categoryLabelKey(a.area)), open: open.has(a.area),
+        summary: [level, t("assistants.areas.screen.count", { n: a.tools.filter((x) => x.effect === "allowed").length, m: a.tools.length }), exceptionsText(a.tools.filter((x) => x.state !== "area").length)].filter(Boolean).join(" · "),
+        tools: a.tools.map((x) => {
+          const e = entryOf.get(x.name)!;
+          const plain = words(x.name);
+          // Two instances of one module give two actions with the same words: the name of the instance tells them apart.
+          const label = (seen.get(plain) ?? 0) > 1 && e.instanceId ? `${plain} · ${labelOfSource(e.source)}` : plain;
+          const code = shortToolName(x.name);
+          const needed = t(levelLabelKey(x.level));
+          const effectText = t(EFFECT_TEXT[x.effect]);
+          const choices = EXCEPTION_STATES.map((s) => ({ value: s, label: t(CHOICE_TEXT[s].label), ...(x.blocked[s] ? { disabled: true } : {}) }));
+          const reasons = [...new Set(EXCEPTION_STATES.map((s) => x.blocked[s]).filter((b) => b !== undefined).map((b) => t(BLOCK_TEXT[b])))];
+          return {
+            name: x.name, label, help: [e.description, code].filter(Boolean).join(" · "),
+            levelText: t("assistants.areas.tools.level", { level: needed }), levelTitle: t("assistants.areas.tools.levelTitle", { level: needed }),
+            state: x.state, choices, ...(reasons.length ? { blockedTip: reasons.join(" ") } : {}), effect: x.effect, effectText, ...(x.noEffect ? { noEffect: t(NO_EFFECT_TEXT[x.noEffect]) } : {}), fingerprint: x.fingerprint,
+            search: [label, code, e.description, effectText, t(CHOICE_TEXT[x.state].label), needed].filter(Boolean).join(" "),
+            filters: [x.state !== "area" ? "exception" : "", x.effect === "pending" ? "pending" : ""].filter(Boolean).join(" "),
+          };
+        }),
+      };
+    });
+  })();
+  const filterCounts = { exception: toolViews.reduce((n, a) => n + a.tools.filter((x) => x.filters.includes("exception")).length, 0), pending: toolViews.reduce((n, a) => n + a.tools.filter((x) => x.filters.includes("pending")).length, 0) };
+  const toolFilterOptions = (["exception", "pending"] as const).filter((k) => filterCounts[k] > 0).map((k) => ({ value: k, label: t(k === "exception" ? "assistants.areas.tools.filter.exception" : "assistants.areas.tools.filter.pending"), count: filterCounts[k] }));
   const toolList = (names: string[]) => (names.length > 30 ? `${names.slice(0, 30).join(", ")}…` : names.join(", ")) || "—";
   return (
     <div className="space-y-6">
@@ -276,7 +322,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
         <section className={`${ui.card} space-y-3`} aria-labelledby="areas-title" data-testid="access-areas">
           <h2 id="areas-title" className="text-lg font-semibold">{t("assistants.areas.screen.title")}</h2>
           <AreaLevelsEditor rows={rowViews} starts={starts} initialStart={initialStart} action={setAreaLevelsAction.bind(null, id, screen.fingerprint)} floating={floatingLabels(t)}
-            exceptionsHref={advanced ? "#grants-editor" : MODE_HREF}
+            exceptionsHref={`${accessHref(id)}?tools=exception#tool-exceptions`}
             labels={{
               save: t("assistants.areas.screen.save"), start: t("assistants.areas.screen.start"),
               startOptions: startChoices.map((s) => ({ value: s, label: t(START_TEXT[s].label) })), startHelp: startChoices.map((s) => t(START_TEXT[s].tip)).join(" "),
@@ -293,8 +339,23 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
         </section>
       )}
 
-      {!fullPowers && <span id="grants-editor" aria-hidden="true" />}
-      {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
+      {toolAreas && !fullPowers && (
+        <section id="tool-exceptions" className={`${ui.card} scroll-mt-4 space-y-3`} aria-labelledby="tool-exceptions-title" data-testid="tool-exceptions">
+          <h2 id="tool-exceptions-title" className="flex items-center gap-1 text-lg font-semibold">{t("assistants.areas.tools.title")}<HelpTip always name={t("assistants.areas.tools.title")} help={t("assistants.areas.tools.help")} /></h2>
+          <ToolExceptionsEditor areas={toolViews} save={setToolExceptionAction.bind(null, id)} initialFilter={toolsFilter && filterCounts[toolsFilter] > 0 ? toolsFilter : undefined}
+            {...(toolFilterOptions.length ? { filter: { key: "tool", allLabel: t("assistants.areas.tools.filter.all"), options: toolFilterOptions } } : {})}
+            labels={{ search: t("assistants.areas.tools.search"), none: t("search.none"), clear: t("search.clear"), count: t("search.count"), choiceName: t("assistants.areas.tools.choiceName"), failed: t("assistants.areas.tools.failed") }} />
+        </section>
+      )}
+      {toolAreas && !fullPowers && !revoked && (
+        <section className={`${ui.card} space-y-3`} aria-labelledby="tool-approval-title" data-testid="tool-exceptions-approval">
+          <h2 id="tool-approval-title" className="text-lg font-semibold">{t("aim.level.3")}</h2>
+          {approvalBlock}
+        </section>
+      )}
+
+      {!fullPowers && !toolAreas && <span id="grants-editor" aria-hidden="true" />}
+      {!fullPowers && !toolAreas && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
         riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} />}
 
       {!revoked && (
