@@ -3099,7 +3099,7 @@
   "myai.error.name": "Give the access a name, for example Claude.",
   "owners.pending": "AI accesses without an owner: {n}",
   "owners.pendingOpen": "Choose the owners",
-  "assistants.ack.title": "New module actions waiting for your agreement: {n}",
+  "assistants.ack.title": "New module actions to grant: {n}",
   "assistants.ack.module": "{module} ({n})",
   "assistants.ack.help": "Until you agree, no existing AI access can use them, not even one with full powers. Actions: {tools}.",
   "assistants.ack.name": "New module actions",
