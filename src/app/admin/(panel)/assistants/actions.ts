@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { listMcpToolCatalogue } from "@/core/platform";
-import { defaultFor, withinCeiling, type Grants } from "@/core/services/mcp/access";
+import { ALWAYS_LISTED, defaultFor, withinCeiling, type Grants } from "@/core/services/mcp/access";
 import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/services/mcp/grantChanges";
 import { allowedCount, proposeAreas } from "@/core/services/mcp/areaConversion";
 import { areaRows, levelsToWrite, newlyManaged, screenFingerprint } from "@/core/services/mcp/areaScreen";
@@ -140,7 +140,9 @@ export async function resetGrantsAction(tokenId: string, instanceKey: string | n
   const byArea = token.categoryLevels !== undefined;
   if (byArea && mode === "defaults") return { error: t("assistants.areas.noDefaults") };
   let grants: Grants = token.grants;
-  for (const tool of catalogue.filter((t) => instanceKey === null || t.source === instanceKey)) grants = setGrantInModel(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false, byArea);
+  // (T-095 part 8) By area, « Never » on a tool listed whatever the rights (`ALWAYS_LISTED`) now refuses it: « turn everything off » leaves them as they are, so that an
+  // assistant can still say what it lacks (in the old model a `false` there never did anything).
+  for (const tool of catalogue.filter((t) => (instanceKey === null || t.source === instanceKey) && !(byArea && mode === "none" && ALWAYS_LISTED.has(t.name)))) grants = setGrantInModel(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false, byArea);
   await saveTokenGrants(tokenId, grants);
   await audit(user.email, `mcp.grants.${mode}`, `${tokenId}:${instanceKey ?? "all"}`);
   revalidatePath(accessHref(tokenId));

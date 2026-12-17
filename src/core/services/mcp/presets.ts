@@ -14,7 +14,7 @@
  *  - A read-only access never goes above "read" in any area.
  * `grants` holds only those refusals (and the maintenance marker): never a `true`. A tool tied to a reserved right is therefore never opened by a preset (condition C1).
  */
-import { grantedByAreas, isGranted, MAINTENANCE_PROFILE, withinCeiling, type AccessToken, type Grants, type Scope, type ToolAccessInfo } from "./access";
+import { ALWAYS_LISTED, grantedByAreas, isGranted, MAINTENANCE_PROFILE, withinCeiling, type AccessToken, type Grants, type Scope, type ToolAccessInfo } from "./access";
 import { ownerMax } from "./areaScreen";
 import { categoryOf, levelRank, MCP_CATEGORIES, PRESET_TABLE, type AreaLevels, type AreaPreset, type McpCategory, type McpLevel } from "./categories";
 
@@ -56,12 +56,14 @@ export function buildPreset(preset: AreaPreset, catalogue: readonly PresetTool[]
 
   const grants: Grants = maintenanceMarker ? { [MAINTENANCE_PROFILE]: true } : {};
   // Never wider than the reference: what the levels alone would open and the reference did not give is refused.
-  for (const [name, tools] of byName) if (tools.some((t) => grantedByAreas(t, { scope, grants: {}, categoryLevels: levels }) && !before(t))) grants[name] = false;
+  // (T-095 part 8) Never a `false` on a tool listed whatever the rights (`ALWAYS_LISTED`): by area it would refuse the access its own description; every core lists them anyway.
+  for (const [name, tools] of byName) if (!ALWAYS_LISTED.has(name) && tools.some((t) => grantedByAreas(t, { scope, grants: {}, categoryLevels: levels }) && !before(t))) grants[name] = false;
   const after = (t: ToolAccessInfo) => withinCeiling(t, scope) && grantedByAreas(t, { scope, grants, categoryLevels: levels });
   // C3: an old core reading the row (grants + defaults) never allows what the new access does not.
-  for (const [name, tools] of byName) if (!Object.hasOwn(grants, name) && tools.some((t) => withinCeiling(t, scope) && isGranted(t, grants) && !after(t))) grants[name] = false;
+  for (const [name, tools] of byName) if (!Object.hasOwn(grants, name) && !ALWAYS_LISTED.has(name) && tools.some((t) => withinCeiling(t, scope) && isGranted(t, grants) && !after(t))) grants[name] = false;
 
   for (const tools of byName.values()) for (const t of tools) {
+    if (ALWAYS_LISTED.has(t.name)) continue;
     if (after(t) && !before(t)) return null;
     if (withinCeiling(t, scope) && isGranted(t, grants) && !after(t)) return null;
   }
