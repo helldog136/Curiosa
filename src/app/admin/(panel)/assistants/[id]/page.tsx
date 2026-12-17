@@ -180,7 +180,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
 
       {conversion?.ok && (
         <AttentionCard tone="info" title={t("assistants.areas.card.title")} reason={t("assistants.areas.card.reason")} testid="area-conversion-card"
-          action={<DialogLink href={`${accessHref(id)}?convert=1`} className={ui.btn}>{t("assistants.areas.card.open")}</DialogLink>} />
+          action={<span className="flex flex-wrap items-center gap-2"><DialogLink href={`${accessHref(id)}?convert=1`} className={ui.btn}>{t("assistants.areas.card.open")}</DialogLink><HelpTip always name={t("assistants.areas.card.title")} help={`${t("assistants.areas.future")} ${t("assistants.areas.reserved")}`} /></span>} />
       )}
 
       {wantsConversion && conversion && (
@@ -198,7 +198,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
                   ))}
                 </ul>
               </div>
-              <p className="text-[15px]" data-testid="area-conversion-future">{t("assistants.areas.future")}</p>
+              <p className="text-[15px]" data-testid="area-conversion-future">{t("assistants.areas.future")} {t("assistants.areas.reserved")}</p>
               {conversion.allowedApart.length + conversion.refusedApart.length > 0 && (
                 <p className="flex flex-wrap items-center gap-1 text-[15px]" data-testid="area-conversion-exceptions">
                   {t("assistants.areas.exceptions", { n: conversion.allowedApart.length + conversion.refusedApart.length })}

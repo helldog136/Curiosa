@@ -15,8 +15,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) New module actions wait for your agreement.** No assistant key or connection gains them until you click "Grant the new actions" in AI assistants; a legacy access can have them only if its owner administers the site. Actions already granted do not change.
 - **Une action modifiée attend de nouveau votre accord.** Si une mise à jour change le droit d'une action ou la fait monter (lecture, écriture, suppression), clés et connexions la perdent jusqu'à votre clic ; un accès hérité ne la garde que si sa personne titulaire administre le site. Même droit, même niveau ou moins : aucun clic.
 - **(English) A changed action waits for your agreement again.** If an update changes the right of an action or raises it (reading, writing, deleting), keys and connections lose it until your click; a legacy access keeps it only if its owner administers the site. Same right, same or lower level: no click.
-- **Régler un assistant par domaine.** Sur la page d'un accès d'assistant, « Régler par domaine » montre un aperçu : mêmes droits qu'avant, niveau de chaque domaine. Après « Convertir l'accès », un module ajouté plus tard est permis selon le niveau de son domaine.
-- **(English) Set an assistant by area.** On the page of an assistant access, "Set by area" shows a preview: the same rights as before, the level of each area. After "Convert the access", a module added later is allowed by the level of its area.
+- **Régler un assistant par domaine.** Sur la page d'un accès d'assistant, « Régler par domaine » montre un aperçu : mêmes droits qu'avant, niveau de chaque domaine. Après « Convertir l'accès », un module ajouté plus tard est permis selon le niveau de son domaine, une fois ses nouvelles actions accordées.
+- **(English) Set an assistant by area.** On the page of an assistant access, "Set by area" shows a preview: the same rights as before, the level of each area. After "Convert the access", a module added later is allowed by the level of its area, once its new actions are granted.
 
 ### Pour les développeurs
 
