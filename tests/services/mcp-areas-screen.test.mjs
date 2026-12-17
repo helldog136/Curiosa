@@ -291,3 +291,11 @@ test("texts of the screen: same keys and variables in French and English, no for
   assert.equal(fr["assistants.areas.screen.title"], "Par domaine");
   assert.deepEqual(["none", "read", "prepare", "publish", "manage"].map((l) => fr[`aim.areaLevel.${l}`]), ["Aucun", "Lire", "Préparer", "Publier", "Administrer"]);
 });
+
+test("R4 (C-456-1): at most 5 visible fields: the starting point and 4 level lists; every other area is folded under « Other areas (n) »", () => {
+  const src = fs.readFileSync("src/components/admin/AreaLevelsEditor.tsx", "utf8");
+  assert.match(src, /export const OPEN_ROWS = 4;/);
+  assert.match(src, /const open = rows\.slice\(0, OPEN_ROWS\);/);
+  assert.match(src, /const rest = rows\.slice\(OPEN_ROWS\);/);
+  assert.match(src, /fill\(labels\.more, \{ n: rest\.length \}\)/, "the count of the fold is the number of folded areas");
+});

@@ -37,8 +37,8 @@ const rankOf = (l: string) => Math.max(0, (LEVELS as readonly string[]).indexOf(
 /** A table on a computer; on a phone each row is a small grid (the name above, the level and the count below it) so that nothing overlaps at 390 px. */
 const TABLE = "w-full border-collapse sm:table-fixed max-sm:block";
 const GRID = "max-sm:grid max-sm:grid-cols-[10rem_1fr] max-sm:gap-x-3";
-/** The rows shown at once (R4); the others go under "Other areas". */
-export const OPEN_ROWS = 5;
+/** The rows shown at once: with the starting point, at most 5 visible fields (R4, C-456-1); the others go under "Other areas". */
+export const OPEN_ROWS = 4;
 
 /**
  * (T-095 part 5) THE LEVELS BY AREA of an access, in a form of the core (`ActionForm` with its sticky bar: nothing changes before « Save the areas »).
