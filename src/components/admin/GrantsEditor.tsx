@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { askConfirm } from "./confirmDialog";
+import { HelpTip } from "./HelpTip";
 import { ui } from "./ui";
 import { changesOf, countOn, editable, initialDraft, matchingProfileOf, presetDraft, setSection, type Draft, type GrantProfileId, type GrantSection, type GrantTool } from "./grantsModel";
 import { loopTab } from "./modalFocus";
@@ -163,8 +164,8 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
                 {blockedHere > 0 && <p className="text-sm text-muted" data-testid={`grants-blocked-${s.id}`}>{fill(labels.sectionBlocked, { n: blockedHere })}</p>}
                 <ul className="divide-y divide-line">
                   {s.tools.map((t) => (
-                    <li key={t.name}>
-                      <label className={`flex min-h-11 items-start gap-3 py-2.5 ${editable(t) ? "cursor-pointer" : "opacity-70"}`}>
+                    <li key={t.name} className="flex items-start gap-1">
+                      <label className={`flex min-h-11 min-w-0 flex-1 items-start gap-3 py-2.5 ${editable(t) ? "cursor-pointer" : "opacity-70"}`}>
                         <input type="checkbox" role="switch" checked={!!draft[t.name]} disabled={!editable(t)} data-tool={t.name}
                           onChange={async (e) => {
                             const next = e.target.checked;
@@ -173,15 +174,15 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
                           }}
                           className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--v-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
                         <span className="min-w-0 flex-1 text-sm">
-                          <span className="block">
-                            {t.code && <span className="break-all font-mono">{t.code} </span>}
+                          {/* (C-459-1) The short label is the title of the row (R12, R16); what the action does, and its code name in advanced mode, are in the "?" (R32). */}
+                          <span className="block" data-testid={`grant-label-${t.name}`}>
+                            <span className="font-medium">{t.label}</span>{" "}
                             {mixed && <span className={`rounded px-1.5 py-0.5 text-xs ${t.kind === "destructive" ? "bg-red-500/20 text-red-700" : t.kind === "read" ? "bg-surface" : "bg-amber-500/20"}`}>{t.kindLabel}</span>}
                             {t.blocked && <span className="sr-only"> ({labels.needsWrite})</span>}
                           </span>
-                          {t.help && <span className="mt-0.5 block text-muted">{t.help}</span>}
-                          {!t.code && <span className="sr-only">{t.label}</span>}
                         </span>
                       </label>
+                      {(t.help || t.code) && <span className="mt-2.5 inline-flex w-7 shrink-0 justify-center"><HelpTip always name={t.label} help={[t.help, t.code].filter(Boolean).join(" · ")} /></span>}
                     </li>
                   ))}
                 </ul>
@@ -217,7 +218,7 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
                 <ul className="mt-1 space-y-1 text-sm" data-testid={flag ? "summary-on" : "summary-off"}>
                   {rows.map(({ tool, section }) => (
                     <li key={tool.name} className="flex gap-2"><span aria-hidden="true">{flag ? "＋" : "－"}</span>
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{tool.code ?? short(tool.help ?? tool.label)}{" "}<span className="text-muted">· {section.title}</span>{flag && tool.kind === "destructive" && <span className="ml-1 rounded bg-red-500/20 px-1.5 py-0.5 text-xs text-red-700">{labels.summaryRisky}</span>}</span></li>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{tool.label}{" "}<span className="text-muted">· {section.title}</span>{flag && tool.kind === "destructive" && <span className="ml-1 rounded bg-red-500/20 px-1.5 py-0.5 text-xs text-red-700">{labels.summaryRisky}</span>}</span></li>
                   ))}
                 </ul>
               </div>
@@ -250,5 +251,4 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
     </div>
   );
 }
-const short = (text: string) => text.split(/\.\s/)[0]!.replace(/\.$/, "");
 export type { GrantTool };

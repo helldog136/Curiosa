@@ -4,6 +4,8 @@ import { getActiveInstances, getInstalledModules } from "@/core/modules/registry
 import { moduleToolCategory, moduleToolLevel } from "@/core/services/mcp/categories";
 import { actionRight } from "@/core/auth/rights";
 import { engineToolArea, engineToolLevel, engineToolRight, engineToolsOf, type EngineModule } from "@/core/content/engineTools";
+import { engineToolLabelKey, toolLabel } from "@/core/services/mcp/toolLabels";
+import type { LocalizedString } from "@/core/modules/types";
 import { ACK_KEY, BASELINE_KEY, EMPTY_ACK, declaredKey, engineOpenOf, parseAck, pendingFingerprint, pendingOf, withAgreed, withAreas, withEngineTools, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
 
 /**
@@ -122,6 +124,17 @@ export async function recordEngineToolsOnce(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * (C-459-1) The short label of each tool of the agreement card, in the admin language (toolLabels.ts): the engine's locale key for a tool of the content engine, else
+ * the module's `mcp[].label`, else a readable form of its name. Never the code name.
+ */
+export async function declaredToolLabels(tools: readonly DeclaredTool[], t: (key: string) => string, locale: string, defaultLocale: string): Promise<string[]> {
+  const labels = new Map<string, LocalizedString | undefined>();
+  if (tools.some((d) => !d.engine)) for (const mod of await getInstalledModules()) for (const decl of mod.manifest.mcp ?? []) labels.set(`${mod.manifest.id}/${decl.name}`, decl.label);
+  // The module id in front: a module action is never read as a core tool of the same name.
+  return tools.map((d) => toolLabel({ name: `${d.moduleId}__${d.name}`, ...(d.engine ? { labelKey: engineToolLabelKey(d.name) } : { label: labels.get(`${d.moduleId}/${d.name}`) }) }, t, locale, defaultLocale));
 }
 
 /** Every tool the card may show: the module actions that declare a right, and the content engine's tools (T-095 part 6). */

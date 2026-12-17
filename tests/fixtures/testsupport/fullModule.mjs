@@ -37,8 +37,8 @@ export const manifest = () => ({
     cards: [{ id: "latest", type: "list", title: { en: "Latest messages", fr: "Derniers messages" }, empty: { en: "No message yet.", fr: "Aucun message pour le moment." } }],
   },
   mcp: [
-    { name: "full_list", readOnly: true, description: "List the latest messages, newest first.", input: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, description: "How many messages at most." } } } },
-    { name: "full_remove", destructive: true, default: false, description: "Permanently delete one message.", input: { type: "object", required: ["id"], properties: { id: { type: "string", maxLength: 100, description: "Message identifier (from full_list)." } } } },
+    { name: "full_list", label: { en: "Latest messages", fr: "Derniers messages" }, readOnly: true, description: "List the latest messages, newest first.", input: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 50, description: "How many messages at most." } } } },
+    { name: "full_remove", label: { en: "Delete a message", fr: "Supprimer un message" }, destructive: true, default: false, description: "Permanently delete one message.", input: { type: "object", required: ["id"], properties: { id: { type: "string", maxLength: 100, description: "Message identifier (from full_list)." } } } },
   ],
 });
 

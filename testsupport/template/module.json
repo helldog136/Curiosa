@@ -33,6 +33,7 @@
   "mcp": [
     {
       "name": "my_module_message", "readOnly": true,
+      "label": { "en": "Read the welcome message", "fr": "Lire le message d'accueil" },
       "description": "Read the welcome message currently shown on the home page.",
       "input": { "type": "object", "properties": {} }
     }

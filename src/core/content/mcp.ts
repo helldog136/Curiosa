@@ -20,6 +20,7 @@ import { publishInput } from "@/core/maintenance/publish";
 import { updatePublishedSummary } from "@/core/maintenance/entryMeta";
 import { record } from "@/core/auditRecord";
 import { ENGINE_TOOL_KINDS, engineToolLevel } from "@/core/content/engineTools";
+import { engineToolLabelKey } from "@/core/services/mcp/toolLabels";
 import { engineFlags } from "@/core/services/mcp/rightAck";
 import { readRightState } from "@/core/modules/mcpRightAck";
 
@@ -67,7 +68,7 @@ export const contentToolProvider: McpToolProvider = {
         // (T-095 part 6) Keyed by module and kind, never by instance: a new instance of an agreed module waits for nothing. Not a kind of the engine: no flag (none exists).
         const kind = ENGINE_TOOL_KINDS.find((k) => k.kind === name);
         const flags = kind ? engineFlags(rights, mod.manifest.id, name, category, engineToolLevel(kind, mod.manifest.id)) : {};
-        tools.push({ name: `${instance.key}__${name}`, title: `${label}: ${name}`, source: instance.key, instanceId: instance.id, default: t.default ?? true, destructive: false, requires: /^(publish|unpublish|update_published_meta)$/.test(name) ? CONTENT_PUBLISH : CONTENT_EDIT, category, ...flags, ...t });
+        tools.push({ name: `${instance.key}__${name}`, title: `${label}: ${name}`, labelKey: engineToolLabelKey(name), source: instance.key, instanceId: instance.id, default: t.default ?? true, destructive: false, requires: /^(publish|unpublish|update_published_meta)$/.test(name) ? CONTENT_PUBLISH : CONTENT_EDIT, category, ...flags, ...t });
       };
 
       const listSchema: JsonSchemaLite = { type: "object", properties: { status: { type: "string", enum: ["published", "draft", "all"] }, locale: { type: "string", enum: locales }, limit: { type: "integer", minimum: 1, maximum: 100 }, cursor: str(200) } };
