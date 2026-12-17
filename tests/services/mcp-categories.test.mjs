@@ -161,12 +161,13 @@ test("C2: every tool of the closed list is in `people`, whatever the module or t
     }
   }
   assert.equal(C.categoryOf({ name: "log_list" }), "people");
-  for (const name of ["contacts_list", "contact_get", "contact_get_private", "contact_delete", "partner_get", "partner_link_contact", "log_list", "ha_journal", "wall_people"]) assert.ok(C.PEOPLE_TOOLS.has(name), name);
+  for (const name of ["contacts_list", "contact_get", "contact_get_private", "contact_delete", "partner_get", "partner_link_contact", "log_list", "ha_journal", "wall_people", "commissions_list", "testimonials_list", "idea_box_list"]) assert.ok(C.PEOPLE_TOOLS.has(name), name);
 });
 
 test("C2: catalogue: no tool of the closed list is outside `people` (core rows included)", () => {
-  // Module tools as served (an instance key, the declared type): home automation and thank-you wall.
-  const served = [mod("home-assistant", { name: "ha_journal", readOnly: true }), mod("thanks-wall", { name: "wall_people", readOnly: true })];
+  // Module tools as served (an instance key, the declared type): home automation, thank-you wall, commissions, reviews, idea box.
+  const served = [mod("home-assistant", { name: "ha_journal", readOnly: true }), mod("thanks-wall", { name: "wall_people", readOnly: true }),
+    mod("commissions", { name: "commissions_list", readOnly: true }), mod("testimonials", { name: "testimonials_list", readOnly: true }), mod("idea-box", { name: "idea_box_list", readOnly: true })];
   for (const t of served) for (const type of ["overlay", "integration", "widget"]) assert.equal(C.categoryOf(t, { type, mcpCategory: "live" }), "people", t.name);
   const outside = [...core, ...served, ...[...C.PEOPLE_TOOLS].map((n) => mod("contacts", { name: n }))].filter((t) => C.isPeopleTool(t) && C.categoryOf(t, { type: "content" }) !== "people").map((t) => t.name);
   assert.deepEqual(outside, []);
