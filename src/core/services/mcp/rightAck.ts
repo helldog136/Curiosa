@@ -19,6 +19,8 @@
  * older ones (creating an access never showed these tools, so it is not an agreement to them).
  * The setting is closed by default (absent, unreadable or malformed = no agreement), is never written in a backup and is dropped by a restore (backup/export.ts,
  * backup/conversion/stage.ts): an agreement given on one site never travels to another.
+ * No exception list: the few tools that declared a right before this guard wait for the same one click (naming them here would couple the core to catalogue
+ * modules, tests/core/module-coupling-guard.test.mjs), and so does every tool after a restore.
  */
 
 export const ACK_KEY = "mcp.categoryAck";
@@ -36,23 +38,6 @@ export function ackLevelOf(tool: { readOnly?: boolean; destructive?: boolean }):
   if (tool.destructive === true) return 3;
   return tool.readOnly === true ? 1 : 2;
 }
-
-/**
- * The module tools that declared `right` BEFORE this guard existed (official catalogue, curiosa-extras dev at the time of the guard). They were already open to
- * personal accesses, so holding them back now would be an outage. Frozen: a test fails if this list grows. A change of right or a higher level of one of them
- * needs the owner's agreement like any other tool.
- */
-export const DECLARED_BEFORE_GUARD: Readonly<Record<string, { right: string; level: AckLevel }>> = Object.freeze({
-  "cv/cv_read": { right: "cv:open", level: 1 },
-  "cv/cv_row_add": { right: "cv:open", level: 2 },
-  "cv/cv_row_update": { right: "cv:open", level: 2 },
-  "cv/cv_row_publish": { right: "cv:open", level: 3 },
-  "cv/cv_row_move": { right: "cv:open", level: 2 },
-  "cv/cv_row_remove": { right: "cv:open", level: 3 },
-  "discord-connector/connector_discord_status": { right: "discord-connector:open", level: 1 },
-  "sponsor-ticker/sponsor_shares_read": { right: "sponsor-ticker:open", level: 1 },
-  "sponsor-ticker/sponsor_shares_set": { right: "sponsor-ticker:shares.edit", level: 2 },
-});
 
 const isLevel = (v: unknown): v is AckLevel => v === 1 || v === 2 || v === 3;
 
@@ -82,9 +67,7 @@ const covers = (e: { right: string; level: AckLevel } | undefined, right: string
 export function isAckPending(ack: AckState, moduleId: string, tool: { name: string; readOnly?: boolean; destructive?: boolean }, right: string | null | undefined): boolean {
   if (typeof right !== "string" || right.length === 0) return false;
   const key = ackToolKey(moduleId, tool.name);
-  const level = ackLevelOf(tool);
-  if (covers(Object.hasOwn(DECLARED_BEFORE_GUARD, key) ? DECLARED_BEFORE_GUARD[key] : undefined, right, level)) return false;
-  return !covers(Object.hasOwn(ack.tools, key) ? ack.tools[key] : undefined, right, level);
+  return !covers(Object.hasOwn(ack.tools, key) ? ack.tools[key] : undefined, right, ackLevelOf(tool));
 }
 
 /** A tool declared by a module, as the agreement card and the admin action see it. */

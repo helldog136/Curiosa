@@ -194,17 +194,19 @@ test("never in a backup, and a restore drops it even when the file carries it", 
   assert.equal(await getSetting(RA.ACK_KEY), undefined, "dropped by the restore");
 });
 
-test("pure rules: parse, frozen list of rights declared before the guard, levels, and the guard only ever removes", () => {
+test("pure rules: parse, coverage by right and level, and the guard only ever removes", () => {
   assert.deepEqual(RA.parseAck(undefined), RA.EMPTY_ACK);
   assert.deepEqual(RA.parseAck("{"), RA.EMPTY_ACK);
   assert.deepEqual(RA.parseAck({ tools: { "a/b": { right: "a:open", level: 2, version: "1" }, nokey: { right: "a:open", level: 1 }, "a/c": { right: "", level: 1 }, "a/d": { right: "a:open", level: 0 } } }), { tools: { "a/b": { right: "a:open", level: 2, version: "1" } } });
-  // The list of tools that declared a right before the guard is frozen (it may only shrink).
-  assert.equal(Object.keys(RA.DECLARED_BEFORE_GUARD).length, 9);
-  assert.ok(Object.isFrozen(RA.DECLARED_BEFORE_GUARD));
-  assert.equal(RA.isAckPending(RA.EMPTY_ACK, "cv", { name: "cv_row_add" }, "cv:open"), false, "declared before the guard");
-  assert.equal(RA.isAckPending(RA.EMPTY_ACK, "cv", { name: "cv_row_add" }, "cv:other"), true, "its right changed");
-  assert.equal(RA.isAckPending(RA.EMPTY_ACK, "cv", { name: "cv_read", readOnly: false }, "cv:open"), true, "its level went up");
-  assert.equal(RA.isAckPending(RA.EMPTY_ACK, "cv", { name: "cv_new", readOnly: true }, "cv:open"), true, "a new tool, even a read");
+  // Nothing is agreed by default, not even a read; an agreement covers the same right at the same or a lower level only.
+  const agreed = RA.withAgreed(RA.EMPTY_ACK, [{ moduleId: "m", version: "1.0.0", name: "t", readOnly: false, right: "m:open" }]);
+  assert.equal(RA.isAckPending(RA.EMPTY_ACK, "m", { name: "t", readOnly: true }, "m:open"), true, "a read waits too");
+  assert.equal(RA.isAckPending(agreed, "m", { name: "t" }, "m:open"), false);
+  assert.equal(RA.isAckPending(agreed, "m", { name: "t", readOnly: true }, "m:open"), false, "a lower level stays agreed");
+  assert.equal(RA.isAckPending(agreed, "m", { name: "t" }, "m:other"), true, "its right changed");
+  assert.equal(RA.isAckPending(agreed, "m", { name: "t", destructive: true }, "m:open"), true, "its level went up");
+  assert.equal(RA.isAckPending(agreed, "m", { name: "u", readOnly: true }, "m:open"), true, "a new tool, even a read");
+  assert.equal(RA.isAckPending(agreed, "n", { name: "t" }, "n:open"), true, "another module");
   assert.equal(RA.isAckPending(RA.EMPTY_ACK, "x", { name: "t" }, null), false, "no valid right declared: nothing to agree to");
   assert.deepEqual([{ readOnly: true }, {}, { destructive: true }].map(RA.ackLevelOf), [1, 2, 3]);
 
