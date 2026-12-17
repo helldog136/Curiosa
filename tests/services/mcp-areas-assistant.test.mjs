@@ -120,6 +120,42 @@ test("« Never » refuses the two tools that describe the access by area only; t
   }
 });
 
+test("no lockout: only the owner's explicit « Never » in the editor refuses the self-description tools; presets, the conversion and « turn everything off » never write it, and « Never » can always be undone", async () => {
+  const V = await import("@/core/services/mcp/areaConversion");
+  const PS = await import("@/core/services/mcp/presets");
+  const Pr = await import("@/core/services/mcp/profiles");
+  const X = await import("@/core/services/mcp/toolExceptions");
+  const core = (await P.listMcpToolCatalogue()).filter((t) => !t.instanceId);
+  const catalogue = [...core, ...tools.filter((t) => t.instanceId)];
+  const self = [...A.ALWAYS_LISTED];
+  const listedFor = (acc) => self.every((n) => A.canUse(catalogue.find((t) => t.name === n), acc));
+  // 1. Presets (PR 7), every preset × owner: no `false` on them, both listed.
+  const reference = { read: () => Pr.applyProfile("read", catalogue, {}, "read").grants, assistant: () => Pr.applyProfile("assistant", catalogue, {}, "write").grants, maintenance: () => ({ [A.MAINTENANCE_PROFILE]: true }) };
+  let n = 0;
+  for (const preset of C.AREA_PRESETS) for (const owner of Object.keys(baseline.owners)) {
+    const b = PS.buildPreset(preset, catalogue, reference[preset](), { personal: tokenOf(owner === "admin" ? "strictAdmin" : "strictOwner", "write", {}).personal });
+    if (!b) continue;
+    for (const name of self) assert.notEqual(b.grants[name], false, `${preset}: ${name}`);
+    assert.ok(listedFor({ scope: b.scope, grants: b.grants, categoryLevels: b.levels }), preset);
+    n++;
+  }
+  assert.ok(n >= 3);
+  // 2. The conversion (PR 4), even from an old access whose boxes say `false` on them (no core ever read those): dropped, both listed.
+  for (const kind of ["strictOwner", "strictEditor", "oauth"]) for (const set of Object.keys(baseline.grantSets)) {
+    const token = tokenOf(kind, "write", { ...baseline.grantSets[set], maintenance_my_access: false, maintenance_available_operations: false });
+    const p = V.proposeAreas(token, tools);
+    assert.ok(p.ok, `${kind}/${set}: ${p.reason}`);
+    for (const name of self) assert.notEqual(p.grants[name], false);
+    assert.ok(listedFor({ ...token, grants: p.grants, categoryLevels: p.levels }), `${kind}/${set}`);
+  }
+  // 3. The editor (PR 6): from « Never », « Follows the area » and « Always » are both offered (never blocked by `protects`): the owner can always undo it.
+  const acc = { ...tokenOf("strictOwner", "write", { maintenance_my_access: false }), categoryLevels: {} };
+  const view = X.exceptionToolOf(acc, catalogue, "maintenance_my_access");
+  assert.equal(view.state, "never");
+  assert.equal(view.effect, "refused");
+  assert.deepEqual(view.blocked, {}, "nothing blocks going back");
+});
+
 // ── The real server ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const MOD = "demo-rightack";
@@ -208,6 +244,17 @@ test("my_access and available_operations, access by area: levels in words, the s
   const ops2 = (await call(areas.code, "maintenance_available_operations")).value;
   const mine = ops2.modules.flatMap((m) => m.operations).find((o) => o.tool === "maintenance_my_access");
   assert.deepEqual([mine.status, mine.why], ["not_granted", "never_for_this_access"]);
+
+  // « Turn everything off » (the real action) on an access by area: every other action refused, the two that describe the access stay listed.
+  globalThis.curiosaTestSession = { user: { id: U.owner.id, sv: U.owner.sessionVersion ?? 0 } };
+  const { resetGrantsAction } = await import("@/app/admin/(panel)/assistants/actions");
+  await setAreas(areas.id, { content: "read", upkeep: "read" });
+  assert.ok((await resetGrantsAction(areas.id, null, "none")).ok);
+  const off = JSON.parse((await prisma.apiToken.findUnique({ where: { id: areas.id } })).grants);
+  assert.equal(off.site_info, false);
+  assert.equal(off.maintenance_my_access, undefined);
+  assert.ok((await listed(areas.code)).includes("maintenance_my_access") && (await listed(areas.code)).includes("maintenance_available_operations"));
+  globalThis.curiosaTestSession = null;
 
   // The old model: the same answer as before, no field of the areas, and a `false` on the description tool changes nothing.
   const oldMe = (await call(old.code, "maintenance_my_access")).value;

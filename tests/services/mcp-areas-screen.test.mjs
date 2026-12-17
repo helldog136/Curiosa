@@ -138,6 +138,14 @@ async function byArea(user, levels, name = "Claude") {
   await T.saveTokenCategoryLevels(r.id, levels);
   return r;
 }
+/** (T-095 part 7) An access of the OLD model (a new access is born by area): the rights the old model gave the level, levels cleared. */
+async function oldAccess(user, level, name) {
+  const r = await PA.createPersonalAccess(user.id, { password: PASSWORD, level, name });
+  assert.equal(r.ok, true, r.reason);
+  const old = await PA.legacyLevelRights(user.id, level);
+  await prisma.apiToken.update({ where: { id: r.id }, data: { scope: old.scope, grants: JSON.stringify(old.grants), categoryLevels: null } });
+  return r;
+}
 async function screenOf(id) {
   const token = await T.getTokenGrants(id);
   const acc = { ...token, categoryLevels: token.categoryLevels };
@@ -164,7 +172,7 @@ test("the action: right core:mcp.tokens checked on the server; a stale screen wr
   const row_ = await prisma.apiToken.findUnique({ where: { id: a.id } });
   assert.equal(await T.saveAreaLevelsIfUnchanged(a.id, { scope: row_.scope, grants: row_.grants, categoryLevels: "{}" }, { appearance: "read" }), false);
   // An access of the old model has no screen by area.
-  const old = await PA.createPersonalAccess(U.owner.id, { password: PASSWORD, level: "assistant", name: "Old" });
+  const old = await oldAccess(U.owner, "assistant", "Old");
   assert.ok((await Actions.setAreaLevelsAction(old.id, fingerprint, null, form({ appearance: "read" }))).error);
   assert.equal((await prisma.apiToken.findUnique({ where: { id: old.id } })).categoryLevels, null);
 });
@@ -261,7 +269,7 @@ test("N-455-1: the person's own rights change on an access set by area adds exce
   assert.deepEqual(await stored(a.id), { upkeep: "read" }, "the levels are untouched");
   assert.ok(!(await listed(a.code)).includes("site_info"), "the stored refusal still holds");
   // The old model keeps its rule: the boxes sent replace the stored ones.
-  const old = await PA.createPersonalAccess(U.owner.id, { password: PASSWORD, level: "assistant", name: "Old" });
+  const old = await oldAccess(U.owner, "assistant", "Old");
   await PA.setOwnPersonalGrants(U.owner.id, old.id, { site_info: false });
   assert.deepEqual(JSON.parse((await prisma.apiToken.findUnique({ where: { id: old.id } })).grants), { site_info: false });
 });

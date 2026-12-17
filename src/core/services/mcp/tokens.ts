@@ -42,10 +42,10 @@ export async function setUrlAccess(id: string, enabled: boolean): Promise<void> 
 }
 
 /** Crée un jeton. Le texte en clair n'est renvoyé qu'ici : seul son hash est conservé. */
-export async function createToken(name: string, scope: TokenScope, createdBy: string, options: { byUrl?: boolean; grants?: Grants; /** (0.46.0) The user who owns this access (a personal AI): never combined with the secret address. */ ownerId?: string } = {}): Promise<string> {
+export async function createToken(name: string, scope: TokenScope, createdBy: string, options: { byUrl?: boolean; grants?: Grants; /** (0.46.0) The user who owns this access (a personal AI): never combined with the secret address. */ ownerId?: string; /** (T-095 part 7) Levels by area: the access is born in the NEW model. Absent: the old model, as before. */ categoryLevels?: AreaLevels } = {}): Promise<string> {
   const token = `vit_${crypto.randomBytes(32).toString("base64url")}`;
   if (options.ownerId && options.byUrl) throw new Error("a personal access cannot use a secret address");
-  const row = await prisma.apiToken.create({ data: { name: name.slice(0, 80), hash: hashOf(token), prefix: token.slice(0, 8), scope, createdBy, ...(options.ownerId ? { ownerId: options.ownerId } : {}), ...(options.grants ? { grants: JSON.stringify(options.grants) } : {}) } });
+  const row = await prisma.apiToken.create({ data: { name: name.slice(0, 80), hash: hashOf(token), prefix: token.slice(0, 8), scope, createdBy, ...(options.ownerId ? { ownerId: options.ownerId } : {}), ...(options.grants ? { grants: JSON.stringify(options.grants) } : {}), ...(options.categoryLevels ? { categoryLevels: serializeCategoryLevels(options.categoryLevels) } : {}) } });
   if (options.byUrl) await setUrlAccess(row.id, true);
   return token;
 }
@@ -62,7 +62,7 @@ export const OAUTH_KIND = "oauth";
  * Name (N5): identity of the client (from the redirect allow-list, never the name the client sent) + owner + a short id of the grant, so that two grants never share a name.
  * The row is CREATED here and never looked up or updated by its name. Returns the row id.
  */
-export async function createGrantAccessRow(input: { grantId: string; clientId: string; identity: string; ownerId: string; ownerName: string; scope: TokenScope; grants: Grants; createdBy: string }): Promise<string> {
+export async function createGrantAccessRow(input: { grantId: string; clientId: string; identity: string; ownerId: string; ownerName: string; scope: TokenScope; grants: Grants; createdBy: string; /** (T-095 part 7) Levels by area (the NEW model); absent: the old model. */ categoryLevels?: AreaLevels }): Promise<string> {
   const short = input.grantId.replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
   const clean = (text: string, max: number) => text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max);
   let name = `${clean(input.identity, 40)} · ${clean(input.ownerName, 30) || "?"} · ${short}`;
@@ -73,6 +73,7 @@ export async function createGrantAccessRow(input: { grantId: string; clientId: s
     data: {
       name: name.slice(0, 120), hash: crypto.createHash("sha256").update(thrownAway).digest("hex"), prefix: "oauth", scope: input.scope, createdBy: input.createdBy,
       ownerId: input.ownerId, grants: JSON.stringify(input.grants), kind: OAUTH_KIND, grantId: input.grantId, clientId: input.clientId,
+      ...(input.categoryLevels ? { categoryLevels: serializeCategoryLevels(input.categoryLevels) } : {}),
     },
   });
   thrownAway.fill(0);
@@ -337,6 +338,18 @@ async function oauthRowLive(row: { id: string; kind: string; ownerId: string | n
 export async function saveTokenLevel(id: string, scope: TokenScope, grants: Grants): Promise<void> {
   await prisma.apiToken.updateMany({ where: { id, revokedAt: null }, data: { scope, grants: JSON.stringify(grants), categoryLevels: null } });
   await setFullPowers(id, false);
+}
+
+/**
+ * (T-095 part 7) Sets the level of an access that is set BY AREA: scope, levels and exceptions together, from a preset (presets.ts), in one write. Like `saveTokenLevel`
+ * it turns full powers off (a level is a fresh start), but the access STAYS in the new model: the levels of the new preset replace the old ones (none is kept by mistake).
+ * Written only while the row is still in the new model and not revoked; returns false otherwise (nothing written).
+ */
+export async function saveTokenPreset(id: string, scope: TokenScope, grants: Grants, levels: AreaLevels): Promise<boolean> {
+  const done = await prisma.apiToken.updateMany({ where: { id, revokedAt: null, categoryLevels: { not: null } }, data: { scope, grants: JSON.stringify(grants), categoryLevels: serializeCategoryLevels(levels) } });
+  if (done.count !== 1) return false;
+  await setFullPowers(id, false);
+  return true;
 }
 
 export async function saveTokenGrants(id: string, grants: Grants): Promise<void> {

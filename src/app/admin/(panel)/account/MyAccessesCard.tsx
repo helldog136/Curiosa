@@ -4,7 +4,10 @@ import { Panel } from "@/components/admin/Page";
 import { COPY_CONFIG_KEYS, type CopyConfigTexts } from "@/components/admin/McpCopyConfig";
 import { siteUrl } from "@/core/config";
 import { mayOwnAccess } from "@/core/personalAi/owners";
-import { levelsFor, ownAccessStates } from "@/core/personalAi/service";
+import { levelChangePreviews, levelsFor, ownAccessStates, personalLevelAreas } from "@/core/personalAi/service";
+import { listMcpToolCatalogue } from "@/core/platform";
+import { areasPresent } from "@/core/services/mcp/presets";
+import { PRESET_TIP_KEY, presetSummary } from "@/core/services/mcp/presetTexts";
 import { createMyAccessAction, pauseMyAccessAction, removeMyAccessAction, resumeMyAccessAction, setMyAccessApprovalAction, setMyAccessLevelAction } from "./actions";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { personalApprovalLabels } from "../assistants/[id]/grantsLabels";
@@ -21,7 +24,11 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
   const mayOwn = await mayOwnAccess(userId);
   const owned = await ownAccessStates(userId);
   if (!mayOwn && owned.length === 0) return null;
-  const levels = (await levelsFor(userId)).map((l) => ({ value: l, label: t(`myai.level.${l}`) }));
+  // (T-095 part 7) Each level says, by area, what a new access of that level can do (clipped to this person), in the « ? » after its button.
+  const catalogue = await listMcpToolCatalogue();
+  const areas = areasPresent(catalogue);
+  const levels = await Promise.all((await levelsFor(userId)).map(async (l) => ({ value: l, label: t(`myai.level.${l}`), tip: t(PRESET_TIP_KEY, { summary: presetSummary(t, await personalLevelAreas(userId, l), areas) }) })));
+  const previews = owned.length ? await levelChangePreviews(userId) : new Map();
   // (T-038) The choice exists only while the owner of the site allows it, and only for a key that can use it: never a connection, never an access that holds full powers (R33: no control that does nothing).
   const allowDirect = (await getPersonalPolicy()).allowDirect;
   const rows = owned.map((o) => ({
@@ -29,6 +36,8 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
     ...(o.connection ? { connection: connectionView(t, locale, o.connection) } : {}),
     ...(allowDirect && o.key && o.strict && o.state !== "inert" ? { approval: { current: o.approval, labels: personalApprovalLabels(t, o.name) } } : {}),
     ...(o.fullPowers ? { fullPowers: { pill: t("myai.fullpowers.pill"), why: t("myai.fullpowers.why") } } : {}),
+    // The preview line of each level; for an access set by area, the actions allowed apart that the new level drops are said too (its refusals stay).
+    ...(previews.has(o.id) ? { previews: Object.fromEntries(Object.entries(previews.get(o.id)!.after).map(([level, n]) => { const p = previews.get(o.id)!; return [level, [t("assistants.areas.screen.preview", { after: n as number, before: p.before }), p.dropped ? t(p.dropped === 1 ? "myai.levelDropped.one" : "myai.levelDropped", { n: p.dropped }) : ""].filter(Boolean).join(" ")]; })) } : {}),
   }));
   const labels = { ...(Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`myai.${k}`)])) as Omit<MyAccessesLabels, "config">), config: Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, t(k)])) as CopyConfigTexts } as MyAccessesLabels;
   return (
