@@ -1993,7 +1993,7 @@
   "assistants.can.write": "Can read your site and prepare or change content.",
   "assistants.can.delete": "Can also delete items.",
   "assistants.can.maintenance.watch": "Can keep an eye on the site, without changing anything.",
-  "assistants.can.maintenance.act": "Can also look after the site (backups, updates…).",
+  "assistants.can.maintenance.act": "Can also look after the site.",
   "assistants.chip.direct": "Acts without asking you",
   "assistants.manage": "View and adjust",
   "assistants.revoke": "Remove access",
