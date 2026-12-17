@@ -20,6 +20,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 - Un `mcp[].right` déclaré après le premier démarrage d'un cœur avec cette garde (nouvel outil, droit changé, niveau relevé) attend l'accord ; les droits déjà déclarés à ce moment forment la base du site (`mcp.rightBaseline`, écrite une fois) et ne changent pas. Une version de module qui ajoute des `right` déclare ce cœur en `minCore`.
 - **(English)** An `mcp[].right` declared after a core with this guard first started (new tool, changed right, higher level) waits for the agreement; the rights already declared then form the site's baseline (`mcp.rightBaseline`, written once) and do not change. A module version that adds `right` declares this core as `minCore`.
+- Nouvelle colonne `ApiToken.categoryLevels` (migration additive, vide pour tous les accès) : les droits par domaine qu'un accès pourra recevoir plus tard. Vide, le calcul des droits reste exactement celui d'avant ; aucun accès n'est converti par cette version.
+- **(English)** New column `ApiToken.categoryLevels` (additive migration, empty for every access): the rights by area an access may receive later. Empty, rights are computed exactly as before; this version converts no access.
 
 ## 0.62.0 — 2026-12-14
 

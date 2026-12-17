@@ -1,6 +1,6 @@
 /**
- * THEMES AND LEVELS OF ASSISTANT RIGHTS (T-095, part 1: the pure model). Pure logic, no dependency outside this folder, and NOTHING reads it yet to decide a right:
- * `canUse` (access.ts) is unchanged. Later parts store a level per theme on an access and add a branch to `canUse`; this file is the vocabulary they share.
+ * THEMES AND LEVELS OF ASSISTANT RIGHTS (T-095). Pure logic, no dependency outside this folder. Part 3 stores a level per theme on an access (`ApiToken.categoryLevels`,
+ * read by `parseCategoryLevels`) and `canUse` (access.ts, `grantedByAreas`) reads it, ONLY for an access that has one: no access has one yet, so no right changes.
  *
  *  - A THEME (`McpCategory`) groups the tools of a site by what they are about: content, appearance, audience, live... Ten themes, fixed; `other` catches the rest.
  *  - A LEVEL (`McpLevel`) says how far an assistant may go in a theme. The levels are CUMULATIVE: each one includes the ones below it.
@@ -252,6 +252,36 @@ export function isThemeDelegable(tool: DelegableInput): boolean {
 // ── Starting points ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type CategoryLevels = Record<McpCategory, McpLevel>;
+
+// ── The levels stored on an access (part 3) ─────────────────────────────────────────────────────────────────────────────
+
+/** The levels by area of an access in the NEW model (`ApiToken.categoryLevels`). An area that is missing is "none". */
+export type AreaLevels = Partial<Record<McpCategory, McpLevel>>;
+
+/**
+ * Reads `ApiToken.categoryLevels`. Never throws.
+ *  - `null` / `undefined`: the OLD model (`undefined` is returned): the rights are computed exactly as before.
+ *  - anything else is the NEW model. FAIL CLOSED: a value that is not a JSON object gives `{}` (every area "none": nothing granted by area, never a fallback to the old
+ *    defaults); an unknown area or a level that is not one of `MCP_LEVELS` is dropped on its own (that area stays "none"). The exceptions per tool (`grants`) still apply.
+ */
+export function parseCategoryLevels(raw: string | null | undefined): AreaLevels | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { return {}; }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: AreaLevels = {};
+  for (const [area, level] of Object.entries(v as Record<string, unknown>)) if (isMcpCategory(area) && isMcpLevel(level)) out[area] = level;
+  return out;
+}
+
+/** The text stored in `ApiToken.categoryLevels`, areas in their fixed order. Strict: an unknown area or level throws (the writer has a bug; nothing is stored). */
+export function serializeCategoryLevels(levels: AreaLevels): string {
+  for (const [area, level] of Object.entries(levels)) {
+    if (!isMcpCategory(area)) throw new Error(`unknown area: ${area}`);
+    if (!isMcpLevel(level)) throw new Error(`unknown level for ${area}: ${String(level)}`);
+  }
+  return JSON.stringify(Object.fromEntries(MCP_CATEGORIES.filter((c) => Object.hasOwn(levels, c)).map((c) => [c, levels[c]])));
+}
 
 /** Every theme at the same level, except `people`, which a starting point never opens (condition C2: personal data is granted knowingly, theme by theme). */
 function everyThemeBut(level: McpLevel, people: McpLevel = "none"): CategoryLevels {

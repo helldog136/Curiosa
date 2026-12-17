@@ -4,12 +4,17 @@
  *
  *   droit effectif = plafond du jeton  ET  (accès accordé au jeton  OU  défaut du module)
  *
+ * (T-095 part 3) For an access whose `categoryLevels` is set (the NEW model, `grantedByAreas`), the second half becomes: the exception for the tool if there is one,
+ * else the level given to the tool's area. An access without it (every access today) keeps the rule above, unchanged.
+ *
  * - le plafond : un jeton « lecture » n'écrit jamais, quoi qu'on lui accorde ;
  * - l'accès : surcharge explicite posée par l'administrateur (`grants[outil] = true|false`) ;
  * - à défaut de surcharge : le défaut déclaré par le module (`default`). Une action destructrice n'a
  *   jamais `default: true` : elle n'est active que si un administrateur l'a accordée à ce jeton.
  */
 import { ownerCeilingAllows, type OwnerState, type ToolRequirement } from "./ownerCeiling";
+// (T-095 part 3) The vocabulary of areas. categories.ts imports this file too (for `neverUnderFullPowers`...): the cycle is safe because neither file uses the other at load time, only inside functions.
+import { categoryOf, isThemeDelegable, levelCovers, levelOf, type AreaLevels, type McpLevel } from "./categories";
 
 export type ToolAccessInfo = {
   name: string; readOnly: boolean; default: boolean;
@@ -21,6 +26,10 @@ export type ToolAccessInfo = {
   rightIsNew?: boolean;
   /** Défaut pour un jeton « maintenance » (voir MAINTENANCE_PROFILE) : seuls les outils de maintenance peuvent l'avoir à vrai. Absent = faux. */
   profileDefault?: boolean;
+  /** (T-095 part 3) What the level of the tool is computed from (categories.ts `levelOf`), read only for an access in the NEW model (`categoryLevels`). */
+  destructive?: boolean; request?: boolean; level?: string;
+  /** (T-095 part 3) The area of a module tool (set by the providers); a core tool takes the one of its row. Read only for an access in the NEW model. */
+  category?: string;
 };
 export type Grants = Record<string, boolean>;
 export type Scope = "read" | "write";
@@ -72,6 +81,12 @@ export type AccessToken = {
   oauth?: boolean;
   /** (T-038) A personal KEY (never an OAuth connection) whose owner gave it full powers: every right the person's ceiling allows, minus `neverForPersonal`. Absent for every other access. */
   keyPowers?: boolean;
+  /**
+   * (T-095 part 3) The level given to each AREA (`ApiToken.categoryLevels`, parsed by `parseCategoryLevels`). ABSENT = the OLD model: the rights are computed exactly as
+   * before. Present = the NEW model (`grantedInModel`): `grants` holds exceptions per tool, an area missing from the object is "none". A stored value that cannot be read
+   * arrives here as `{}` (every area "none"): it grants nothing by area, never the old defaults.
+   */
+  categoryLevels?: AreaLevels;
 };
 
 /**
@@ -116,6 +131,31 @@ export function grantedByFullPowers(tool: ToolAccessInfo, token: AccessToken): b
  */
 export const ALWAYS_LISTED: ReadonlySet<string> = new Set(["maintenance_my_access", "maintenance_available_operations"]);
 
+/**
+ * (T-095 part 3) The NEW model, for an access with `categoryLevels` (§3.5 of the plan), once every check that comes before it has passed (OAuth refusals, the owner's
+ * ceiling, full powers, and the scope for a writing tool):
+ *  1. an exception for this tool (`grants[tool]`, true or false) decides, whatever the areas say;
+ *  2. otherwise the level given to the tool's area must cover the tool's level (levels are cumulative), with `scope: "read"` capping every area at "read";
+ *     and an area NEVER opens a tool that no area may delegate (`isThemeDelegable`: a right reserved to the owner or forbidden to assistants, a tool full powers never
+ *     grant; condition C1, no exception for upkeep), nor a tool whose declared right waits for the owner's agreement (`ackPending`, rightAck.ts);
+ *  3. otherwise refused. The module's `default` and the maintenance profile's `profileDefault` are NOT read here (the default only feeds `levelOf`).
+ * Approval (maintenance/approval.ts) is a separate check: a tool an area opens still waits for a person exactly as before.
+ */
+export function grantedByAreas(tool: ToolAccessInfo, token: Pick<AccessToken, "scope" | "grants"> & { categoryLevels: AreaLevels }): boolean {
+  if (Object.hasOwn(token.grants, tool.name)) return token.grants[tool.name] === true;
+  if (tool.ackPending === true || !isThemeDelegable(tool)) return false;
+  const area = categoryOf(tool);
+  const given: McpLevel = (Object.hasOwn(token.categoryLevels, area) ? token.categoryLevels[area] : undefined) ?? "none";
+  const capped: McpLevel = token.scope === "read" && levelCovers(given, "read") ? "read" : given;
+  return levelCovers(capped, levelOf(tool));
+}
+
+/** What the access grants this tool on top of its ceiling: the old rule (`isGranted`) when it has no levels by area, the new one (`grantedByAreas`) when it has. */
+export function grantedInModel(tool: ToolAccessInfo, token: Pick<AccessToken, "scope" | "grants" | "categoryLevels">): boolean {
+  const levels = token.categoryLevels;
+  return levels === undefined ? isGranted(tool, token.grants) : grantedByAreas(tool, { scope: token.scope, grants: token.grants, categoryLevels: levels });
+}
+
 /** Le jeton peut-il voir et appeler cette action ? */
 export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
   if (ALWAYS_LISTED.has(tool.name) && tool.readOnly) return true;
@@ -128,9 +168,9 @@ export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
     // (T-038) A personal KEY that the owner gave full powers (`keyPowers`, set only by tokens.ts for a strict, active, writing key; never an OAuth connection). The owner's ceiling above came
     // first; what an assistant must never reach (`neverForPersonal`, which includes the full powers exclusions) is left out. The flag `fullPowers` alone still changes nothing here.
     if (token.keyPowers === true && token.coarse !== true && token.oauth !== true && withinCeiling(tool, token.scope) && !neverForPersonal(tool)) return true;
-    return withinCeiling(tool, token.scope) && isGranted(tool, token.grants);
+    return withinCeiling(tool, token.scope) && grantedInModel(tool, token);
   }
-  return grantedByFullPowers(tool, token) || (withinCeiling(tool, token.scope) && isGranted(tool, token.grants));
+  return grantedByFullPowers(tool, token) || (withinCeiling(tool, token.scope) && grantedInModel(tool, token));
 }
 
 /** An action worth a journal line of its own under full powers: it deletes, asks for a change of the site's code, or publishes. */

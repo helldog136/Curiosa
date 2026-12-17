@@ -3,6 +3,7 @@ import { prisma } from "@/core/db";
 import { getSetting, setSetting } from "@/core/settings";
 import { forgetListSeen } from "./listSeen";
 import { parseGrants, type Grants, type Scope } from "./access";
+import { parseCategoryLevels, serializeCategoryLevels, type AreaLevels } from "./categories";
 import { fullPowersIds, personalKeyPowerIds, setFullPowers } from "./fullPowers";
 import { INERT_STATE, type OwnerState } from "./ownerCeiling";
 import { resolveOwner } from "./ownerResolver";
@@ -107,7 +108,32 @@ export type AuthedToken = {
   personal?: OwnerState; ownerId?: string; /** (0.47.0) Coarse ceiling for undeclared module tools (an access that existed before owners were mandatory). */ coarse?: boolean;
   /** (T-022 part 2) Only for an OAuth access: the refusal of access-management tools applies (access.ts, `neverForPersonal`). */ oauth?: boolean;
   /** (T-038) A personal KEY that its owner gave full powers (access.ts, `keyPowers`). */ keyPowers?: boolean;
+  /** (T-095 part 3) Levels by area: present ONLY for an access in the new model (`areasOf`). Absent = the old model, exactly as before. */ categoryLevels?: AreaLevels;
 };
+
+/**
+ * (T-095 part 3) The levels by area of an access row, as `canUse` reads them: nothing at all for a row whose column is null (the OLD model: the object built for it is
+ * exactly the one of before), `{ categoryLevels }` otherwise. A stored value that cannot be read gives `{ categoryLevels: {} }`: every area "none" (fail closed).
+ */
+export function areasOf(row: { categoryLevels?: string | null }): { categoryLevels?: AreaLevels } {
+  const levels = parseCategoryLevels(row.categoryLevels);
+  return levels === undefined ? {} : { categoryLevels: levels };
+}
+
+/** (T-095 part 3) The levels by area stored for an access: `undefined` for the old model (or an unknown or revoked access). */
+export async function getTokenCategoryLevels(id: string): Promise<AreaLevels | undefined> {
+  const row = await prisma.apiToken.findUnique({ where: { id }, select: { categoryLevels: true, revokedAt: true } });
+  return row && !row.revokedAt ? parseCategoryLevels(row.categoryLevels) : undefined;
+}
+
+/**
+ * (T-095 part 3) Stores the levels by area of an access (`null`: back to the old model). Strict: an unknown area or level throws and nothing is written.
+ * No screen and no conversion calls this yet (later parts do, with their own checks and journal lines); the tests use it to put an access in the new model.
+ */
+export async function saveTokenCategoryLevels(id: string, levels: AreaLevels | null): Promise<void> {
+  const value = levels === null ? null : serializeCategoryLevels(levels);
+  await prisma.apiToken.updateMany({ where: { id, revokedAt: null }, data: { categoryLevels: value } });
+}
 
 /** Is this access a personal AI (does it belong to a user)? */
 export async function isPersonalToken(id: string): Promise<boolean> {
@@ -187,8 +213,8 @@ async function authenticateValue(token: string, byUrl: boolean): Promise<AuthedT
   // Les accès sont relus en base à CHAQUE requête : modifier les droits d'un jeton est immédiat, sans le régénérer.
   const scope: TokenScope = row.scope === "write" ? "write" : "read";
   // A personal AI (0.46.0): never full powers; its owner is resolved on every request (fail closed).
-  if (row.ownerId) return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: row.coarseCeiling && scope === "write" && (await fullPowersIds()).includes(row.id), ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }), ...(!row.coarseCeiling && scope === "write" && (await personalKeyPowerIds()).has(row.id) ? { keyPowers: true } : {}) };
-  return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(row.id) };
+  if (row.ownerId) return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: row.coarseCeiling && scope === "write" && (await fullPowersIds()).includes(row.id), ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }), ...(!row.coarseCeiling && scope === "write" && (await personalKeyPowerIds()).has(row.id) ? { keyPowers: true } : {}), ...areasOf(row) };
+  return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(row.id), ...areasOf(row) };
 }
 
 /**
@@ -236,7 +262,7 @@ export async function authenticateOAuth(value: string): Promise<AuthedToken | nu
   if (!row || row.revokedAt || row.kind !== OAUTH_KIND || row.grantId !== grant.id || !row.ownerId || row.ownerId !== grant.userId) return null;
   prisma.apiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date(now) } }).catch(() => {});
   const scope: TokenScope = row.scope === "write" ? "write" : "read";
-  return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: false, oauth: true, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }) };
+  return { id: row.id, name: row.name, scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: false, oauth: true, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }), ...areasOf(row) };
 }
 
 // Limitation de débit en mémoire : 120 requêtes / minute / jeton.
@@ -251,14 +277,14 @@ export function rateLimited(tokenId: string): boolean {
   return recent.length > 120;
 }
 
-export async function getTokenGrants(id: string): Promise<{ scope: TokenScope; grants: Grants; fullPowers: boolean; personal?: OwnerState; ownerId?: string; coarse?: boolean; oauth?: boolean; keyPowers?: boolean } | null> {
+export async function getTokenGrants(id: string): Promise<{ scope: TokenScope; grants: Grants; fullPowers: boolean; personal?: OwnerState; ownerId?: string; coarse?: boolean; oauth?: boolean; keyPowers?: boolean; categoryLevels?: AreaLevels } | null> {
   const row = await prisma.apiToken.findUnique({ where: { id } });
   if (!row || row.revokedAt) return null;
   // (T-022) Every re-read during a tool call, and a request approved later, goes through here: an OAuth row counts only while OAuth is on and its grant is live.
   if (row.kind !== KEY_KIND && !(await oauthRowLive(row))) return null;
   const scope: TokenScope = row.scope === "write" ? "write" : "read";
-  if (row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }), ...(row.kind === OAUTH_KIND ? { oauth: true } : {}), ...(row.kind === KEY_KIND && !row.coarseCeiling && scope === "write" && (await personalKeyPowerIds()).has(id) ? { keyPowers: true } : {}) };
-  return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(id) };
+  if (row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }), ...(row.kind === OAUTH_KIND ? { oauth: true } : {}), ...(row.kind === KEY_KIND && !row.coarseCeiling && scope === "write" && (await personalKeyPowerIds()).has(id) ? { keyPowers: true } : {}), ...areasOf(row) };
+  return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(id), ...areasOf(row) };
 }
 
 /** (T-022) An OAuth access row is usable only when: it is kind "oauth" with an owner and a grant, OAuth is on, and that grant is not revoked nor past its absolute end. */
