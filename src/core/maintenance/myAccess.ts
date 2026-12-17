@@ -43,6 +43,8 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
   for (const tool of tools) {
     if (canUse(tool, token)) granted.push({ tool: tool.name, kind: kindOf(tool), summary: plain(tool) });
     // (T-095, rightAck.ts) Held back only until the owner agrees to the right its module declared.
+    // (T-095 part 5) Or only until the owner agrees again to a tool that moved to another area.
+    else if (tool.areaPending === true && canUse({ ...tool, areaPending: false }, token)) notGranted.push({ tool: tool.name, kind: kindOf(tool), why: "awaiting_owner_ack", rightToTick: t("aim.my.awaitingAck") });
     else if (token.personal && tool.ackPending === true && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse }) && ownerCeilingAllows({ ...tool, ackPending: false }, token.personal, { coarse: token.coarse })) notGranted.push({ tool: tool.name, kind: kindOf(tool), why: "awaiting_owner_ack", rightToTick: t("aim.my.awaitingAck") });
     // A personal AI (0.46.0): a tool above its owner's rights is not a box to tick; it needs an administrator, and no tick would help.
     else if (token.personal && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) notGranted.push({ tool: tool.name, kind: kindOf(tool), why: "above_owner_rights", rightToTick: t("aim.my.aboveOwner") });

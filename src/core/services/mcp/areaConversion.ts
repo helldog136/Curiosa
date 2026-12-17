@@ -67,7 +67,7 @@ const byAreaAlone = (tool: ToolAccessInfo, access: ConversionAccess, levels: Are
 /** The level of each area, from the tools the access holds (see the top of the file). */
 function levelsFor(access: ConversionAccess, catalogue: readonly ConversionTool[]): { levels: AreaLevels; areas: { area: McpCategory; level: McpLevel }[] } {
   const held = (t: ToolAccessInfo) => isGranted(t, access.grants);
-  const openable = catalogue.filter((t) => t.ackPending !== true && isThemeDelegable(t));
+  const openable = catalogue.filter((t) => t.ackPending !== true && t.areaPending !== true && isThemeDelegable(t));
   const levels: AreaLevels = {};
   const areas: { area: McpCategory; level: McpLevel }[] = [];
   for (const area of MCP_CATEGORIES) {
@@ -156,7 +156,7 @@ export function proposeAreas(access: ConversionAccess, catalogue: readonly Conve
   const after = allowedCount(converted, catalogue);
   const fingerprint = fingerprintOf({
     scope: access.scope, from: sortedGrants(access.grants), levels: areas, to: sortedGrants(grants), before, after,
-    tools: [...byName.keys()].sort().map((n) => [n, byName.get(n)!.map((t) => `${categoryOf(t)}:${levelOf(t)}:${isThemeDelegable(t) ? 1 : 0}:${t.ackPending ? 1 : 0}`).join(",")]),
+    tools: [...byName.keys()].sort().map((n) => [n, byName.get(n)!.map((t) => `${categoryOf(t)}:${levelOf(t)}:${isThemeDelegable(t) ? 1 : 0}:${t.ackPending || t.areaPending ? 1 : 0}`).join(",")]),
   });
   return { ok: true, levels, areas, grants, allowedApart, refusedApart, before, after, fingerprint };
 }

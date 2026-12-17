@@ -2,6 +2,7 @@ import { buildContext } from "@/core/modules/context";
 import { providerInstance } from "@/core/modules/dependencies";
 import { declaredRequirement } from "@/core/services/mcp/ownerCeiling";
 import { rightFlags } from "@/core/services/mcp/rightAck";
+import { moduleToolCategory } from "@/core/services/mcp/categories";
 import { readRightState } from "@/core/modules/mcpRightAck";
 import { actionRight } from "@/core/auth/rights";
 import type { McpTool, McpToolProvider } from "@/core/services/mcp/types";
@@ -36,7 +37,8 @@ export const rawgToolProvider: McpToolProvider = {
         source: provider.instance.key, instanceId: provider.instance.id, moduleId: provider.mod.manifest.id,
         ...(decl.right !== undefined ? { requires: declaredRequirement(provider.mod.manifest.id, decl.right, actionRight) } : {}),
         // (T-095) The same agreement as the module's own tool (rightAck.ts): an alias never opens what the tool itself keeps closed.
-        ...rightFlags(rights, provider.mod.manifest.id, decl, actionRight(provider.mod.manifest.id, decl.right)),
+        // (T-095 part 5) The area of the module's own tool, so that the alias waits exactly when the tool does.
+        ...rightFlags(rights, provider.mod.manifest.id, decl, actionRight(provider.mod.manifest.id, decl.right), moduleToolCategory(decl, provider.mod.manifest)),
         // Le module est relu à chaque appel (il a pu être mis à jour ou retiré depuis la liste).
         call: async (args, actor) => {
           const now = await providerInstance(COVERS_SERVICE, COVERS_MODULE);

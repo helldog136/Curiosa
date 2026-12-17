@@ -70,7 +70,8 @@ export const moduleActionProvider: McpToolProvider = {
           moduleId: mod.manifest.id,
           // (0.46.0) `mcp[].right`: what a personal AI needs from its owner. Absent: the tool is hidden from personal AIs (ownerCeiling.ts).
           ...(decl.right !== undefined ? { requires: declaredRequirement(mod.manifest.id, decl.right, actionRight) } : {}),
-          ...rightFlags(rights, mod.manifest.id, decl, actionRight(mod.manifest.id, decl.right)),
+          // (T-095 part 5) With its area now: a tool moved to another area since the owner agreed waits again (`areaPending`).
+          ...rightFlags(rights, mod.manifest.id, decl, actionRight(mod.manifest.id, decl.right), moduleToolCategory(decl, mod.manifest)),
           // (T-095 part 2) The area and the declared level (read by `canUse` only for an access with levels by area, part 3).
           category: moduleToolCategory(decl, mod.manifest),
           ...(decl.level !== undefined ? { level: decl.level } : {}),

@@ -24,6 +24,8 @@ export type ToolAccessInfo = {
   ackPending?: boolean;
   /** (T-095, rightAck.ts) The declared right is newer than the baseline of the site: a legacy access keeps the admin fallback as well. Set by the module providers only. */
   rightIsNew?: boolean;
+  /** (T-095 part 5, rightAck.ts) The tool moved to another area since the owner agreed to it: no area grants it until the owner agrees again. Set by the module providers only. */
+  areaPending?: boolean;
   /** Défaut pour un jeton « maintenance » (voir MAINTENANCE_PROFILE) : seuls les outils de maintenance peuvent l'avoir à vrai. Absent = faux. */
   profileDefault?: boolean;
   /** (T-095 part 3) What the level of the tool is computed from (categories.ts `levelOf`), read only for an access in the NEW model (`categoryLevels`). */
@@ -137,13 +139,14 @@ export const ALWAYS_LISTED: ReadonlySet<string> = new Set(["maintenance_my_acces
  *  1. an exception for this tool (`grants[tool]`, true or false) decides, whatever the areas say;
  *  2. otherwise the level given to the tool's area must cover the tool's level (levels are cumulative), with `scope: "read"` capping every area at "read";
  *     and an area NEVER opens a tool that no area may delegate (`isThemeDelegable`: a right reserved to the owner or forbidden to assistants, a tool full powers never
- *     grant; condition C1, no exception for upkeep), nor a tool whose declared right waits for the owner's agreement (`ackPending`, rightAck.ts);
+ *     grant; condition C1, no exception for upkeep), nor a tool whose declared right waits for the owner's agreement (`ackPending`, rightAck.ts), nor a tool that
+ *     moved to another area since the owner agreed (`areaPending`, rightAck.ts: only this step reads the area, so only this step closes for a move);
  *  3. otherwise refused. The module's `default` and the maintenance profile's `profileDefault` are NOT read here (the default only feeds `levelOf`).
  * Approval (maintenance/approval.ts) is a separate check: a tool an area opens still waits for a person exactly as before.
  */
 export function grantedByAreas(tool: ToolAccessInfo, token: Pick<AccessToken, "scope" | "grants"> & { categoryLevels: AreaLevels }): boolean {
   if (Object.hasOwn(token.grants, tool.name)) return token.grants[tool.name] === true;
-  if (tool.ackPending === true || !isThemeDelegable(tool)) return false;
+  if (tool.ackPending === true || tool.areaPending === true || !isThemeDelegable(tool)) return false;
   const area = categoryOf(tool);
   const given: McpLevel = (Object.hasOwn(token.categoryLevels, area) ? token.categoryLevels[area] : undefined) ?? "none";
   const capped: McpLevel = token.scope === "read" && levelCovers(given, "read") ? "read" : given;
