@@ -159,7 +159,8 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
   for (const g of shown) {
     const present = new Set(g.operations.map((o) => o.status));
     const parts: string[] = [];
-    if (g.operations.some((o) => o.status === "not_granted" && (byArea ? o.why === "box_not_ticked" : o.why !== "awaiting_owner_ack"))) parts.push(t(token.personal ? "aim.ops.how.personal" : "aim.ops.how.box"));
+    if (g.operations.some((o) => o.status === "not_granted" && (byArea && !token.personal ? o.why === "box_not_ticked" : o.why !== "awaiting_owner_ack"))) parts.push(t(token.personal ? "aim.ops.how.personal" : "aim.ops.how.box"));
+    // (T-095 part 8) A personal access says where its owner changes it, whatever its model (Account > My AI accesses); by area, an independent one says the areas below.
     // (T-095 part 8) By area: the distinct sentences to tell the owner, once each.
     const raise = [...new Set(g.operations.filter((o) => o.why === "area_level_too_low" && o.ask).map((o) => o.ask!))];
     if (raise.length) parts.push(t("aim.ops.how.areas", { list: raise.join(" ; ") }));
