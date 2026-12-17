@@ -180,8 +180,8 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       counts, total: fixed.total, exceptions: fixed.exceptions, manageNames: newlyManaged(r).map(toolWords),
     };
   });
-  // A read-only access never prepares: its starting points are « Read everything » and « Nothing » (« Prepare » would give the same as the first one).
-  const startChoices = STARTING_POINTS.filter((s) => token.scope !== "read" || s !== "prepare");
+  // A read-only access never prepares: its starting points are « Read everything » and « Nothing » (« Assistant » and « Prepare » would give the same as the first one).
+  const startChoices = STARTING_POINTS.filter((s) => token.scope !== "read" || (s !== "prepare" && s !== "assistant"));
   const starts = screen ? Object.fromEntries(startChoices.map((s) => [s, startingRowLevels(s, screen.rows)])) : {};
   const initialStart = Object.entries(starts).find(([, l]) => rowViews.every((r) => l[r.area] === r.level))?.[0] ?? "";
   const toolList = (names: string[]) => (names.length > 30 ? `${names.slice(0, 30).join(", ")}…` : names.join(", ")) || "—";
@@ -294,7 +294,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       )}
 
       {!fullPowers && <span id="grants-editor" aria-hidden="true" />}
-      {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
+      {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)} profiles={!byArea}
         riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} />}
 
       {!revoked && (

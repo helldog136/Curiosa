@@ -12,6 +12,10 @@ import { PageHeader } from "@/components/admin/Page";
 import { ui } from "@/components/admin/ui";
 import { approveConnectionAction, refuseConnectionAction } from "./actions";
 import { ApprovalView } from "./ApprovalView";
+import { listMcpToolCatalogue } from "@/core/platform";
+import { personalLevelAreas } from "@/core/personalAi/service";
+import { areasPresent } from "@/core/services/mcp/presets";
+import { presetSummary } from "@/core/services/mcp/presetTexts";
 
 export async function generateMetadata(): Promise<Metadata> {
   return adminTitle(({ t }) => t("connect.title"));
@@ -40,10 +44,13 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
   if (!pending.ok) {
     return <div className="space-y-6">{header}<EmptyState title={t(pending.reason === "not_allowed" ? "myai.error.notAllowed" : pending.reason === "off" ? "connect.err.off" : "connect.err.window")} action={back} testid="connect-error" /></div>;
   }
+  // (T-095 part 7) What each level gives the connection, by area, as computed for a new access of that level (clipped to this person).
+  const present = areasPresent(await listMcpToolCatalogue());
+  const areas = Object.fromEntries(await Promise.all(pending.view.levels.map(async (l) => [l, presetSummary(t, await personalLevelAreas(user.id, l), present)] as const)));
   return (
     <div className="space-y-6">
       {header}
-      <ApprovalView t={t} view={pending.view} personName={user.name} approve={approveConnectionAction} refuse={refuseConnectionAction} />
+      <ApprovalView t={t} view={pending.view} personName={user.name} approve={approveConnectionAction} refuse={refuseConnectionAction} areas={areas} />
     </div>
   );
 }

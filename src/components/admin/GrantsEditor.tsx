@@ -23,10 +23,12 @@ type SaveResult = { ok: boolean; applied: string[]; rejected: { name: string; re
  * "Select all / Clear all" with a visible counter, and selecting the whole "Risky actions" section asks for a confirmation that lists what it allows.
  * The summary compares with what is saved now; "Save" sends only the differences (same rules as one single change, nothing fails silently).
  */
-export function GrantsEditor({ sections, labels, save, riskyApproval }: {
+export function GrantsEditor({ sections, labels, save, riskyApproval, profiles = true }: {
   sections: GrantSection[]; labels: GrantsLabels; save: (changes: Record<string, boolean>) => Promise<SaveResult>;
   /** The risky-section confirmation sentence that matches how this access is set (approve each request, or act without asking). */
   riskyApproval: string;
+  /** (T-095 part 7) false for an access set by area: its profile is chosen as a starting point of the screen by area (levels in one save), never as boxes here. */
+  profiles?: boolean;
 }) {
   const [saved, setSaved] = useState<Draft>(() => initialDraft(sections));
   const [draft, setDraft] = useState<Draft>(saved);
@@ -116,7 +118,7 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
       )}
       {problem && <p role="alert" className="rounded-xl border border-red-500/50 bg-red-500/10 p-3 text-sm" data-testid="grants-problem">⚠ {problem}</p>}
 
-      <section className={`${ui.card} space-y-3`} aria-labelledby={`${id}-p`} data-testid="grants-profiles">
+      {profiles && <section className={`${ui.card} space-y-3`} aria-labelledby={`${id}-p`} data-testid="grants-profiles">
         <div>
           <h2 id={`${id}-p`} className="text-lg font-semibold">{labels.profileTitle}</h2>
           <p className="mt-1 text-sm leading-6 text-muted">{labels.profileHelp}</p>
@@ -131,7 +133,7 @@ export function GrantsEditor({ sections, labels, save, riskyApproval }: {
           ))}
         </div>
         {profileNote && <p className="text-sm" data-testid="grants-profile-blocked">{profileNote}</p>}
-      </section>
+      </section>}
 
       {groups.map((g) => (
         <div key={g} className="space-y-6">

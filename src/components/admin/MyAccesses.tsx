@@ -35,6 +35,8 @@ export type AccessRowView = {
   approval?: { current: "human" | "direct"; labels: ApprovalLabels };
   /** (T-038) The owner of the site gave this access full powers: a pill with its explanation in a tooltip, shown to the person it belongs to. */
   fullPowers?: { pill: string; why: string };
+  /** (T-095 part 7) The line under the level menu, per level offered: « After saving: X actions allowed, against Y now » (absent for the current level). */
+  previews?: Record<string, string>;
 };
 export type ConnectionView = { pill: string; assistant: string; ends: string; endsIso: string; remove: string; removeConfirm: string };
 /** The live search above the list (R15): one more connection is one more row, so the list can grow. */
@@ -50,7 +52,7 @@ export function MyAccesses({ rows, levels, create, pause, resume, remove, setLev
   /** (T-022 part 3) The live search above the list; absent: no search (tests of the earlier screens). */ search?: AccessSearchLabels;
   /** The address of the site (for the configuration to paste). */ baseUrl: string;
   /** The state the form starts from (tests and captures: the "created" and "error" screens). */ initial?: MyAccessState;
-  rows: AccessRowView[]; levels: { value: string; label: string }[]; canCreate: boolean;
+  rows: AccessRowView[]; /** `tip` (T-095 part 7): what a new access of this level can do, by area, in the « ? » after its button. */ levels: { value: string; label: string; tip?: string }[]; canCreate: boolean;
   create: (prev: MyAccessState, form: FormData) => Promise<MyAccessState>;
   pause: (id: string) => Promise<{ error?: string }>; resume: (id: string, password: string) => Promise<{ ok?: boolean; error?: string }>;
   remove: (id: string) => Promise<void>; setLevel: (id: string, level: string) => Promise<{ ok?: boolean; error?: string }>;
@@ -159,12 +161,16 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
 function LevelForm({ row, levels, setLevel, labels }: { row: AccessRowView; levels: { value: string; label: string }[]; setLevel: (id: string, level: string) => Promise<{ ok?: boolean; error?: string }>; labels: MyAccessesLabels }) {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const [picked, setPicked] = useState(row.level);
+  // (T-095 part 7) The count the chosen level would give, live, before saving (nothing for the current level: saving it changes nothing).
+  const preview = picked !== row.level ? row.previews?.[picked] : undefined;
   // The person may no longer choose any level (the right was withdrawn): the current level is shown, nothing to pick.
   if (levels.length === 0) return <p className="px-4 py-2 text-sm"><span className="font-medium">{labels.changeLevel}</span> {row.levelLabel}</p>;
   return (
     <form className="space-y-2 px-4 py-2" onSubmit={(e) => { e.preventDefault(); const level = String(new FormData(e.currentTarget).get("level") ?? ""); start(async () => { const r = await setLevel(row.id, level); setMessage(r.error ?? null); }); }}>
       <span className="flex items-center gap-1.5"><label className="block text-sm font-medium" htmlFor={`level-${row.id}`}>{labels.changeLevel}</label><HelpTip help={labels.levelReplaces} name={labels.changeLevel} always /></span>
-      <select id={`level-${row.id}`} name="level" defaultValue={row.level} className={ui.input}>{levels.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</select>
+      <select id={`level-${row.id}`} name="level" value={picked} onChange={(e) => setPicked(e.target.value)} aria-describedby={`level-preview-${row.id}`} className={ui.input}>{levels.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</select>
+      <p id={`level-preview-${row.id}`} role="status" className="text-sm empty:hidden" data-testid="my-access-level-preview">{preview ?? ""}</p>
       <PendingButton pending={busy}>{labels.saveLevel}</PendingButton>
       {message && <p role="alert" className="text-xs font-medium text-red-700">{message}</p>}
     </form>

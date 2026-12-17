@@ -290,10 +290,39 @@ function everyThemeBut(level: McpLevel, people: McpLevel = "none"): CategoryLeve
 /** "Read everything": every theme at "read", except `people` (none). */
 export const READ_ALL_START: Readonly<CategoryLevels> = Object.freeze(everyThemeBut("read"));
 
-/** The starting points of the screen by area (part 5): one choice fills every area at once. `people` stays "none" in each of them (condition C2). */
-export const STARTING_POINTS = ["readAll", "prepare", "none"] as const;
+// ── Presets of the creation choices (part 7) ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * (T-095 part 7) THE PRESET TABLE: the creation choices that are expressed by area. A new access made from one of them gets these levels (`ApiToken.categoryLevels`),
+ * clipped to what its owner may give, and `presets.ts` adds the refusals that keep it within what the same choice gave before (never wider).
+ *  - `read`: the profile « Read only », the personal level « Read only » and its OAuth connection: every area at "read" except `people` (condition C2).
+ *  - `assistant`: the profile « Assistant », the personal level « Read and prepare » and its OAuth connection: prepare the content (drafts, short links, images),
+ *    publish-level changes of the appearance that the profile always had (menu, home page, site identity: requests that follow the approval setting), prepare the
+ *    upkeep (module settings, content check); read the other areas; `people` none.
+ *  - `maintenance`: the profile « Maintenance » (team page) and the personal level « Site upkeep »: read the upkeep, nothing else. The old marker stays in `grants` too
+ *    (`MAINTENANCE_PROFILE`): it names the level on the person's screen and makes an old core read the row with the maintenance defaults.
+ * Not in the table, created in the OLD model as before: the profile « Full setup » (`full`: its point is asking to install modules and skins, tools tied to a reserved
+ * right that no area may open, condition C1), the team page's « Standard » access (it starts from the modules' defaults, which no preset reproduces without widening), and
+ * anything with full powers. A tool tied to a reserved right (backups, updates, the catalogue, installs) is never opened by a preset, not even by an exception.
+ */
+export const AREA_PRESETS = ["read", "assistant", "maintenance"] as const;
+export type AreaPreset = (typeof AREA_PRESETS)[number];
+export const isAreaPreset = (v: unknown): v is AreaPreset => typeof v === "string" && (AREA_PRESETS as readonly string[]).includes(v);
+export type AreaPresetRow = { scope: "read" | "write"; levels: Readonly<CategoryLevels>; maintenanceMarker: boolean };
+
+const ASSISTANT_LEVELS: Readonly<CategoryLevels> = Object.freeze({ ...everyThemeBut("read"), content: "prepare", appearance: "publish", upkeep: "prepare" });
+const MAINTENANCE_LEVELS: Readonly<CategoryLevels> = Object.freeze({ ...everyThemeBut("none"), upkeep: "read" });
+
+export const PRESET_TABLE: Readonly<Record<AreaPreset, AreaPresetRow>> = Object.freeze({
+  read: { scope: "read", levels: READ_ALL_START, maintenanceMarker: false },
+  assistant: { scope: "write", levels: ASSISTANT_LEVELS, maintenanceMarker: false },
+  maintenance: { scope: "write", levels: MAINTENANCE_LEVELS, maintenanceMarker: true },
+});
+
+/** The starting points of the screen by area (part 5): one choice fills every area at once. `people` stays "none" in each of them (condition C2). (part 7) `assistant`: the levels of the preset of the same name. */
+export const STARTING_POINTS = ["readAll", "assistant", "prepare", "none"] as const;
 export type StartingPoint = (typeof STARTING_POINTS)[number];
 export const isStartingPoint = (v: unknown): v is StartingPoint => typeof v === "string" && (STARTING_POINTS as readonly string[]).includes(v);
 export function startingLevels(start: StartingPoint): Readonly<CategoryLevels> {
-  return start === "readAll" ? READ_ALL_START : start === "prepare" ? everyThemeBut("prepare") : everyThemeBut("none");
+  return start === "readAll" ? READ_ALL_START : start === "assistant" ? ASSISTANT_LEVELS : start === "prepare" ? everyThemeBut("prepare") : everyThemeBut("none");
 }

@@ -1,6 +1,8 @@
 import type { Translator } from "@/core/i18n/dictionary";
 import type { CreatorLabels } from "@/components/admin/McpTokenCreator";
 import { COPY_CONFIG_KEYS, type CopyConfigTexts } from "@/components/admin/McpCopyConfig";
+import { PRESET_TABLE } from "@/core/services/mcp/categories";
+import { PRESET_TITLE_KEY, presetSummary } from "@/core/services/mcp/presetTexts";
 
 /** Les textes du formulaire d'ajout d'un assistant IA (page Équipe) : mêmes champs, mais des mots de tous les jours en mode simple. */
 export function creatorLabels(t: Translator, advanced: boolean): CreatorLabels {
@@ -14,6 +16,7 @@ export function creatorLabels(t: Translator, advanced: boolean): CreatorLabels {
       help: t(advanced ? "mcp.profile.help" : "assistants.new.kind.upkeepHelp"), levels,
       approval: t("mcp.profile.approval"), approvalHuman: t("mcp.profile.approval.human"), approvalDirect: t("mcp.profile.approval.direct"),
       notify: t("mcp.profile.notify"), notifyAdmin: t("mcp.profile.notify.admin"), notifyEmail: t("mcp.profile.notify.email"),
+      areas: presetSummary(t, PRESET_TABLE.maintenance.levels), areasTitle: t(PRESET_TITLE_KEY),
     },
     scope: { label: t(advanced ? "mcp.scope" : "assistants.new.power"), help: t(advanced ? "mcp.scopeHelp" : "assistants.new.powerHelp"), read: t(advanced ? "mcp.scope.read" : "assistants.new.power.read"), write: t(advanced ? "mcp.scope.write" : "assistants.new.power.write") },
     url: advanced

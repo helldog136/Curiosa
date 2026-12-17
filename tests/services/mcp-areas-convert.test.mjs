@@ -217,9 +217,12 @@ const rpc = (token, method, params = {}) => handleMcpRequest(new Request("http:/
 const listed = async (code) => (await (await rpc(code, "tools/list")).json()).result.tools.map((t) => t.name).sort();
 const form = (fingerprint) => { const f = new FormData(); f.set("fingerprint", fingerprint); return f; };
 async function preview(id) { return V.proposeAreas(await T.getTokenGrants(id), await P.listMcpToolCatalogue()); }
+/** (T-095 part 7) A new access is born by area: the conversion is for accesses of the OLD model, so the row is put back into it (the rights the old model gave the level). */
 async function personal(name, level = "assistant") {
   const r = await PA.createPersonalAccess(U.owner.id, { password: PASSWORD, level, name });
   assert.equal(r.ok, true, r.reason);
+  const old = await PA.legacyLevelRights(U.owner.id, level);
+  await prisma.apiToken.update({ where: { id: r.id }, data: { scope: old.scope, grants: JSON.stringify(old.grants), categoryLevels: null } });
   return r;
 }
 
@@ -247,9 +250,11 @@ test("the action converts with the same tools listed, writes once, journals, kee
   assert.deepEqual(await Actions.convertToAreasAction(a.id, null, form(p.fingerprint)), { ok: "Converted: the access now follows its areas." });
   assert.equal((await prisma.apiToken.findUnique({ where: { id: a.id } })).grants, row.grants);
   assert.equal(await prisma.auditLog.count({ where: { action: "mcp.areas.convert" } }), 1);
-  // A change of level is a fresh start: back to the old model.
+  // (T-095 part 7) A change of level is a fresh start FROM THE PRESET of the new level: the access stays set by area, nothing of the old levels is kept.
   assert.equal((await PA.setOwnAccessLevel(U.owner.id, a.id, "read")).ok, true);
-  assert.equal((await prisma.apiToken.findUnique({ where: { id: a.id } })).categoryLevels, null);
+  const after = await prisma.apiToken.findUnique({ where: { id: a.id } });
+  assert.equal(after.scope, "read");
+  assert.deepEqual(C.parseCategoryLevels(after.categoryLevels), Object.fromEntries(Object.entries(C.PRESET_TABLE.read.levels).filter(([, l]) => l !== "none")));
 });
 
 test("the action: right core:mcp.tokens checked on the server; a preview that changed writes nothing", async () => {
