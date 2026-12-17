@@ -6,7 +6,9 @@ import { useTestDb } from "../helpers/db.mjs";
 import { makeTempDir } from "../helpers/tmp.mjs";
 
 // Long maintenance actions answer "started" instead of making the AI client wait for its 60-second timeout: the work goes on in the background, the result comes
-// through maintenance_request_status. These tests use slow fake dependencies (no network, no process) and real clocks of a few hundred milliseconds.
+// through maintenance_request_status. These tests use fake dependencies (no network, no process). The updater is held until the test lets it go, so what is
+// checked ("answered while the work goes on", "running", "done") never depends on how fast the machine is: a loaded machine (the full suite runs files in
+// parallel) only makes the tests slower, never wrong.
 
 const db = await useTestDb();
 const T = await import("@/core/services/mcp/tokens");
@@ -72,15 +74,18 @@ async function threeModules() {
   for (const id of ["a", "b", "c"]) await db.prisma.module.create({ data: { id, source: "git", repoUrl: `https://example.org/${id}.git`, ref: "v1.0.0", version: "1.0.0" } });
   report = { checkedAt: Date.now(), checked: 3, unchecked: [], outdated: ["a", "b", "c"].map((id) => ({ id, current: "1.0.0", target: "1.0.1" })) };
 }
-/** An updater that takes `ms` per module and tells the progress as each one ends; `fail` modules fail. */
-function slowUpdater(ms, { fail = [] } = {}) {
-  const log = { started: [], finished: false };
+/** An updater that does not move until the test calls `log.release()`, then tells the progress module by module; `fail` modules fail. */
+function heldUpdater({ fail = [] } = {}) {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const log = { started: [], finished: false, release: () => release() };
   D.setMaintenanceDeps({
     updateModules: async (ids, onEach) => {
       log.started.push(ids);
+      await held;
       const updated = [], failed = [];
       for (const id of ids) {
-        await sleep(ms);
+        await sleep(1);
         if (fail.includes(id)) { failed.push({ id, error: "modules.error.clone", migration: false }); onEach?.({ id, ok: false, error: "modules.error.clone" }); } else { updated.push(id); onEach?.({ id, ok: true }); }
       }
       log.finished = true;
@@ -89,7 +94,20 @@ function slowUpdater(ms, { fail = [] } = {}) {
   });
   return log;
 }
-async function untilStatus(token, requestId, wanted, timeoutMs = 4000) {
+/**
+ * The answer of a call made while the updater is held. A call that waited for the updater would never answer: after `ms` the updater is let go and the test
+ * fails with that reason (a deadlock guard, not a speed limit).
+ */
+async function answerWhileHeld(answer, log, ms = 20_000) {
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(late), ms); });
+  try {
+    const first = await Promise.race([answer, late]);
+    if (first === late) { log.release(); await answer; assert.fail(`no answer within ${ms / 1000} s while the updater was held: the call waits for the updater`); }
+    return first;
+  } finally { clearTimeout(timer); }
+}
+async function untilStatus(token, requestId, wanted, timeoutMs = 30_000) {
   const end = Date.now() + timeoutMs;
   for (;;) {
     const { value } = await call(token, "maintenance_request_status", { requestId });
@@ -98,14 +116,24 @@ async function untilStatus(token, requestId, wanted, timeoutMs = 4000) {
   }
 }
 
-test("modules_update_all (direct mode): answers in well under a second while the updater is slow; the result comes through request_status, module by module", async () => {
+/**
+ * A direct "update all" while the updater is held: the answer comes without it, the result comes through request_status.
+ * `stallMs`: once the work has started (and the short wait with it), the process gets no CPU for that long (a busy loop), as on a loaded machine.
+ */
+async function updateAllInBackground({ stallMs = 0 } = {}) {
   const { token, id } = await maintenanceToken(["modules_update_all"]);
   await S.setApprovalMode(id, "direct");
   await threeModules();
-  const log = slowUpdater(150, { fail: ["b"] });
-  const t0 = Date.now();
-  const { value } = await call(token, "maintenance_modules_update_all");
-  assert.ok(Date.now() - t0 < 1000, `answered in ${Date.now() - t0} ms`);
+  const log = heldUpdater({ fail: ["b"] });
+  if (stallMs) {
+    let stalled = false;
+    D.setMaintenanceDeps({ modulesReport: async () => {
+      await Promise.resolve();   // after the first await of the work: the timer of the short wait is already set
+      if (!stalled) { stalled = true; const end = Date.now() + stallMs; while (Date.now() < end) { /* starved */ } }
+      return report;
+    } });
+  }
+  const { value } = await answerWhileHeld(call(token, "maintenance_modules_update_all"), log);
   assert.equal(value.status, "started");
   assert.match(value.requestId, /^run_/);
   assert.match(value.message, /maintenance_request_status/);
@@ -113,6 +141,7 @@ test("modules_update_all (direct mode): answers in well under a second while the
 
   const running = (await call(token, "maintenance_request_status", { requestId: value.requestId })).value;
   assert.equal(running.status, "running");
+  log.release();
   const done = await untilStatus(token, value.requestId, ["done", "failed"]);
   assert.equal(done.status, "failed", "one module failed: the whole is reported failed, with the details");
   assert.deepEqual(done.plan.modules.map((m) => m.id), ["a", "b", "c"]);
@@ -125,7 +154,13 @@ test("modules_update_all (direct mode): answers in well under a second while the
   assert.equal(rows.length, 1);
   assert.equal(rows[0].actor, "mcp:Maintenance AI");
   assert.equal(B.currentLock(), null, "lock given back");
-});
+}
+
+test("modules_update_all (direct mode): answers without waiting for the updater; the result comes through request_status, module by module", () => updateAllInBackground());
+
+// Regression: this test used to assert "answered in less than 1000 ms". On a loaded machine the process can go without CPU for longer than that: the
+// timer of the short wait (quickWaitMs) then fires late, and the answer, although correct, came after 1000 ms. Here the process is starved on purpose.
+test("modules_update_all (direct mode): a process starved of CPU for 1.5 s answers the same, late but right", () => updateAllInBackground({ stallMs: 1500 }));
 
 test("modules_update_all (direct mode): a quick update still answers done at once, like before; nothing to update is still a tool error", async () => {
   const { token, id } = await maintenanceToken(["modules_update_all"]);
@@ -133,7 +168,8 @@ test("modules_update_all (direct mode): a quick update still answers done at onc
   const none = await call(token, "maintenance_modules_update_all");
   assert.match(none.error, /No module can be updated by an AI right now/);
   await threeModules();
-  slowUpdater(1);
+  heldUpdater().release();
+  D.setMaintenanceDeps({ quickWaitMs: 5000 });   // "quick" is an updater that is already free, not a race against 100 ms
   const { value } = await call(token, "maintenance_modules_update_all");
   assert.equal(value.status, "done");
   assert.match(value.message, /updated: a, b, c/);
@@ -142,14 +178,13 @@ test("modules_update_all (direct mode): a quick update still answers done at onc
 test("approved request: the owner's approval answers at once with 'running'; progress and result are on the request", async () => {
   const { token } = await maintenanceToken(["modules_update_all"]);
   await threeModules();
-  const log = slowUpdater(120);
+  const log = heldUpdater();
   const req = (await call(token, "maintenance_modules_update_all")).value;
   assert.equal(req.status, "pending_approval");
-  const t0 = Date.now();
-  const r = await M.approveRequest(req.requestId, owner);
-  assert.ok(Date.now() - t0 < 1000);
+  const r = await answerWhileHeld(M.approveRequest(req.requestId, owner), log);
   assert.deepEqual([r.ok, r.reason], [true, "running"]);
   assert.equal((await Q.getRequest(req.requestId)).status, "running");
+  log.release();
   const done = await untilStatus(token, req.requestId, ["done", "failed"]);
   assert.equal(done.status, "done");
   assert.equal(done.progress.done, 3);
@@ -181,13 +216,15 @@ test("a client that goes away in the middle changes nothing: the work finishes, 
   await S.setApprovalMode(id, "direct");
   await threeModules();
   D.setMaintenanceDeps({ quickWaitMs: 5000 });   // the caller would wait for a long time...
-  const log = slowUpdater(120);
+  const log = heldUpdater();
   const controller = new AbortController();
   const answer = rpc(token, "maintenance_modules_update_all", {}, { signal: controller.signal });
-  await sleep(150);
+  for (const end = Date.now() + 30_000; !log.started.length && Date.now() < end;) await sleep(10);   // the work has reached the updater
   controller.abort();                              // ...and gives up (its 60 s timeout)
   await answer.catch(() => {});
-  await sleep(700);
+  log.release();
+  const audited = () => db.prisma.auditLog.count({ where: { action: "mcp.maintenance.modules_update_all" } });
+  for (const end = Date.now() + 30_000; (await audited()) === 0 && Date.now() < end;) await sleep(10);   // the audit line is the last thing the work writes
   assert.equal(log.finished, true, "the updates went on to the end");
   assert.equal(B.currentLock(), null);
   const runs = await B.listRuns();

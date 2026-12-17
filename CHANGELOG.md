@@ -33,6 +33,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) "Assistant" as a starting point.** On the "By area" table, the starting point "Assistant" gives the levels of the profile of the same name in one click, without opening private data. On an access set by area, the "Start from a profile" buttons are no longer offered.
 - **Régler un assistant action par action, par domaine.** En mode avancé, un accès réglé par domaine montre chaque action rangée par domaine, avec une recherche et un choix « Suit le domaine », « Toujours » ou « Jamais ». Un choix sans effet est grisé, avec sa raison ; le lien « exceptions » du tableau y mène.
 - **(English) Set an assistant action by action, by area.** In advanced mode, an access set by area shows every action filed by area, with a search and a choice "Follows the area", "Always" or "Never". A choice with no effect is greyed out, with its reason; the "exceptions" link of the table leads there.
+- **Chaque action d'un assistant porte un nom court.** Sur les pages des assistants IA, une action s'appelle « Installer un module » ou « Créer un brouillon », jamais par son nom de code ; ce qu'elle fait reste dans la bulle « ? ».
+- **(English) Every action of an assistant has a short name.** On the AI assistant pages, an action is called "Install a module" or "Create a draft", never by its code name; what it does stays in the "?" bubble.
 
 ### Pour les développeurs
 
@@ -62,6 +64,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** Advanced editor by area (`toolExceptions.ts`, `setToolExceptionAction`, journal `mcp.areas.exception` with the tool and the choice): written only if the tool did not change; "Always" refused for a reserved right, above the ceiling or waiting for agreement; a `false` that protects an older core is kept.
 - `Segmented` accepte des choix `disabled` et `labelHidden` ; `LiveSearch` accepte `initialPills` et ouvre un groupe replié qui contient un résultat.
 - **(English)** `Segmented` accepts `disabled` choices and `labelHidden`; `LiveSearch` accepts `initialPills` and opens a folded group that holds a result.
+- Nom court des actions (`services/mcp/toolLabels.ts`) : outils du cœur par `aim.label.<outil>`, moteur de contenu par `aim.label.entries.<sorte>`, module par `mcp[].label` (`{ en, fr }`, 40 caractères au plus, sans deux-points ni tiret bas ; un cœur plus ancien ignore la clé). Sans lui : une forme lisible du nom, et le conseil `mcp.labelled` du kit de test.
+- **(English)** Short name of actions (`services/mcp/toolLabels.ts`): core tools through `aim.label.<tool>`, the content engine through `aim.label.entries.<kind>`, modules through `mcp[].label` (`{ en, fr }`, 40 characters at most, no colon or underscore; an older core ignores the key). Without it: a readable form of the name, and the test kit advice `mcp.labelled`.
 
 ## 0.62.0 — 2026-12-14
 

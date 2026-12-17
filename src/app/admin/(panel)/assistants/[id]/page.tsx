@@ -11,6 +11,7 @@ import { siteUrl } from "@/core/config";
 import { canUse, grantedInModel, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
 import { proposeAreas } from "@/core/services/mcp/areaConversion";
 import { categoryLabelKey, levelLabelKey, MCP_LEVELS, shortToolName, STARTING_POINTS } from "@/core/services/mcp/categories";
+import { toolLabel, type LabelledTool } from "@/core/services/mcp/toolLabels";
 import { areaCount, areaRows, newlyManaged, screenFingerprint, startingRowLevels, type AreaTool } from "@/core/services/mcp/areaScreen";
 import { AreaLevelsEditor, type AreaRowView } from "@/components/admin/AreaLevelsEditor";
 import { ToolExceptionsEditor, type ToolAreaView } from "@/components/admin/ToolExceptionsEditor";
@@ -110,6 +111,9 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   if (!advanced && publishing.length) shown.push(["publishing", publishing]);
   if (!advanced && setup.length) shown.push(["setup", setup]);
   const labelOfSource = (source: string) => { const i = instances.find((x) => x.key === source); return i ? labeler.label(i) : source; };
+  // (C-459-1) The short label of an action, the title of its row everywhere on this page (toolLabels.ts).
+  const actionLabel = (tool: LabelledTool) => toolLabel(tool, t, locale, config.defaultLocale);
+  const entryByName = new Map(catalogue.map((x) => [x.name, x]));
 
   // How the risky actions of this access are approved: in the section of the risky actions, or on its own next to the editor by area (T-095 part 6).
   const approvalBlock = (
@@ -132,13 +136,15 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       const short = tool.name.includes("__") ? tool.name.split("__")[1]! : tool.name;
       const plain = SETUP_TOOLS.includes(tool.name) ? t(`aim.tool.${tool.name}`) : isMaintenance ? t(`aim.tool.${short.replace(/^maintenance_/, "")}`) : isPublishing ? t(`aim.tool.${short}`, { name: labelOfSource(tool.source) }) : "";
       const placement = placementOf(tool);
+      // (C-459-1) The short label is the title of the row; the sentence of what it does stays in the "?", with the code name in advanced mode only.
+      const label = isPublishing ? `${actionLabel(tool)} · ${labelOfSource(tool.source)}` : actionLabel(tool);
       return {
-        name: tool.name, label: advanced ? `${title} — ${short}` : plain || short, code: advanced ? short : undefined,
-        help: isMaintenance || isPublishing || isSetup || SETUP_TOOLS.includes(tool.name) ? plain : advanced ? tool.description : undefined,
+        name: tool.name, label, code: advanced ? short : undefined,
+        help: (isMaintenance || isPublishing || isSetup || SETUP_TOOLS.includes(tool.name) ? plain : "") || (advanced ? tool.description : undefined),
         kind: tool.destructive ? "destructive" : tool.readOnly ? "read" : "write",
         kindLabel: tool.destructive ? t("mcp.destructive") : tool.readOnly ? t("mcp.action.read") : t("mcp.action.write"),
         initial: !ceilingBlocks && grantedInModel(tool, token), blocked: ceilingBlocks, locked: revoked || tool.instanceOptedOut,
-        confirm: tool.destructive ? t(advanced ? "mcp.confirmDestructive" : "assistants.confirmDestructive", { action: advanced ? short : t(`aim.action.${short.replace(/^maintenance_/, "")}`) }) : undefined,
+        confirm: tool.destructive ? t(advanced ? "mcp.confirmDestructive" : "assistants.confirmDestructive", { action: label }) : undefined,
         rank: placement === "read" || placement === "assistant" || placement === "full" ? placement : null,
       };
     };
@@ -172,13 +178,13 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   // (T-095 part 6) In advanced mode (or when a link asks for it), an access in the new model is set action by action BY AREA, with a choice in three states,
   // instead of the editor by module instance: computed exactly as `setToolExceptionAction` computes it again (same access, same catalogue).
   const toolAreas = screen && (advanced || toolsFilter) ? exceptionAreas(screen.access, catalogue) : null;
-  // The name of an action in plain words: its sentence of the rights page for a core tool (« installer un module du catalogue »), else the title its module gives it.
-  const toolWords = (tool: Pick<AreaTool, "name" | "title">) => {
-    if (!tool.name.includes("__")) {
-      const short = shortToolName(tool.name).replace(/^maintenance_/, "");
-      for (const key of [`aim.action.${short}`, `aim.tool.${short}`]) { const words = t(key); if (words !== key) return words.charAt(0).toUpperCase() + words.slice(1); }
-    }
-    return tool.title;
+  // The name of an action in plain words (C-459-1): its short label (toolLabels.ts), never its code name nor its description.
+  const toolWords = (tool: Pick<AreaTool, "name">) => actionLabel(entryByName.get(tool.name) ?? tool);
+  // What an action does, for the "?": the sentence of the rights page in the admin language when the core has one, else the description its module gives it.
+  const toolSentence = (tool: { name: string; description?: string; labelKey?: string; source?: string }) => {
+    const kind = tool.labelKey ? shortToolName(tool.name) : !tool.name.includes("__") ? tool.name.replace(/^maintenance_/, "") : "";
+    if (kind) { const key = `aim.tool.${kind}`; const words = t(key, { name: tool.source ? labelOfSource(tool.source) : "" }); if (words !== key) return words; }
+    return tool.description ?? "";
   };
   const limitText = { scope: t("assistants.areas.screen.limit.scope"), owner: t("assistants.areas.screen.limit.owner"), noOwner: t("assistants.areas.screen.limit.noOwner") };
   const rowViews: AreaRowView[] = (screen?.rows ?? []).map((r) => {
@@ -200,7 +206,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
     const open = openAreas(toolAreas);
     const entryOf = new Map(catalogue.map((x) => [x.name, x]));
     return toolAreas.map((a) => {
-      const words = (name: string) => { const e = entryOf.get(name)!; return toolWords({ name, title: e.title || shortToolName(name) }); };
+      const words = (name: string) => toolWords({ name });
       const seen = new Map<string, number>();
       for (const x of a.tools) seen.set(words(x.name), (seen.get(words(x.name)) ?? 0) + 1);
       const level = t(levelLabelKey(a.level));
@@ -218,11 +224,12 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
           const choices = EXCEPTION_STATES.map((s) => ({ value: s, label: t(CHOICE_TEXT[s].label), ...(x.blocked[s] ? { disabled: true } : {}) }));
           const reasons = [...new Set(EXCEPTION_STATES.map((s) => x.blocked[s]).filter((b) => b !== undefined).map((b) => t(BLOCK_TEXT[b])))];
           return {
-            name: x.name, label, help: [...new Set([label, e.description, code].filter(Boolean))].join(" · "),
+            // (C-459-1) The label is the title; the "?" says what the action does, and its code name in advanced mode only.
+            name: x.name, label, help: [toolSentence(e), advanced ? code : ""].filter(Boolean).join(" · ") || label,
             ...(x.level !== a.level ? { levelText: t("assistants.areas.tools.level", { level: needed }) } : {}), levelTitle: t("assistants.areas.tools.levelTitle", { level: needed }),
             stateName: `${effectText}. ${t("assistants.areas.tools.levelTitle", { level: needed })}`,
             state: x.state, choices, ...(reasons.length ? { blockedTip: reasons.join(" ") } : {}), effect: x.effect, effectText, ...(x.noEffect ? { noEffect: t(NO_EFFECT_TEXT[x.noEffect]) } : {}), fingerprint: x.fingerprint,
-            search: [label, code, e.description, effectText, t(CHOICE_TEXT[x.state].label), needed].filter(Boolean).join(" "),
+            search: [label, code, toolSentence(e), effectText, t(CHOICE_TEXT[x.state].label), needed].filter(Boolean).join(" "),
             filters: [x.state !== "area" ? "exception" : "", x.effect === "pending" ? "pending" : ""].filter(Boolean).join(" "),
           };
         }),
@@ -231,7 +238,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   })();
   const filterCounts = { exception: toolViews.reduce((n, a) => n + a.tools.filter((x) => x.filters.includes("exception")).length, 0), pending: toolViews.reduce((n, a) => n + a.tools.filter((x) => x.filters.includes("pending")).length, 0) };
   const toolFilterOptions = (["exception", "pending"] as const).filter((k) => filterCounts[k] > 0).map((k) => ({ value: k, label: t(k === "exception" ? "assistants.areas.tools.filter.exception" : "assistants.areas.tools.filter.pending"), count: filterCounts[k] }));
-  const toolList = (names: string[]) => (names.length > 30 ? `${names.slice(0, 30).join(", ")}…` : names.join(", ")) || "—";
+  const toolList = (names: string[]) => { const words = names.map((n) => toolWords({ name: n })); return (words.length > 30 ? `${words.slice(0, 30).join(", ")}…` : words.join(", ")) || "—"; };
   return (
     <div className="space-y-6">
       <div>
