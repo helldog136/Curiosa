@@ -398,6 +398,10 @@ model ApiToken {
   // (T-022) Only for kind "oauth": the OAuth client (OAuthClient.id) and the grant (OAuthGrant.id) this row stands for. Null for a key.
   clientId   String?
   grantId    String?   @unique
+  // (T-095, part 3) Assistant rights by AREA: JSON { "<area>": "none|read|prepare|publish|manage" } (areas and levels: src/core/services/mcp/categories.ts).
+  // null = the OLD model: the rights are computed exactly as before (grants + the module defaults). Non-null = the NEW model: `grants` holds the exceptions per tool,
+  // and a value that cannot be read grants NOTHING by area (fail closed). No access is set to the new model by this release.
+  categoryLevels String?
 
   @@index([ownerId])
   @@index([kind])

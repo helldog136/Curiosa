@@ -43,7 +43,7 @@ export type McpTool = {
   moduleId?: string;
   /**
    * (T-095 part 2) The area of a module tool, resolved from its manifest (`moduleToolCategory`: forced `people`, the tool's `category`, the module's `mcpCategory`,
-   * then the defaults by type), so that `categoryOf(tool)` needs no manifest. Absent on a core tool: its row in coreTools.ts decides. Nothing reads it to decide a right yet.
+   * then the defaults by type), so that `categoryOf(tool)` needs no manifest. Absent on a core tool: its row in coreTools.ts decides. Read by `canUse` only for an access with levels by area (access.ts, `grantedByAreas`).
    */
   category?: McpCategory;
   /** (T-095 part 2) The level the module declares (`mcp[].level`): `levelOf` keeps the higher of it and the computed level. Absent: the computed level. */
