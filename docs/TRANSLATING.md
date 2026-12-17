@@ -127,11 +127,11 @@ Use the same word for the same thing everywhere.
 | Area | Domaine | (T-095) a group of the actions an AI assistant can be given (Content, Live…), each with its own level; never « thème », which is the colour theme |
 | Content | Contenu | (T-095) the area of assistant rights for pages, posts, links, images and short links |
 | Appearance | Apparence | (T-095) the area of assistant rights for the skin, fonts, menu, home page and site identity |
-| Audience | Public | (T-095) the area of assistant rights for polls, reviews, suggestions and other audience games |
+| Audience | Public | (T-095) the area of assistant rights for polls, suggestions and other audience games |
 | Live | En direct | (T-095) the area of assistant rights for alerts, chat, goals and what happens during a live (same word as the sidebar group) |
 | Partners and supporters | Partenaires et soutiens | (T-095) the area of assistant rights for partnerships, supporters and commissions |
 | Shop | Boutique | (T-095) the area of assistant rights for the shop and payments |
-| People and private data | Personnes et données privées | (T-095) the area of assistant rights for the address book, the site journal and anything that shows people; never opened by a starting point |
+| People and private data | Personnes et données privées | (T-095) the area of assistant rights for the address book, the site journal, reviews and anything that shows people; never opened by a starting point |
 | Accounts and connections | Comptes et connexions | (T-095) the area of assistant rights for connected accounts (same words as the admin page) |
 | Site upkeep | Entretien du site | (T-095) the area of assistant rights for the state of the site and the settings of modules |
 | Other | Autres | (T-095) the area of assistant rights for a tool that declares no area |
