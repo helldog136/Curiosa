@@ -13,6 +13,7 @@ const db = await useTestDb();
 const A = await import("@/core/services/mcp/access");
 const FP = await import("@/core/services/mcp/fullPowers");
 const RA = await import("@/core/services/mcp/rightAck");
+const CAT = await import("@/core/services/mcp/categories");
 const RS = await import("@/core/modules/mcpRightAck");
 const OC = await import("@/core/services/mcp/ownerCeiling");
 const { handleMcpRequest } = await import("@/core/services/mcp/server");
@@ -56,10 +57,10 @@ beforeEach(async () => {
 const manifestFile = () => path.join(db.dir, "modules", MOD, "module.json");
 const READ = { name: "notes_read", description: "Reads the notes.", readOnly: true, right: "open" };
 const WRITE = { name: "notes_write", description: "Writes a note.", default: true, right: "notes.edit" };
-/** Ships a new version of the test module, each tool in the area given. */
-async function release(version, readArea, writeArea) {
+/** Ships a new version of the test module, each tool in the area given; `writeLevel`: the level the write declares (`mcp[].level`), absent when undefined. */
+async function release(version, readArea, writeArea, writeLevel) {
   const m = JSON.parse(fs.readFileSync(manifestFile(), "utf8"));
-  fs.writeFileSync(manifestFile(), JSON.stringify({ ...m, version, mcp: [{ ...READ, category: readArea }, { ...WRITE, category: writeArea }] }));
+  fs.writeFileSync(manifestFile(), JSON.stringify({ ...m, version, mcp: [{ ...READ, category: readArea }, { ...WRITE, category: writeArea, ...(writeLevel ? { level: writeLevel } : {}) }] }));
   await db.prisma.module.update({ where: { id: MOD }, data: { version } });
 }
 const LEVELS = { content: "read", live: "manage", partners: "manage" };
@@ -101,7 +102,7 @@ test("a tool moved to another area waits for the owner; a same-area update does 
   await release("1.1.0", "content", "live");
   const pending = await RS.pendingAcks();
   assert.deepEqual(pending.map((d) => `${d.name}~${d.area}`), ["notes_write~live"], "the moved tool waits, alone");
-  assert.match(RA.pendingFingerprint(pending), /~live@1\.1\.0$/, "the area is part of what the owner saw");
+  assert.match(RA.pendingFingerprint(pending), /~live\^prepare@1\.1\.0$/, "the area and the level are part of what the owner saw");
   assert.deepEqual(await names(a.areas), before.areas, "the access by areas gains nothing");
   assert.equal(await callable(a.areas, "notes_write"), false, "called by name: refused");
   assert.deepEqual(await names(a.boxes), before.boxes, "the old model never reads the area: nothing changes");
@@ -119,7 +120,7 @@ test("a tool moved to another area waits for the owner; a same-area update does 
   as(U.owner);
   assert.deepEqual(await Actions.agreeToPendingAction(RA.pendingFingerprint(pending)), { ok: "Granted: 1. Assistants see them after they reconnect." });
   assert.match((await db.prisma.auditLog.findFirst({ where: { action: "mcp.categories.ack" } })).target, /demo-rightack@1\.1\.0\/notes_write/);
-  assert.deepEqual((await stored(RA.ACK_KEY)).tools[`${MOD}/notes_write`], { right: `${MOD}:notes.edit`, level: 2, version: "1.1.0", area: "live" });
+  assert.deepEqual((await stored(RA.ACK_KEY)).tools[`${MOD}/notes_write`], { right: `${MOD}:notes.edit`, level: 2, version: "1.1.0", area: "live", areaLevel: "prepare" });
   assert.deepEqual(await RS.pendingAcks(), []);
   assert.deepEqual(await names(a.areas), ["notes_read", "notes_write"]);
 
@@ -135,8 +136,52 @@ test("a tool moved to another area waits for the owner; a same-area update does 
   assert.deepEqual(await names(a.areas), ["notes_write"]);
 });
 
-test("migration: entries without area are completed once with the area each tool has then; nothing open closes, a later move waits", async () => {
-  await release("1.0.1", "content", "live");
+test("a change of the DECLARED level that changes the level in the areas waits (raised, lowered, removed, added); the same level, or one equal to the computed level, does not", async () => {
+  // The baseline knows the write in another area, so that every step below is measured against the owner's agreement only.
+  await release("1.0.1", "content", "content", "manage");
+  assert.equal(await RS.recordRightBaselineOnce(), true);
+  const a = await accesses();
+  await db.prisma.apiToken.update({ where: { id: a.areasId }, data: { categoryLevels: JSON.stringify({ content: "read", live: "publish" }) } });
+  const pendingNow = async () => (await RS.pendingAcks()).map((d) => `${d.name}^${d.areaLevel}`);
+  const click = async () => assert.ok((await RS.agreeToPending(RA.pendingFingerprint(await RS.pendingAcks()))).length > 0);
+  // What the agreement records is the level the areas read on the served tool.
+  for (const t of (await P.listMcpTools()).filter((x) => x.moduleId === MOD)) {
+    const d = (await RS.declaredModuleTools()).find((x) => `${KEY}__${x.name}` === t.name);
+    assert.equal(d.areaLevel, CAT.levelOf(t), t.name);
+  }
+  await release("1.0.2", "content", "live", "manage");
+  await click();
+  const boxes = await names(a.boxes);
+  assert.deepEqual(await names(a.areas), ["notes_read"], "manage is above publish");
+  await release("1.0.3", "content", "live", "manage");
+  assert.deepEqual(await pendingNow(), [], "the same declared level: nothing");
+  await release("1.1.0", "content", "live", "publish");
+  assert.deepEqual(await pendingNow(), ["notes_write^publish"], "lowered");
+  assert.deepEqual(await names(a.areas), ["notes_read"], "the access by areas gains nothing");
+  assert.equal(await callable(a.areas, "notes_write"), false);
+  assert.deepEqual(await names(a.boxes), boxes, "the old model never reads the level in the areas");
+  await click();
+  assert.deepEqual(await names(a.areas), ["notes_read", "notes_write"], "the owner's click re-agrees");
+  await release("1.2.0", "content", "live", undefined);
+  assert.deepEqual(await pendingNow(), ["notes_write^prepare"], "removed (publish to the computed prepare)");
+  assert.deepEqual(await names(a.areas), ["notes_read"], "held back until the click: the guard only removes");
+  await click();
+  await release("1.3.0", "content", "live", "prepare");
+  assert.deepEqual(await pendingNow(), [], "added, equal to the computed level: nothing changes for any area");
+  await release("1.3.1", "content", "live", undefined);
+  assert.deepEqual(await pendingNow(), [], "removed, equal to the computed level: nothing");
+  await release("1.4.0", "content", "live", "publish");
+  assert.deepEqual(await pendingNow(), ["notes_write^publish"], "added, above the computed level");
+  await click();
+  assert.deepEqual(await names(a.areas), ["notes_read", "notes_write"]);
+  await release("1.5.0", "content", "live", "manage");
+  assert.deepEqual(await pendingNow(), ["notes_write^manage"], "raised");
+  assert.deepEqual(await names(a.areas), ["notes_read"]);
+  assert.deepEqual(await names(a.boxes), boxes);
+});
+
+test("migration: entries without area or level in the areas are completed once with the ones each tool has then; nothing open closes, a later move or level change waits", async () => {
+  await release("1.0.1", "content", "live", "publish");
   // A site where the guard ran before areas were recorded: the baseline knows the read, the owner agreed to the write; no area anywhere. A third entry is for a module no longer installed.
   await db.prisma.setting.create({ data: { key: RA.BASELINE_KEY, locale: "", value: JSON.stringify({ tools: { [`${MOD}/notes_read`]: { right: `${MOD}:open`, level: 1, version: "1.0.0" } } }) } });
   await db.prisma.setting.create({ data: { key: RA.ACK_KEY, locale: "", value: JSON.stringify({ tools: { [`${MOD}/notes_write`]: { right: `${MOD}:notes.edit`, level: 2, version: "1.0.1" }, "gone/tool": { right: "gone:open", level: 1, version: "1" } } }) } });
@@ -146,11 +191,16 @@ test("migration: entries without area are completed once with the area each tool
   assert.deepEqual(await RS.pendingAcks(), []);
 
   assert.equal(await RS.recordAreasOnce(), 2, "both rows completed");
-  assert.deepEqual(await stored(RA.BASELINE_KEY), { tools: { [`${MOD}/notes_read`]: { right: `${MOD}:open`, level: 1, version: "1.0.0", area: "content" } }, areas: true });
-  assert.deepEqual(await stored(RA.ACK_KEY), { tools: { [`${MOD}/notes_write`]: { right: `${MOD}:notes.edit`, level: 2, version: "1.0.1", area: "live" }, "gone/tool": { right: "gone:open", level: 1, version: "1" } }, areas: true }, "a tool not installed keeps no area");
+  assert.deepEqual(await stored(RA.BASELINE_KEY), { tools: { [`${MOD}/notes_read`]: { right: `${MOD}:open`, level: 1, version: "1.0.0", area: "content", areaLevel: "read" } }, areas: true });
+  assert.deepEqual(await stored(RA.ACK_KEY), { tools: { [`${MOD}/notes_write`]: { right: `${MOD}:notes.edit`, level: 2, version: "1.0.1", area: "live", areaLevel: "publish" }, "gone/tool": { right: "gone:open", level: 1, version: "1" } }, areas: true }, "a tool not installed keeps no area");
   assert.deepEqual(await names(a.areas), open, "nothing open closed");
   assert.deepEqual(await RS.pendingAcks(), []);
   assert.equal(await RS.recordAreasOnce(), 0, "once only");
+  // Afterwards, a change of the level in the areas waits too.
+  await release("1.0.2", "content", "live", "manage");
+  assert.deepEqual((await RS.pendingAcks()).map((d) => d.name), ["notes_write"]);
+  await release("1.0.1", "content", "live", "publish");
+  assert.deepEqual(await RS.pendingAcks(), []);
 
   // Afterwards, a move waits.
   await release("1.1.0", "content", "partners");
@@ -204,13 +254,20 @@ test("pure rules: the area of an entry, the one-time completion, and the guard o
   assert.deepEqual(RA.parseAck({ tools: { "m/t": entry({ area: "" }) }, areas: "yes" }), { tools: { "m/t": entry() } });
   // withAreas: once, the area of NOW, nothing for a marked or complete state; withAgreed marks only a state without old entries.
   const old = { tools: { "m/t": entry(), "m/u": entry({ area: "people" }), "x/y": entry() } };
-  assert.deepEqual(RA.withAreas(old, new Map([["m/t", "live"], ["m/u", "content"]])), { tools: { "m/t": entry({ area: "live" }), "m/u": entry({ area: "people" }), "x/y": entry() }, areas: true });
+  const now = new Map([["m/t", { area: "live", areaLevel: "prepare" }], ["m/u", { area: "content", areaLevel: "manage" }]]);
+  assert.deepEqual(RA.withAreas(old, now), { tools: { "m/t": entry({ area: "live", areaLevel: "prepare" }), "m/u": entry({ area: "people", areaLevel: "manage" }), "x/y": entry() }, areas: true }, "a recorded value is kept, a missing one completed");
   assert.equal(RA.withAreas({ ...old, areas: true }, new Map()), null);
-  assert.equal(RA.withAreas({ tools: { "m/u": entry({ area: "people" }) } }, new Map()), null);
-  const d = { moduleId: "m", version: "2", name: "v", right, area: "live" };
+  assert.equal(RA.withAreas({ tools: { "m/u": entry({ area: "people", areaLevel: "read" }) } }, new Map()), null);
+  // The level in the areas: same rules as the area.
+  assert.deepEqual(RA.rightFlags(st({ tools: { "m/t": entry({ area: "live", areaLevel: "prepare" }) } }), "m", tool, right, "live", "prepare"), {});
+  assert.deepEqual(RA.rightFlags(st({ tools: { "m/t": entry({ area: "live", areaLevel: "prepare" }) } }), "m", tool, right, "live", "manage"), { areaPending: true }, "raised");
+  assert.deepEqual(RA.rightFlags(st({ tools: { "m/t": entry({ area: "live", areaLevel: "manage" }) } }), "m", tool, right, "live", "prepare"), { areaPending: true }, "lowered");
+  assert.deepEqual(RA.rightFlags(st({ tools: { "m/t": entry({ area: "live" }) } }), "m", tool, right, "live", "manage"), {}, "not marked: a missing level covers any");
+  assert.deepEqual(RA.rightFlags(st({ tools: { "m/t": entry({ area: "live" }) }, areas: true }), "m", tool, right, "live", "manage"), { areaPending: true }, "marked: it covers none");
+  const d = { moduleId: "m", version: "2", name: "v", right, area: "live", areaLevel: "prepare" };
   assert.equal(RA.withAgreed(old, [d]).areas, undefined, "older entries stay as they are until the completion");
-  assert.deepEqual(RA.withAgreed(RA.EMPTY_ACK, [d]), { tools: { "m/v": entry({ version: "2", area: "live" }) }, areas: true });
-  assert.equal(RA.pendingFingerprint([d]), "m/v=m:open#2~live@2");
+  assert.deepEqual(RA.withAgreed(RA.EMPTY_ACK, [d]), { tools: { "m/v": entry({ version: "2", area: "live", areaLevel: "prepare" }) }, areas: true });
+  assert.equal(RA.pendingFingerprint([d]), "m/v=m:open#2~live^prepare@2");
 
   // Property: `areaPending` never makes a tool MORE usable, and changes nothing for an access that has no levels by area.
   const owner = (tier, rights = []) => ({ ownerId: "o", active: true, tier, rights: new Set(rights), fingerprint: tier });

@@ -1,7 +1,7 @@
 import { prisma } from "@/core/db";
 import { setSetting } from "@/core/settings";
 import { getActiveInstances, getInstalledModules } from "@/core/modules/registry";
-import { moduleToolCategory } from "@/core/services/mcp/categories";
+import { moduleToolCategory, moduleToolLevel } from "@/core/services/mcp/categories";
 import { actionRight } from "@/core/auth/rights";
 import { ACK_KEY, BASELINE_KEY, EMPTY_ACK, parseAck, pendingFingerprint, pendingOf, withAgreed, withAreas, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
 
@@ -30,7 +30,7 @@ export async function declaredModuleTools(): Promise<DeclaredTool[]> {
       if (decl.right === undefined || typeof mod.def.mcp?.[decl.name] !== "function") continue;
       const right = actionRight(mod.manifest.id, decl.right);
       if (!right) continue;
-      out.set(`${mod.manifest.id}/${decl.name}`, { moduleId: mod.manifest.id, version: mod.manifest.version, name: decl.name, readOnly: decl.readOnly === true, destructive: decl.destructive === true, right, area: moduleToolCategory(decl, mod.manifest) });
+      out.set(`${mod.manifest.id}/${decl.name}`, { moduleId: mod.manifest.id, version: mod.manifest.version, name: decl.name, readOnly: decl.readOnly === true, destructive: decl.destructive === true, right, area: moduleToolCategory(decl, mod.manifest), areaLevel: moduleToolLevel(decl, mod.manifest) });
     }
   }
   return [...out.values()];
@@ -54,19 +54,19 @@ export async function recordRightBaselineOnce(): Promise<boolean> {
 
 /**
  * (T-095 part 5) THE ONE-TIME COMPLETION OF AREAS (rightAck.ts, AREAS): the baseline and the agreement written before areas were recorded get, for each entry
- * without area, the area its tool has NOW (every installed module, with or without an instance), and are marked. Nothing that is open closes by this: each entry
- * records the area its tool already has. Called at start-up (instrumentation.ts) right after the baseline, and before every module install or update, so that a
+ * without area or level in the areas, the ones its tool has NOW (every installed module, with or without an instance), and are marked. Nothing that is open closes by this: each entry
+ * records the area and level its tool already has. Called at start-up (instrumentation.ts) right after the baseline, and before every module install or update, so that a
  * module change comes after it. Each row is written only if it did not change since it was read (an agreement given meanwhile is never overwritten); a row already
  * marked, absent or unreadable is left alone. Returns the number of rows written. Never throws.
  */
 export async function recordAreasOnce(): Promise<number> {
   try {
     const rows = await prisma.setting.findMany({ where: { key: { in: [BASELINE_KEY, ACK_KEY] }, locale: "" } });
-    let areaNow: Map<string, string> | null = null;
+    let areaNow: Map<string, { area: string; areaLevel: string }> | null = null;
     let written = 0;
     for (const row of rows) {
       const state = parseAck(row.value);
-      if (state.areas === true || !Object.values(state.tools).some((e) => e.area === undefined)) continue;
+      if (state.areas === true || !Object.values(state.tools).some((e) => e.area === undefined || e.areaLevel === undefined)) continue;
       areaNow ??= await installedToolAreas();
       const next = withAreas(state, areaNow);
       if (!next) continue;
@@ -78,10 +78,10 @@ export async function recordAreasOnce(): Promise<number> {
   }
 }
 
-/** The area of every tool of every installed module (`<module>/<tool>`), whether it declares a right or not. */
-async function installedToolAreas(): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  for (const mod of await getInstalledModules()) for (const decl of mod.manifest.mcp ?? []) out.set(`${mod.manifest.id}/${decl.name}`, moduleToolCategory(decl, mod.manifest));
+/** The area and level in the areas of every tool of every installed module (`<module>/<tool>`), whether it declares a right or not. */
+async function installedToolAreas(): Promise<Map<string, { area: string; areaLevel: string }>> {
+  const out = new Map<string, { area: string; areaLevel: string }>();
+  for (const mod of await getInstalledModules()) for (const decl of mod.manifest.mcp ?? []) out.set(`${mod.manifest.id}/${decl.name}`, { area: moduleToolCategory(decl, mod.manifest), areaLevel: moduleToolLevel(decl, mod.manifest) });
   return out;
 }
 

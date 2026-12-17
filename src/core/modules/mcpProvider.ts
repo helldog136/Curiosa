@@ -5,7 +5,7 @@ import type { McpTool, McpToolProvider } from "@/core/services/mcp/types";
 import { validateArgs } from "@/core/services/mcp/validate";
 import { getSiteConfig } from "@/core/settings";
 import { declaredRequirement } from "@/core/services/mcp/ownerCeiling";
-import { moduleToolCategory } from "@/core/services/mcp/categories";
+import { moduleToolCategory, moduleToolLevel } from "@/core/services/mcp/categories";
 import { rightFlags } from "@/core/services/mcp/rightAck";
 import { readRightState } from "@/core/modules/mcpRightAck";
 import { actionRight } from "@/core/auth/rights";
@@ -70,8 +70,8 @@ export const moduleActionProvider: McpToolProvider = {
           moduleId: mod.manifest.id,
           // (0.46.0) `mcp[].right`: what a personal AI needs from its owner. Absent: the tool is hidden from personal AIs (ownerCeiling.ts).
           ...(decl.right !== undefined ? { requires: declaredRequirement(mod.manifest.id, decl.right, actionRight) } : {}),
-          // (T-095 part 5) With its area now: a tool moved to another area since the owner agreed waits again (`areaPending`).
-          ...rightFlags(rights, mod.manifest.id, decl, actionRight(mod.manifest.id, decl.right), moduleToolCategory(decl, mod.manifest)),
+          // (T-095 part 5) With its area and level in the areas now: a tool moved, or whose level changed, since the owner agreed waits again (`areaPending`).
+          ...rightFlags(rights, mod.manifest.id, decl, actionRight(mod.manifest.id, decl.right), moduleToolCategory(decl, mod.manifest), moduleToolLevel(decl, mod.manifest)),
           // (T-095 part 2) The area and the declared level (read by `canUse` only for an access with levels by area, part 3).
           category: moduleToolCategory(decl, mod.manifest),
           ...(decl.level !== undefined ? { level: decl.level } : {}),
