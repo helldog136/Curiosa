@@ -1,0 +1,206 @@
+/**
+ * THEMES AND LEVELS OF ASSISTANT RIGHTS (T-095, part 1: the pure model). Pure logic, no dependency outside this folder, and NOTHING reads it yet to decide a right:
+ * `canUse` (access.ts) is unchanged. Later parts store a level per theme on an access and add a branch to `canUse`; this file is the vocabulary they share.
+ *
+ *  - A THEME (`McpCategory`) groups the tools of a site by what they are about: content, appearance, audience, live... Ten themes, fixed; `other` catches the rest.
+ *  - A LEVEL (`McpLevel`) says how far an assistant may go in a theme. The levels are CUMULATIVE: each one includes the ones below it.
+ *      0 none     nothing
+ *      1 read     look (read-only tools that the module did not mark as sensitive)
+ *      2 prepare  create and change without making anything public and without losing data (drafts, uploads, safe writes)
+ *      3 publish  make something visible to the public (publish, unpublish, menu, home page, site identity, the active skin, fonts, colours)
+ *      4 manage   delete, install, update, and read what the module marked as sensitive (`default: false` on a read)
+ *  - `levelOf(tool)` is the level a tool needs, computed from what it declares (readOnly, default, destructive, request, publishing, uploads) and, for a core tool,
+ *    from its row in coreTools.ts. A module will be able to make one of its tools STRICTER (part 2), never looser.
+ *  - `categoryOf(tool, module)` is the theme of a tool. Two rules come before anything a module or a row declares:
+ *      * the closed list `PEOPLE_TOOLS` (tools that return or change data about people) is ALWAYS in `people`, whatever is declared (condition C2 of the review);
+ *      * a core tool takes the `category` of its row in coreTools.ts.
+ *    Then: the tool's own category, the module's category, the module's type (a content module or a content block: `content`; an overlay module: `live`), else `other`.
+ *  - `isThemeDelegable(tool)` is false for a tool that NO theme may ever grant (condition C1): a tool tied to a right reserved to the owner (`CORE_RESERVED`), a right an
+ *    assistant may never hold (`PERSONAL_FORBIDDEN_RIGHTS`), or a tool that full powers never grant (`neverUnderFullPowers`, `neverForPersonal`). Such a tool stays a
+ *    one-by-one choice of the owner (an exception per tool), and its approval rules (ALWAYS_HUMAN...) are unchanged.
+ *
+ * Words shown to people: a theme is called an AREA (« Domaine » in French, key `aim.areaName`; never « thème », which names the colour theme); the locale keys
+ * `aim.area.<category>` and `aim.areaLevel.<level>` hold the names (glossary: docs/TRANSLATING.md, GLOSSARY.md). The code keeps the words category and theme.
+ */
+import { neverForPersonal, neverUnderFullPowers, PERSONAL_FORBIDDEN_RIGHTS } from "./access";
+import { CORE_TOOL_ROWS, type CoreToolRight } from "./coreTools";
+import type { ToolRequirement } from "./ownerCeiling";
+
+// ── Themes ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The themes, in the order a screen lists them. `other` stays last: it is the fallback. */
+export const MCP_CATEGORIES = ["content", "appearance", "audience", "live", "partners", "shop", "people", "connections", "upkeep", "other"] as const;
+export type McpCategory = (typeof MCP_CATEGORIES)[number];
+const CATEGORY_SET: ReadonlySet<string> = new Set(MCP_CATEGORIES);
+export const isMcpCategory = (v: unknown): v is McpCategory => typeof v === "string" && CATEGORY_SET.has(v);
+
+/** The locale key of the word for the grouping itself (« Domaine » / « Area »). */
+export const AREA_WORD_KEY = "aim.areaName";
+/** The locale key of a theme's name (EN and FR in src/locales). */
+export const categoryLabelKey = (c: McpCategory): string => `aim.area.${c}`;
+
+// ── Levels ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The levels, from the lowest. Cumulative: a level allows every tool whose level is at or below it. */
+export const MCP_LEVELS = ["none", "read", "prepare", "publish", "manage"] as const;
+export type McpLevel = (typeof MCP_LEVELS)[number];
+/** The level a tool can need (a tool never needs "none"). */
+export type ToolLevel = Exclude<McpLevel, "none">;
+const LEVEL_SET: ReadonlySet<string> = new Set(MCP_LEVELS);
+export const isMcpLevel = (v: unknown): v is McpLevel => typeof v === "string" && LEVEL_SET.has(v);
+
+/** 0 (none) to 4 (manage). */
+export const levelRank = (l: McpLevel): number => MCP_LEVELS.indexOf(l);
+/** Does `given` include `needed`? (the levels are cumulative) */
+export const levelCovers = (given: McpLevel, needed: McpLevel): boolean => levelRank(given) >= levelRank(needed);
+
+/** The locale key of a level's name (EN and FR in src/locales). */
+export const levelLabelKey = (l: McpLevel): string => `aim.areaLevel.${l}`;
+
+// ── The level of a tool ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** What `levelOf` reads from a tool (the fields of `McpTool` and of a manifest `mcp[]` entry). */
+export type LevelInput = {
+  name: string;
+  readOnly: boolean;
+  /** The module's default; `false` on a read-only tool means "sensitive read". Absent: as for `true`. */
+  default?: boolean;
+  destructive?: boolean;
+  /** The tool creates a request the owner approves (maintenance level 3). */
+  request?: boolean;
+  /** The tool receives files (manifest `mcp[].uploads`): a write. */
+  uploads?: boolean;
+  /** The tool makes something visible to the public. Content engine tools are recognised by their name (see `PUBLISH_TOOL`). */
+  publishes?: boolean;
+  instanceId?: string;
+};
+
+/** The publishing tools that the content engine builds for every content instance (content/mcp.ts). */
+const PUBLISH_TOOL = /__(publish|unpublish|update_published_meta)$/;
+
+/**
+ * Requests (maintenance level 3) that change what the PUBLIC sees: level "publish". Every other request (install, update, uninstall, remove a skin, add an instance)
+ * is level "manage". A new level 3 action is "manage" until it is listed here.
+ */
+export const PUBLIC_REQUESTS: ReadonlySet<string> = new Set([
+  "navigation_set", "home_sections_set", "site_settings_set",
+  "skin_activate", "skin_set_options", "skin_customize", "font_set",
+  "entry_publish", "entry_unpublish",
+]);
+
+const CORE_ROW = new Map<string, CoreToolRight>(CORE_TOOL_ROWS.map((r) => [r.name, r]));
+/** The row of a core tool (a tool of no instance), if it is one. */
+const coreRowOf = (tool: { name: string; instanceId?: string }): CoreToolRight | undefined => (tool.instanceId ? undefined : CORE_ROW.get(tool.name));
+
+/**
+ * The level a tool needs. In this order (the first rule that applies wins):
+ *  1. destructive → manage (always, whatever else it declares);
+ *  2. a core tool kept out of every profile (`excluded` in coreTools.ts) → manage;
+ *  3. read-only → read, or manage when the module marked the read as sensitive (`default: false`; not for a core tool, whose row decides);
+ *  4. publishing (content engine publish tools, `publishes`) → publish;
+ *  5. a request (or a core row with a level 3 action) → publish when it changes what the public sees (`PUBLIC_REQUESTS`), else manage;
+ *  6. any other write (drafts, uploads, safe changes) → prepare.
+ */
+export function levelOf(tool: LevelInput): ToolLevel {
+  if (tool.destructive === true) return "manage";
+  const row = coreRowOf(tool);
+  if (row?.excluded) return "manage";
+  // A core tool's `default` is not a module's judgment (core tools are granted through profiles): its row decides, through `excluded` above.
+  if (tool.readOnly) return !row && tool.default === false ? "manage" : "read";
+  if (tool.publishes === true || (tool.instanceId !== undefined && PUBLISH_TOOL.test(tool.name))) return "publish";
+  const action = row?.level3;
+  if (tool.request === true || action !== undefined) return action !== undefined && PUBLIC_REQUESTS.has(action) ? "publish" : "manage";
+  return "prepare";
+}
+
+// ── The theme of a tool ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * CLOSED LIST (condition C2): tools that return or change data about people (names, addresses, notes, who did what). They are in the theme `people` whatever a module or a
+ * row declares, so that no other theme (and no starting point such as "read everything") ever opens them. Short names: the part after `<instance>__` for a module tool,
+ * the full name for a core tool. A catalogue test fails if one of them ends up outside `people`. Adding a tool here only makes it stricter.
+ */
+export const PEOPLE_TOOLS: ReadonlySet<string> = new Set([
+  // the site journal: names and addresses of people (core)
+  "log_list",
+  // the address book
+  "contacts_list", "contact_get", "contact_get_private", "contact_categories", "contact_create", "contact_update", "contact_note", "contact_add_account", "contact_delete",
+  // the people linked to a partnership file
+  "partner_get", "partner_link_contact", "partner_unlink_contact",
+  // supporters: who they are, their consent, filing them in the address book
+  "supporters_list", "supporters_file_contacts", "supporters_forget",
+  // who decided what in an audience room
+  "audience_journal",
+  // viewers' names: the actions viewers triggered at home, the people shown on the thank-you wall. (The list of the latest channel events of the alerts
+  // overlay is NOT here: its name cites a platform, which the core never does (module-coupling-guard): its module is to declare it in people with the manifest key of part 2.)
+  "ha_journal", "wall_people",
+  // what visitors sent: commission requests, reviews, ideas
+  "commissions_list", "testimonials_list", "idea_box_list",
+]);
+
+/** The short name of a tool: the part after `<instance>__` for a module tool, the name itself for a core tool. */
+export const shortToolName = (name: string): string => (name.includes("__") ? name.split("__").slice(1).join("__") : name);
+
+/** Is this tool on the closed list of `people`? */
+export const isPeopleTool = (tool: { name: string }): boolean => PEOPLE_TOOLS.has(shortToolName(tool.name));
+
+/** What `categoryOf` reads from a tool. `category`: the tool's own theme (manifest `mcp[].category`, part 2); an unknown value is ignored. */
+export type CategoryInput = { name: string; instanceId?: string; category?: string };
+/** What `categoryOf` reads from the module of a tool (absent for a core tool). `mcpCategory`: the module's theme (manifest, part 2); an unknown value is ignored. */
+export type CategoryModule = { type?: string; content?: boolean; mcpCategory?: string };
+
+/** The theme a module falls in when it declares none: a content module (type or content block) → content; an overlay module → live; else other. */
+export function defaultCategoryOfModule(module: CategoryModule | undefined): McpCategory {
+  if (!module) return "other";
+  if (module.type === "content" || module.content === true) return "content";
+  if (module.type === "overlay") return "live";
+  return "other";
+}
+
+/** The theme of a tool (see the top of this file for the order). */
+export function categoryOf(tool: CategoryInput, module?: CategoryModule): McpCategory {
+  if (isPeopleTool(tool)) return "people";
+  const row = coreRowOf(tool);
+  if (row) return row.category;
+  if (isMcpCategory(tool.category)) return tool.category;
+  if (isMcpCategory(module?.mcpCategory)) return module.mcpCategory;
+  return defaultCategoryOfModule(module);
+}
+
+// ── What no theme may ever grant (condition C1) ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * The rights reserved to the owner (auth/rights.ts `CORE_RESERVED`), copied here because the MCP mechanism imports nothing of the auth code (like `Level` in ownerCeiling.ts).
+ * A test compares the two lists.
+ */
+export const RESERVED_RIGHTS: readonly string[] = ["core:team", "core:roles", "core:backup", "core:updates", "core:modules.install", "core:mcp.tokens", "core:security"];
+const RESERVED_SET: ReadonlySet<string> = new Set(RESERVED_RIGHTS);
+
+/** What `isThemeDelegable` reads. `requires` absent on a core tool: the requirement of its row in coreTools.ts. */
+export type DelegableInput = { name: string; instanceId?: string; requires?: ToolRequirement };
+
+/**
+ * May a theme ever grant this tool? False, without exception, for a tool tied to a reserved right (`CORE_RESERVED`), to a right an assistant may never hold
+ * (`PERSONAL_FORBIDDEN_RIGHTS`), or that full powers never grant (`neverUnderFullPowers`, and the hard refusals of `neverForPersonal`). Such a tool is granted, if ever,
+ * by an exception per tool only, and keeps every approval rule it has today.
+ */
+export function isThemeDelegable(tool: DelegableInput): boolean {
+  const requires = tool.requires ?? coreRowOf(tool)?.requires;
+  const right = requires?.right;
+  if (typeof right === "string" && (RESERVED_SET.has(right) || PERSONAL_FORBIDDEN_RIGHTS.has(right))) return false;
+  if (neverUnderFullPowers(tool)) return false;
+  if (neverForPersonal({ name: tool.name, requires })) return false;
+  return true;
+}
+
+// ── Starting points ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type CategoryLevels = Record<McpCategory, McpLevel>;
+
+/** Every theme at the same level, except `people`, which a starting point never opens (condition C2: personal data is granted knowingly, theme by theme). */
+function everyThemeBut(level: McpLevel, people: McpLevel = "none"): CategoryLevels {
+  return Object.fromEntries(MCP_CATEGORIES.map((c) => [c, c === "people" ? people : level])) as CategoryLevels;
+}
+
+/** "Read everything": every theme at "read", except `people` (none). */
+export const READ_ALL_START: Readonly<CategoryLevels> = Object.freeze(everyThemeBut("read"));
