@@ -107,6 +107,8 @@ export async function availableOperations(actor: { name: string; tokenId?: strin
       return { status: asks ? "needs_approval" : "allowed" };
     }
     // (T-095, rightAck.ts) Held back only because the owner has not agreed to the right a module declared yet: the owner can open it, so it is "not granted", with its reason.
+    // (T-095 part 5) Or only because it moved to another area since the owner agreed: an area would open it once the owner agrees again.
+    if (tool.areaPending === true && canUse({ ...tool, areaPending: false }, token)) return { status: "not_granted", why: "awaiting_owner_ack" };
     if (token.personal && tool.ackPending === true && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse }) && ownerCeilingAllows({ ...tool, ackPending: false }, token.personal, { coarse: token.coarse })) return { status: "not_granted", why: "awaiting_owner_ack" };
     if (token.personal && !ownerCeilingAllows(tool, token.personal, { coarse: token.coarse })) return { status: "above_owner_ceiling", ...(requirementOf(tool) === undefined && !token.coarse ? { why: "module_declares_no_right" } : {}) };
     return { status: "not_granted", why: withinCeiling(tool, token.scope) ? "box_not_ticked" : "access_is_read_only" };

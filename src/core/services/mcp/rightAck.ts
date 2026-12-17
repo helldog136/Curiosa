@@ -7,18 +7,35 @@
  *   a right declared BEFORE this guard first ran on the site keeps its behaviour exactly; until the owner agrees, a tool with a NEW right gets exactly what
  *   a tool without a declared right gets (hidden from keys and connections, the admin fallback for a legacy access).
  *
- * Two site-wide settings, both shaped `{ tools: { "<module>/<tool>": { right, level, version } } }` (level 1 read, 2 write, 3 irreversible):
+ * Two site-wide settings, both shaped `{ tools: { "<module>/<tool>": { right, level, version, area, areaLevel } }, areas: true }` (level 1 read, 2 write,
+ * 3 irreversible; `area`, `areaLevel` and `areas`: see AREAS below):
  *  - THE BASELINE (`BASELINE_KEY`): what the installed modules declared when the guard first ran on this site. Written ONCE (at start-up, and before any module
- *    install or update if start-up could not), never by a person, never by a module. A restore keeps the site's own baseline and never reads one from a file.
+ *    install or update if start-up could not), never by a person, never by a module; only the one-time completion of its areas (`withAreas`) rewrites it. A restore keeps the site's own baseline and never reads one from a file.
  *  - THE AGREEMENT (`ACK_KEY`): what a holder of `core:mcp.tokens` agreed to on the AI assistants page.
  * A declaration is "covered" by an entry with the same right and a level at least as high. Not covered by the baseline = a NEW right (`rightIsNew`); new and not
- * covered by the agreement = PENDING (`ackPending`). So a new tool, a changed right or a higher level waits; a new version with the same tools does not.
+ * covered by the agreement = PENDING (`ackPending`). So a new tool, a changed right or a higher level waits; a new version with the same tools does not (and a tool moved to another area, or whose level in the areas changed, waits too, see AREAS).
  *
  * Effect (ownerCeiling.ts), for a new right:
  *  - pending: a strict personal access (key, OAuth, personal key with full powers) does not see it, reads included; a legacy (`coarse`) access keeps exactly the
  *    admin fallback it had before the right existed.
  *  - agreed: a strict access needs the declared right; a legacy access keeps the fallback OR the declared right (the agreement never takes the fallback away).
  * Independent accesses never read `right`: nothing changes for them.
+ *
+ * AREAS (T-095 part 5). Rights can also be given BY AREA (categories.ts, `ApiToken.categoryLevels`): a module update that MOVES a tool to another area (same right,
+ * same level) changes which access gets it, with no new right. So every entry also records the AREA the tool had (`area`), and a tool whose area is not the one of
+ * a covering entry is `areaPending` until the owner agrees again (the same card, the same click). The rule is "any change of area waits": whether a move widens
+ * anything depends on the levels of every access by area, which the owner may change at any time; a move to an area no access opens today would open the tool the
+ * day the owner raises that area for other reasons. The inconvenience stays small: `areaPending` only closes what an AREA would grant (`grantedByAreas`, access.ts);
+ * an access of the old model, full powers, an exception for the tool and the owner ceiling never read the area, so for them nothing changes.
+ * THE LEVEL IN THE AREAS (`areaLevel`, categories.ts `levelOf`: read, prepare, publish, manage). An area grants a tool by this level, so a module update that changes
+ * its declared `mcp[].level` changes who gets it too. Each entry records the EFFECTIVE level (the computed level raised to the declared one), and any change of it, up
+ * or down, makes the tool `areaPending` as well: one flag, named for what it closes (what an area would grant), set when the AREA or the LEVEL IN THE AREAS is not the
+ * agreed one. The effective level is compared, not the declared text: a declared level equal to the computed one changes nothing an area grants, so adding or
+ * removing it waits for nothing; any other added, removed, raised or lowered declared level changes the effective level and waits. A change of the computed level
+ * (a sensitive read that becomes ordinary) waits for the same reason.
+ * Migration: entries written before this rule have no area and no `areaLevel`. While a state is not marked `areas: true`, a missing one covers any value (exactly the
+ * behaviour before the rule); `withAreas` completes such entries ONCE with the area and the level each tool has at that moment and marks the state (mcpRightAck.ts
+ * `recordAreasOnce`: at start-up and before any module install or update, like the baseline). In a marked state, a missing one covers nothing (fail closed).
  *
  * Fail closed: an absent, unreadable or malformed setting covers nothing (every declared right is then pending, until the owner agrees). Neither setting is ever
  * written in a backup (backup/export.ts); a restore drops the agreement carried by a file and keeps the site's own baseline (backup/conversion/stage.ts).
@@ -29,8 +46,11 @@ export const BASELINE_KEY = "mcp.rightBaseline";
 
 /** 1 read, 2 write, 3 irreversible. The same order as the levels of the audit (read < prepare/publish < manage), kept coarse on purpose. */
 export type AckLevel = 1 | 2 | 3;
-export type AckEntry = { right: string; level: AckLevel; version: string };
-export type AckState = { tools: Record<string, AckEntry> };
+/** `area`: the area of assistant rights the tool had when it was agreed (categories.ts `McpCategory`); absent in an entry written before areas were recorded. */
+/** `areaLevel`: the tool's effective level in the areas when it was agreed (categories.ts `levelOf`); absent in an entry written before it was recorded. */
+export type AckEntry = { right: string; level: AckLevel; version: string; area?: string; areaLevel?: string };
+/** `areas: true`: every entry was written with its area and its level in the areas, or completed once (`withAreas`); a missing one then covers nothing. */
+export type AckState = { tools: Record<string, AckEntry>; areas?: true };
 
 export const EMPTY_ACK: AckState = { tools: {} };
 
@@ -53,11 +73,11 @@ export function parseAck(raw: unknown): AckState {
   const out: Record<string, AckEntry> = {};
   for (const [key, e] of Object.entries(tools as Record<string, unknown>)) {
     if (!key.includes("/") || !e || typeof e !== "object") continue;
-    const { right, level, version } = e as Record<string, unknown>;
+    const { right, level, version, area, areaLevel } = e as Record<string, unknown>;
     if (typeof right !== "string" || right.length === 0 || !isLevel(level)) continue;
-    out[key] = { right, level, version: typeof version === "string" ? version : "" };
+    out[key] = { right, level, version: typeof version === "string" ? version : "", ...(typeof area === "string" && area.length > 0 ? { area } : {}), ...(typeof areaLevel === "string" && areaLevel.length > 0 ? { areaLevel } : {}) };
   }
-  return { tools: out };
+  return (v as { areas?: unknown }).areas === true ? { tools: out, areas: true } : { tools: out };
 }
 
 const covers = (e: { right: string; level: AckLevel } | undefined, right: string, level: AckLevel): boolean => !!e && e.right === right && e.level >= level;
@@ -69,6 +89,12 @@ export function isAckPending(ack: AckState, moduleId: string, tool: { name: stri
   return !covers(Object.hasOwn(ack.tools, key) ? ack.tools[key] : undefined, right, ackLevelOf(tool));
 }
 
+const entryOf = (state: AckState, key: string): AckEntry | undefined => (Object.hasOwn(state.tools, key) ? state.tools[key] : undefined);
+/** A recorded value covers the value of now; a missing one covers any value until the state is marked (`areas: true`), then none (see the top of the file). */
+const coversValue = (state: AckState, recorded: string | undefined, now: string | undefined): boolean => now === undefined || (recorded === undefined ? state.areas !== true : recorded === now);
+/** Does this entry of `state` cover the area and the level in the areas of now? */
+const coversArea = (state: AckState, e: AckEntry, area: string, areaLevel: string | undefined): boolean => coversValue(state, e.area, area) && coversValue(state, e.areaLevel, areaLevel);
+
 /** The baseline of the site and the owner's agreement, as read on each list. */
 export type RightState = { baseline: AckState; ack: AckState };
 export const EMPTY_RIGHT_STATE: RightState = { baseline: EMPTY_ACK, ack: EMPTY_ACK };
@@ -76,30 +102,68 @@ export const EMPTY_RIGHT_STATE: RightState = { baseline: EMPTY_ACK, ack: EMPTY_A
 /**
  * The flags a module tool carries for the owner ceiling. Nothing for a tool with no valid declared right (an invalid one is never met: an agreement could not help)
  * or with a right of the baseline; `rightIsNew` for a new right; `ackPending` too while the owner has not agreed to it.
+ * `area` and `areaLevel` (the tool's area and level in the areas NOW, categories.ts `moduleToolCategory`, `moduleToolLevel`): `areaPending` when neither the baseline
+ * nor the agreement covers the right AND this area AND this level (a tool moved, or whose level changed, since). Not set together with `ackPending`, which already
+ * closes more. Without `area`, nothing of the areas is checked; without `areaLevel`, the level is not.
  */
-export function rightFlags(state: RightState, moduleId: string, tool: { name: string; readOnly?: boolean; destructive?: boolean }, right: string | null | undefined): { rightIsNew?: true; ackPending?: true } {
-  if (!isAckPending(state.baseline, moduleId, tool, right)) return {};
-  return isAckPending(state.ack, moduleId, tool, right) ? { rightIsNew: true, ackPending: true } : { rightIsNew: true };
+export function rightFlags(state: RightState, moduleId: string, tool: { name: string; readOnly?: boolean; destructive?: boolean }, right: string | null | undefined, area?: string, areaLevel?: string): { rightIsNew?: true; ackPending?: true; areaPending?: true } {
+  if (typeof right !== "string" || right.length === 0) return {};
+  const key = ackToolKey(moduleId, tool.name);
+  const level = ackLevelOf(tool);
+  const base = entryOf(state.baseline, key);
+  const agreed = entryOf(state.ack, key);
+  const isNew = !covers(base, right, level);
+  if (isNew && !covers(agreed, right, level)) return { rightIsNew: true, ackPending: true };
+  const flags: { rightIsNew?: true; areaPending?: true } = isNew ? { rightIsNew: true } : {};
+  if (area === undefined) return flags;
+  const areaAgreed = (!isNew && coversArea(state.baseline, base!, area, areaLevel)) || (covers(agreed, right, level) && coversArea(state.ack, agreed!, area, areaLevel));
+  return areaAgreed ? flags : { ...flags, areaPending: true };
 }
 
-/** A tool declared by a module, as the agreement card and the admin action see it. */
-export type DeclaredTool = { moduleId: string; version: string; name: string; readOnly?: boolean; destructive?: boolean; right: string };
+/** A tool declared by a module, as the agreement card and the admin action see it. `area`, `areaLevel`: its area and level in the areas now (categories.ts). */
+export type DeclaredTool = { moduleId: string; version: string; name: string; readOnly?: boolean; destructive?: boolean; right: string; area: string; areaLevel: string };
 
-/** The tools still waiting, sorted (module, then tool), each once even if the module has several instances. */
+/** The tools still waiting (a new right, a higher level, another area or another level in the areas), sorted (module, then tool), each once even if the module has several instances. */
 export function pendingOf(state: RightState, declared: readonly DeclaredTool[]): DeclaredTool[] {
   const seen = new Map<string, DeclaredTool>();
-  for (const d of declared) if (rightFlags(state, d.moduleId, d, d.right).ackPending) seen.set(ackToolKey(d.moduleId, d.name), d);
+  for (const d of declared) {
+    const f = rightFlags(state, d.moduleId, d, d.right, d.area, d.areaLevel);
+    if (f.ackPending || f.areaPending) seen.set(ackToolKey(d.moduleId, d.name), d);
+  }
   return [...seen.values()].sort((a, b) => a.moduleId.localeCompare(b.moduleId) || a.name.localeCompare(b.name));
 }
 
 /** A short fingerprint of a pending list: the admin action refuses to agree to a list that changed after the page was drawn. */
 export function pendingFingerprint(pending: readonly DeclaredTool[]): string {
-  return pending.map((d) => `${ackToolKey(d.moduleId, d.name)}=${d.right}#${ackLevelOf(d)}@${d.version}`).join("|");
+  return pending.map((d) => `${ackToolKey(d.moduleId, d.name)}=${d.right}#${ackLevelOf(d)}~${d.area}^${d.areaLevel}@${d.version}`).join("|");
 }
 
-/** The new agreement after the owner agreed to `pending` (also the baseline built from what is declared at the first run): every other entry is kept as it is. */
+const lacksArea = (state: AckState): boolean => Object.values(state.tools).some((e) => e.area === undefined || e.areaLevel === undefined);
+
+/**
+ * The new agreement after the owner agreed to `pending` (also the baseline built from what is declared at the first run): every other entry is kept as it is.
+ * The state is marked `areas: true` when it already was, or when it held no entry without area (an older entry is completed by `withAreas` only, never here).
+ */
 export function withAgreed(ack: AckState, pending: readonly DeclaredTool[]): AckState {
+  const marked = ack.areas === true || !lacksArea(ack);
   const tools = { ...ack.tools };
-  for (const d of pending) tools[ackToolKey(d.moduleId, d.name)] = { right: d.right, level: ackLevelOf(d), version: d.version };
-  return { tools };
+  for (const d of pending) tools[ackToolKey(d.moduleId, d.name)] = { right: d.right, level: ackLevelOf(d), version: d.version, ...(typeof d.area === "string" && d.area.length > 0 ? { area: d.area } : {}), ...(typeof d.areaLevel === "string" && d.areaLevel.length > 0 ? { areaLevel: d.areaLevel } : {}) };
+  return marked ? { tools, areas: true } : { tools };
+}
+
+/**
+ * THE ONE-TIME MIGRATION of a state written before areas were recorded: every entry without area or level in the areas takes the one its tool has NOW (`now`, by
+ * `<module>/<tool>`; a tool not installed now keeps none, so it covers nothing afterwards), and the state is marked. `null` when there is nothing to do (already
+ * marked, or no entry missing one). An open tool stays open: its entry now records the very area and level it has.
+ */
+export function withAreas(state: AckState, now: ReadonlyMap<string, { area: string; areaLevel: string }>): AckState | null {
+  if (state.areas === true || !lacksArea(state)) return null;
+  const tools: Record<string, AckEntry> = {};
+  for (const [key, e] of Object.entries(state.tools)) {
+    const cur = now.get(key);
+    const area = e.area ?? cur?.area;
+    const areaLevel = e.areaLevel ?? cur?.areaLevel;
+    tools[key] = { ...e, ...(area !== undefined ? { area } : {}), ...(areaLevel !== undefined ? { areaLevel } : {}) };
+  }
+  return { tools, areas: true };
 }

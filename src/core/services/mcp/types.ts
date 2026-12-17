@@ -23,6 +23,8 @@ export type McpTool = {
   ackPending?: boolean;
   /** (T-095, rightAck.ts) The declared right is newer than the baseline of the site: a legacy access keeps the admin fallback as well. Set by the module providers only. */
   rightIsNew?: boolean;
+  /** (T-095 part 5, rightAck.ts) The tool moved to another area, or its level in the areas changed, since the owner agreed to it: no AREA grants it until the owner agrees again (`grantedByAreas`). Set by the module providers only. */
+  areaPending?: boolean;
   /** L'outil consigne lui-même son action dans l'audit : le serveur n'ajoute pas sa ligne générique. */
   audited?: boolean;
   /** Irreversible (deletion...): never granted by default, confirmation when granted. */

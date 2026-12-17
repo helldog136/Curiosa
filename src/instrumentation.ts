@@ -46,6 +46,9 @@ export async function register() {
   try {
     const { recordRightBaselineOnce } = await import("@/core/modules/mcpRightAck");
     if (await recordRightBaselineOnce()) console.log("[ai] baseline of declared module rights recorded");
+    // (T-095 part 5) Entries written before areas were recorded take, once, the area their tool has now: nothing open closes, a later move waits for the owner.
+    const { recordAreasOnce } = await import("@/core/modules/mcpRightAck");
+    if (await recordAreasOnce()) console.log("[ai] areas of agreed module rights recorded");
   } catch (error) {
     console.error("[ai] baseline of declared module rights failed:", (error as Error)?.message);
   }
