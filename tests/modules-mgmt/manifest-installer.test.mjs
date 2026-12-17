@@ -209,7 +209,8 @@ test("désinstallation : supprime fichiers, instances, réglages et données du 
   assert.equal(fs.existsSync(path.join(MODULES_DIR, "demo")), false);
   assert.equal(await db.prisma.moduleInstance.count(), 0);
   assert.equal(await db.prisma.moduleRecord.count(), 0);
-  assert.deepEqual((await db.prisma.setting.findMany()).map((s) => s.key), ["site.name"]);
+  // (T-095) The first module install writes the site's baseline of declared assistant rights (mcpRightAck.ts): a core setting, not the module's.
+  assert.deepEqual((await db.prisma.setting.findMany()).map((s) => s.key), ["mcp.rightBaseline", "site.name"]);
   assert.equal((await uninstallModule("demo", { keepData: false })).ok, false);
 });
 

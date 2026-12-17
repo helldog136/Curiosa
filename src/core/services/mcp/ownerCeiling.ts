@@ -90,8 +90,15 @@ export function requirementOf(tool: { name: string; requires?: ToolRequirement; 
  */
 export const COARSE_FALLBACK: ToolRequirement = { tier: "admin" };
 
-/** The ceiling: may an AI whose owner is in this state see and call this tool? (the other rules of the access are checked by `canUse`) `coarse`: the fallback above applies to undeclared tools. */
-export function ownerCeilingAllows(tool: { name: string; requires?: ToolRequirement; instanceId?: string; moduleId?: string }, owner: OwnerState, opts: { coarse?: boolean } = {}): boolean {
+/**
+ * The ceiling: may an AI whose owner is in this state see and call this tool? (the other rules of the access are checked by `canUse`) `coarse`: the fallback above applies to undeclared tools.
+ * (T-095, rightAck.ts) A module tool whose right is NEW (declared after the guard first ran on the site):
+ *  - `ackPending` (the owner has not agreed yet): exactly what an undeclared tool gets, i.e. hidden from a strict access, the admin fallback for a legacy one;
+ *  - `rightIsNew` once agreed: the declared right for a strict access; the fallback OR the declared right for a legacy one.
+ */
+export function ownerCeilingAllows(tool: { name: string; requires?: ToolRequirement; instanceId?: string; moduleId?: string; ackPending?: boolean; rightIsNew?: boolean }, owner: OwnerState, opts: { coarse?: boolean } = {}): boolean {
+  if (tool.ackPending === true) return opts.coarse === true && requirementMet(COARSE_FALLBACK, owner);
+  if (tool.rightIsNew === true && opts.coarse === true) return requirementMet(COARSE_FALLBACK, owner) || requirementMet(requirementOf(tool), owner);
   const req = requirementOf(tool) ?? (opts.coarse ? COARSE_FALLBACK : undefined);
   return owner.active && requirementMet(req, owner);
 }

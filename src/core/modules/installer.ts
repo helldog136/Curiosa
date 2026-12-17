@@ -432,6 +432,8 @@ export async function installModule(input: string, opts: {
   firstInstance?: boolean;
   /** Clé de la première instance (sinon celle du module, ou la première libre). */ instanceKey?: string;
 } = {}): Promise<InstallResult> {
+  // (T-095) The baseline of declared assistant rights is written before the first module change if start-up could not write it (mcpRightAck.ts). Never throws.
+  await (await import("./mcpRightAck")).recordRightBaselineOnce();
   const parsed = parseRepoUrl(input);
   if (!parsed.ok) return parsed;
   const { url, ref, subdir } = parsed.repo;
@@ -828,6 +830,8 @@ export async function updateModuleToRef(id: string, toRef: string): Promise<Inst
 
 /** `chain` : chaîne des modules en cours de mise à jour ou d'installation (un fournisseur mis à jour par la cascade ne peut pas redemander l'un d'eux). */
 async function updateModuleWithin(id: string, chain: string[]): Promise<InstallResult> {
+  // (T-095) The baseline of declared assistant rights is written before the first module change if start-up could not write it (mcpRightAck.ts). Never throws.
+  await (await import("./mcpRightAck")).recordRightBaselineOnce();
   const row = await prisma.module.findUnique({ where: { id } });
   if (row?.source === "bundled") return { ok: false, error: "modules.error.unknownSource" };   // très ancienne version : pas de source (page Entretien)
   if (!row || row.source !== "git" || !row.repoUrl) return { ok: false, error: "modules.error.notfound" };
