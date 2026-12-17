@@ -5,6 +5,7 @@ import type { McpTool, McpToolProvider } from "@/core/services/mcp/types";
 import { validateArgs } from "@/core/services/mcp/validate";
 import { getSiteConfig } from "@/core/settings";
 import { declaredRequirement } from "@/core/services/mcp/ownerCeiling";
+import { moduleToolCategory } from "@/core/services/mcp/categories";
 import { actionRight } from "@/core/auth/rights";
 import { chain } from "@/core/i18n/audit.mjs";
 
@@ -65,6 +66,9 @@ export const moduleActionProvider: McpToolProvider = {
           moduleId: mod.manifest.id,
           // (0.46.0) `mcp[].right`: what a personal AI needs from its owner. Absent: the tool is hidden from personal AIs (ownerCeiling.ts).
           ...(decl.right !== undefined ? { requires: declaredRequirement(mod.manifest.id, decl.right, actionRight) } : {}),
+          // (T-095 part 2) The area and the declared level (nothing decides a right with them yet).
+          category: moduleToolCategory(decl, mod.manifest),
+          ...(decl.level !== undefined ? { level: decl.level } : {}),
         });
       }
     }

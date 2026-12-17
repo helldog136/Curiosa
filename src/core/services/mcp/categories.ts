@@ -10,11 +10,13 @@
  *      3 publish  make something visible to the public (publish, unpublish, menu, home page, site identity, the active skin, fonts, colours)
  *      4 manage   delete, install, update, and read what the module marked as sensitive (`default: false` on a read)
  *  - `levelOf(tool)` is the level a tool needs, computed from what it declares (readOnly, default, destructive, request, publishing, uploads) and, for a core tool,
- *    from its row in coreTools.ts. A module will be able to make one of its tools STRICTER (part 2), never looser.
+ *    from its row in coreTools.ts (`computedLevelOf`). A module can make one of its tools STRICTER with `mcp[].level` (part 2), never looser: the manifest refuses a
+ *    declared level below the computed one, and `levelOf` keeps the higher of the two anyway.
  *  - `categoryOf(tool, module)` is the theme of a tool. Two rules come before anything a module or a row declares:
  *      * the closed list `PEOPLE_TOOLS` (tools that return or change data about people) is ALWAYS in `people`, whatever is declared (condition C2 of the review);
  *      * a core tool takes the `category` of its row in coreTools.ts.
  *    Then: the tool's own category, the module's category, the module's type (a content module or a content block: `content`; an overlay module: `live`), else `other`.
+ *    A module tool tied to a right its module marks `sensitive` is in `people` too (`moduleToolCategory`, part 2): the manifest refuses any other theme declared on it.
  *  - `isThemeDelegable(tool)` is false for a tool that NO theme may ever grant (condition C1): a tool tied to a right reserved to the owner (`CORE_RESERVED`), a right an
  *    assistant may never hold (`PERSONAL_FORBIDDEN_RIGHTS`), or a tool that full powers never grant (`neverUnderFullPowers`, `neverForPersonal`). Such a tool stays a
  *    one-by-one choice of the owner (an exception per tool), and its approval rules (ALWAYS_HUMAN...) are unchanged.
@@ -73,6 +75,8 @@ export type LevelInput = {
   /** The tool makes something visible to the public. Content engine tools are recognised by their name (see `PUBLISH_TOOL`). */
   publishes?: boolean;
   instanceId?: string;
+  /** (part 2) The level the module declares (manifest `mcp[].level`). Only ever raises the computed level; an unknown value is ignored. */
+  level?: string;
 };
 
 /** The publishing tools that the content engine builds for every content instance (content/mcp.ts). */
@@ -93,7 +97,7 @@ const CORE_ROW = new Map<string, CoreToolRight>(CORE_TOOL_ROWS.map((r) => [r.nam
 const coreRowOf = (tool: { name: string; instanceId?: string }): CoreToolRight | undefined => (tool.instanceId ? undefined : CORE_ROW.get(tool.name));
 
 /**
- * The level a tool needs. In this order (the first rule that applies wins):
+ * The level a tool needs as computed from what it declares, before any `level` its module declares (see `levelOf`). In this order (the first rule that applies wins):
  *  1. destructive → manage (always, whatever else it declares);
  *  2. a core tool kept out of every profile (`excluded` in coreTools.ts) → manage;
  *  3. read-only → read, or manage when the module marked the read as sensitive (`default: false`; not for a core tool, whose row decides);
@@ -101,7 +105,7 @@ const coreRowOf = (tool: { name: string; instanceId?: string }): CoreToolRight |
  *  5. a request (or a core row with a level 3 action) → publish when it changes what the public sees (`PUBLIC_REQUESTS`), else manage;
  *  6. any other write (drafts, uploads, safe changes) → prepare.
  */
-export function levelOf(tool: LevelInput): ToolLevel {
+export function computedLevelOf(tool: LevelInput): ToolLevel {
   if (tool.destructive === true) return "manage";
   const row = coreRowOf(tool);
   if (row?.excluded) return "manage";
@@ -111,6 +115,19 @@ export function levelOf(tool: LevelInput): ToolLevel {
   const action = row?.level3;
   if (tool.request === true || action !== undefined) return action !== undefined && PUBLIC_REQUESTS.has(action) ? "publish" : "manage";
   return "prepare";
+}
+
+/** A level a module may declare on a tool (manifest `mcp[].level`): never "none". */
+export const TOOL_LEVELS = ["read", "prepare", "publish", "manage"] as const satisfies readonly ToolLevel[];
+export const isToolLevel = (v: unknown): v is ToolLevel => isMcpLevel(v) && v !== "none";
+
+/**
+ * The level a tool needs: the computed level (`computedLevelOf`), raised to the level its module declares (`level`) when that one is higher. A declared level never
+ * lowers it: "a module can make a tool stricter, never looser" (the manifest refuses a lower one; this keeps the rule for anything that reaches here another way).
+ */
+export function levelOf(tool: LevelInput): ToolLevel {
+  const computed = computedLevelOf(tool);
+  return isToolLevel(tool.level) && levelRank(tool.level) > levelRank(computed) ? tool.level : computed;
 }
 
 // ── The theme of a tool ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -150,13 +167,16 @@ export const isPeopleTool = (tool: { name: string }): boolean => PEOPLE_TOOLS.ha
 
 /** What `categoryOf` reads from a tool. `category`: the tool's own theme (manifest `mcp[].category`, part 2); an unknown value is ignored. */
 export type CategoryInput = { name: string; instanceId?: string; category?: string };
-/** What `categoryOf` reads from the module of a tool (absent for a core tool). `mcpCategory`: the module's theme (manifest, part 2); an unknown value is ignored. */
-export type CategoryModule = { type?: string; content?: boolean; mcpCategory?: string };
+/**
+ * What `categoryOf` reads from the module of a tool (absent for a core tool). `mcpCategory`: the module's theme (manifest, part 2); an unknown value is ignored.
+ * `content`: the manifest's content block (an object), or `true`.
+ */
+export type CategoryModule = { type?: string; content?: unknown; mcpCategory?: string };
 
 /** The theme a module falls in when it declares none: a content module (type or content block) → content; an overlay module → live; else other. */
 export function defaultCategoryOfModule(module: CategoryModule | undefined): McpCategory {
   if (!module) return "other";
-  if (module.type === "content" || module.content === true) return "content";
+  if (module.type === "content" || module.content === true || (typeof module.content === "object" && module.content !== null)) return "content";
   if (module.type === "overlay") return "live";
   return "other";
 }
@@ -169,6 +189,38 @@ export function categoryOf(tool: CategoryInput, module?: CategoryModule): McpCat
   if (isMcpCategory(tool.category)) return tool.category;
   if (isMcpCategory(module?.mcpCategory)) return module.mcpCategory;
   return defaultCategoryOfModule(module);
+}
+
+// ── The theme of a tool declared by a module manifest (part 2) ───────────────────────────────────────────────────────────
+
+/** What `moduleToolCategory` reads from a manifest `mcp[]` entry. */
+export type ModuleToolDecl = { name: string; category?: string; right?: string };
+/** What `moduleToolCategory` reads from the manifest: its id, its theme, its type and content block, and its rights (to know which are `sensitive`). */
+export type ModuleToolOwner = CategoryModule & { id: string; rights?: readonly { id: string; sensitive?: boolean }[] };
+
+/**
+ * Is the tool tied to a right its module marks `sensitive`? `right` is a local id ("email.view") or `<module>:<id>`; a right of another module never matches
+ * (the manifest refuses it anyway).
+ */
+export function hasSensitiveRight(decl: ModuleToolDecl, module: ModuleToolOwner): boolean {
+  const right = decl.right;
+  if (typeof right !== "string") return false;
+  const colon = right.indexOf(":");
+  if (colon !== -1 && right.slice(0, colon) !== module.id) return false;
+  const local = colon === -1 ? right : right.slice(colon + 1);
+  return (module.rights ?? []).some((r) => r.id === local && r.sensitive === true);
+}
+
+/** Must this tool of a module be in `people`, whatever it or its module declares? (on the closed list `PEOPLE_TOOLS`, or tied to a `sensitive` right) */
+export const isForcedPeople = (decl: ModuleToolDecl, module: ModuleToolOwner): boolean => PEOPLE_TOOLS.has(decl.name) || hasSensitiveRight(decl, module);
+
+/**
+ * The theme of a tool that a module manifest declares: `people` when it is forced (see `isForcedPeople`), else `categoryOf` (the tool's `category`, the module's
+ * `mcpCategory`, then the defaults by type). The module tool provider puts this value on the tool it serves, so `categoryOf(tool)` gives the same answer later.
+ */
+export function moduleToolCategory(decl: ModuleToolDecl, module: ModuleToolOwner): McpCategory {
+  if (isForcedPeople(decl, module)) return "people";
+  return categoryOf({ name: `${module.id}__${decl.name}`, instanceId: module.id, category: decl.category }, module);
 }
 
 // ── What no theme may ever grant (condition C1) ──────────────────────────────────────────────────────────────────────────
