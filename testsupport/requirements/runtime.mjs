@@ -373,6 +373,18 @@ const requirements = [
     },
   },
   {
+    id: "mcp.labelled", level: "advice", group: "mcp",
+    title: "Every MCP action has a short label for people",
+    what: "Each action of « mcp » declares « label »: { \"en\": \"…\", \"fr\": \"…\" }, a few words in plain language (40 characters at most, no colon, no underscore).",
+    why: "The screens of assistant rights title every action with this label. Without it, the site shows a readable form of the action name (« Scenes list »), the same in every language.",
+    fix: "In module.json (« mcp »), add for example \"label\": { \"en\": \"List the scenes\", \"fr\": \"Liste des scènes\" } to each action.",
+    run(m) {
+      const mcp = m.manifest?.mcp;
+      if (!Array.isArray(mcp) || !mcp.length) return { na: "the module has no MCP action" };
+      return mcp.filter((a) => a?.label === undefined).map((a) => `the action « ${a?.name} » has no « label »`);
+    },
+  },
+  {
     id: "tasks.valid", level: "mandatory", group: "tasks",
     title: "Les tâches planifiées sont bien déclarées",
     what: "Chaque tâche a un intervalle « everyMinutes » (nombre d'au moins 1) et une fonction « run ».",

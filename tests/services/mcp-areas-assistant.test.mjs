@@ -298,7 +298,7 @@ test("the install line: counted before the install by the real rule, then checke
   // The words.
   const line = TXT.reachLine(by["add|live|prepare"], "install", fr);
   assert.match(line, /^1 action au domaine En direct \(Préparer\), accordée à \d+ assistants? après votre accord\.$|^1 action au domaine En direct \(Préparer\), accordée à \d+ assistants?, dont \d+ assistants? sans attendre votre accord\.$/);
-  assert.match(TXT.reachHelp(by["add|live|read"], fr), /Actions : Notes read\.$/);
+  assert.match(TXT.reachHelp(by["add|live|read"], fr, "fr", "fr"), /Actions : [^_]+\.$/, "never the code name");
 });
 
 test("the update line: only the actions this version adds or changes, with the same counts as the real server after the update and after the click", async () => {
@@ -350,15 +350,19 @@ test("the catalogue sheet for an assistant set by area: each tool says its area,
 test("the line's words: none, all at once, after the agreement, part of them at once; singular and plural; EN", () => {
   const fr = makeTranslator("fr", "fr");
   const en = makeTranslator("en", "en");
-  const g = (n, after, now) => ({ change: "add", area: "live", level: "prepare", names: ["poll_create"], n, after, now });
+  const g = (n, after, now) => ({ change: "add", area: "live", level: "prepare", names: ["poll_create"], labelled: [{ name: "polls__poll_create", label: { en: "Create a poll", fr: "Créer un sondage" } }], n, after, now });
   assert.equal(TXT.reachLine(g(3, 0, 0), "install", fr), "3 actions au domaine En direct (Préparer), accordées à aucun assistant.");
   assert.equal(TXT.reachLine(g(3, 2, 2), "install", fr), "3 actions au domaine En direct (Préparer), accordées à 2 assistants.");
   assert.equal(TXT.reachLine(g(3, 2, 0), "install", fr), "3 actions au domaine En direct (Préparer), accordées à 2 assistants après votre accord.");
   assert.equal(TXT.reachLine(g(1, 2, 1), "install", fr), "1 action au domaine En direct (Préparer), accordée à 2 assistants, dont 1 assistant sans attendre votre accord.");
   assert.equal(TXT.reachLine(g(3, 2, 0), "install", en), "3 actions in the area Live (Prepare), granted to 2 assistants after you agree.");
   assert.equal(TXT.reachLine(g(1, 1, 0), "install", en), "1 action in the area Live (Prepare), granted to 1 assistant after you agree.");
-  assert.match(TXT.reachHelp(g(1, 1, 0), fr), /Actions : Poll create\.$/);
-  assert.equal(REACH.humanizeAction("notes_read"), "Notes read");
+  // (C-459-1) The short label of the action, never its code name; without a label, a readable form; the engine's actions by their core key.
+  assert.match(TXT.reachHelp(g(1, 1, 0), fr, "fr", "fr"), /Actions : Créer un sondage\.$/);
+  assert.match(TXT.reachHelp({ ...g(1, 1, 0), labelled: [{ name: "polls__poll_close" }] }, fr, "fr", "fr"), /Actions : [^_]*[Pp]oll close\.$/);
+  const content = REACH.reachTools({ id: "blog", version: "1.0.0", type: "content", content: { kinds: [] } }, RA.EMPTY_RIGHT_STATE);
+  assert.ok(content.length > 0 && content.every((x) => x.labelled.labelKey?.startsWith("aim.label.entries.")));
+  assert.doesNotMatch(TXT.reachHelp({ ...g(1, 1, 0), labelled: content.map((x) => x.labelled) }, fr, "fr", "fr"), /_/);
 });
 
 test("the agreement card: per module, the number of actions with their area and level; one button stays", async () => {
@@ -370,7 +374,6 @@ test("the agreement card: per module, the number of actions with their area and 
     { moduleId: "blog", version: "1", name: "publish", right: "core:entries.publish", area: "content", areaLevel: "publish", engine: true },
   ];
   assert.equal(TXT.ackCardReason(pending, new Map([["polls", "Sondages"]]), fr), "Sondages : 1 action au domaine Public (Lire), 2 actions au domaine Public (Préparer) · blog : 1 action au domaine Contenu (Publier)");
-  assert.equal(TXT.ackCardNames(pending), "Poll create, Poll close, Polls list, Publish");
   const page = fs.readFileSync("src/app/admin/(panel)/assistants/page.tsx", "utf8");
   assert.equal((page.match(/agreeToPendingAction\.bind/g) ?? []).length, 1, "one button");
   assert.match(page, /ackCardReason\(toAgree/);

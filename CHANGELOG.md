@@ -31,6 +31,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) Your assistants know what they lack, by area.** An assistant set by area sees the level of each area and the sentence to tell you, for example "Give the level Prepare to the area Content". An action set to "Never" is refused, and it knows why.
 - **La carte « Accorder les nouvelles actions » dit où elles vont.** Pour chaque module : le nombre d'actions, leur domaine et leur niveau. Le bouton reste le même.
 - **(English) The "Grant the new actions" card says where they go.** For each module: the number of actions, their area and their level. The button stays the same.
+- **Chaque action d'un assistant porte un nom court.** Sur les pages des assistants IA, une action s'appelle « Installer un module » ou « Créer un brouillon », jamais par son nom de code ; ce qu'elle fait reste dans la bulle « ? ».
+- **(English) Every action of an assistant has a short name.** On the AI assistant pages, an action is called "Install a module" or "Create a draft", never by its code name; what it does stays in the "?" bubble.
 
 ### Pour les développeurs
 
@@ -58,6 +60,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** Advanced editor by area (`toolExceptions.ts`, `setToolExceptionAction`, journal `mcp.areas.exception` with the tool and the choice): written only if the tool did not change; "Always" refused for a reserved right, above the ceiling or waiting for agreement; a `false` that protects an older core is kept.
 - `Segmented` accepte des choix `disabled` et `labelHidden` ; `LiveSearch` accepte `initialPills` et ouvre un groupe replié qui contient un résultat.
 - **(English)** `Segmented` accepts `disabled` choices and `labelHidden`; `LiveSearch` accepts `initialPills` and opens a folded group that holds a result.
+- Nom court des actions (`services/mcp/toolLabels.ts`) : outils du cœur par `aim.label.<outil>`, moteur de contenu par `aim.label.entries.<sorte>`, module par `mcp[].label` (`{ en, fr }`, 40 caractères au plus, sans deux-points ni tiret bas ; un cœur plus ancien ignore la clé). Sans lui : une forme lisible du nom, et le conseil `mcp.labelled` du kit de test.
+- **(English)** Short name of actions (`services/mcp/toolLabels.ts`): core tools through `aim.label.<tool>`, the content engine through `aim.label.entries.<kind>`, modules through `mcp[].label` (`{ en, fr }`, 40 characters at most, no colon or underscore; an older core ignores the key). Without it: a readable form of the name, and the test kit advice `mcp.labelled`.
 
 ## 0.62.0 — 2026-12-14
 

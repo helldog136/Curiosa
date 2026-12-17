@@ -756,6 +756,7 @@ See [TRANSLATING.md](TRANSLATING.md) to add a language.
 | `input` | Schéma des arguments (sous-ensemble de JSON Schema, voir « API MCP »). |
 | `category` | (core after 0.62.0, T-095) The **area** of this action when it differs from the module's `mcpCategory` (see below). One of the ten area ids; an unknown id is refused. An older core ignores the key. |
 | `level` | (core after 0.62.0, T-095) Makes this action **stricter** than the level the core computes: `"read"`, `"prepare"`, `"publish"` or `"manage"`. Never looser: see below. An older core ignores the key. |
+| `label` | (core after 0.62.0) The **short label** of the action for people: `{ "en": "List the scenes", "fr": "Liste des scènes" }` (English and French, like every label of the manifest; other languages through `locales/<code>.json`, key `manifest.mcp:<name>.label`). Each text 40 characters at most, without a colon or an underscore, never the action name itself: the manifest is refused otherwise. The screens of assistant rights (the advanced editor, the agreement card, the rights of an access) title the action with it; `description` stays in the « ? ». Without it, they show a readable form of the name (`scenes_list` → « Scenes list », the same in every language) and the test kit gives the advice `mcp.labelled`. Never sent to the assistant. An older core ignores the key. |
 
 #### Areas and levels of assistant rights (`mcpCategory`, `mcp[].category`, `mcp[].level`)
 

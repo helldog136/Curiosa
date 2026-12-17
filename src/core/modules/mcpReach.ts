@@ -5,6 +5,8 @@ import { canUse, type AccessToken, type ToolAccessInfo } from "@/core/services/m
 import { levelRank, moduleToolCategory, moduleToolLevel, type McpCategory, type ToolLevel } from "@/core/services/mcp/categories";
 import { CONTENT_EDIT, CONTENT_PUBLISH, declaredRequirement } from "@/core/services/mcp/ownerCeiling";
 import { declaredKey, engineFlags, pendingOf, rightFlags, withAgreed, withAreas, withEngineTools, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
+import { engineToolLabelKey, type LabelledTool } from "@/core/services/mcp/toolLabels";
+import type { LocalizedString } from "@/core/modules/types";
 
 /**
  * (T-095 part 8) WHAT THE ASSISTANTS WOULD GET FROM A MODULE, before it is installed or updated: the line of the module sheet « This module adds 3 actions to the area
@@ -23,11 +25,11 @@ import { declaredKey, engineFlags, pendingOf, rightFlags, withAgreed, withAreas,
 /** What this file reads from a manifest (a `ParsedManifest` fits). */
 export type ReachManifest = EngineModule & {
   id: string; version: string;
-  mcp?: readonly { name: string; readOnly?: boolean; default?: boolean; destructive?: boolean; right?: string; category?: string; level?: string }[];
+  mcp?: readonly { name: string; readOnly?: boolean; default?: boolean; destructive?: boolean; right?: string; category?: string; level?: string; label?: LocalizedString }[];
 };
 
 /** One action of the module, as the providers would serve it. `name` is the short name (the engine's kind for an engine tool). */
-export type ReachAction = { name: string; engine?: true; area: McpCategory; level: ToolLevel; right: string | null; tool: ToolAccessInfo; declared?: DeclaredTool };
+export type ReachAction = { name: string; engine?: true; /** (C-459-1) What names the action for a person (toolLabels.ts): the module's `mcp[].label`, or the engine's locale key. */ labelled: LabelledTool; area: McpCategory; level: ToolLevel; right: string | null; tool: ToolAccessInfo; declared?: DeclaredTool };
 
 const PUBLISHING = /^(publish|unpublish|update_published_meta)$/;
 
@@ -45,7 +47,7 @@ function actionsOf(m: ReachManifest): ReachAction[] {
       instanceId: m.id, moduleId: m.id, category: area, ...(requires ? { requires } : {}), ...(decl.level !== undefined ? { level: decl.level } : {}),
     };
     const declared: DeclaredTool | undefined = right ? { moduleId: m.id, version: m.version, name: decl.name, readOnly: decl.readOnly === true, destructive: decl.destructive === true, right, area, areaLevel: level } : undefined;
-    out.push({ name: decl.name, area, level, right, tool, ...(declared ? { declared } : {}) });
+    out.push({ name: decl.name, labelled: { name: tool.name, ...(decl.label !== undefined ? { label: decl.label } : {}) }, area, level, right, tool, ...(declared ? { declared } : {}) });
   }
   for (const k of engineToolsOf(m)) {
     const area = engineToolArea(k.kind, m);
@@ -56,7 +58,7 @@ function actionsOf(m: ReachManifest): ReachAction[] {
       name: `${m.id}__${k.kind}`, readOnly: k.readOnly, default: k.default, destructive: false, ...(k.request ? { request: true } : {}),
       instanceId: m.id, moduleId: m.id, category: area, requires: PUBLISHING.test(k.kind) ? CONTENT_PUBLISH : CONTENT_EDIT,
     };
-    out.push({ name: k.kind, engine: true, area, level, right, tool, declared: { moduleId: m.id, version: m.version, name: k.kind, readOnly: k.readOnly, right, area, areaLevel: level, engine: true } });
+    out.push({ name: k.kind, engine: true, labelled: { name: tool.name, labelKey: engineToolLabelKey(k.kind) }, area, level, right, tool, declared: { moduleId: m.id, version: m.version, name: k.kind, readOnly: k.readOnly, right, area, areaLevel: level, engine: true } });
   }
   return out;
 }
@@ -111,7 +113,7 @@ export function changedTools(before: ReachManifest | null | undefined, after: re
 }
 
 /** One line of the sheet: `n` actions of one area at one level, granted to `after` assistants once the owner agrees, `now` of them without waiting. */
-export type ReachGroup = { change: ReachChange; area: McpCategory; level: ToolLevel; names: string[]; n: number; after: number; now: number };
+export type ReachGroup = { change: ReachChange; area: McpCategory; level: ToolLevel; names: string[]; labelled: LabelledTool[]; n: number; after: number; now: number };
 
 /**
  * The lines of the sheet: one per kind of change, area and level (the largest area first, then the level, then the name), with the number of accesses that would get at
@@ -125,9 +127,7 @@ export function reachGroups(changes: readonly { tool: ReachTool; change: ReachCh
   }
   const count = (tools: readonly ReachTool[], side: "now" | "after") => accesses.filter((acc) => tools.some((t) => canUse(t[side], acc))).length;
   return [...groups.values()]
-    .map((g) => ({ change: g.change, area: g.area, level: g.level, names: g.tools.map((t) => t.name), n: g.tools.length, after: count(g.tools, "after"), now: count(g.tools, "now") }))
+    .map((g) => ({ change: g.change, area: g.area, level: g.level, names: g.tools.map((t) => t.name), labelled: g.tools.map((t) => t.labelled), n: g.tools.length, after: count(g.tools, "after"), now: count(g.tools, "now") }))
     .sort((a, b) => (a.change === b.change ? 0 : a.change === "add" ? -1 : 1) || b.n - a.n || a.area.localeCompare(b.area) || levelRank(a.level) - levelRank(b.level));
 }
 
-/** An action name in plain words when no short label exists (« poll_create » → « Poll create »). */
-export const humanizeAction = (name: string): string => { const s = name.replace(/[_-]+/g, " ").trim(); return s.charAt(0).toUpperCase() + s.slice(1); };

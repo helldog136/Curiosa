@@ -21,10 +21,10 @@ import { HistoryTab } from "./HistoryTab";
 import { RequestsTab } from "./RequestsTab";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
-import { pendingAcks } from "@/core/modules/mcpRightAck";
+import { declaredToolLabels, pendingAcks } from "@/core/modules/mcpRightAck";
 import { pendingFingerprint } from "@/core/services/mcp/rightAck";
 import { moduleNames } from "@/core/modules/updateStatus";
-import { ackCardNames, ackCardReason } from "@/core/modules/reachText";
+import { ackCardReason } from "@/core/modules/reachText";
 import { agreeToPendingAction } from "./actions";
 import { ActionButton } from "@/components/admin/ActionButton";
 
@@ -52,6 +52,9 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
   const agreeNames = toAgree.length > 0 ? await moduleNames(locale, config.defaultLocale).catch(() => new Map<string, string>()) : new Map<string, string>();
   // (T-095 part 8) Per module: how many actions, in which area, at which level (reachText.ts).
   const agreeReason = ackCardReason(toAgree, agreeNames, t);
+  // (C-459-1) Each action by its short label, with its module (never its code name).
+  const agreeLabels = toAgree.length > 0 ? await declaredToolLabels(toAgree, t, locale, config.defaultLocale) : [];
+  const agreeTools = toAgree.map((d, i) => `${agreeLabels[i]} · ${agreeNames.get(d.moduleId) ?? d.moduleId}`);
   const owner = isOwner(user);
   // Voir les demandes ou l'historique = avoir vu ce que les IA ont fait : la pastille du menu repart de zéro (les demandes en attente, elles, restent).
   if (tab !== "access" && tab !== "owners") await markSeen();
@@ -85,7 +88,7 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
           action={(
             <span className="flex max-w-sm flex-wrap items-center gap-2">
               <ActionButton action={agreeToPendingAction.bind(null, pendingFingerprint(toAgree))} testid="ack-pending-grant">{t("assistants.ack.grant")}</ActionButton>
-              <HelpTip always name={t("assistants.ack.name")} help={t("assistants.ack.help", { tools: ackCardNames(toAgree) })} />
+              <HelpTip always name={t("assistants.ack.name")} help={t("assistants.ack.help", { tools: agreeTools.join(", ") })} />
             </span>
           )} />
       )}

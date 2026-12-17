@@ -57,6 +57,8 @@ export const moduleActionProvider: McpToolProvider = {
         tools.push({
           name: `${instance.key}__${decl.name}`,
           title: `${label}: ${decl.name}`,
+          // (C-459-1) The short label the module declares, for the screens of assistant rights (toolLabels.ts). An older core ignores the key.
+          ...(decl.label !== undefined ? { label: decl.label } : {}),
           description: `[${label}] ${text.text}`,
           descriptionLang: text.lang,
           readOnly: decl.readOnly === true,

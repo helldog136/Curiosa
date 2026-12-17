@@ -1,4 +1,4 @@
-import type { JsonSchemaLite } from "@/core/modules/types";
+import type { JsonSchemaLite, LocalizedString } from "@/core/modules/types";
 import type { McpCategory, ToolLevel } from "./categories";
 import type { ToolRequirement } from "./ownerCeiling";
 
@@ -8,6 +8,10 @@ export type McpActor = { name: string; tokenId?: string; /** (0.46.0) The user w
 export type McpTool = {
   name: string;
   title: string;
+  /** (C-459-1, toolLabels.ts) The short label a module declares (`mcp[].label`), shown as the title of the action on the screens of assistant rights. Never sent to the assistant. */
+  label?: LocalizedString;
+  /** (C-459-1) The core locale key of the label (the tools of the content engine). */
+  labelKey?: string;
   description: string;
   readOnly: boolean;
   /** Accordée par défaut aux nouveaux jetons (le module décide) ; l'admin peut accorder/retirer, jeton par jeton. */

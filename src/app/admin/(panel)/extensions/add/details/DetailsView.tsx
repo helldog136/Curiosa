@@ -142,7 +142,7 @@ async function FicheBody({ embedded, entry, custom, target }: { embedded: boolea
   const firstProblem = planView?.problems[0];
   // (T-095 part 8) What the assistants would get, for whoever may see the accesses (R35: the page of the assistants needs `core:mcp.tokens`); nothing when the module adds no action.
   const reach = m && canDo(user, "core:mcp.tokens") ? await moduleReach(m) : null;
-  const reachLines = reach?.groups.map((g) => ({ text: reachLine(g, reach.mode, t), help: reachHelp(g, t) }));
+  const reachLines = reach?.groups.map((g) => ({ text: reachLine(g, reach.mode, t), help: reachHelp(g, t, locale, config.defaultLocale) }));
 
   return (
     <ExtensionFiche t={t} embedded={embedded} advanced={advanced} origin={origin} beta={entry?.channel === "beta"} name={name} icon={icon}

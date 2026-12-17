@@ -1,7 +1,8 @@
 import type { Translator } from "@/core/i18n/dictionary";
 import { categoryLabelKey, isMcpCategory, isToolLevel, levelLabelKey, levelRank, MCP_CATEGORIES } from "@/core/services/mcp/categories";
 import type { DeclaredTool } from "@/core/services/mcp/rightAck";
-import { humanizeAction, type ReachGroup } from "./mcpReach";
+import { toolLabel } from "@/core/services/mcp/toolLabels";
+import type { ReachGroup } from "./mcpReach";
 
 /**
  * (T-095 part 8) The words of the module sheet for what the assistants would get (mcpReach.ts computes the numbers): one sentence per group, under the heading
@@ -18,9 +19,9 @@ export function reachLine(g: ReachGroup, mode: "install" | "update", t: Translat
   return `${head}, ${to}${tail}.`;
 }
 
-/** The text of the « ? » next to a line: where the area comes from, that installing is not an agreement, and the actions by name. */
-export function reachHelp(g: ReachGroup, t: Translator): string {
-  return t("fiche.reach.help", { names: g.names.map(humanizeAction).join(", ") });
+/** The text of the « ? » next to a line: where the area comes from, that installing is not an agreement, and the actions by their short label (toolLabels.ts, never the code name). */
+export function reachHelp(g: ReachGroup, t: Translator, locale: string, defaultLocale: string): string {
+  return t("fiche.reach.help", { names: g.labelled.map((l) => toolLabel(l, t, locale, defaultLocale)).join(", ") });
 }
 
 /**
@@ -45,5 +46,3 @@ export function ackCardReason(pending: readonly DeclaredTool[], names: ReadonlyM
   })).join(" · ");
 }
 
-/** The actions of the agreement card by name, in plain words (the « ? » of the card). */
-export const ackCardNames = (pending: readonly DeclaredTool[]): string => pending.map((d) => humanizeAction(d.name)).join(", ");

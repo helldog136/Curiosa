@@ -23,6 +23,7 @@ import { overlayContextIssues, overlayContextsSchema } from "../overlays/context
 import { previewIssues, previewsSchema } from "./previews";
 import { MAX_IMAGE_HOSTS, isDeclarableImageHost } from "../adminkit/image";
 import { LANG_CODE_RE } from "../i18n/audit.mjs";
+import { toolLabelProblem } from "../services/mcp/toolLabels";
 import { MAX_ADDRESS_DECLS, returnAddressIssues, returnAddressSchema, siteAddressUseSchema } from "./addressDecl";
 
 const localized = z.union([z.string().max(500), z.record(z.string(), z.string().max(500))]);
@@ -195,6 +196,12 @@ const content = z.object({
 /** Nom d'onglet : court (limite dure ; le kit conseille moins), en français ET en anglais de préférence. */
 /** (T-095 part 2) An area of assistant rights (`mcpCategory`, `mcp[].category`): one of the ten fixed ids. */
 const mcpArea = z.string().refine(isMcpCategory, { message: `unknown area: use one of ${MCP_CATEGORIES.join(", ")}` });
+/**
+ * (C-459-1) The short label of an action for the screens of assistant rights (toolLabels.ts): `{ "en": "…", "fr": "…" }` (a plain string is English only), each text
+ * 40 characters at most, without a colon or an underscore. The action name itself is refused below.
+ */
+const mcpLabelText = z.string().superRefine((v, ctx) => { const why = toolLabelProblem(v); if (why) ctx.addIssue({ code: "custom", message: `the label "${v}" ${why}` }); });
+const mcpLabel = z.union([mcpLabelText, z.record(z.string().regex(LANG_CODE_RE), mcpLabelText).refine((r) => { const n = Object.keys(r).length; return n >= 1 && n <= 30; }, "a label needs 1 to 30 languages")]);
 
 const tabLabel = z.union([
   z.string().trim().min(1).max(TAB_LABEL_MAX),
@@ -271,7 +278,7 @@ export const manifestSchema = z.object({
     title: localized,
     help: localized.optional(),
   })).max(5).optional(),
-  mcp: z.array(z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), description: z.string().max(1000), readOnly: z.boolean().optional(), default: z.boolean().optional(), destructive: z.boolean().optional(), uploads: z.boolean().optional(), right: z.string().max(80).optional(), input: jsonSchemaLite.optional(), /** (T-095 part 2) The tool's own area, when it differs from the module's `mcpCategory`. An older core ignores the key. */ category: mcpArea.optional(), /** (T-095 part 2) Makes the tool STRICTER than its computed level, never looser (checked below). An older core ignores the key. */ level: z.enum(TOOL_LEVELS, { message: `level must be one of ${TOOL_LEVELS.join(", ")}` }).optional() }).refine((a) => !a.destructive || a.default !== true, "a destructive action cannot be enabled by default").refine((a) => !a.uploads || (!a.readOnly && a.default !== true), "an action that receives uploads (uploads: true) writes: it cannot be read-only nor enabled by default").refine((a) => !(a.readOnly && a.destructive), "a read-only action cannot be destructive")).max(60).optional(),
+  mcp: z.array(z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), description: z.string().max(1000), readOnly: z.boolean().optional(), default: z.boolean().optional(), destructive: z.boolean().optional(), uploads: z.boolean().optional(), right: z.string().max(80).optional(), input: jsonSchemaLite.optional(), /** (T-095 part 2) The tool's own area, when it differs from the module's `mcpCategory`. An older core ignores the key. */ category: mcpArea.optional(), /** (T-095 part 2) Makes the tool STRICTER than its computed level, never looser (checked below). An older core ignores the key. */ level: z.enum(TOOL_LEVELS, { message: `level must be one of ${TOOL_LEVELS.join(", ")}` }).optional(), /** (C-459-1) The short label of the action for the person (see `mcpLabel`). An older core ignores the key. */ label: mcpLabel.optional() }).refine((a) => !a.destructive || a.default !== true, "a destructive action cannot be enabled by default").refine((a) => !a.uploads || (!a.readOnly && a.default !== true), "an action that receives uploads (uploads: true) writes: it cannot be read-only nor enabled by default").refine((a) => !(a.readOnly && a.destructive), "a read-only action cannot be destructive").refine((a) => a.label === undefined || (typeof a.label === "string" ? [a.label] : Object.values(a.label)).every((v) => v.trim().toLowerCase() !== a.name.toLowerCase()), { message: "a label cannot be the action name itself: write it in plain words", path: ["label"] })).max(60).optional(),
   /**
    * (core after 0.6.6) Per-language overlay for the few texts that older cores read as a plain English string: `{ "fr": { "mcp.<tool>": "..." } }` translates the
    * description of an MCP tool. Every other text is already `{ "en": "...", "fr": "..." }`. Additive: an older core ignores the key (the English string is used).
