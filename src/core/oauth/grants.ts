@@ -92,9 +92,10 @@ export async function exchangeCode(params: Map<string, string>, now = Date.now()
   if (!client || !user || !(await resolvePersonalOwner(user.id)).active) return fail("invalid_grant", "The code is not valid.");
   const level = isAccessLevel(row.level) ? row.level : "read";
   if (!(await levelsFor(user.id)).includes(level)) return fail("invalid_grant", "The person may no longer give this level.");
-  const { scope, grants } = await personalLevelGrants(user.id, level);
+  // (T-095 part 7) By area, exactly like a new key of the same level (`categoryLevels` absent only if the preset could not be kept: the old model, as before).
+  const { scope, grants, categoryLevels } = await personalLevelGrants(user.id, level);
   const grantId = random(16);
-  const apiTokenId = await createGrantAccessRow({ grantId, clientId, identity: client.identity, ownerId: user.id, ownerName: user.name, scope, grants, createdBy: user.email });
+  const apiTokenId = await createGrantAccessRow({ grantId, clientId, identity: client.identity, ownerId: user.id, ownerName: user.name, scope, grants, createdBy: user.email, ...(categoryLevels ? { categoryLevels } : {}) });
   await setApprovalMode(apiTokenId, "human");   // C2: always "ask me first" at birth (it is also the default of a new id); only the admin can change it later, as for a key
   const grant = await prisma.oAuthGrant.create({
     data: { id: grantId, clientId, apiTokenId, userId: user.id, identity: client.identity, resource: row.resource, scope, createdAt: new Date(now), absoluteExpiresAt: new Date(now + row.days * DAY_MS) },

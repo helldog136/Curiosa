@@ -36,8 +36,8 @@ export type AreaRow = { area: McpCategory; level: McpLevel; max: McpLevel; reaso
 const levelAt = (levels: AreaLevels, area: McpCategory): McpLevel => (Object.hasOwn(levels, area) ? levels[area] : undefined) ?? "none";
 const maxLevel = (a: McpLevel, b: McpLevel): McpLevel => (levelRank(a) >= levelRank(b) ? a : b);
 
-/** The highest level the owner may give in an area (see the top of the file). The owner's pause is ignored: a pause stops the access, it does not narrow its levels. */
-function ownerMax(tools: readonly ScreenTool[], access: ScreenAccess): McpLevel {
+/** The highest level the owner may give in an area (see the top of the file). The owner's pause is ignored: a pause stops the access, it does not narrow its levels. (part 7) Also used to clip the levels of a new access. */
+export function ownerMax(tools: readonly ScreenTool[], access: Pick<AccessToken, "personal" | "coarse">): McpLevel {
   const personal = access.personal;
   if (!personal) return "manage";
   const owner = { ...personal, active: true };

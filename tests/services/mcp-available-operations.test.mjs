@@ -31,6 +31,8 @@ beforeEach(async () => {
   await setSetting("i18n.enabled", ["en", "fr"]);
   await db.fixture("blog");
   await createInstance(db.prisma, { manifest: blog, nickname: "News", names: { en: "News" } });
+  // (T-095 part 7) What start-up records on a real site: the rights and the areas of the installed modules (a new access is born by area; the guard keeps closed what no baseline covers).
+  await (await import("@/core/modules/mcpRightAck")).recordRightBaselineOnce();
   const hash = bcrypt.hashSync(PASSWORD, 4);
   const mk = (name, level) => db.prisma.user.create({ data: { email: `${name}@example.org`, name, passwordHash: hash, ...columnsOf(level) } });
   U = { owner: await mk("etoile_nord", "owner"), admin: await mk("camille", "admin"), editor: await mk("nuage_clair", "editor") };

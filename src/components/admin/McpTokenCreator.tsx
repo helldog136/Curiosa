@@ -12,12 +12,14 @@ import { submitKeepingValues } from "./keepValues";
 import { MoreOptions } from "./MoreOptions";
 import { MANAGER_IGNORE, PLAIN_INPUT } from "./managerHints";
 import { createGate } from "./singleFlight";
+import { HelpTip } from "./HelpTip";
 
 export type CreatorLabels = {
   name: string; nameHelp: string; submit: string; afterCreate: string;
   createdTitle: string; createdSecret: string; createdUrl: string; createdOnce: string; copy: string; copied: string;
   /** Type d'accès (standard / entretien du site) : textes déjà traduits par la page, selon le mode simple ou avancé. */
-  profile: { label: string; standard: string; maintenance: string; help: string; levels: string[]; approval: string; approvalHuman: string; approvalDirect: string; notify: string; notifyAdmin: string; notifyEmail: string };
+  profile: { label: string; standard: string; maintenance: string; help: string; levels: string[]; approval: string; approvalHuman: string; approvalDirect: string; notify: string; notifyAdmin: string; notifyEmail: string;
+    /** (T-095 part 7) What a « Maintenance » access gets by area, in words, and the name of its « ? ». */ areas?: string; areasTitle?: string };
   /** Plafond : lecture seule, ou lecture et écriture. */
   scope: { label: string; help: string; read: string; write: string };
   /** Connexion par adresse (pour Claude sur claude.ai) : une case en mode avancé, un choix entre deux en mode simple. */
@@ -97,7 +99,7 @@ export function McpTokenCreator({ action, baseUrl, labels, guide, advanced, defa
           </select>
           {maintenance && (
             <div className="mt-3 space-y-3 rounded-xl border border-accent/40 bg-accent/5 p-4 text-sm" data-testid="mcp-profile-maintenance">
-              <p className="leading-6">{labels.profile.help}</p>
+              <p className="leading-6">{labels.profile.help}{labels.profile.areas && <>{"\u00a0"}<HelpTip always help={labels.profile.areas} name={labels.profile.areasTitle ?? labels.profile.maintenance} /></>}</p>
               <ul className="space-y-1 leading-6">{labels.profile.levels.map((l, i) => <li key={l}>{i === 0 ? "✅" : "⛔"} {l}</li>)}</ul>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>

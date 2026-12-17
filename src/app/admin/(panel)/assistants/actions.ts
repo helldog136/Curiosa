@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { listMcpToolCatalogue } from "@/core/platform";
-import { defaultFor, MAINTENANCE_PROFILE, withinCeiling, type Grants } from "@/core/services/mcp/access";
+import { defaultFor, withinCeiling, type Grants } from "@/core/services/mcp/access";
 import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/services/mcp/grantChanges";
 import { allowedCount, proposeAreas } from "@/core/services/mcp/areaConversion";
 import { areaRows, levelsToWrite, newlyManaged, screenFingerprint } from "@/core/services/mcp/areaScreen";
 import { isMcpLevel, levelRank, type McpLevel } from "@/core/services/mcp/categories";
 import { BLOCK_TEXT, CHOICE_TEXT, KEPT_TEXT } from "./areaLabels";
-import { createAccess } from "@/core/mcpAccess";
+import { createAccess, maintenanceAccessRights } from "@/core/mcpAccess";
 import { convertTokenToAreas, getTokenGrants, saveAreaLevelsIfUnchanged, saveGrantsIfUnchanged, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
 import { exceptionToolOf, grantsWithChoice, isExceptionState } from "@/core/services/mcp/toolExceptions";
 import { audit } from "@/core/permissions";
@@ -50,7 +50,10 @@ export async function createTokenAction(_prev: CreateTokenState, formData: FormD
   const askedOwner = String(formData.get("owner") ?? "").trim();
   const ownerId = askedOwner || user.id;
   if (!(await mayOwnAccess(ownerId)) || !(await actorMayGiveTo(user.id, ownerId))) return { error: t("assistants.error.owner") };
-  const { token } = await createAccess({ name, scope, actorEmail: user.email, ownerId, grants: maintenance ? { [MAINTENANCE_PROFILE]: true } : undefined, note: maintenance ? "maintenance" : undefined });
+  // (T-095 part 7) « Maintenance » is born by area (its preset, never wider than the marker it had); « Standard » stays in the old model: it starts from the modules'
+  // defaults, which no preset reproduces without widening. Its page offers « Régler par domaine » (same rights) afterwards.
+  const rights = maintenance ? await maintenanceAccessRights(ownerId, await listMcpToolCatalogue()) : null;
+  const { token } = await createAccess({ name, scope, actorEmail: user.email, ownerId, ...(rights ? { grants: rights.grants, ...(rights.categoryLevels ? { categoryLevels: rights.categoryLevels } : {}) } : {}), note: maintenance ? (rights?.categoryLevels ? "maintenance, by area" : "maintenance") : undefined });
   if (maintenance) {
     // Validation humaine par défaut. (T-038 review) A new access is always a strict personal one: "act without asking" is never stored at creation, whatever the form says;
     // the person it belongs to chooses it afterwards on their own screen (setOwnPersonalApproval), with its confirmation.

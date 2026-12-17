@@ -7,6 +7,7 @@ import { Callout, Panel } from "@/components/admin/Page";
 import { Segmented } from "@/components/admin/Segmented";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { identityKey } from "../identity";
+import { PRESET_TIP_KEY } from "@/core/services/mcp/presetTexts";
 
 type Decide = (prev: ActionState, form: FormData) => Promise<ActionState>;
 
@@ -18,9 +19,16 @@ export const ageText = (t: Translator, seconds: number): string => (seconds <= 1
  *  - each level says what it allows, in the "?" next to it (a), with "read" preselected and a higher level picked by an explicit choice (C1);
  *  - the one sentence that decides, "Allow only if you have just started the connection", is written next to the button, never hidden in a bubble (b);
  *  - the pill "You approve every risky action" is shown for every level, read only included, with what "risky" means in its "?" (c);
- *  - a replaced request says what happened, nothing more (d).
+ *  - a replaced request says what happened, nothing more (d);
+ *  - (T-095 part 7) the « ? » of each level also lists the areas and levels the connection receives, clipped to the person.
  */
-export function ApprovalView({ t, view, personName, approve, refuse }: { t: Translator; view: PendingView; personName: string; approve: Decide; refuse: Decide }) {
+export function ApprovalView({ t, view, personName, approve, refuse, areas = {} }: {
+  t: Translator; view: PendingView; personName: string; approve: Decide; refuse: Decide;
+  /** (T-095 part 7) Per level: what the connection gets by area, in words (presetTexts.ts), added to the level's « ? ». The hard refusals of a connection stay above it. */
+  areas?: Partial<Record<string, string>>;
+}) {
+  // Each level: its description, then (T-095 part 7) the areas and levels it gives, in its « ? ».
+  const levelOptions = view.levels.map((l) => ({ value: l, label: t(`myai.level.${l}`), tip: [t(`connect.level.${l}`), areas[l] ? t(PRESET_TIP_KEY, { summary: areas[l]! }) : ""].filter(Boolean).join(" ") }));
   const hidden = <><input type="hidden" name="req" value={view.requestId} /><input type="hidden" name="csrf" value={view.csrf} /></>;
   return (
     <>
@@ -39,7 +47,7 @@ export function ApprovalView({ t, view, personName, approve, refuse }: { t: Tran
         </p>
         <ActionForm action={approve} submitLabel={t("connect.approve.allow")}>
           {hidden}
-          <Segmented label={t("myai.level")} name="level" options={view.levels.map((l) => ({ value: l, label: t(`myai.level.${l}`), tip: t(`connect.level.${l}`) }))} defaultValue="read" />
+          <Segmented label={t("myai.level")} name="level" options={levelOptions} defaultValue="read" />
           <Segmented label={t("connect.approve.days")} name="days" options={LIFETIMES.map((d) => ({ value: String(d), label: t(`connect.approve.days.${d}`) }))} defaultValue={String(DEFAULT_DAYS)} />
           <p className="text-sm font-medium" data-testid="connect-warning">{t("connect.approve.tip")}</p>
         </ActionForm>

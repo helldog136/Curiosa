@@ -15,6 +15,7 @@ export const KEPT_TEXT: Record<ConversionRefusal, string> = {
 /** (T-095 part 5) The starting points of the screen by area: the name of each choice and its "?" (written out, so that every key is found by the text tests). */
 export const START_TEXT: Record<StartingPoint, { label: string; tip: string }> = {
   readAll: { label: "assistants.areas.screen.start.readAll", tip: "assistants.areas.screen.start.readAll.tip" },
+  assistant: { label: "assistants.areas.screen.start.assistant", tip: "assistants.areas.screen.start.assistant.tip" },
   prepare: { label: "assistants.areas.screen.start.prepare", tip: "assistants.areas.screen.start.prepare.tip" },
   none: { label: "assistants.areas.screen.start.none", tip: "assistants.areas.screen.start.none.tip" },
 };

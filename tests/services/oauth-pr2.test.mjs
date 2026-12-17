@@ -165,7 +165,9 @@ test("C1: 'read' unless the person picks more; a level above what the person can
   assert.deepEqual(d, { ok: false, reason: "not_allowed" });
   // (part 3) the screen lives in ApprovalView.tsx; each level carries its description in a "?" (consent review §21 a)
   const page = fs.readFileSync("src/app/admin/(panel)/account/connect/ApprovalView.tsx", "utf8");
-  assert.match(page, /<Segmented label=\{t\("myai\.level"\)\} name="level" options=\{view\.levels\.map\(\(l\) => \(\{ value: l, label: t\(`myai\.level\.\$\{l\}`\), tip: t\(`connect\.level\.\$\{l\}`\) \}\)\)\} defaultValue="read" \/>/);
+  // (T-095 part 7) the « ? » of a level also lists the areas and levels it gives
+  assert.match(page, /const levelOptions = view\.levels\.map\(\(l\) => \(\{ value: l, label: t\(`myai\.level\.\$\{l\}`\), tip: \[t\(`connect\.level\.\$\{l\}`\), areas\[l\] \? t\(PRESET_TIP_KEY/);
+  assert.match(page, /<Segmented label=\{t\("myai\.level"\)\} name="level" options=\{levelOptions\} defaultValue="read" \/>/);
   assert.match(fs.readFileSync("src/app/admin/(panel)/account/connect/page.tsx", "utf8"), /<ApprovalView /);
   assert.match(fs.readFileSync("src/components/admin/MyAccesses.tsx", "utf8"), /<Segmented label=\{labels\.level\} name="level" options=\{levels\} defaultValue="read" \/>/, "the same control as creating an access");
   assert.doesNotMatch(page, /grants|checkbox/i, "never tool by tool at consent");
@@ -197,8 +199,12 @@ test("C5: a consent never gives a right outside its level (the rights are exactl
     const expected = await P.personalLevelGrants(u.id, level);
     assert.equal(row.scope, expected.scope, level);
     assert.deepEqual(JSON.parse(row.grants), expected.grants, level);
+    // (T-095 part 7) Born by area, with the levels of a new key of that level.
+    assert.ok(expected.categoryLevels, level);
+    assert.equal(row.categoryLevels, JSON.stringify(Object.fromEntries(Object.entries(expected.categoryLevels))), level);
     const catalogue = await listMcpToolCatalogue();
-    const granted = catalogue.filter((t) => A.isGranted(t, JSON.parse(row.grants)) && A.withinCeiling(t, row.scope));
+    const token = { scope: row.scope, grants: JSON.parse(row.grants), categoryLevels: expected.categoryLevels };
+    const granted = catalogue.filter((t) => A.grantedInModel(t, token) && A.withinCeiling(t, row.scope));
     for (const t of granted) assert.ok(!Object.hasOwn(PROFILE_EXCLUDED, t.name), `${level}: ${t.name} is excluded from every profile`);
   }
 });
