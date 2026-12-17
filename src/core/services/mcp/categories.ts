@@ -119,6 +119,9 @@ export function levelOf(tool: LevelInput): ToolLevel {
  * CLOSED LIST (condition C2): tools that return or change data about people (names, addresses, notes, who did what). They are in the theme `people` whatever a module or a
  * row declares, so that no other theme (and no starting point such as "read everything") ever opens them. Short names: the part after `<instance>__` for a module tool,
  * the full name for a core tool. A catalogue test fails if one of them ends up outside `people`. Adding a tool here only makes it stricter.
+ * Two tools about people are NOT on this list because their names cite a platform, which the core code never does (module-coupling-guard): the list of the latest
+ * channel events and the journal of a live's actions. Their modules put them in `people` themselves (the `category` key of their manifest), and the cross test with
+ * the modules repository excludes exactly those two by name.
  */
 export const PEOPLE_TOOLS: ReadonlySet<string> = new Set([
   // the site journal: names and addresses of people (core)
@@ -131,11 +134,12 @@ export const PEOPLE_TOOLS: ReadonlySet<string> = new Set([
   "supporters_list", "supporters_file_contacts", "supporters_forget",
   // who decided what in an audience room
   "audience_journal",
-  // viewers' names: the actions viewers triggered at home, the people shown on the thank-you wall. (The list of the latest channel events of the alerts
-  // overlay is NOT here: its name cites a platform, which the core never does (module-coupling-guard): its module is to declare it in people with the manifest key of part 2.)
+  // viewers' names: the actions viewers triggered at home, the people shown on the thank-you wall
   "ha_journal", "wall_people",
   // what visitors sent: commission requests, reviews, ideas
   "commissions_list", "testimonials_list", "idea_box_list",
+  // who signed up for a draw, the questions visitors asked, their game suggestions, the guestbook
+  "draw_status", "faq_asked_list", "game_suggestions_list", "guestbook_list",
 ]);
 
 /** The short name of a tool: the part after `<instance>__` for a module tool, the name itself for a core tool. */
