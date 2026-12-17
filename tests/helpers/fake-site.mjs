@@ -1,7 +1,7 @@
-// Faux site Next pour les tests de mise à jour : de VRAIS processus, un vrai port, de vrais signaux — seul « next » est une petite imitation.
-//  - bin/next            : serveur HTTP qui lit la version dans package.json AU DÉMARRAGE (comme un vrai serveur qui garde ses fichiers en mémoire) ;
-//  - npm-cli.js          : enveloppe `npm exec next …` qui lance `sh -c next …` (l'arborescence à trois processus de l'incident) ;
-//  - supervisor.cjs      : joue le rôle de systemd (`Restart=always`, délai réglable) ou de pm2 (délai 0) ; délai négatif = ne relance jamais.
+// Fake Next site for the update tests: REAL processes, a real port, real signals; only "next" is a small imitation.
+//  - bin/next            : HTTP server that reads the version from package.json AT STARTUP (like a real server keeping its files in memory);
+//  - npm-cli.js          : `npm exec next …` wrapper that launches `sh -c next …` (the three-process tree of the incident);
+//  - supervisor.cjs      : plays systemd (`Restart=always`, adjustable delay) or pm2 (delay 0); a negative delay never restarts.
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -56,20 +56,43 @@ export function installFakeSite(appDir) {
 }
 const supervisorFile = (dir) => { const f = path.join(dir, "supervisor.cjs"); if (!fs.existsSync(f)) fs.writeFileSync(f, SUPERVISOR); return f; };
 
-export const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+/** Lowest port of the kernel's ephemeral range: what `listen(0)` / `bind(0)` hand out, in this process and in every other test file. */
+export function ephemeralLow() {
+  try { const low = Number(fs.readFileSync("/proc/sys/net/ipv4/ip_local_port_range", "utf8").trim().split(/\s+/)[0]); if (low > 0) return low; } catch { /* not Linux */ }
+  return 32768;
+}
+const canListen = (port) => new Promise((resolve) => {
+  const s = net.createServer();
+  s.once("error", () => resolve(false));
+  s.listen(port, "127.0.0.1", () => s.close(() => resolve(true)));
+});
+/**
+ * A free port for a fake site, taken BELOW the ephemeral range. These tests stop the site on purpose, so its port is free for a moment
+ * while the supervisor restarts it. Test files run in parallel, and the others get their ports from `listen(0)` (the ephemeral range):
+ * with an ephemeral port here, another test could receive the very same number and bind it in that window. That happened in CI: the
+ * installer test's site took the released port and `stopSite` rightly reported "held by another site". Outside that range, no `listen(0)`
+ * of the suite can ever return a fake site's port.
+ */
+export async function freePort() {
+  const hi = ephemeralLow(), lo = Math.max(1024, hi - 12_000);
+  if (hi - lo >= 1000) {
+    for (let i = 0; i < 200; i++) { const port = lo + crypto.randomInt(hi - lo); if (await canListen(port)) return port; }
+  }
+  return new Promise((resolve) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+}
 
-/** Lance le site sous un superviseur. tree : "direct" (un processus), "sh" (sh -c + serveur), "npx" (npm exec + sh + serveur). */
+/** Starts the site under a supervisor. tree: "direct" (one process), "sh" (sh -c + server), "npx" (npm exec + sh + server). */
 export function startSupervised({ rootDir, appDir, port, delay = 1000, tree = "npx", env = {}, unit = "" }) {
   const mark = unit ? [`--unit=${unit}`] : [];
   const cmd = tree === "direct" ? ["node", "bin/next", "start", "-p", String(port), ...mark]
     : tree === "sh" ? ["sh", "-c", `node bin/next start -p ${port} ${mark.join(" ")}; exit $?`]
     : ["node", "npm-cli.js", "exec", "next", "start", "-p", String(port), ...mark];
-  // Le superviseur est lancé par un intermédiaire qui disparaît aussitôt : il n'est PAS un descendant du test (comme un vrai systemd n'est pas
-  // un descendant de la tâche de mise à jour), sinon le test serait lui-même protégé par la règle « ne jamais toucher à ce que l'outil a lancé ».
+  // The supervisor is started by an intermediate process that exits at once: it is NOT a descendant of the test (as a real systemd is not a
+  // descendant of the update task); otherwise the test itself would be protected by the rule "never touch what the tool launched".
   const launcher = `const { spawn } = require("node:child_process"); const c = spawn(process.execPath, JSON.parse(process.env.FAKE_SUP), { cwd: ${JSON.stringify(rootDir)}, stdio: "ignore", detached: true }); console.log(c.pid); c.unref();`;
   const out = execFileSync(process.execPath, ["-e", launcher], { env: { ...process.env, ...env, FAKE_SUP: JSON.stringify([supervisorFile(rootDir), String(delay), appDir, ...cmd]) }, encoding: "utf8" });
   const pid = Number(out.trim());
-  return { pid, stop: () => { try { process.kill(pid, "SIGKILL"); } catch { /* déjà parti */ } } };
+  return { pid, stop: () => { try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ } } };
 }
 
 export async function health(port, timeoutMs = 2000) {
@@ -84,8 +107,8 @@ export async function until(fn, ms = 40_000, step = 100) {
   return null;
 }
 
-/** Tue TOUT ce que le test a lancé : les processus dont le dossier courant est sous `rootDir` (dossier temporaire du test, jamais autre chose). */
+/** Kills EVERYTHING the test started: the processes whose working directory is under `rootDir` (the test's temporary directory, nothing else). */
 export function killAllUnder(rootDir, procs) {
   const real = fs.realpathSync(rootDir);
-  for (const p of procs) if (p.cwd && (p.cwd === real || p.cwd.startsWith(real + path.sep)) && p.pid !== process.pid) { try { process.kill(p.pid, "SIGKILL"); } catch { /* parti */ } }
+  for (const p of procs) if (p.cwd && (p.cwd === real || p.cwd.startsWith(real + path.sep)) && p.pid !== process.pid) { try { process.kill(p.pid, "SIGKILL"); } catch { /* gone */ } }
 }
