@@ -3,19 +3,16 @@ import { notFound } from "next/navigation";
 import { adminCtx } from "@/core/admin";
 import { isOwner } from "@/core/permissions";
 import { prisma } from "@/core/db";
-import { listInstances } from "@/core/instances";
-import { getInstanceLabeler } from "@/core/modules/labels";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { getActiveInstances } from "@/core/modules/registry";
 import { siteUrl } from "@/core/config";
 import { canUse, grantedInModel, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
 import { proposeAreas } from "@/core/services/mcp/areaConversion";
-import { categoryLabelKey, levelLabelKey, MCP_LEVELS, shortToolName, STARTING_POINTS } from "@/core/services/mcp/categories";
-import { toolLabel, type LabelledTool } from "@/core/services/mcp/toolLabels";
-import { areaCount, areaRows, newlyManaged, screenFingerprint, startingRowLevels, type AreaTool } from "@/core/services/mcp/areaScreen";
-import { AreaLevelsEditor, type AreaRowView } from "@/components/admin/AreaLevelsEditor";
-import { ToolExceptionsEditor, type ToolAreaView } from "@/components/admin/ToolExceptionsEditor";
-import { EXCEPTION_STATES, exceptionAreas, openAreas } from "@/core/services/mcp/toolExceptions";
+import { areaRows, screenFingerprint } from "@/core/services/mcp/areaScreen";
+import { AreaLevelsEditor } from "@/components/admin/AreaLevelsEditor";
+import { ToolExceptionsEditor } from "@/components/admin/ToolExceptionsEditor";
+import { exceptionAreas } from "@/core/services/mcp/toolExceptions";
+import { areaEditorView, ConversionPreview, toolEditorView, toolTexts } from "../areaViews";
 import { floatingLabels } from "@/components/admin/floating";
 import { AttentionCard } from "@/components/admin/AttentionCard";
 import { DialogLink } from "@/components/admin/EditDialog";
@@ -44,7 +41,7 @@ import { accessHref } from "@/core/services/mcp/assistantsLinks";
 import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeTokenAction, setAreaLevelsAction, setToolExceptionAction, setUrlAccessAction } from "../actions";
 import { setFullPowersAction, turnOffFullPowersAction } from "../fullPowersActions";
 import { fullPowersLabels } from "../fullPowersLabels";
-import { BLOCK_TEXT, CHOICE_TEXT, EFFECT_TEXT, KEPT_TEXT, NO_EFFECT_TEXT, START_TEXT } from "../areaLabels";
+import { BLOCK_TEXT, KEPT_TEXT, NO_EFFECT_TEXT } from "../areaLabels";
 import { resetLimitsAction, saveLimitsAction, setApprovalAction } from "../requestsActions";
 import { remainingSlots } from "@/core/maintenance/slots";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -96,8 +93,8 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   const asNow = !revoked && !byArea ? await getTokenGrants(id) : null;
   const conversion = asNow ? proposeAreas(asNow, catalogue) : null;
   const active = await getActiveInstances();
-  const instances = await listInstances();
-  const labeler = await getInstanceLabeler(locale, config.defaultLocale);
+  // (T-095 part 10) The words of the actions, shared with the person's own page (areaViews.tsx).
+  const { labelOfSource, actionLabel, toolWords, toolSentence, toolList, entryByName } = await toolTexts(t, locale, config.defaultLocale, catalogue);
 
   // Regroupement par source : la plateforme, puis chaque instance de module. En mode simple, seul l'entretien du site se règle ici (le détail, module par module, est réservé au mode avancé).
   const groups = new Map<string, typeof catalogue>();
@@ -110,10 +107,6 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   const shown: [string, typeof catalogue][] = [...groups.entries()].filter(([source]) => advanced || source === "maintenance");
   if (!advanced && publishing.length) shown.push(["publishing", publishing]);
   if (!advanced && setup.length) shown.push(["setup", setup]);
-  const labelOfSource = (source: string) => { const i = instances.find((x) => x.key === source); return i ? labeler.label(i) : source; };
-  // (C-459-1) The short label of an action, the title of its row everywhere on this page (toolLabels.ts).
-  const actionLabel = (tool: LabelledTool) => toolLabel(tool, t, locale, config.defaultLocale);
-  const entryByName = new Map(catalogue.map((x) => [x.name, x]));
 
   // How the risky actions of this access are approved: in the section of the risky actions, or on its own next to the editor by area (T-095 part 6).
   const approvalBlock = (
@@ -125,12 +118,11 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   // The rights page works on sections: the maintenance tools by level (the third one is "Risky actions", with its approval choice), then, in advanced mode, one per module.
   const sections: GrantSection[] = [];
   for (const [source, tools] of shown) {
-    const inst = instances.find((i) => i.key === source);
     const mod = active.find((a) => a.instance.key === source)?.mod;
     const isMaintenance = source === "maintenance";
     const isPublishing = source === "publishing";
     const isSetup = source === "setup";
-    const title = isPublishing ? `📣 ${t("aim.publish.group")}` : isSetup ? `🖼️ ${t("aim.setup.group")}` : isMaintenance ? `🛠️ ${t("aim.group")}` : source === "core" ? t("mcp.platform") : `${mod?.manifest.icon ?? "🧩"} ${inst ? labeler.label(inst) : source}`;
+    const title = isPublishing ? `📣 ${t("aim.publish.group")}` : isSetup ? `🖼️ ${t("aim.setup.group")}` : isMaintenance ? `🛠️ ${t("aim.group")}` : source === "core" ? t("mcp.platform") : `${mod?.manifest.icon ?? "🧩"} ${labelOfSource(source)}`;
     const toGrantTool = (tool: (typeof tools)[number]): GrantTool => {
       const ceilingBlocks = !withinCeiling(tool, token.scope);
       const short = tool.name.includes("__") ? tool.name.split("__")[1]! : tool.name;
@@ -178,67 +170,10 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   // (T-095 part 6) In advanced mode (or when a link asks for it), an access in the new model is set action by action BY AREA, with a choice in three states,
   // instead of the editor by module instance: computed exactly as `setToolExceptionAction` computes it again (same access, same catalogue).
   const toolAreas = screen && (advanced || toolsFilter) ? exceptionAreas(screen.access, catalogue) : null;
-  // The name of an action in plain words (C-459-1): its short label (toolLabels.ts), never its code name nor its description.
-  const toolWords = (tool: Pick<AreaTool, "name">) => actionLabel(entryByName.get(tool.name) ?? tool);
-  // What an action does, for the "?": the sentence of the rights page in the admin language when the core has one, else the description its module gives it.
-  const toolSentence = (tool: { name: string; description?: string; labelKey?: string; source?: string }) => {
-    const kind = tool.labelKey ? shortToolName(tool.name) : !tool.name.includes("__") ? tool.name.replace(/^maintenance_/, "") : "";
-    if (kind) { const key = `aim.tool.${kind}`; const words = t(key, { name: tool.source ? labelOfSource(tool.source) : "" }); if (words !== key) return words; }
-    return tool.description ?? "";
-  };
   const limitText = { scope: t("assistants.areas.screen.limit.scope"), owner: t("assistants.areas.screen.limit.owner"), noOwner: t("assistants.areas.screen.limit.noOwner") };
-  const rowViews: AreaRowView[] = (screen?.rows ?? []).map((r) => {
-    const counts = MCP_LEVELS.map((l) => { const c = areaCount(r, l); return { allowed: c.allowed, pending: c.pending }; });
-    const fixed = areaCount(r, r.level);
-    return {
-      area: r.area, name: t(categoryLabelKey(r.area)), ...(r.area === "people" ? { tip: t("assistants.areas.screen.peopleTip") } : {}),
-      level: r.level, max: r.max, ...(r.reason ? { limit: limitText[r.reason], limitTip: r.reason !== "scope" } : {}),
-      counts, total: fixed.total, exceptions: fixed.exceptions, manageNames: newlyManaged(r).map(toolWords),
-    };
-  });
-  // A read-only access never prepares: its starting points are « Read everything » and « Nothing » (« Assistant » and « Prepare » would give the same as the first one).
-  const startChoices = STARTING_POINTS.filter((s) => token.scope !== "read" || (s !== "prepare" && s !== "assistant"));
-  const starts = screen ? Object.fromEntries(startChoices.map((s) => [s, startingRowLevels(s, screen.rows)])) : {};
-  const initialStart = Object.entries(starts).find(([, l]) => rowViews.every((r) => l[r.area] === r.level))?.[0] ?? "";
-  const exceptionsText = (n: number) => (n === 0 ? "" : t(n === 1 ? "assistants.areas.screen.exceptions.one" : "assistants.areas.screen.exceptions", { n }));
-  const toolViews: ToolAreaView[] = (() => {
-    if (!toolAreas) return [];
-    const open = openAreas(toolAreas);
-    const entryOf = new Map(catalogue.map((x) => [x.name, x]));
-    return toolAreas.map((a) => {
-      const words = (name: string) => toolWords({ name });
-      const seen = new Map<string, number>();
-      for (const x of a.tools) seen.set(words(x.name), (seen.get(words(x.name)) ?? 0) + 1);
-      const level = t(levelLabelKey(a.level));
-      return {
-        area: a.area, name: t(categoryLabelKey(a.area)), open: open.has(a.area),
-        summary: [level, t("assistants.areas.screen.count", { n: a.tools.filter((x) => x.effect === "allowed").length, m: a.tools.length }), exceptionsText(a.tools.filter((x) => x.state !== "area").length)].filter(Boolean).join(" · "),
-        tools: a.tools.map((x) => {
-          const e = entryOf.get(x.name)!;
-          const plain = words(x.name);
-          // Two instances of one module give two actions with the same words: the name of the instance tells them apart.
-          const label = (seen.get(plain) ?? 0) > 1 && e.instanceId ? `${plain} · ${labelOfSource(e.source)}` : plain;
-          const code = shortToolName(x.name);
-          const needed = t(levelLabelKey(x.level));
-          const effectText = t(EFFECT_TEXT[x.effect]);
-          const choices = EXCEPTION_STATES.map((s) => ({ value: s, label: t(CHOICE_TEXT[s].label), ...(x.blocked[s] ? { disabled: true } : {}) }));
-          const reasons = [...new Set(EXCEPTION_STATES.map((s) => x.blocked[s]).filter((b) => b !== undefined).map((b) => t(BLOCK_TEXT[b])))];
-          return {
-            // (C-459-1) The label is the title; the "?" says what the action does, and its code name in advanced mode only.
-            name: x.name, label, help: [toolSentence(e), advanced ? code : ""].filter(Boolean).join(" · ") || label,
-            ...(x.level !== a.level ? { levelText: t("assistants.areas.tools.level", { level: needed }) } : {}), levelTitle: t("assistants.areas.tools.levelTitle", { level: needed }),
-            stateName: `${effectText}. ${t("assistants.areas.tools.levelTitle", { level: needed })}`,
-            state: x.state, choices, ...(reasons.length ? { blockedTip: reasons.join(" ") } : {}), effect: x.effect, effectText, ...(x.noEffect ? { noEffect: t(NO_EFFECT_TEXT[x.noEffect]) } : {}), fingerprint: x.fingerprint,
-            search: [label, code, toolSentence(e), effectText, t(CHOICE_TEXT[x.state].label), needed].filter(Boolean).join(" "),
-            filters: [x.state !== "area" ? "exception" : "", x.effect === "pending" ? "pending" : ""].filter(Boolean).join(" "),
-          };
-        }),
-      };
-    });
-  })();
-  const filterCounts = { exception: toolViews.reduce((n, a) => n + a.tools.filter((x) => x.filters.includes("exception")).length, 0), pending: toolViews.reduce((n, a) => n + a.tools.filter((x) => x.filters.includes("pending")).length, 0) };
-  const toolFilterOptions = (["exception", "pending"] as const).filter((k) => filterCounts[k] > 0).map((k) => ({ value: k, label: t(k === "exception" ? "assistants.areas.tools.filter.exception" : "assistants.areas.tools.filter.pending"), count: filterCounts[k] }));
-  const toolList = (names: string[]) => { const words = names.map((n) => toolWords({ name: n })); return (words.length > 30 ? `${words.slice(0, 30).join(", ")}…` : words.join(", ")) || "—"; };
+  const editor = screen ? areaEditorView(t, screen.rows, { scope: token.scope, approval, limitText, toolWords }) : null;
+  const rowViews = editor?.rowViews ?? [];
+  const tools = toolAreas ? toolEditorView(t, toolAreas, { advanced, entryByName, toolWords, toolSentence, labelOfSource, blockText: BLOCK_TEXT, noEffectText: NO_EFFECT_TEXT }) : null;
   return (
     <div className="space-y-6">
       <div>
@@ -265,24 +200,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
           guard={{ message: t("editDialog.message"), discard: t("editDialog.discard"), keep: t("editDialog.keep") }} submitLabel={t("assistants.areas.convert")}
           {...(conversion.ok ? { action: convertToAreasAction.bind(null, id), fingerprint: conversion.fingerprint } : {})}>
           {conversion.ok ? (
-            <>
-              <p className="text-[15px]" data-testid="area-conversion-same"><StatusPill tone="ok">{t("assistants.areas.sameTitle")}</StatusPill> {t("assistants.areas.same", { before: conversion.before, after: conversion.after })}</p>
-              <div>
-                <h3 className="text-sm font-semibold">{t("assistants.areas.levels")}</h3>
-                <ul className="mt-1 grid gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2" data-testid="area-conversion-levels">
-                  {conversion.areas.map(({ area, level }) => (
-                    <li key={area} className="flex justify-between gap-3 border-b border-line py-1"><span className="min-w-0">{t(categoryLabelKey(area))}</span><span className={`shrink-0 whitespace-nowrap ${level === "none" ? "text-muted" : "font-medium"}`}>{t(levelLabelKey(level))}</span></li>
-                  ))}
-                </ul>
-              </div>
-              <p className="text-[15px]" data-testid="area-conversion-future">{t("assistants.areas.future")} {t("assistants.areas.reserved")}</p>
-              {conversion.allowedApart.length + conversion.refusedApart.length > 0 && (
-                <p className="flex flex-wrap items-center gap-1 text-[15px]" data-testid="area-conversion-exceptions">
-                  {t("assistants.areas.exceptions", { n: conversion.allowedApart.length + conversion.refusedApart.length })}
-                  <HelpTip always name={t("assistants.areas.exceptionsName")} help={t("assistants.areas.exceptionsHelp", { allowed: toolList(conversion.allowedApart), refused: toolList(conversion.refusedApart) })} />
-                </p>
-              )}
-            </>
+            <ConversionPreview t={t} conversion={conversion} toolList={toolList} />
           ) : (
             <p className="text-[15px]" data-testid="area-conversion-kept">{t(KEPT_TEXT[conversion.reason])}</p>
           )}
@@ -329,30 +247,16 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       {screen && rowViews.length > 0 && (
         <section className={`${ui.card} space-y-3`} aria-labelledby="areas-title" data-testid="access-areas">
           <h2 id="areas-title" className="text-lg font-semibold">{t("assistants.areas.screen.title")}</h2>
-          <AreaLevelsEditor rows={rowViews} starts={starts} initialStart={initialStart} action={setAreaLevelsAction.bind(null, id, screen.fingerprint)} floating={floatingLabels(t)}
-            exceptionsHref={`${accessHref(id)}?tools=exception#tool-exceptions`}
-            labels={{
-              save: t("assistants.areas.screen.save"), start: t("assistants.areas.screen.start"),
-              startOptions: startChoices.map((s) => ({ value: s, label: t(START_TEXT[s].label) })), startHelp: startChoices.map((s) => t(START_TEXT[s].tip)).join(" "),
-              head: { area: t("aim.areaName"), level: t("assistants.areas.screen.level"), allowed: t("assistants.areas.screen.allowed") },
-              levelHelp: token.scope === "read" ? `${t("assistants.areas.screen.levelHelp")} ${limitText.scope}` : t("assistants.areas.screen.levelHelp"),
-              levels: MCP_LEVELS.map((l) => t(levelLabelKey(l))),
-              count: t("assistants.areas.screen.count"), countTitle: t("assistants.areas.screen.countTitle"),
-              exceptionsOne: t("assistants.areas.screen.exceptions.one"), exceptionsMany: t("assistants.areas.screen.exceptions"), exceptionsTitle: t("assistants.areas.exceptionsName"),
-              pending: t("assistants.areas.screen.pending"), more: t("assistants.areas.screen.more"), preview: t("assistants.areas.screen.preview"),
-              selectName: t("assistants.areas.screen.selectName"), manageQuestion: t("assistants.areas.screen.manageQuestion"),
-              manageApproval: t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct"),
-              manageConfirm: t("assistants.areas.screen.manageConfirm"), manageCancel: t("assistants.areas.screen.manageCancel"),
-            }} />
+          <AreaLevelsEditor rows={rowViews} starts={editor!.starts} initialStart={editor!.initialStart} action={setAreaLevelsAction.bind(null, id, screen.fingerprint)} floating={floatingLabels(t)}
+            exceptionsHref={`${accessHref(id)}?tools=exception#tool-exceptions`} labels={editor!.labels} />
         </section>
       )}
 
       {toolAreas && !fullPowers && (
         <section id="tool-exceptions" className={`${ui.card} scroll-mt-4 space-y-3`} aria-labelledby="tool-exceptions-title" data-testid="tool-exceptions">
           <h2 id="tool-exceptions-title" className="flex items-center gap-1 text-lg font-semibold">{t("assistants.areas.tools.title")}<HelpTip always name={t("assistants.areas.tools.title")} help={t("assistants.areas.tools.help")} /></h2>
-          <ToolExceptionsEditor areas={toolViews} save={setToolExceptionAction.bind(null, id)} initialFilter={toolsFilter && filterCounts[toolsFilter] > 0 ? toolsFilter : undefined}
-            {...(toolFilterOptions.length ? { filter: { key: "tool", allLabel: t("assistants.areas.tools.filter.all"), options: toolFilterOptions } } : {})}
-            labels={{ search: t("assistants.areas.tools.search"), none: t("search.none"), clear: t("search.clear"), count: t("search.count"), choiceName: t("assistants.areas.tools.choiceName"), failed: t("assistants.areas.tools.failed") }} />
+          <ToolExceptionsEditor areas={tools!.toolViews} save={setToolExceptionAction.bind(null, id)} initialFilter={toolsFilter && tools!.filterCounts[toolsFilter] > 0 ? toolsFilter : undefined}
+            {...(tools!.filter ? { filter: tools!.filter } : {})} labels={tools!.editorLabels} />
         </section>
       )}
       {toolAreas && !fullPowers && !revoked && (

@@ -372,7 +372,8 @@ test("rows (R14, R16, R27, R37): only the exception is written; the full state i
   assert.match(refused, /data-testid="tool-state-t1"/);
   assert.match(refused, /Waiting for agreement/);
   assert.match(refused, /Level Manage/);
-  const page = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
+  // (T-095 part 10) The views of the screens by area are built once for both pages (areaViews.tsx).
+  const page = fs.readFileSync("src/app/admin/(panel)/assistants/areaViews.tsx", "utf8");
   assert.match(page, /\.\.\.\(x\.level !== a\.level \? \{ levelText:/, "the level only when it differs from the area's");
   assert.match(fs.readFileSync("src/components/admin/Segmented.tsx", "utf8"), /min-h-11/, "targets of 44 px");
 });

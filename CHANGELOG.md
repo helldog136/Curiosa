@@ -35,6 +35,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) Set an assistant action by action, by area.** In advanced mode, an access set by area shows every action filed by area, with a search and a choice "Follows the area", "Always" or "Never". A choice with no effect is greyed out, with its reason; the "exceptions" link of the table leads there.
 - **Chaque action d'un assistant porte un nom court.** Sur les pages des assistants IA, une action s'appelle « Installer un module » ou « Créer un brouillon », jamais par son nom de code ; ce qu'elle fait reste dans la bulle « ? ».
 - **(English) Every action of an assistant has a short name.** On the AI assistant pages, an action is called "Install a module" or "Create a draft", never by its code name; what it does stays in the "?" bubble.
+- **Régler vos propres accès IA par domaine.** Dans Mon compte, « Régler par domaine » ouvre le tableau « Par domaine » d'un de vos accès. Seuls les niveaux que vous détenez sont proposés, les autres sont grisés avec leur raison ; un ancien accès se convertit seulement s'il garde exactement les mêmes droits.
+- **(English) Set your own AI accesses by area.** In My account, "Set by area" opens the "By area" table of one of your accesses. Only the levels you hold are offered, the others are greyed out with their reason; an older access converts only if it keeps exactly the same rights.
 
 ### Pour les développeurs
 
@@ -66,6 +68,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** `Segmented` accepts `disabled` choices and `labelHidden`; `LiveSearch` accepts `initialPills` and opens a folded group that holds a result.
 - Nom court des actions (`services/mcp/toolLabels.ts`) : outils du cœur par `aim.label.<outil>`, moteur de contenu par `aim.label.entries.<sorte>`, module par `mcp[].label` (`{ en, fr }`, 40 caractères au plus, sans deux-points ni tiret bas ; un cœur plus ancien ignore la clé). Sans lui : une forme lisible du nom, et le conseil `mcp.labelled` du kit de test.
 - **(English)** Short name of actions (`services/mcp/toolLabels.ts`): core tools through `aim.label.<tool>`, the content engine through `aim.label.entries.<kind>`, modules through `mcp[].label` (`{ en, fr }`, 40 characters at most, no colon or underscore; an older core ignores the key). Without it: a readable form of the name, and the test kit advice `mcp.labelled`.
+- Page personnelle par domaine (`account/ai/[id]`, `personalAi/areas.ts`) : la personne titulaire seule ; plafond = ses droits actuels (`resolvePersonalOwner`, pause ignorée). Les trois écritures sont partagées avec la page d'un accès (`core/mcpAreaWrites.ts`), les vues aussi (`assistants/areaViews.tsx`) ; journal `mcp.areas.*` à son nom.
+- **(English)** Personal page by area (`account/ai/[id]`, `personalAi/areas.ts`): the owner of the access only; the ceiling is their current rights (`resolvePersonalOwner`, pause ignored). The three writes are shared with the page of an access (`core/mcpAreaWrites.ts`), and so are the views (`assistants/areaViews.tsx`); journal `mcp.areas.*` in their name.
 
 ## 0.62.0 — 2026-12-14
 

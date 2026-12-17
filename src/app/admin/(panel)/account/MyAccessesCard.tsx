@@ -3,6 +3,8 @@ import { MyAccesses, type MyAccessesLabels } from "@/components/admin/MyAccesses
 import { Panel } from "@/components/admin/Page";
 import { COPY_CONFIG_KEYS, type CopyConfigTexts } from "@/components/admin/McpCopyConfig";
 import { siteUrl } from "@/core/config";
+import { myAccessHref } from "@/core/adminLinks";
+import { ownAreaEntry } from "@/core/personalAi/areas";
 import { mayOwnAccess } from "@/core/personalAi/owners";
 import { levelChangePreviews, levelsFor, ownAccessStates, personalLevelAreas } from "@/core/personalAi/service";
 import { listMcpToolCatalogue } from "@/core/platform";
@@ -31,11 +33,14 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
   const previews = owned.length ? await levelChangePreviews(userId) : new Map();
   // (T-038) The choice exists only while the owner of the site allows it, and only for a key that can use it: never a connection, never an access that holds full powers (R33: no control that does nothing).
   const allowDirect = (await getPersonalPolicy()).allowDirect;
+  // (T-095 part 10) The page by area of each access, when there is something to do there (an access by area, or a conversion that keeps the same rights).
+  const withAreas = new Set((await Promise.all(owned.map(async (o) => ((await ownAreaEntry(userId, o.id, catalogue)) ? o.id : null)))).filter((x): x is string => x !== null));
   const rows = owned.map((o) => ({
     id: o.id, name: o.name, level: o.level, levelLabel: t(`myai.level.${o.level}`), state: o.state, stateLabel: t(`myai.state.${o.state}`), stateWhy: o.state === "inert" ? t("myai.state.inertWhy") : undefined,
     ...(o.connection ? { connection: connectionView(t, locale, o.connection) } : {}),
     ...(allowDirect && o.key && o.strict && o.state !== "inert" ? { approval: { current: o.approval, labels: personalApprovalLabels(t, o.name) } } : {}),
     ...(o.fullPowers ? { fullPowers: { pill: t("myai.fullpowers.pill"), why: t("myai.fullpowers.why") } } : {}),
+    ...(withAreas.has(o.id) ? { areas: { href: myAccessHref(o.id), label: t("myai.areas.open") } } : {}),
     // The preview line of each level; for an access set by area, the actions allowed apart that the new level drops are said too (its refusals stay).
     ...(previews.has(o.id) ? { previews: Object.fromEntries(Object.entries(previews.get(o.id)!.after).map(([level, n]) => { const p = previews.get(o.id)!; return [level, [t("assistants.areas.screen.preview", { after: n as number, before: p.before }), p.dropped ? t(p.dropped === 1 ? "myai.levelDropped.one" : "myai.levelDropped", { n: p.dropped }) : ""].filter(Boolean).join(" ")]; })) } : {}),
   }));

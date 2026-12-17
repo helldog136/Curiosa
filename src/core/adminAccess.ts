@@ -33,6 +33,7 @@ export const ACCESS_RULES: readonly AccessRule[] = [
   { pattern: "/admin", need: "member", files: ["(panel)/page.tsx"] },
   { pattern: "/admin/account", need: "member", allowUnenrolled: true, files: ["(panel)/account/page.tsx"] },
   { pattern: "/admin/account/connect", need: "member", files: ["(panel)/account/connect/page.tsx"] },
+  { pattern: "/admin/account/ai/:id", need: "member", files: ["(panel)/account/ai/[id]/page.tsx"] },
   { pattern: "/admin/mode", need: "member", files: ["(panel)/mode/page.tsx"] },
   { pattern: "/admin/search", need: "member", files: ["(panel)/search/page.tsx"] },
   { pattern: "/admin/home", need: "admin", files: ["(panel)/home/page.tsx"] },
