@@ -9,7 +9,7 @@ import { parseMenuPath } from "./menuPath";
 import { MENU_ICON_KEYS } from "../adminSidebar";
 import { socialSpecSchema } from "../socialSpec";
 import { shortLinkIssues, shortLinkSchema } from "./shortLink";
-import { computedLevelOf, isForcedPeople, isMcpCategory, levelRank, MCP_CATEGORIES, PEOPLE_TOOLS, TOOL_LEVELS } from "../services/mcp/categories";
+import { computedLevelOf, isForcedPeople, isMcpCategory, levelRank, MCP_CATEGORIES, TOOL_LEVELS } from "../services/mcp/categories";
 import { actionRight, HISTORY, MAX_MODULE_RIGHTS, OPEN, RIGHT_ID_RE } from "../auth/rights";
 import { dashboardIssues, dashboardSchema } from "../dashboard/spec";
 import { EVENT_KEY_MAX, EVENT_KEY_RE, FIELD_KEY_RE, JOURNAL_LIMITS, LEVELS, logEventIssues } from "../journal/events";
@@ -477,16 +477,15 @@ export const manifestSchema = z.object({
   }
   // (T-095 part 2) Areas and levels of assistant rights. A module can make a tool STRICTER, never looser: a declared level below the computed one is refused (a
   // destructive tool is always manage, a read the module keeps off by default is manage). Data about people come first: a tool on the core's closed list of people
-  // tools, or tied to a right this module marks sensitive, is always in the area "people"; declaring another area on it is refused (an inherited `mcpCategory` is
-  // overridden by the core instead, see moduleToolCategory).
+  // tools (PEOPLE_TOOLS) is always in the area "people"; declaring another area on it is refused (an inherited `mcpCategory` is overridden by the core instead,
+  // see categoryOf). A right marked sensitive does not force the area.
   for (const [i, tool] of (m.mcp ?? []).entries()) {
     if (tool.level !== undefined) {
       const computed = computedLevelOf({ name: `${m.id}__${tool.name}`, instanceId: m.id, readOnly: tool.readOnly === true, default: tool.default, destructive: tool.destructive, uploads: tool.uploads });
       if (levelRank(tool.level) < levelRank(computed)) ctx.addIssue({ code: "custom", path: ["mcp", i, "level"], message: `level "${tool.level}" is below the level this tool needs ("${computed}"): a module can make a tool stricter, never looser` });
     }
-    if (tool.category !== undefined && tool.category !== "people" && isForcedPeople(tool, m)) {
-      const why = PEOPLE_TOOLS.has(tool.name) ? "it is on the core's list of tools about people" : `its right "${tool.right}" is marked sensitive`;
-      ctx.addIssue({ code: "custom", path: ["mcp", i, "category"], message: `category "${tool.category}" is refused: ${why}, so it is always in the area "people" (remove the key or write "people")` });
+    if (tool.category !== undefined && tool.category !== "people" && isForcedPeople(tool)) {
+      ctx.addIssue({ code: "custom", path: ["mcp", i, "category"], message: `category "${tool.category}" is refused: it is on the core's list of tools about people, so it is always in the area "people" (remove the key or write "people")` });
     }
   }
   for (const [i, seed] of (m.seeds ?? []).entries()) {

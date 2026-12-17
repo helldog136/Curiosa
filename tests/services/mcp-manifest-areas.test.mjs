@@ -102,22 +102,42 @@ test("people: a tool on the core's closed list cannot declare another area (refu
   }
 });
 
-test("people: a tool tied to a right its module marks sensitive cannot declare another area (local id or prefixed id)", () => {
+test("people: a right marked sensitive does NOT force the area (only the closed list does)", () => {
   for (const right of ["email.view", "demo-areas:email.view"]) {
-    const error = refused({ ...sensitive, mcp: [tool({ name: "address_get", right, category: "content" })] }, /mcp\.0\.category/, right);
-    assert.match(error, /its right ".+" is marked sensitive/);
-    assert.ok(parse({ ...sensitive, mcp: [tool({ name: "address_get", right, category: "people" })] }).ok, right);
+    const r = parse({ ...sensitive, mcp: [tool({ name: "address_get", right, category: "content" })] });
+    assert.ok(r.ok, `${right}: ${r.error}`);
+    assert.equal(C.moduleToolCategory(r.manifest.mcp[0], r.manifest), "content", right);
   }
-  assert.ok(parse({ ...sensitive, mcp: [tool({ name: "note_set", readOnly: false, right: "notes.edit", category: "content" })] }).ok, "a right that is not sensitive: free");
+  assert.equal(C.isForcedPeople({ name: "address_get" }), false);
 });
 
-test("people: an inherited area is overridden, never trusted (the closed list, a sensitive right), and the rest follows the declarations", () => {
-  const r = parse({ ...sensitive, mcpCategory: "live", mcp: [tool({ name: "contacts_list" }), tool({ name: "address_get", right: "email.view" }), tool({ name: "note_set", readOnly: false, right: "notes.edit" }), tool({ name: "show_get", category: "audience" })] });
-  assert.ok(r.ok, r.error);
-  const area = Object.fromEntries(r.manifest.mcp.map((d) => [d.name, C.moduleToolCategory(d, r.manifest)]));
-  assert.deepEqual(area, { contacts_list: "people", address_get: "people", note_set: "live", show_get: "audience" });
-  // A right of another module never makes a tool sensitive (the manifest refuses it anyway).
-  assert.equal(C.hasSensitiveRight({ name: "x", right: "other:email.view" }, { id: "demo-areas", ...sensitive }), false);
+test("people: the final list of tools forced into people is pinned (reads of private data, and one documented write)", () => {
+  assert.deepEqual([...C.PEOPLE_TOOLS].sort(), [
+    "audience_journal", "commissions_list", "contact_add_account", "contact_categories", "contact_create", "contact_delete", "contact_get", "contact_get_private",
+    "contact_note", "contact_update", "contacts_list", "draw_status", "faq_asked_list", "game_suggestions_list", "guestbook_list", "ha_journal", "idea_box_list",
+    "log_list", "partner_get", "partner_link_contact", "partner_unlink_contact", "supporters_file_contacts", "supporters_forget", "supporters_list",
+    "testimonials_delete", "testimonials_list", "wall_people",
+  ]);
+  // testimonials_delete is a write on the list: forced into people, but its level stays the level of a destructive write, never a read.
+  assert.equal(C.isForcedPeople({ name: "testimonials_delete" }), true);
+  const del = parse({ mcpCategory: "audience", rights: [{ id: "reviews.delete", label: { en: "Delete reviews" }, sensitive: true }], mcp: [tool({ name: "testimonials_delete", readOnly: false, destructive: true, default: false, right: "reviews.delete" })] });
+  assert.ok(del.ok, del.error);
+  assert.equal(C.moduleToolCategory(del.manifest.mcp[0], del.manifest), "people");
+  assert.equal(C.levelOf({ ...del.manifest.mcp[0], name: "testimonials__testimonials_delete", instanceId: "t", readOnly: false }), "manage");
+  refused({ mcpCategory: "audience", mcp: [tool({ name: "testimonials_delete", readOnly: false, destructive: true, default: false, category: "audience" })] }, /on the core's list of tools about people/);
+});
+
+const NOT_FORCED = [["audience", "audience", ["draw_open", "draw_close", "draw_pick"]], ["twitch-bot", "live", ["reward_create", "reward_simulate", "reward_update", "timer_create", "timer_update"]]];
+
+test("people: the actions tied to a sensitive right (draws, rewards, timers) are NOT forced and stay in their module's area", () => {
+  for (const [id, area, names] of NOT_FORCED) {
+    const r = parseManifest(base({ id, mcpCategory: area, rights: [{ id: "x.manage", label: { en: "Manage" }, sensitive: true }], mcp: names.map((name) => tool({ name, readOnly: false, default: false, right: "x.manage" })) }));
+    assert.ok(r.ok, r.error);
+    for (const d of r.manifest.mcp) {
+      assert.equal(C.isForcedPeople(d), false, d.name);
+      assert.equal(C.moduleToolCategory(d, r.manifest), area, `${id}.${d.name}`);
+    }
+  }
 });
 
 test("defaults without the keys: a content module or a content block → content, an overlay → live, else other", () => {
@@ -169,9 +189,8 @@ const skipExtras = extras ? false : "SKIPPED: no checkout of the modules reposit
 
 /** The two people tools whose names cite a platform: their modules put them in people, the core list does not name them (categories.ts). */
 const PEOPLE_BY_MODULE_ONLY = ["twitch_events_list", "youtube_live_journal"];
-/** Tools that their module ranges in another area, put in people by the core because their right is marked sensitive (people first). */
-const BY_SENSITIVE_RIGHT = ["audience.draw_close", "audience.draw_open", "audience.draw_pick", "testimonials.testimonials_delete", "twitch-bot.reward_create", "twitch-bot.reward_simulate",
-  "twitch-bot.reward_update", "twitch-bot.timer_create", "twitch-bot.timer_update"];
+/** Tools that their module ranges in another area and that the core forces into people (on the closed list): pinned, so that a change is seen. */
+const FORCED_OVER_THE_MODULE = ["testimonials.testimonials_delete"];
 
 test("catalogue: every published module is accepted, and every tool resolves to a valid area and level", { skip: skipExtras }, () => {
   const ids = fs.readdirSync(path.join(extras, "modules")).filter((id) => fs.existsSync(path.join(extras, "modules", id, "module.json"))).sort();
@@ -190,7 +209,7 @@ test("catalogue: every published module is accepted, and every tool resolves to 
       assert.ok(C.isMcpCategory(area), `${id}.${d.name}: area ${area}`);
       assert.ok(C.isToolLevel(level), `${id}.${d.name}: level ${level}`);
       if (d.level) assert.equal(level, d.level, `${id}.${d.name}: the declared level is the level`);
-      if (area === "people") people.set(d.name, { id, level, readOnly: d.readOnly === true, sensitive: C.hasSensitiveRight(d, r.manifest), declared: d.category ?? r.manifest.mcpCategory });
+      if (area === "people") people.set(d.name, { id, level, readOnly: d.readOnly === true, declared: d.category ?? r.manifest.mcpCategory });
     }
   }
   assert.ok(tools >= 150, `${tools} tools`);
@@ -201,8 +220,7 @@ test("catalogue: every published module is accepted, and every tool resolves to 
   assert.deepEqual(expected.filter((n) => !people.has(n)), [], "tools about people outside the area people");
   // Every read in people is level manage (kept off by default), but the list of the address book's categories, which names no one.
   assert.deepEqual([...people].filter(([, t]) => t.readOnly && t.level !== "manage").map(([n]) => n), ["contact_categories"]);
-  // The tools that are in people only because their right is marked sensitive (the module ranges them elsewhere): pinned, so that a change is seen.
-  const bySensitiveRight = [...people].filter(([n, t]) => t.sensitive && !C.PEOPLE_TOOLS.has(n) && t.declared !== "people").map(([n, t]) => `${t.id}.${n}`).sort();
-  console.log(`# in people through a sensitive right: ${bySensitiveRight.join(", ") || "none"}`);
-  assert.deepEqual(bySensitiveRight, BY_SENSITIVE_RIGHT);
+  // The tools the core forces into people over what their module declares, and the actions of a sensitive right that are not forced.
+  assert.deepEqual([...people].filter(([, t]) => t.declared !== "people").map(([n, t]) => `${t.id}.${n}`).sort(), FORCED_OVER_THE_MODULE);
+  for (const [id, , names] of NOT_FORCED) for (const n of names) assert.ok(!people.has(n), `${id}.${n} is not in people`);
 });
