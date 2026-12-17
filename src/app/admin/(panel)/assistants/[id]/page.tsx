@@ -10,7 +10,10 @@ import { getActiveInstances } from "@/core/modules/registry";
 import { siteUrl } from "@/core/config";
 import { canUse, grantedInModel, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
 import { proposeAreas } from "@/core/services/mcp/areaConversion";
-import { categoryLabelKey, levelLabelKey } from "@/core/services/mcp/categories";
+import { categoryLabelKey, levelLabelKey, MCP_LEVELS, shortToolName, STARTING_POINTS } from "@/core/services/mcp/categories";
+import { areaCount, areaRows, newlyManaged, screenFingerprint, startingRowLevels, type AreaTool } from "@/core/services/mcp/areaScreen";
+import { AreaLevelsEditor, type AreaRowView } from "@/components/admin/AreaLevelsEditor";
+import { floatingLabels } from "@/components/admin/floating";
 import { AttentionCard } from "@/components/admin/AttentionCard";
 import { DialogLink } from "@/components/admin/EditDialog";
 import { AreaConversionDialog } from "@/components/admin/AreaConversionDialog";
@@ -35,10 +38,10 @@ import { Callout, DangerZone } from "@/components/admin/Page";
 import { ui } from "@/components/admin/ui";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { accessHref } from "@/core/services/mcp/assistantsLinks";
-import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeTokenAction, setUrlAccessAction } from "../actions";
+import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeTokenAction, setAreaLevelsAction, setUrlAccessAction } from "../actions";
 import { setFullPowersAction, turnOffFullPowersAction } from "../fullPowersActions";
 import { fullPowersLabels } from "../fullPowersLabels";
-import { KEPT_TEXT } from "../areaLabels";
+import { KEPT_TEXT, START_TEXT } from "../areaLabels";
 import { resetLimitsAction, saveLimitsAction, setApprovalAction } from "../requestsActions";
 import { remainingSlots } from "@/core/maintenance/slots";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -152,9 +155,35 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       });
     }
   }
-  const areaWords = (levels: { area: Parameters<typeof categoryLabelKey>[0]; level: Parameters<typeof levelLabelKey>[0] }[]) =>
-    levels.map(({ area, level }) => t("assistants.areas.pair", { area: t(categoryLabelKey(area)), level: t(levelLabelKey(level)) })).join(" · ");
-  const openAreas = byArea ? Object.entries(token.categoryLevels ?? {}).filter(([, l]) => l && l !== "none").map(([area, level]) => ({ area: area as Parameters<typeof categoryLabelKey>[0], level: level! })) : [];
+  // (T-095 part 5) The screen by area of an access in the new model, computed exactly as the server action computes it again (same access, same catalogue).
+  const screenAccess = byArea && !revoked && !fullPowers ? await getTokenGrants(id) : null;
+  const screen = screenAccess && screenAccess.categoryLevels !== undefined ? (() => {
+    const access = { ...screenAccess, categoryLevels: screenAccess.categoryLevels! };
+    const rows = areaRows(access, catalogue);
+    return { rows, fingerprint: screenFingerprint(access, rows) };
+  })() : null;
+  // The name of an action in plain words: its sentence of the rights page for a core tool (« installer un module du catalogue »), else the title its module gives it.
+  const toolWords = (tool: AreaTool) => {
+    if (!tool.name.includes("__")) {
+      const short = shortToolName(tool.name).replace(/^maintenance_/, "");
+      for (const key of [`aim.action.${short}`, `aim.tool.${short}`]) { const words = t(key); if (words !== key) return words.charAt(0).toUpperCase() + words.slice(1); }
+    }
+    return tool.title;
+  };
+  const limitText = { scope: t("assistants.areas.screen.limit.scope"), owner: t("assistants.areas.screen.limit.owner"), noOwner: t("assistants.areas.screen.limit.noOwner") };
+  const rowViews: AreaRowView[] = (screen?.rows ?? []).map((r) => {
+    const counts = MCP_LEVELS.map((l) => { const c = areaCount(r, l); return { allowed: c.allowed, pending: c.pending }; });
+    const fixed = areaCount(r, r.level);
+    return {
+      area: r.area, name: t(categoryLabelKey(r.area)), ...(r.area === "people" ? { tip: t("assistants.areas.screen.peopleTip") } : {}),
+      level: r.level, max: r.max, ...(r.reason ? { limit: limitText[r.reason], limitTip: r.reason !== "scope" } : {}),
+      counts, total: fixed.total, exceptions: fixed.exceptions, manageNames: newlyManaged(r).map(toolWords),
+    };
+  });
+  // A read-only access never prepares: its starting points are « Read everything » and « Nothing » (« Prepare » would give the same as the first one).
+  const startChoices = STARTING_POINTS.filter((s) => token.scope !== "read" || s !== "prepare");
+  const starts = screen ? Object.fromEntries(startChoices.map((s) => [s, startingRowLevels(s, screen.rows)])) : {};
+  const initialStart = Object.entries(starts).find(([, l]) => rowViews.every((r) => l[r.area] === r.level))?.[0] ?? "";
   const toolList = (names: string[]) => (names.length > 30 ? `${names.slice(0, 30).join(", ")}…` : names.join(", ")) || "—";
   return (
     <div className="space-y-6">
@@ -170,12 +199,6 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
         <p className="mt-2 max-w-2xl text-[15px] leading-6" data-testid="assistants-can">{can.map((a) => t(`assistants.can.${a}`)).join(" ")}{"\u00a0"}<HelpTip always help={t(advanced ? "mcp.accessIntro" : "assistants.detail.intro")} name={row.name} /></p>
         {!revoked && <p className="mt-2 text-sm"><a href={assistantHistoryHref(row.name)} className="text-accent underline underline-offset-2" data-testid="assistant-history">{t("team.ai.history")}</a></p>}
         {token.scope === "read" && <p className="mt-2" data-testid="assistant-read-only"><StatusPill tone="info" title={t(advanced ? "mcp.readCeiling" : "assistants.detail.readOnly")}>{t("mcp.scope.read")}</StatusPill></p>}
-        {byArea && (
-          <p className="mt-2 flex flex-wrap items-center gap-1" data-testid="access-by-area">
-            <StatusPill tone="info">{t("assistants.areas.state")}</StatusPill>
-            <HelpTip always name={t("assistants.areas.state")} help={openAreas.length ? areaWords(openAreas) : t("assistants.areas.allNone")} />
-          </p>
-        )}
       </div>
 
       {conversion?.ok && (
@@ -249,6 +272,28 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
         </section>
       )}
 
+      {screen && rowViews.length > 0 && (
+        <section className={`${ui.card} space-y-3`} aria-labelledby="areas-title" data-testid="access-areas">
+          <h2 id="areas-title" className="text-lg font-semibold">{t("assistants.areas.screen.title")}</h2>
+          <AreaLevelsEditor rows={rowViews} starts={starts} initialStart={initialStart} action={setAreaLevelsAction.bind(null, id, screen.fingerprint)} floating={floatingLabels(t)}
+            exceptionsHref={advanced ? "#grants-editor" : MODE_HREF}
+            labels={{
+              save: t("assistants.areas.screen.save"), start: t("assistants.areas.screen.start"),
+              startOptions: startChoices.map((s) => ({ value: s, label: t(START_TEXT[s].label) })), startHelp: startChoices.map((s) => t(START_TEXT[s].tip)).join(" "),
+              head: { area: t("aim.areaName"), level: t("assistants.areas.screen.level"), allowed: t("assistants.areas.screen.allowed") },
+              levelHelp: token.scope === "read" ? `${t("assistants.areas.screen.levelHelp")} ${limitText.scope}` : t("assistants.areas.screen.levelHelp"),
+              levels: MCP_LEVELS.map((l) => t(levelLabelKey(l))),
+              count: t("assistants.areas.screen.count"), countTitle: t("assistants.areas.screen.countTitle"),
+              exceptionsOne: t("assistants.areas.screen.exceptions.one"), exceptionsMany: t("assistants.areas.screen.exceptions"), exceptionsTitle: t("assistants.areas.exceptionsName"),
+              pending: t("assistants.areas.screen.pending"), more: t("assistants.areas.screen.more"), preview: t("assistants.areas.screen.preview"),
+              selectName: t("assistants.areas.screen.selectName"), manageQuestion: t("assistants.areas.screen.manageQuestion"),
+              manageApproval: t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct"),
+              manageConfirm: t("assistants.areas.screen.manageConfirm"), manageCancel: t("assistants.areas.screen.manageCancel"),
+            }} />
+        </section>
+      )}
+
+      {!fullPowers && <span id="grants-editor" aria-hidden="true" />}
       {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
         riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} />}
 

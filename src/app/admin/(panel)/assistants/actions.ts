@@ -5,10 +5,12 @@ import { adminCtx } from "@/core/admin";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { defaultFor, MAINTENANCE_PROFILE, withinCeiling, type Grants } from "@/core/services/mcp/access";
 import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/services/mcp/grantChanges";
-import { proposeAreas } from "@/core/services/mcp/areaConversion";
+import { allowedCount, proposeAreas } from "@/core/services/mcp/areaConversion";
+import { areaRows, levelsToWrite, newlyManaged, screenFingerprint } from "@/core/services/mcp/areaScreen";
+import { isMcpLevel, levelRank, type McpLevel } from "@/core/services/mcp/categories";
 import { KEPT_TEXT } from "./areaLabels";
 import { createAccess } from "@/core/mcpAccess";
-import { convertTokenToAreas, getTokenGrants, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
+import { convertTokenToAreas, getTokenGrants, saveAreaLevelsIfUnchanged, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
 import { audit } from "@/core/permissions";
 import { setNotifyMode } from "@/core/maintenance/settings";
 import { setSetting } from "@/core/settings";
@@ -240,4 +242,43 @@ export async function convertToAreasAction(tokenId: string, _prev: ActionState, 
   revalidatePath(accessHref(id));
   revalidatePath(TEAM_HREF);
   return { ok: t("assistants.areas.done") };
+}
+
+/**
+ * (T-095 part 5) Saves the levels by area of an access ALREADY in the new model (the screen « By area » of its page). Right `core:mcp.tokens`, checked here again.
+ *  - The rows are computed again on the server from the row and the catalogue of NOW (services/mcp/areaScreen.ts); the form is accepted only if they are the ones
+ *    the page showed (`fingerprint`, bound by the page), and the write is one statement that also checks the row did not change in between. Nothing takes effect before this.
+ *  - Each level is clipped (`clipLevel`): never raised above what the owner may give or above "read" for a read-only access; an access without owner only goes down.
+ *  - Raising an area to "manage" needs the confirmation the page asks (`confirmManage` names the area), when it opens actions that cannot be undone.
+ *  - The exceptions per tool (`grants`) and the approval setting are never touched: publishing by area still waits for a person exactly as before.
+ *  - Journal `mcp.areas.set`: the actions allowed before and after, and each area that changed.
+ */
+export async function setAreaLevelsAction(tokenId: string, fingerprint: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const id = String(tokenId ?? "");
+  const row = await prisma.apiToken.findUnique({ where: { id } });
+  if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
+  const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
+  if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
+  const access = { ...token, categoryLevels: token.categoryLevels };
+  const rows = areaRows(access, catalogue);
+  if (screenFingerprint(access, rows) !== String(fingerprint ?? "")) return { error: t("assistants.areas.screen.changed") };
+  const wanted: Record<string, McpLevel> = {};
+  for (const r of rows) { const v = formData.get(`level.${r.area}`); if (isMcpLevel(v)) wanted[r.area] = v; }
+  const next = levelsToWrite(access, rows, wanted);
+  const confirmed = new Set(String(formData.get("confirmManage") ?? "").split(",").filter(Boolean));
+  for (const r of rows) {
+    if (next[r.area] === "manage" && levelRank(r.level) < levelRank("manage") && newlyManaged(r).length > 0 && !confirmed.has(r.area)) return { error: t("assistants.areas.screen.confirmNeeded", { area: t(`aim.area.${r.area}`) }) };
+  }
+  const changed = rows.filter((r) => (next[r.area] ?? "none") !== r.level);
+  const before = allowedCount(access, catalogue);
+  if (!changed.length) return { ok: t("assistants.areas.screen.saved", { n: before }) };
+  const written = await saveAreaLevelsIfUnchanged(id, { scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, next);
+  if (!written) return { error: t("assistants.areas.screen.changed") };
+  const after = allowedCount({ ...access, categoryLevels: next }, catalogue);
+  const what = changed.map((r) => `${r.area}=${r.level}>${next[r.area] ?? "none"}`).join(", ");
+  await audit(user.email, "mcp.areas.set", `${row.name}: ${before} allowed before, ${after} after; ${what}`.slice(0, 1000));
+  revalidatePath(accessHref(id));
+  revalidatePath(TEAM_HREF);
+  return { ok: t("assistants.areas.screen.saved", { n: after }) };
 }
