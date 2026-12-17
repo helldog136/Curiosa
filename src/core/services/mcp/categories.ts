@@ -131,8 +131,9 @@ export const PEOPLE_TOOLS: ReadonlySet<string> = new Set([
   "supporters_list", "supporters_file_contacts", "supporters_forget",
   // who decided what in an audience room
   "audience_journal",
-  // viewers' names: the latest channel events, the actions viewers triggered at home, the people shown on the thank-you wall
-  "twitch_events_list", "ha_journal", "wall_people",
+  // viewers' names: the actions viewers triggered at home, the people shown on the thank-you wall. (The list of the latest channel events of the alerts
+  // overlay is NOT here: its name cites a platform, which the core never does (module-coupling-guard): its module is to declare it in people with the manifest key of part 2.)
+  "ha_journal", "wall_people",
 ]);
 
 /** The short name of a tool: the part after `<instance>__` for a module tool, the name itself for a core tool. */
