@@ -213,6 +213,15 @@ export function moduleToolCategory(decl: ModuleToolDecl, module: ModuleToolOwner
   return categoryOf({ name: `${module.id}__${decl.name}`, instanceId: module.id, category: decl.category }, module);
 }
 
+/**
+ * (T-095 part 5) The level in the areas of a tool that a module manifest declares, computed exactly as `levelOf` computes it on the tool the module provider serves
+ * (same name suffix, an instance, the module's default as served, the declared `level`). Recorded in the owner's agreement (rightAck.ts `areaLevel`).
+ */
+export function moduleToolLevel(decl: { name: string; readOnly?: boolean; default?: boolean; destructive?: boolean; level?: string }, module: { id: string }): ToolLevel {
+  const readOnly = decl.readOnly === true;
+  return levelOf({ name: `${module.id}__${decl.name}`, instanceId: module.id, readOnly, default: decl.destructive ? false : (decl.default ?? readOnly), destructive: decl.destructive === true, ...(decl.level !== undefined ? { level: decl.level } : {}) });
+}
+
 // ── What no theme may ever grant (condition C1) ──────────────────────────────────────────────────────────────────────────
 
 /**
