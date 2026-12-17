@@ -3101,7 +3101,7 @@
   "owners.pendingOpen": "Choose the owners",
   "assistants.ack.title": "New module actions to grant: {n}",
   "assistants.ack.module": "{module} ({n})",
-  "assistants.ack.help": "Until you agree, no assistant gains these actions, even with full powers; an older access keeps only what it already had. Actions: {tools}.",
+  "assistants.ack.help": "Until you agree, no assistant key or connection gains these actions, even with full powers; a legacy access can have them only if its owner administers the site. Actions: {tools}.",
   "assistants.ack.name": "New module actions",
   "assistants.ack.grant": "Grant the new actions",
   "assistants.ack.done": "Granted: {n}. Assistants see them after they reconnect.",

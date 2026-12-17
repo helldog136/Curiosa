@@ -4,8 +4,8 @@
  * Until a module declares `mcp[].right`, its tool is HIDDEN from a strict personal access and given to a legacy (`coarse`) one through the admin fallback
  * (ownerCeiling.ts). Declaring a right would open the tool to every existing personal access whose owner holds it, without anybody choosing it. The rule:
  *
- *   a right declared BEFORE this guard first ran on the site keeps its behaviour exactly; a NEW right opens nothing until the owner agrees, and never closes
- *   what the tool had before.
+ *   a right declared BEFORE this guard first ran on the site keeps its behaviour exactly; until the owner agrees, a tool with a NEW right gets exactly what
+ *   a tool without a declared right gets (hidden from keys and connections, the admin fallback for a legacy access).
  *
  * Two site-wide settings, both shaped `{ tools: { "<module>/<tool>": { right, level, version } } }` (level 1 read, 2 write, 3 irreversible):
  *  - THE BASELINE (`BASELINE_KEY`): what the installed modules declared when the guard first ran on this site. Written ONCE (at start-up, and before any module
@@ -17,7 +17,7 @@
  * Effect (ownerCeiling.ts), for a new right:
  *  - pending: a strict personal access (key, OAuth, personal key with full powers) does not see it, reads included; a legacy (`coarse`) access keeps exactly the
  *    admin fallback it had before the right existed.
- *  - agreed: a strict access needs the declared right; a legacy access keeps the fallback OR the declared right (it never loses what it had).
+ *  - agreed: a strict access needs the declared right; a legacy access keeps the fallback OR the declared right (the agreement never takes the fallback away).
  * Independent accesses never read `right`: nothing changes for them.
  *
  * Fail closed: an absent, unreadable or malformed setting covers nothing (every declared right is then pending, until the owner agrees). Neither setting is ever

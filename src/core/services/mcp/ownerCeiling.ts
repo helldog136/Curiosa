@@ -92,7 +92,7 @@ export const COARSE_FALLBACK: ToolRequirement = { tier: "admin" };
 
 /**
  * The ceiling: may an AI whose owner is in this state see and call this tool? (the other rules of the access are checked by `canUse`) `coarse`: the fallback above applies to undeclared tools.
- * (T-095, rightAck.ts) A module tool whose right is NEW (declared after the guard first ran on the site) never closes what it had before the right existed:
+ * (T-095, rightAck.ts) A module tool whose right is NEW (declared after the guard first ran on the site):
  *  - `ackPending` (the owner has not agreed yet): exactly what an undeclared tool gets, i.e. hidden from a strict access, the admin fallback for a legacy one;
  *  - `rightIsNew` once agreed: the declared right for a strict access; the fallback OR the declared right for a legacy one.
  */

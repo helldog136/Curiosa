@@ -11,10 +11,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Nouveautés
 
-- **Les nouvelles actions des modules attendent votre accord.** Quand un module donne une nouvelle action à vos assistants IA, aucun accès existant ne la gagne avant votre clic sur « Accorder les nouvelles actions », dans Assistants IA. Les actions que vos assistants avaient déjà ne changent pas.
-- **(English) New module actions wait for your agreement.** When a module gives your AI assistants a new action, no existing access gains it until you click "Grant the new actions" in AI assistants. The actions your assistants already had do not change.
-- **Une action modifiée attend de nouveau votre accord.** Si une mise à jour change le droit qu'une action demande ou la fait monter (lecture, écriture, suppression), elle se referme jusqu'à votre clic ; un accès plus ancien garde ce qu'il avait. Mêmes actions, mêmes droits, même niveau ou plus bas : aucun clic.
-- **(English) A changed action waits for your agreement again.** If an update changes the right an action asks for or raises it (reading, writing, deleting), it closes until your click; an older access keeps what it had. Same actions, same rights, same or lower level: no click.
+- **Les nouvelles actions des modules attendent votre accord.** Aucune clé ni connexion d'assistant ne les gagne avant votre clic sur « Accorder les nouvelles actions », dans Assistants IA ; un accès hérité ne peut les avoir que si sa personne titulaire administre le site. Les actions déjà accordées ne changent pas.
+- **(English) New module actions wait for your agreement.** No assistant key or connection gains them until you click "Grant the new actions" in AI assistants; a legacy access can have them only if its owner administers the site. Actions already granted do not change.
+- **Une action modifiée attend de nouveau votre accord.** Si une mise à jour change le droit d'une action ou la fait monter (lecture, écriture, suppression), clés et connexions la perdent jusqu'à votre clic ; un accès hérité ne la garde que si sa personne titulaire administre le site. Même droit, même niveau ou moins : aucun clic.
+- **(English) A changed action waits for your agreement again.** If an update changes the right of an action or raises it (reading, writing, deleting), keys and connections lose it until your click; a legacy access keeps it only if its owner administers the site. Same right, same or lower level: no click.
 
 ### Pour les développeurs
 
