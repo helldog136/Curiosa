@@ -16,7 +16,8 @@
  *      * the closed list `PEOPLE_TOOLS` (tools that return or change data about people) is ALWAYS in `people`, whatever is declared (condition C2 of the review);
  *      * a core tool takes the `category` of its row in coreTools.ts.
  *    Then: the tool's own category, the module's category, the module's type (a content module or a content block: `content`; an overlay module: `live`), else `other`.
- *    A module tool tied to a right its module marks `sensitive` is in `people` too (`moduleToolCategory`, part 2): the manifest refuses any other theme declared on it.
+ *    Only the closed list forces `people` (part 2: the manifest refuses any other theme declared on a tool of the list). A right marked `sensitive` does NOT: such a
+ *    tool is often an action (open a draw, create a reward), not a read of private data, and stays in its module's theme.
  *  - `isThemeDelegable(tool)` is false for a tool that NO theme may ever grant (condition C1): a tool tied to a right reserved to the owner (`CORE_RESERVED`), a right an
  *    assistant may never hold (`PERSONAL_FORBIDDEN_RIGHTS`), or a tool that full powers never grant (`neverUnderFullPowers`, `neverForPersonal`). Such a tool stays a
  *    one-by-one choice of the owner (an exception per tool), and its approval rules (ALWAYS_HUMAN...) are unchanged.
@@ -155,6 +156,9 @@ export const PEOPLE_TOOLS: ReadonlySet<string> = new Set([
   "ha_journal", "wall_people",
   // what visitors sent: commission requests, reviews, ideas
   "commissions_list", "testimonials_list", "idea_box_list",
+  // a WRITE on the list (documented exception): deleting a review stays in the theme of the reviews it deletes (`testimonials_list`), not in the module's theme.
+  // Its level is computed as for any write (destructive → manage); being on this list never makes a tool a read.
+  "testimonials_delete",
   // who signed up for a draw, the questions visitors asked, their game suggestions, the guestbook
   "draw_status", "faq_asked_list", "game_suggestions_list", "guestbook_list",
 ]);
@@ -194,32 +198,18 @@ export function categoryOf(tool: CategoryInput, module?: CategoryModule): McpCat
 // ── The theme of a tool declared by a module manifest (part 2) ───────────────────────────────────────────────────────────
 
 /** What `moduleToolCategory` reads from a manifest `mcp[]` entry. */
-export type ModuleToolDecl = { name: string; category?: string; right?: string };
-/** What `moduleToolCategory` reads from the manifest: its id, its theme, its type and content block, and its rights (to know which are `sensitive`). */
-export type ModuleToolOwner = CategoryModule & { id: string; rights?: readonly { id: string; sensitive?: boolean }[] };
+export type ModuleToolDecl = { name: string; category?: string };
+/** What `moduleToolCategory` reads from the manifest: its id, its theme, its type and content block. */
+export type ModuleToolOwner = CategoryModule & { id: string };
+
+/** Must this tool of a module be in `people`, whatever it or its module declares? Only when it is on the closed list `PEOPLE_TOOLS` (a `sensitive` right is not enough). */
+export const isForcedPeople = (decl: { name: string }): boolean => PEOPLE_TOOLS.has(decl.name);
 
 /**
- * Is the tool tied to a right its module marks `sensitive`? `right` is a local id ("email.view") or `<module>:<id>`; a right of another module never matches
- * (the manifest refuses it anyway).
- */
-export function hasSensitiveRight(decl: ModuleToolDecl, module: ModuleToolOwner): boolean {
-  const right = decl.right;
-  if (typeof right !== "string") return false;
-  const colon = right.indexOf(":");
-  if (colon !== -1 && right.slice(0, colon) !== module.id) return false;
-  const local = colon === -1 ? right : right.slice(colon + 1);
-  return (module.rights ?? []).some((r) => r.id === local && r.sensitive === true);
-}
-
-/** Must this tool of a module be in `people`, whatever it or its module declares? (on the closed list `PEOPLE_TOOLS`, or tied to a `sensitive` right) */
-export const isForcedPeople = (decl: ModuleToolDecl, module: ModuleToolOwner): boolean => PEOPLE_TOOLS.has(decl.name) || hasSensitiveRight(decl, module);
-
-/**
- * The theme of a tool that a module manifest declares: `people` when it is forced (see `isForcedPeople`), else `categoryOf` (the tool's `category`, the module's
+ * The theme of a tool that a module manifest declares (`categoryOf` on the declaration: the closed list first, then the tool's `category`, the module's
  * `mcpCategory`, then the defaults by type). The module tool provider puts this value on the tool it serves, so `categoryOf(tool)` gives the same answer later.
  */
 export function moduleToolCategory(decl: ModuleToolDecl, module: ModuleToolOwner): McpCategory {
-  if (isForcedPeople(decl, module)) return "people";
   return categoryOf({ name: `${module.id}__${decl.name}`, instanceId: module.id, category: decl.category }, module);
 }
 
