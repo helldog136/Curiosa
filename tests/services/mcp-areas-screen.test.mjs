@@ -251,3 +251,43 @@ test("publishing by area never bypasses approval: after the screen gives Publish
   assert.equal(asked.value?.status, "pending_approval", JSON.stringify(asked));
   assert.ok(!/categoryLevels|grantedByAreas|areaScreen/.test(fs.readFileSync("src/core/maintenance/approval.ts", "utf8")), "approval reads no area");
 });
+
+test("N-455-1: the person's own rights change on an access set by area adds exceptions on top of the stored ones, never drops a refusal", async () => {
+  const a = await byArea(U.owner, { upkeep: "read" });
+  await T.saveTokenGrants(a.id, { site_info: false, maintenance_status: true });
+  const r = await PA.setOwnPersonalGrants(U.owner.id, a.id, { maintenance_check_updates: false, redirects_list: true });
+  assert.equal(r.ok, true);
+  assert.deepEqual(JSON.parse((await prisma.apiToken.findUnique({ where: { id: a.id } })).grants), { site_info: false, maintenance_status: true, maintenance_check_updates: false, redirects_list: true });
+  assert.deepEqual(await stored(a.id), { upkeep: "read" }, "the levels are untouched");
+  assert.ok(!(await listed(a.code)).includes("site_info"), "the stored refusal still holds");
+  // The old model keeps its rule: the boxes sent replace the stored ones.
+  const old = await PA.createPersonalAccess(U.owner.id, { password: PASSWORD, level: "assistant", name: "Old" });
+  await PA.setOwnPersonalGrants(U.owner.id, old.id, { site_info: false });
+  assert.deepEqual(JSON.parse((await prisma.apiToken.findUnique({ where: { id: old.id } })).grants), { site_info: false });
+});
+
+// ── Texts: FR/EN parity and the ergonomics kit (R9, R10, R11, R13, R29) ─────────────────────────────────────────────────
+
+test("texts of the screen: same keys and variables in French and English, no forbidden word, tone, short labels and helps out of the '?'", async () => {
+  const { forbiddenWords, toneProblems, labelProblems, HELP_INLINE_MAX } = await import("../../testsupport/ergonomics.mjs");
+  const fr = JSON.parse(fs.readFileSync("src/locales/fr.json", "utf8"));
+  const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
+  const keys = Object.keys(fr).filter((k) => k.startsWith("assistants.areas.screen.")).sort();
+  assert.deepEqual(Object.keys(en).filter((k) => k.startsWith("assistants.areas.screen.")).sort(), keys);
+  assert.ok(keys.length >= 30, `${keys.length} keys`);
+  const vars = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+  // Labels (a list, a header, a button, a choice) and texts shown without a "?" (the rest goes in a "?" bubble: the help of a level, of a starting point, of a limit).
+  const LABELS = /\.(title|start|readAll|prepare|none|level|allowed|save|more|manageConfirm|manageCancel|selectName)$/;
+  const INLINE = /\.(count|countTitle|exceptions|exceptions\.one|pending|preview|saved|changed|confirmNeeded)$/;
+  for (const [lang, d] of [["fr", fr], ["en", en]]) for (const k of keys) {
+    assert.equal(vars(d[k]), vars(fr[k]), `${lang} ${k}: variables`);
+    assert.deepEqual(forbiddenWords(d[k], "core"), [], `${lang} ${k}: forbidden word`);
+    assert.deepEqual(toneProblems(d[k], lang), [], `${lang} ${k}: tone`);
+    if (LABELS.test(k)) assert.deepEqual(labelProblems(d[k]), [], `${lang} ${k}: label`);
+    if (INLINE.test(k) && !/\.(preview|saved|changed|confirmNeeded)$/.test(k)) assert.ok(d[k].length <= HELP_INLINE_MAX, `${lang} ${k}: short`);
+  }
+  // Never « thème » nor « catégorie » on screen: the words are « Domaine » / « Area ».
+  for (const k of keys) assert.ok(!/thème|catégorie/i.test(fr[k]) && !/\b(theme|category)\b/i.test(en[k]), k);
+  assert.equal(fr["assistants.areas.screen.title"], "Par domaine");
+  assert.deepEqual(["none", "read", "prepare", "publish", "manage"].map((l) => fr[`aim.areaLevel.${l}`]), ["Aucun", "Lire", "Préparer", "Publier", "Administrer"]);
+});
