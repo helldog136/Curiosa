@@ -3117,7 +3117,7 @@
   "owners.pendingOpen": "Choisir les propriétaires",
   "assistants.ack.title": "Nouvelles actions de modules à accorder : {n}",
   "assistants.ack.module": "{module} ({n})",
-  "assistants.ack.help": "Avant votre accord, aucune clé ni connexion d'assistant ne gagne ces actions, même avec tous les pouvoirs ; un accès hérité ne peut avoir une nouvelle action que si sa personne titulaire administre le site. Une action déclarée par un module (mcp[]) passée dans un autre domaine, ou dont le niveau dans son domaine a changé, attend aussi. Actions : {tools}.",
+  "assistants.ack.help": "Avant votre accord, aucune clé ni connexion d'assistant ne gagne ces actions, même avec tous les pouvoirs ; un accès hérité ne peut avoir une nouvelle action que si sa personne titulaire administre le site. Une action déclarée par un module passée dans un autre domaine, ou dont le niveau dans son domaine a changé, attend aussi. Actions : {tools}.",
   "assistants.ack.name": "Nouvelles actions de modules",
   "assistants.ack.grant": "Accorder les nouvelles actions",
   "assistants.ack.done": "Accordées : {n}. Les assistants les voient après une reconnexion.",
