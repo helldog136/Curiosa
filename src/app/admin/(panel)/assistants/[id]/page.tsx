@@ -8,13 +8,18 @@ import { getInstanceLabeler } from "@/core/modules/labels";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { getActiveInstances } from "@/core/modules/registry";
 import { siteUrl } from "@/core/config";
-import { canUse, isGranted, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
+import { canUse, grantedInModel, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
+import { proposeAreas } from "@/core/services/mcp/areaConversion";
+import { categoryLabelKey, levelLabelKey } from "@/core/services/mcp/categories";
+import { AttentionCard } from "@/components/admin/AttentionCard";
+import { DialogLink } from "@/components/admin/EditDialog";
+import { AreaConversionDialog } from "@/components/admin/AreaConversionDialog";
 import { abilities } from "@/core/services/mcp/accessView";
 import { assistantHistoryHref } from "@/core/services/mcp/teamView";
 import { TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
 import { getApprovalMode } from "@/core/maintenance/settings";
 import { MAINTENANCE_TOOLS } from "@/core/maintenance/tools";
-import { isUrlAccessEnabled } from "@/core/services/mcp/tokens";
+import { areasOf, getTokenGrants, isUrlAccessEnabled } from "@/core/services/mcp/tokens";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { hasFullPowers } from "@/core/services/mcp/fullPowers";
 import { FullPowersWindow } from "@/components/admin/FullPowersWindow";
@@ -29,9 +34,11 @@ import { SETUP_TOOLS } from "@/core/services/mcp/profileTexts";
 import { Callout, DangerZone } from "@/components/admin/Page";
 import { ui } from "@/components/admin/ui";
 import { StatusPill } from "@/components/admin/StatusPill";
-import { applyGrantsAction, resetGrantsAction, revokeTokenAction, setUrlAccessAction } from "../actions";
+import { accessHref } from "@/core/services/mcp/assistantsLinks";
+import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeTokenAction, setUrlAccessAction } from "../actions";
 import { setFullPowersAction, turnOffFullPowersAction } from "../fullPowersActions";
 import { fullPowersLabels } from "../fullPowersLabels";
+import { KEPT_TEXT } from "../areaLabels";
 import { resetLimitsAction, saveLimitsAction, setApprovalAction } from "../requestsActions";
 import { remainingSlots } from "@/core/maintenance/slots";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -49,16 +56,19 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 /** Un accès : ce qu'il peut faire, comment les actions à risque sont validées, et (en mode avancé) chaque action de chaque module. Modifiable en direct. */
-export default async function AccessPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AccessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ convert?: string }> }) {
   const { t, locale, config, advanced, user } = await adminCtx({ right: "core:mcp.tokens" });
   const { id } = await params;
+  const wantsConversion = (await searchParams).convert === "1";
   const row = await prisma.apiToken.findUnique({ where: { id } });
   // A personal AI (0.46.0) is managed by its owner, never from the sheet of an independent access.
   if (!row) notFound();
   const revoked = !!row.revokedAt;
   const writes = row.scope === "write";
   const fullPowers = !revoked && writes && (await hasFullPowers(id));
-  const token = { scope: writes ? ("write" as const) : ("read" as const), grants: parseGrants(row.grants), fullPowers };
+  // (T-095 part 4) `areasOf`: an access converted to rights by area is drawn with ITS rule (exception, else area); nothing changes for the old model.
+  const token = { scope: writes ? ("write" as const) : ("read" as const), grants: parseGrants(row.grants), fullPowers, ...areasOf(row) };
+  const byArea = token.categoryLevels !== undefined;
   const owner = isOwner(user);
   const urlOn = !revoked && (await isUrlAccessEnabled(id));
   const approval = await getApprovalMode(id);
@@ -72,6 +82,10 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
   const levelOf = new Map(MAINTENANCE_TOOLS.map((m) => [m.name, m.level]));
 
   const catalogue = await listMcpToolCatalogue();
+  // (T-095 part 4) The conversion to rights by area, computed exactly as the server action computes it (same access object, same catalogue): the card and its preview
+  // are drawn only when the access can be converted with the same rights; nothing at all otherwise (R33). The window, opened by its address, says why it cannot.
+  const asNow = !revoked && !byArea ? await getTokenGrants(id) : null;
+  const conversion = asNow ? proposeAreas(asNow, catalogue) : null;
   const active = await getActiveInstances();
   const instances = await listInstances();
   const labeler = await getInstanceLabeler(locale, config.defaultLocale);
@@ -108,12 +122,12 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         help: isMaintenance || isPublishing || isSetup || SETUP_TOOLS.includes(tool.name) ? plain : advanced ? tool.description : undefined,
         kind: tool.destructive ? "destructive" : tool.readOnly ? "read" : "write",
         kindLabel: tool.destructive ? t("mcp.destructive") : tool.readOnly ? t("mcp.action.read") : t("mcp.action.write"),
-        initial: !ceilingBlocks && isGranted(tool, token.grants), blocked: ceilingBlocks, locked: revoked || tool.instanceOptedOut,
+        initial: !ceilingBlocks && grantedInModel(tool, token), blocked: ceilingBlocks, locked: revoked || tool.instanceOptedOut,
         confirm: tool.destructive ? t(advanced ? "mcp.confirmDestructive" : "assistants.confirmDestructive", { action: advanced ? short : t(`aim.action.${short.replace(/^maintenance_/, "")}`) }) : undefined,
         rank: placement === "read" || placement === "assistant" || placement === "full" ? placement : null,
       };
     };
-    const reset = source !== "core" && !isPublishing && !isSetup && !revoked ? (
+    const reset = source !== "core" && !isPublishing && !isSetup && !revoked && !byArea ? (
       <div className="flex flex-wrap gap-2">
         <ActionButton action={resetGrantsAction.bind(null, id, source, "defaults")}>{t("mcp.resetDefaults")}</ActionButton>
         <ActionButton action={resetGrantsAction.bind(null, id, source, "none")}>{t("mcp.disableAll")}</ActionButton>
@@ -138,6 +152,10 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
       });
     }
   }
+  const areaWords = (levels: { area: Parameters<typeof categoryLabelKey>[0]; level: Parameters<typeof levelLabelKey>[0] }[]) =>
+    levels.map(({ area, level }) => t("assistants.areas.pair", { area: t(categoryLabelKey(area)), level: t(levelLabelKey(level)) })).join(" · ");
+  const openAreas = byArea ? Object.entries(token.categoryLevels ?? {}).filter(([, l]) => l && l !== "none").map(([area, level]) => ({ area: area as Parameters<typeof categoryLabelKey>[0], level: level! })) : [];
+  const toolList = (names: string[]) => (names.length > 30 ? `${names.slice(0, 30).join(", ")}…` : names.join(", ")) || "—";
   return (
     <div className="space-y-6">
       <div>
@@ -152,7 +170,47 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         <p className="mt-2 max-w-2xl text-[15px] leading-6" data-testid="assistants-can">{can.map((a) => t(`assistants.can.${a}`)).join(" ")}{"\u00a0"}<HelpTip always help={t(advanced ? "mcp.accessIntro" : "assistants.detail.intro")} name={row.name} /></p>
         {!revoked && <p className="mt-2 text-sm"><a href={assistantHistoryHref(row.name)} className="text-accent underline underline-offset-2" data-testid="assistant-history">{t("team.ai.history")}</a></p>}
         {token.scope === "read" && <p className="mt-2" data-testid="assistant-read-only"><StatusPill tone="info" title={t(advanced ? "mcp.readCeiling" : "assistants.detail.readOnly")}>{t("mcp.scope.read")}</StatusPill></p>}
+        {byArea && (
+          <p className="mt-2 flex flex-wrap items-center gap-1" data-testid="access-by-area">
+            <StatusPill tone="info">{t("assistants.areas.state")}</StatusPill>
+            <HelpTip always name={t("assistants.areas.state")} help={openAreas.length ? areaWords(openAreas) : t("assistants.areas.allNone")} />
+          </p>
+        )}
       </div>
+
+      {conversion?.ok && (
+        <AttentionCard tone="info" title={t("assistants.areas.card.title")} reason={t("assistants.areas.card.reason")} testid="area-conversion-card"
+          action={<span className="flex flex-wrap items-center gap-2"><DialogLink href={`${accessHref(id)}?convert=1`} className={ui.btn}>{t("assistants.areas.card.open")}</DialogLink><HelpTip always name={t("assistants.areas.card.title")} help={`${t("assistants.areas.future")} ${t("assistants.areas.reserved")}`} /></span>} />
+      )}
+
+      {wantsConversion && conversion && (
+        <AreaConversionDialog title={t("assistants.areas.dialog.title", { name: row.name })} closeLabel={t("modal.close")} cancelLabel={t("editDialog.cancel")} closeHref={accessHref(id)}
+          guard={{ message: t("editDialog.message"), discard: t("editDialog.discard"), keep: t("editDialog.keep") }} submitLabel={t("assistants.areas.convert")}
+          {...(conversion.ok ? { action: convertToAreasAction.bind(null, id), fingerprint: conversion.fingerprint } : {})}>
+          {conversion.ok ? (
+            <>
+              <p className="text-[15px]" data-testid="area-conversion-same"><StatusPill tone="ok">{t("assistants.areas.sameTitle")}</StatusPill> {t("assistants.areas.same", { before: conversion.before, after: conversion.after })}</p>
+              <div>
+                <h3 className="text-sm font-semibold">{t("assistants.areas.levels")}</h3>
+                <ul className="mt-1 grid gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2" data-testid="area-conversion-levels">
+                  {conversion.areas.map(({ area, level }) => (
+                    <li key={area} className="flex justify-between gap-3 border-b border-line py-1"><span className="min-w-0">{t(categoryLabelKey(area))}</span><span className={`shrink-0 whitespace-nowrap ${level === "none" ? "text-muted" : "font-medium"}`}>{t(levelLabelKey(level))}</span></li>
+                  ))}
+                </ul>
+              </div>
+              <p className="text-[15px]" data-testid="area-conversion-future">{t("assistants.areas.future")} {t("assistants.areas.reserved")}</p>
+              {conversion.allowedApart.length + conversion.refusedApart.length > 0 && (
+                <p className="flex flex-wrap items-center gap-1 text-[15px]" data-testid="area-conversion-exceptions">
+                  {t("assistants.areas.exceptions", { n: conversion.allowedApart.length + conversion.refusedApart.length })}
+                  <HelpTip always name={t("assistants.areas.exceptionsName")} help={t("assistants.areas.exceptionsHelp", { allowed: toolList(conversion.allowedApart), refused: toolList(conversion.refusedApart) })} />
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-[15px]" data-testid="area-conversion-kept">{t(KEPT_TEXT[conversion.reason])}</p>
+          )}
+        </AreaConversionDialog>
+      )}
 
       {!revoked && (urlOn || !ownedNow) && (
         <section className={`${ui.card} space-y-3`} aria-label={t("mcp.url.title")} data-testid="mcp-url-access">
@@ -218,7 +276,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
 
       {!advanced && groups.size > 1 && <Callout tone="info" testid="assistants-more-advanced">{t("assistants.detail.moreInAdvanced")} <a href={MODE_HREF} className="underline">{t("assistants.detail.modeLink")}</a></Callout>}
 
-      {!revoked && advanced && (
+      {!revoked && advanced && !byArea && (
         <div className="border-t border-line pt-4">
           <ActionButton action={resetGrantsAction.bind(null, id, null, "defaults")}>{t("mcp.resetAll")}</ActionButton>
         </div>

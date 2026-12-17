@@ -5,7 +5,7 @@ import { canUse, parseGrants } from "@/core/services/mcp/access";
 import { abilities, accessState, splitAccesses } from "@/core/services/mcp/accessView";
 import { accessHref, assistantsTabHref } from "@/core/services/mcp/assistantsLinks";
 import { assistantFlags, assistantHistoryHref, lastActivity, memberFilter, summarizeRights } from "@/core/services/mcp/teamView";
-import { isMcpEnabled } from "@/core/services/mcp/tokens";
+import { areasOf, isMcpEnabled } from "@/core/services/mcp/tokens";
 import { fullPowersIds } from "@/core/services/mcp/fullPowers";
 import { getApprovalModes } from "@/core/maintenance/settings";
 import { listRequests } from "@/core/maintenance/requests";
@@ -42,7 +42,7 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
 
   const tableRows: TableRow[] = active.map((k) => {
     const full = k.scope === "write" && (fullIds.includes(k.id) || fullIds.includes(`pk:${k.id}`));
-    const token = { scope: k.scope === "write" ? ("write" as const) : ("read" as const), grants: parseGrants(k.grants), fullPowers: full };
+    const token = { scope: k.scope === "write" ? ("write" as const) : ("read" as const), grants: parseGrants(k.grants), fullPowers: full, ...areasOf(k) };
     const can = abilities(catalogue.filter((x) => !x.instanceOptedOut && canUse(x, token)).map((x) => ({ readOnly: x.readOnly, destructive: x.destructive, source: x.source })));
     const summary = summarizeRights(can);
     const rightsText = [t(`team.rights.${summary.level}`), summary.canDelete && t("team.rights.delete")].filter(Boolean).join(" · ");
