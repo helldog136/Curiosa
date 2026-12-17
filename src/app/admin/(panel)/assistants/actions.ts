@@ -211,7 +211,8 @@ export async function agreeToPendingAction(fingerprint: string): Promise<ActionS
   revalidatePath(ASSISTANTS_HREF);
   revalidatePath(TEAM_HREF);
   if (!agreed) return { error: t("assistants.ack.changed") };
-  await audit(user.email, "mcp.categories.ack", agreed.map((d) => `${d.moduleId}@${d.version}/${d.name}`).join(", ").slice(0, 1000));
+  // (T-095 part 6) A tool of the content engine is written `content:<kind>`, as it is keyed (never mistaken for a module's own action of that name).
+  await audit(user.email, "mcp.categories.ack", agreed.map((d) => `${d.moduleId}@${d.version}/${d.engine ? `content:${d.name}` : d.name}`).join(", ").slice(0, 1000));
   return { ok: t("assistants.ack.done", { n: agreed.length }) };
 }
 

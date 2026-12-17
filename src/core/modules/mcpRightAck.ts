@@ -3,12 +3,14 @@ import { setSetting } from "@/core/settings";
 import { getActiveInstances, getInstalledModules } from "@/core/modules/registry";
 import { moduleToolCategory, moduleToolLevel } from "@/core/services/mcp/categories";
 import { actionRight } from "@/core/auth/rights";
-import { ACK_KEY, BASELINE_KEY, EMPTY_ACK, parseAck, pendingFingerprint, pendingOf, withAgreed, withAreas, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
+import { engineToolArea, engineToolLevel, engineToolRight, engineToolsOf, type EngineModule } from "@/core/content/engineTools";
+import { ACK_KEY, BASELINE_KEY, EMPTY_ACK, declaredKey, engineOpenOf, parseAck, pendingFingerprint, pendingOf, withAgreed, withAreas, withEngineTools, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
 
 /**
  * Storage of the baseline of declared module rights and of the owner's agreement to new ones (T-095, services/mcp/rightAck.ts holds the rule). Read by the module tool
  * providers on every list. The agreement is written ONLY by `agreeToPendingAction` (assistants page, right `core:mcp.tokens`); the baseline ONLY by
- * `recordRightBaselineOnce` (start-up, module install and update); the one-time completion of their areas ONLY by `recordAreasOnce` (same moments). No MCP tool and
+ * `recordRightBaselineOnce` (start-up, module install and update); the one-time completion of their areas ONLY by `recordAreasOnce`, the one-time record of the content
+ * engine's tools ONLY by `recordEngineToolsOnce` (same moments). No MCP tool and
  * no module reaches any of these writers.
  */
 /** Read straight from the database, never from the settings cache (like full powers): an agreement or a restore takes effect on the very next request, in any process. */
@@ -16,7 +18,8 @@ export async function readRightState(): Promise<RightState> {
   try {
     const rows = await prisma.setting.findMany({ where: { key: { in: [BASELINE_KEY, ACK_KEY] }, locale: "" } });
     const value = (key: string) => rows.find((r) => r.key === key)?.value;
-    return { baseline: parseAck(value(BASELINE_KEY)), ack: parseAck(value(ACK_KEY)) };
+    // (T-095 part 6) A readable baseline written before engine tools were recorded leaves them unchecked; an absent or unreadable one checks them (fail closed).
+    return { baseline: parseAck(value(BASELINE_KEY)), ack: parseAck(value(ACK_KEY)), ...(engineOpenOf(value(BASELINE_KEY)) ? { engineOpen: true as const } : {}) };
   } catch {
     return { baseline: EMPTY_ACK, ack: EMPTY_ACK };
   }
@@ -36,6 +39,22 @@ export async function declaredModuleTools(): Promise<DeclaredTool[]> {
   return [...out.values()];
 }
 
+/** (T-095 part 6) The engine tools of one content module, as the guard records them (content/engineTools.ts): by module and kind. */
+const engineToolsOfModule = (manifest: EngineModule & { version: string }): DeclaredTool[] =>
+  engineToolsOf(manifest).map((k) => ({ moduleId: manifest.id, version: manifest.version, name: k.kind, readOnly: k.readOnly, right: engineToolRight(k.kind), area: engineToolArea(k.kind, manifest), areaLevel: engineToolLevel(k, manifest.id), engine: true as const }));
+
+/** (T-095 part 6) The engine tools served now: those of every content module with an active instance, once per module whatever the number of its instances. */
+export async function declaredEngineTools(): Promise<DeclaredTool[]> {
+  const out = new Map<string, DeclaredTool>();
+  for (const { mod } of await getActiveInstances()) for (const d of engineToolsOfModule(mod.manifest)) out.set(declaredKey(d), d);
+  return [...out.values()];
+}
+
+/** (T-095 part 6) The engine tools of every installed content module, with or without an instance: what the baseline records (nothing that was in force closes). */
+async function installedEngineTools(): Promise<DeclaredTool[]> {
+  return (await getInstalledModules()).flatMap((mod) => engineToolsOfModule(mod.manifest));
+}
+
 /**
  * THE BASELINE, written once per site: what the installed modules declare at the first run of the guard (the rights that were already in force). Called at start-up
  * (instrumentation.ts) and before a module is installed or updated, so that a site where start-up could not write it still records it before any NEW declaration
@@ -45,7 +64,8 @@ export async function recordRightBaselineOnce(): Promise<boolean> {
   try {
     if (await prisma.setting.findUnique({ where: { key_locale: { key: BASELINE_KEY, locale: "" } } })) return false;
     const declared = await declaredModuleTools();
-    await prisma.setting.create({ data: { key: BASELINE_KEY, locale: "", value: JSON.stringify(withAgreed(EMPTY_ACK, declared)) } });
+    // (T-095 part 6) With the engine tools of every installed content module, marked at once (rightAck.ts, ENGINE TOOLS).
+    await prisma.setting.create({ data: { key: BASELINE_KEY, locale: "", value: JSON.stringify({ ...withAgreed(EMPTY_ACK, [...declared, ...await installedEngineTools()]), content: true }) } });
     return true;
   } catch {
     return false;
@@ -85,8 +105,32 @@ async function installedToolAreas(): Promise<Map<string, { area: string; areaLev
   return out;
 }
 
+/**
+ * (T-095 part 6) THE ONE-TIME RECORD OF ENGINE TOOLS (rightAck.ts, ENGINE TOOLS): a baseline written before engine tools were recorded gets, for each engine tool of
+ * every installed content module, the area and the level in the areas it has NOW, and is marked `content: true`. Nothing that is open closes by this. Called at
+ * start-up (instrumentation.ts) after `recordAreasOnce`, and before every module install or update, so that a module change comes after it. Written only if the row
+ * did not change since it was read; an absent, unreadable or already marked baseline is left alone (absent: `recordRightBaselineOnce` writes it marked). Returns
+ * true when it wrote the row. Never throws.
+ */
+export async function recordEngineToolsOnce(): Promise<boolean> {
+  try {
+    const row = await prisma.setting.findUnique({ where: { key_locale: { key: BASELINE_KEY, locale: "" } } });
+    if (!row || !engineOpenOf(row.value)) return false;
+    const next = withEngineTools(parseAck(row.value), await installedEngineTools());
+    if (!next) return false;
+    return (await prisma.setting.updateMany({ where: { key: BASELINE_KEY, locale: "", value: row.value }, data: { value: JSON.stringify(next) } })).count > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Every tool the card may show: the module actions that declare a right, and the content engine's tools (T-095 part 6). */
+async function declaredTools(): Promise<DeclaredTool[]> {
+  return [...await declaredModuleTools(), ...await declaredEngineTools()];
+}
+
 export async function pendingAcks(): Promise<DeclaredTool[]> {
-  return pendingOf(await readRightState(), await declaredModuleTools());
+  return pendingOf(await readRightState(), await declaredTools());
 }
 
 /**
@@ -95,7 +139,7 @@ export async function pendingAcks(): Promise<DeclaredTool[]> {
  */
 export async function agreeToPending(fingerprint: string): Promise<DeclaredTool[] | null> {
   const state = await readRightState();
-  const pending = pendingOf(state, await declaredModuleTools());
+  const pending = pendingOf(state, await declaredTools());
   if (pending.length === 0 || pendingFingerprint(pending) !== fingerprint) return null;
   await setSetting(ACK_KEY, withAgreed(state.ack, pending));
   return pending;

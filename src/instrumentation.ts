@@ -49,6 +49,9 @@ export async function register() {
     // (T-095 part 5) Entries written before areas were recorded take, once, the area their tool has now: nothing open closes, a later move waits for the owner.
     const { recordAreasOnce } = await import("@/core/modules/mcpRightAck");
     if (await recordAreasOnce()) console.log("[ai] areas of agreed module rights recorded");
+    // (T-095 part 6) The content engine's tools, once, with the area and level they have now: nothing open closes, a later move waits for the owner.
+    const { recordEngineToolsOnce } = await import("@/core/modules/mcpRightAck");
+    if (await recordEngineToolsOnce()) console.log("[ai] content engine tools recorded in the baseline");
   } catch (error) {
     console.error("[ai] baseline of declared module rights failed:", (error as Error)?.message);
   }
