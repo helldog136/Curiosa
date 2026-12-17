@@ -1,4 +1,5 @@
 import type { JsonSchemaLite } from "@/core/modules/types";
+import type { McpCategory, ToolLevel } from "./categories";
 import type { ToolRequirement } from "./ownerCeiling";
 
 /** Qui appelle : le nom du jeton et son identifiant (pour les réglages propres à un jeton). */
@@ -40,6 +41,13 @@ export type McpTool = {
   instanceId?: string;
   /** Journal central : le module de l'instance (pour ranger la ligne d'audit dans son historique). */
   moduleId?: string;
+  /**
+   * (T-095 part 2) The area of a module tool, resolved from its manifest (`moduleToolCategory`: forced `people`, the tool's `category`, the module's `mcpCategory`,
+   * then the defaults by type), so that `categoryOf(tool)` needs no manifest. Absent on a core tool: its row in coreTools.ts decides. Nothing reads it to decide a right yet.
+   */
+  category?: McpCategory;
+  /** (T-095 part 2) The level the module declares (`mcp[].level`): `levelOf` keeps the higher of it and the computed level. Absent: the computed level. */
+  level?: ToolLevel;
   call: (args: Record<string, unknown>, actor: McpActor) => Promise<unknown>;
 };
 
