@@ -7,6 +7,7 @@ import { getInstanceById, getInstanceByKey } from "@/core/instances";
 import { getActiveInstances } from "@/core/modules/registry";
 import { pickLocalized } from "@/core/modules/profiles";
 import { createEntry } from "@/core/content/service";
+import { deleteEntryRecord } from "@/core/content/deleteEntry";
 import { prisma } from "@/core/db";
 import { uniqueSlug } from "@/core/content/entries";
 import { audit, can } from "@/core/permissions";
@@ -136,14 +137,13 @@ export async function deleteTranslation(entryId: string, locale: string): Promis
   redirect(entryHref(entryId));
 }
 
+/** Deleting an entry: the ONE implementation is `deleteEntryRecord` (content/deleteEntry.ts), shared with the assistant's request `entry_delete`. */
 export async function deleteEntry(entryId: string): Promise<void> {
   const { user } = await adminCtx("editor");
-  const entry = await prisma.entry.findUnique({ where: { id: entryId }, include: { instance: true } });
-  if (!entry) return;
-  if (entry.status === "published" && !can(user, "core:entries.publish")) return; // retirer un contenu publié = droit de publier
-  await prisma.entry.delete({ where: { id: entryId } });
-  await audit(user.email, "entry.delete", entryId);
-  redirect(entriesHref(entry.instance.key));
+  // Taking a published entry off the site needs the right to publish (checked inside, the same rule for the assistant).
+  const r = await deleteEntryRecord(entryId, { actor: user.email, mayPublish: can(user, "core:entries.publish") });
+  if (!r.ok) return;
+  redirect(entriesHref(r.instanceKey));
 }
 
 /**

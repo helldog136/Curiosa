@@ -9,12 +9,14 @@ import { upsertRule, type LookIssue, type PageLook } from "./overlays/look";
 import { listOverlaySkins } from "./overlays/skinLoad";
 import { getPage, listPages } from "./overlays/store";
 import { getSiteConfig } from "./settings";
+import { callLevel3 } from "./maintenance/actions";
+import { OVERLAY_RULE_DELETE_INPUT } from "./maintenance/deletions";
 
 /**
- * AI TOOLS FOR OVERLAY SKINS (core 0.8.0): `overlay_skins_list`, `overlay_skin_rules_list` (read), `overlay_skin_rules_create`, `overlay_skin_rules_update` (write).
+ * AI TOOLS FOR OVERLAY SKINS (core 0.8.0): `overlay_skins_list`, `overlay_skin_rules_list` (read), `overlay_skin_rules_create`, `overlay_skin_rules_update` (write),
+ * and (T-095) `overlay_skin_rules_delete` (destructive: a request that follows the approval setting, run by the admin's own `removeSkinRule`, maintenance/deletions.ts).
  * The same validation as the administration (overlays/lookService.ts + look.ts): a skin must be installed and valid, a context must be offered by an active module,
- * a value must be one the module knows. Write tools are never granted by default, and NO tool deletes anything (a rule is neutralised by pointing it at another skin;
- * removing one is done in the administration). Messages are plain English for the agent; the names of skins and values come back in the language of the site.
+ * a value must be one the module knows. Write tools are never granted by default. Messages are plain English for the agent; the names of skins and values come back in the language of the site.
  */
 const str = (max = 200) => ({ type: "string" as const, maxLength: max });
 const LIMIT = 30;
@@ -119,7 +121,7 @@ export const overlaySkinsToolProvider: McpToolProvider = {
       },
       {
         ...base, name: "overlay_skin_rules_update", title: "Overlay skins: change a rule or the page skin", readOnly: false, default: false, audited: true, input: updateSchema,
-        description: "Change an overlay page's skin settings. Only what you pass changes: \"defaultSkin\" (the skin used when no rule applies; an empty string = the common style), \"enabled\" (turn the skin per context on or off), \"instance\" + \"context\" (choose which context drives the skin; this clears the rules, which were about another context), and, with \"value\" (an existing rule), its \"skin\" and \"label\". No tool deletes a rule: point it at another skin, or ask the owner to remove it in the administration.",
+        description: "Change an overlay page's skin settings. Only what you pass changes: \"defaultSkin\" (the skin used when no rule applies; an empty string = the common style), \"enabled\" (turn the skin per context on or off), \"instance\" + \"context\" (choose which context drives the skin; this clears the rules, which were about another context), and, with \"value\" (an existing rule), its \"skin\" and \"label\". To remove a rule, use overlay_skin_rules_delete (or point it at another skin here).",
         call: async (raw, actor) => {
           const a = validateArgs(updateSchema, raw);
           const { lang, defaultLocale } = await names();
@@ -138,6 +140,14 @@ export const overlaySkinsToolProvider: McpToolProvider = {
           if (!r.ok) throw new McpToolError(r.error === "notFound" ? "overlay page not found" : explain(r.issues));
           await audit(`mcp:${actor.name}`, "overlay.skin", page.id);
           return lookView(page.id, "");
+        },
+      },
+      {
+        ...base, name: "overlay_skin_rules_delete", title: "Overlay skins: delete a rule", readOnly: false, default: false, destructive: true, request: true, audited: true, input: OVERLAY_RULE_DELETE_INPUT,
+        description: "PERMANENTLY remove ONE skin rule of an overlay page (\"page\" = its id, \"value\" = the rule's value from overlay_skin_rules_list), as the Remove button of the administration does: when that value is current, the page wears its default skin again. The page, its default skin, its other rules and the skins themselves are not touched. To keep the rule but change its skin, use overlay_skin_rules_update instead. It follows the owner's approval setting for this access: either a request the owner approves in Admin > AI assistants (poll maintenance_request_status), or done at once.",
+        call: async (raw, actor) => {
+          const a = validateArgs(OVERLAY_RULE_DELETE_INPUT, raw);
+          return callLevel3("overlay_rule_delete", { page: a.page, value: a.value }, actor);
         },
       },
     ];

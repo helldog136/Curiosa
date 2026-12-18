@@ -267,17 +267,18 @@ test("MCP : outil « site_info » toujours présent, lecture seule, liste les in
   assert.deepEqual(info.instances.map((i) => i.key).sort(), ["alpha", "beta", "cons"].sort());
 });
 
-test("MCP contenu : lister, lire, créer et modifier des BROUILLONS — jamais publier ni supprimer", async () => {
+test("MCP content: list, read, create and change DRAFTS; publishing and deleting are separate rights, never granted by default", async () => {
   await setSetting("i18n.default", "fr");
   await setSetting("i18n.enabled", ["fr", "en"]);
   await db.fixture("blog");
   const blog = BUILTIN_MODULES.find((b) => b.manifest.id === "blog").manifest;
   const inst = await createInstance(db.prisma, { manifest: blog, names: { fr: "Blog" } });
   const tools = (await listMcpTools()).filter((t) => t.source === "blog");
-  // Publishing is a separate right, never granted by default (see tests/services/mcp-publish.test.mjs); deleting is never offered.
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["blog__create_draft", "blog__get_entry", "blog__list_entries", "blog__publish", "blog__unpublish", "blog__update_draft", "blog__update_published_meta"]);
+  // Publishing is a separate right, never granted by default (see tests/services/mcp-publish.test.mjs); (T-095) deleting one entry too, a destructive request
+  // (tests/services/mcp-deletions.test.mjs).
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["blog__create_draft", "blog__delete_entry", "blog__get_entry", "blog__list_entries", "blog__publish", "blog__unpublish", "blog__update_draft", "blog__update_published_meta"]);
   assert.ok(tools.filter((t) => /__(un)?publish$/.test(t.name)).every((t) => t.default === false && t.request === true && t.readOnly === false));
-  assert.ok(!tools.some((t) => /delete|remove/.test(t.name)));
+  assert.deepEqual(tools.filter((t) => /delete|remove/.test(t.name)).map((t) => [t.name, t.default, t.request, t.destructive]), [["blog__delete_entry", false, true, true]]);
   const T = Object.fromEntries(tools.map((t) => [t.name.split("__")[1], t]));
   const actor = { name: "agent" };
 
@@ -311,13 +312,14 @@ test("MCP contenu : lister, lire, créer et modifier des BROUILLONS — jamais p
   void inst;
 });
 
-test("MCP contenu : les actions éditoriales ne sont jamais destructives et créer/modifier ne sont pas accordées par défaut aux lecteurs", async () => {
+test("MCP content: editorial actions are not destructive except deleting an entry (off by default, a request); create/change are not granted by default to readers", async () => {
   await db.fixture("blog");
   const blog = BUILTIN_MODULES.find((b) => b.manifest.id === "blog").manifest;
   await createInstance(db.prisma, { manifest: blog, names: { en: "Blog" } });
   for (const t of (await listMcpTools()).filter((x) => x.source === "blog")) {
-    assert.equal(t.destructive, false, t.name);
-    if (!t.readOnly) assert.ok(t.name.endsWith("_draft") || /__(un)?publish$/.test(t.name) || t.name.endsWith("__update_published_meta"), t.name);
+    assert.equal(t.destructive, t.name === "blog__delete_entry", t.name);
+    if (t.destructive) assert.deepEqual([t.default, t.request], [false, true], `${t.name}: a deletion is never granted by default and is a request`);
+    if (!t.readOnly) assert.ok(t.name.endsWith("_draft") || /__(un)?publish$/.test(t.name) || t.name.endsWith("__update_published_meta") || t.name.endsWith("__delete_entry"), t.name);
     if (/__(un)?publish$/.test(t.name) || t.name.endsWith("__update_published_meta")) assert.equal(t.default, false, `${t.name}: publishing is never granted by default`);
   }
   assert.ok(parseManifest({ apiVersion: 2, id: "zz", name: "Z", version: "1.0.0" }).ok);

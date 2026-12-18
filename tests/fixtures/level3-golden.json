@@ -18,7 +18,9 @@
   "navigation_set",
   "home_sections_set",
   "skin_update",
-  "skins_update_all"
+  "skins_update_all",
+  "entry_delete",
+  "overlay_rule_delete"
  ],
  "LEVEL3_CLASS": {
   "module_update": "risky",
@@ -39,7 +41,9 @@
   "navigation_set": "content",
   "home_sections_set": "content",
   "skin_update": "risky",
-  "skins_update_all": "risky"
+  "skins_update_all": "risky",
+  "entry_delete": "content",
+  "overlay_rule_delete": "content"
  },
  "BACKGROUND_LEVEL3": [
   "module_update",
@@ -332,11 +336,45 @@
   },
   "skins_update_all": {
    "type": "object"
+  },
+  "entry_delete": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "maxLength": 60,
+     "description": "Identifier of the entry, as returned by list_entries."
+    }
+   }
+  },
+  "overlay_rule_delete": {
+   "type": "object",
+   "required": [
+    "page",
+    "value"
+   ],
+   "properties": {
+    "page": {
+     "type": "string",
+     "maxLength": 60,
+     "description": "The id of the overlay page, from overlay_skins_list."
+    },
+    "value": {
+     "type": "string",
+     "maxLength": 120,
+     "description": "The context value of the rule to remove, exactly as overlay_skin_rules_list shows it in rules[].value."
+    }
+   }
   }
  },
  "DESTRUCTIVE_LEVEL3": [
   "module_uninstall",
-  "skin_remove"
+  "skin_remove",
+  "entry_delete",
+  "overlay_rule_delete"
  ],
  "CORE_REQUIREMENTS": {
   "site_info": {
@@ -524,6 +562,9 @@
   },
   "maintenance_skins_update_all": {
    "right": "core:modules.install"
+  },
+  "overlay_skin_rules_delete": {
+   "tier": "admin"
   }
  },
  "requirementOfAction": {
@@ -583,6 +624,12 @@
   },
   "skins_update_all": {
    "right": "core:modules.install"
+  },
+  "entry_delete": {
+   "right": "core:entries.edit"
+  },
+  "overlay_rule_delete": {
+   "tier": "admin"
   }
  },
  "PROFILE_TOOLS": {
@@ -655,7 +702,8 @@
   "maintenance_modules_update_all": "Updating is upkeep, not setup.",
   "maintenance_core_update": "Updating the core is upkeep, not setup.",
   "maintenance_module_uninstall": "Uninstalling can lose data.",
-  "redirects_delete": "Deletes short links."
+  "redirects_delete": "Deletes short links.",
+  "overlay_skin_rules_delete": "Deletes a skin rule of an overlay page."
  },
  "MAINTENANCE_TOOLS": [
   {
@@ -1603,6 +1651,24 @@
    "audit": "home: 2 > 4",
    "en": "Change the home page of your site: 2 sections now, 4 afterwards. Added: Intro, Actus.",
    "fr": "Changer la page d'accueil de votre site : 2 sections aujourd'hui, 4 ensuite. Ajouté : Intro, Actus."
+  },
+  {
+   "action": "entry_delete",
+   "audit": "actus/e1",
+   "en": "Delete the draft “Bonjour” from \"actus\", with all its language versions.",
+   "fr": "Supprimer le brouillon « Bonjour » de « actus », avec toutes ses versions de langue."
+  },
+  {
+   "action": "entry_delete",
+   "audit": "actus/e2",
+   "en": "Delete the published entry “e2” from \"actus\", with all its language versions. It leaves the site.",
+   "fr": "Supprimer l'entrée publiée « e2 » de « actus », avec toutes ses versions de langue. Elle quitte le site."
+  },
+  {
+   "action": "overlay_rule_delete",
+   "audit": "p1: g42",
+   "en": "Remove the skin rule for “Jeu étoile” from the overlay page \"Scène principale\".",
+   "fr": "Retirer la règle de skin de « Jeu étoile » de la page d'overlay « Scène principale »."
   }
  ]
 }
