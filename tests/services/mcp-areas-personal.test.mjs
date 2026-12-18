@@ -14,7 +14,6 @@ import { useTestDb } from "../helpers/db.mjs";
 // eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
 const db = await useTestDb();
 const { prisma } = db;
-const React = (await import("react")).default;
 const { renderToReadableStream } = await import("react-dom/server");
 const { NotFoundError } = await import("next/navigation");
 const C = await import("@/core/services/mcp/categories");
