@@ -7,6 +7,18 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.63.1 — 2026-12-18
+
+**En bref.** Une correction : le module Sponsors reste dans le menu.
+
+**In short.** One fix: the Sponsors module stays in the menu.
+
+### Corrections
+
+- **Le module Sponsors reste dans le menu.** Un module qui a des entrées garde sa propre entrée dans le menu latéral quand ses onglets sont placés sur des pages d'emplacement.
+- **(English) The Sponsors module stays in the menu.** A module that has entries keeps its own sidebar entry when its tabs are placed on place pages.
+
+
 ## 0.63.0 — 2026-12-18
 
 **En bref.** Vos assistants IA se règlent maintenant par domaine, avec un niveau par domaine, et toute nouvelle action à droit déclaré d'un module attend votre accord. Vos accès actuels gardent exactement leurs droits.

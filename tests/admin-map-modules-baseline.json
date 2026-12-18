@@ -761,8 +761,8 @@
    "section": "content",
    "menuPath": null,
    "content": true,
-   "ownSidebarEntry": false,
-   "fullyPlaced": true,
+   "ownSidebarEntry": true,
+   "fullyPlaced": false,
    "placeSections": [
     "community.partners.sponsors"
    ],
