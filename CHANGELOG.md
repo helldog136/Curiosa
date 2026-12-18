@@ -44,6 +44,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Pour les développeurs
 
+- Le test de la boucle d'événements de `backup-async` mesure le temps de calcul du fil principal pendant chaque retard du minuteur (`process.threadCpuUsage`) : une machine chargée ne le fait plus échouer, un vrai blocage de plus de 200 ms échoue toujours (deux tests le vérifient).
+- **(English)** The event-loop test of `backup-async` measures the main thread's CPU time during each timer delay (`process.threadCpuUsage`): a loaded machine no longer fails it, a real block over 200 ms still fails (two tests check this).
 - Un `mcp[].right` déclaré après le premier démarrage d'un cœur avec cette garde (nouvel outil, droit changé, niveau relevé) attend l'accord ; les droits déjà déclarés à ce moment forment la base du site (`mcp.rightBaseline`, écrite une fois) et ne changent pas. Une version de module qui ajoute des `right` déclare ce cœur en `minCore`.
 - **(English)** An `mcp[].right` declared after a core with this guard first started (new tool, changed right, higher level) waits for the agreement; the rights already declared then form the site's baseline (`mcp.rightBaseline`, written once) and do not change. A module version that adds `right` declares this core as `minCore`.
 - Nouvelle colonne `ApiToken.categoryLevels` (migration additive, vide pour tous les accès) : les droits par domaine qu'un accès pourra recevoir plus tard. Vide, le calcul des droits reste exactement celui d'avant ; aucun accès n'est converti sans votre clic.
