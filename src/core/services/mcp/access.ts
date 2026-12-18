@@ -32,6 +32,11 @@ export type ToolAccessInfo = {
   destructive?: boolean; request?: boolean; level?: string;
   /** (T-095 part 3) The area of a module tool (set by the providers); a core tool takes the one of its row. Read only for an access in the NEW model. */
   category?: string;
+  /**
+   * (T-095, the bridge) A module's admin button offered to assistants (modules/adminBridge.ts): it runs for the PERSON who owns the access, so an access without an
+   * owner never gets it, and it stays closed to every access, legacy ones included, while the owner has not agreed to it (`ackPending`).
+   */
+  ownerOnly?: boolean;
 };
 export type Grants = Record<string, boolean>;
 export type Scope = "read" | "write";
@@ -167,6 +172,8 @@ export function grantedInModel(tool: ToolAccessInfo, token: Pick<AccessToken, "s
 /** Le jeton peut-il voir et appeler cette action ? */
 export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
   if (alwaysListedFor(tool, token)) return true;
+  // (T-095, the bridge) An admin button runs as a person: no owner, no tool; and nothing opens it before the owner's agreement, not even the legacy fallback.
+  if (tool.ownerOnly === true && (token.personal === undefined || tool.ackPending === true)) return false;
   if (token.oauth === true && neverForPersonal(tool)) return false;
   if (token.personal !== undefined) {
     // A personal AI: the owner's CURRENT rights are a ceiling on top of the ordinary rules, and full powers apply to a legacy access (`coarse`) and, since T-038, to a personal key that the owner gave them (`keyPowers`): in both cases the ceiling comes first.

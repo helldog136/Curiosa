@@ -6,14 +6,14 @@ import { redirect } from "next/navigation";
 import { adminCtx } from "@/core/admin";
 import { buildContext, forViewer } from "@/core/modules/context";
 import { getActiveInstances, type ActiveInstance } from "@/core/modules/registry";
-import { audit, auditDenied, type AdminUser } from "@/core/permissions";
+import { auditDenied, type AdminUser } from "@/core/permissions";
 import { decideAdminAction } from "@/core/modules/adminActionAccess";
 import type { AdminActionHandler } from "@/core/modules/types";
 import type { ActionState } from "@/components/admin/ActionForm";
-import { PERIOD_MARK, periodErrorKey } from "@/core/adminkit/values";
 import { sanitizeFieldErrors } from "@/core/fieldErrors";
 import { returnTarget } from "@/core/modules/placeScope";
-import { boundFormValues, checkGalleryValues } from "@/core/gallery";
+import { boundFormValues } from "@/core/gallery";
+import { performAdminAction } from "@/core/modules/adminActionRun";
 import { parseGeneratedGrid, type GridData } from "@/core/gridEditor";
 
 /** Le gestionnaire d'une `adminAction` SI cette personne peut l'exécuter (voir `decideAdminAction`), sinon null (refus noté au journal) ; `undefined` : pas d'action de ce nom. */
@@ -45,34 +45,17 @@ export async function runPlaceAdminAction(instanceId: string, action: string, re
 async function execAdminAction(instanceId: string, action: string, formData: FormData, returnBase: string | null): Promise<ActionState> {
   const { user, t, locale } = await adminCtx("member");
   const active = (await getActiveInstances()).find((a) => a.instance.id === instanceId);
-  const handler = await allowedHandler(user, active, action);
-  if (!active || !handler) return { error: t(handler === null && active?.mod.def.adminActions?.[action] ? "error.denied" : "error.generic") };
+  if (!active) return { error: t("error.generic") };
 
   // 20 000 characters per field; 64 000 for a gallery that places text (core 0.19.0).
   const values = boundFormValues(formData.entries());
-
-  // Champs période : une valeur à moitié remplie ou à l'envers est refusée ICI, sous le champ, avant d'appeler le module (sinon elle serait lue comme « pas de période »).
-  const periodErrors: Record<string, string> = {};
-  for (const [k, mode] of Object.entries(values)) {
-    if (!k.endsWith(PERIOD_MARK) || k.length === PERIOD_MARK.length) continue;
-    const name = k.slice(0, -PERIOD_MARK.length);
-    const key = periodErrorKey(values[name] ?? "", mode === "open");
-    if (key) periodErrors[name] = t(key);
-    delete values[k];
-  }
-  // Champs galerie (cœur 0.14.0) : la liste est relue ICI (forme, genres acceptés, maximum, minimum, aucune adresse extérieure) et réécrite en forme canonique avant le module.
-  for (const [field, problem] of Object.entries(checkGalleryValues(values))) periodErrors[field] = t(problem.key, problem.vars);
-  if (Object.keys(periodErrors).length) return { errors: periodErrors };
-
-  let result;
-  try {
-    // `carryRights` : les appels `asCaller` de CETTE action portent les droits de la personne qui l'a déclenchée (et d'elle seule).
-    result = await handler(forViewer(await buildContext(active.mod, active.instance, locale), user, { carryRights: true }), values);
-  } catch (error) {
-    console.error(`[modules] ${active.instance.key} adminAction ${action} failed:`, error);
-    return { error: t("error.generic") };
-  }
-  await audit(user.email, `module.${active.instance.key}.${action}`, "", { module: active.mod.manifest.id, instance: active.instance.key });
+  // (T-095) The one runner, shared with the assistant bridge (adminActionRun.ts): right check, period and gallery checks, the module's code, the journal line.
+  const run = await performAdminAction(active, action, values, { person: user }, locale, t);
+  if (run.kind === "missing") return { error: t("error.generic") };
+  if (run.kind === "denied") return { error: t("error.denied") };
+  if (run.kind === "invalid") return { errors: run.errors };
+  if (run.kind === "failed") return { error: t("error.generic") };
+  const result = run.result;
   revalidatePath(ADMIN_HREF, "layout");
   if (result.redirect) {
     // Un module ne peut rediriger que dans l'admin : "?x=y" reste sur la page de l'instance, "/admin/…" va ailleurs dans l'admin.

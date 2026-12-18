@@ -6,6 +6,8 @@ import { actionRight } from "@/core/auth/rights";
 import { engineToolArea, engineToolLevel, engineToolRight, engineToolsOf, type EngineModule } from "@/core/content/engineTools";
 import { engineToolLabelKey, toolLabel } from "@/core/services/mcp/toolLabels";
 import type { LocalizedString } from "@/core/modules/types";
+import { bridgedDecls } from "@/core/modules/assistantActions";
+import { bridgeToolRequirement, servedBridges } from "@/core/modules/adminBridge";
 import { ACK_KEY, BASELINE_KEY, EMPTY_ACK, declaredKey, engineOpenOf, parseAck, pendingFingerprint, pendingOf, withAgreed, withAreas, withEngineTools, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
 
 /**
@@ -27,8 +29,12 @@ export async function readRightState(): Promise<RightState> {
   }
 }
 
-/** Every tool of an active module that declares a valid right (once per module, whatever the number of instances). */
-export async function declaredModuleTools(): Promise<DeclaredTool[]> {
+/**
+ * Every tool of an active module that declares a valid right (once per module, whatever the number of instances). (T-095, the bridge) With the admin buttons the module
+ * offers to assistants (`assistantActions`), keyed `<module>/<tool name>` like any tool, unless `bridged: false`: the BASELINE never records them, so a bridged button
+ * always waits for the owner's agreement, on a new site as on an old one.
+ */
+export async function declaredModuleTools(opts: { bridged?: boolean } = {}): Promise<DeclaredTool[]> {
   const out = new Map<string, DeclaredTool>();
   for (const { mod } of await getActiveInstances()) {
     for (const decl of mod.manifest.mcp ?? []) {
@@ -36,6 +42,12 @@ export async function declaredModuleTools(): Promise<DeclaredTool[]> {
       const right = actionRight(mod.manifest.id, decl.right);
       if (!right) continue;
       out.set(`${mod.manifest.id}/${decl.name}`, { moduleId: mod.manifest.id, version: mod.manifest.version, name: decl.name, readOnly: decl.readOnly === true, destructive: decl.destructive === true, right, area: moduleToolCategory(decl, mod.manifest), areaLevel: moduleToolLevel(decl, mod.manifest) });
+    }
+    if (opts.bridged === false) continue;
+    for (const decl of servedBridges(mod)) {
+      const right = bridgeToolRequirement(mod.manifest.id, decl).right;
+      if (!right) continue;
+      out.set(`${mod.manifest.id}/${decl.name}`, { moduleId: mod.manifest.id, version: mod.manifest.version, name: decl.name, readOnly: false, destructive: decl.destructive, right, area: moduleToolCategory(decl, mod.manifest), areaLevel: moduleToolLevel(decl, mod.manifest) });
     }
   }
   return [...out.values()];
@@ -65,7 +77,8 @@ async function installedEngineTools(): Promise<DeclaredTool[]> {
 export async function recordRightBaselineOnce(): Promise<boolean> {
   try {
     if (await prisma.setting.findUnique({ where: { key_locale: { key: BASELINE_KEY, locale: "" } } })) return false;
-    const declared = await declaredModuleTools();
+    // (T-095, the bridge) Never the admin buttons offered to assistants: they wait for the owner's agreement, always.
+    const declared = await declaredModuleTools({ bridged: false });
     // (T-095 part 6) With the engine tools of every installed content module, marked at once (rightAck.ts, ENGINE TOOLS).
     await prisma.setting.create({ data: { key: BASELINE_KEY, locale: "", value: JSON.stringify({ ...withAgreed(EMPTY_ACK, [...declared, ...await installedEngineTools()]), content: true }) } });
     return true;
@@ -103,7 +116,7 @@ export async function recordAreasOnce(): Promise<number> {
 /** The area and level in the areas of every tool of every installed module (`<module>/<tool>`), whether it declares a right or not. */
 async function installedToolAreas(): Promise<Map<string, { area: string; areaLevel: string }>> {
   const out = new Map<string, { area: string; areaLevel: string }>();
-  for (const mod of await getInstalledModules()) for (const decl of mod.manifest.mcp ?? []) out.set(`${mod.manifest.id}/${decl.name}`, { area: moduleToolCategory(decl, mod.manifest), areaLevel: moduleToolLevel(decl, mod.manifest) });
+  for (const mod of await getInstalledModules()) for (const decl of [...(mod.manifest.mcp ?? []), ...bridgedDecls(mod.manifest)]) out.set(`${mod.manifest.id}/${decl.name}`, { area: moduleToolCategory(decl, mod.manifest), areaLevel: moduleToolLevel(decl, mod.manifest) });
   return out;
 }
 
@@ -132,7 +145,7 @@ export async function recordEngineToolsOnce(): Promise<boolean> {
  */
 export async function declaredToolLabels(tools: readonly DeclaredTool[], t: (key: string) => string, locale: string, defaultLocale: string): Promise<string[]> {
   const labels = new Map<string, LocalizedString | undefined>();
-  if (tools.some((d) => !d.engine)) for (const mod of await getInstalledModules()) for (const decl of mod.manifest.mcp ?? []) labels.set(`${mod.manifest.id}/${decl.name}`, decl.label);
+  if (tools.some((d) => !d.engine)) for (const mod of await getInstalledModules()) for (const decl of [...(mod.manifest.mcp ?? []), ...bridgedDecls(mod.manifest)]) labels.set(`${mod.manifest.id}/${decl.name}`, decl.label);
   // The module id in front: a module action is never read as a core tool of the same name.
   return tools.map((d) => toolLabel({ name: `${d.moduleId}__${d.name}`, ...(d.engine ? { labelKey: engineToolLabelKey(d.name) } : { label: labels.get(`${d.moduleId}/${d.name}`) }) }, t, locale, defaultLocale));
 }

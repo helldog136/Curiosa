@@ -20,7 +20,8 @@ export function whatItAdds(m: ParsedManifest, label: (v: LocalizedString) => str
     const shown = overlay.slice(0, 3).map((e) => label(e.label));
     out.push({ kind: "overlay", icon: "🎬", n: overlay.length, names: shown.join(", ") + (overlay.length > shown.length ? "…" : "") });
   }
-  const tools = (m.mcp ?? []).length;
+  // (T-095, the bridge) The admin buttons offered to assistants are tools too.
+  const tools = (m.mcp ?? []).length + (m.assistantActions ?? []).length;
   if (tools > 0) out.push({ kind: "tools", icon: "🤖", n: tools });
   return out;
 }

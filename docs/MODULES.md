@@ -2171,6 +2171,43 @@ Droit effectif d'un jeton = **plafond du jeton** (un jeton « lecture » n'écri
   arguments inconnus sont refusés ; les erreurs internes sont masquées (seules celles avec `expose: true` sont renvoyées) ;
   toute écriture et tout changement d'accès sont consignés dans le journal d'audit ; l'éditeur de contenu du cœur ne propose
   à un assistant que de créer ou modifier des **brouillons**.
+### Offering admin buttons to assistants (`assistantActions`, T-095)
+
+What a person does with the buttons of your admin pages (`adminActions`: the forms and row buttons of `adminPanel`, `adminForm`, place sections) is **never** offered to assistants on its own. You opt in **one action at a time** with the manifest key `assistantActions`; the core then serves each entry as the tool `<instance key>__<name>`, next to your `mcp` tools. An older core ignores the key.
+
+```jsonc
+// module.json
+"assistantActions": [
+  {
+    "action": "saveNote",                     // the key in adminActions (your code)
+    "name": "note_save",                      // the tool's short name, like mcp[].name
+    "label": { "en": "Save a note", "fr": "Enregistrer une note" },   // required, English AND French, 40 characters, no colon
+    "description": "Saves a note on the board, as the Save button of the module page does.",
+    "destructive": false,                     // required: does it delete something?
+    "request": false,                         // required: true = the owner approves each call
+    "right": "notes.edit",                    // exactly the right of { right, run } in the code; absent = a plain function (administrators)
+    "fields": [                               // the fields of the admin form, same keys as an adminForm field
+      { "name": "title", "label": "Title", "required": true, "maxLength": 200 },
+      { "name": "body", "label": "Text", "kind": "textarea" },
+      { "name": "pinned", "label": "Pinned", "kind": "switch" },
+      { "name": "season", "label": "Season", "kind": "period" }
+    ]
+  }
+]
+```
+
+**Design: a bridged tool is exactly as strict as the button.**
+
+- **Same right check.** Every call runs `decideAdminAction` for the PERSON who owns the access (read from the database at that moment): `<module>:open` and the declared right for `{ right, run }`, the administrator level for a plain function. The owner's ceiling on the list uses the same requirement (`<module>:<right>`, or `<module>:open` plus the administrator level). A tool whose manifest entry does not match the code (missing action, another right) is not served. An access that belongs to nobody never gets a bridged tool (`ownerOnly`), whatever is ticked or its full powers.
+- **Same server path.** The tool calls `performAdminAction` (`src/core/modules/adminActionRun.ts`), the function the admin form posts to: the same period and gallery checks, the same context (`ctx.can` and the rights carried to services are the owner's), the same module code. Nothing is re-implemented.
+- **Same journal.** The line is the button's own, `module.<instance>.<action>`, with the access as the actor (`mcp:<name>`, kind « assistant »); a refusal writes `access.denied`. No second, generic line.
+- **Same fields and errors.** The tool's input schema is built from `fields` (unknown arguments are refused; text is bounded, numbers by `min`/`max`, choices by `options`), then turned into the values the form would post (a box that is on is `"on"`, absent when off; a period carries its mode). The assistant reads the module's `ok` message, or its `error` and the errors under each field; never a stack trace.
+- **Catalogue like any tool.** Area: `category`, else the module's `mcpCategory`, else the default by type; a name on the core's list of tools about people is always in « People ». Level: computed from `destructive` (manage), `publishes` (publish), `request` (manage), else prepare; `level` may make it stricter, never looser. **Never on by default** (no bridged tool is read-only). Labels: required in English and French. The rights editors, `maintenance_my_access` and `maintenance_available_operations` list them without anything else to do.
+- **The owner agrees first.** A bridged tool is a new right for the guard (`<module>/<name>` in the agreement): it is hidden from every access, legacy ones included, until a holder of `core:mcp.tokens` agrees on the assistants page. The site's baseline never records bridged tools, so this holds on a new site too.
+- **Requests.** `request: true` turns each call into a level 3 request (`module_admin_action`): nothing runs until the owner approves it in Admin › AI assistants (the request shows the label and every value), unless the access acts without asking where the site allows it. At approval the owner of the access must still be able to press the button; then the plan is prepared again and the same path runs.
+
+**Never bridgeable (the manifest is refused, with the reason):** a field of kind `file`, `audio`, `image`, `gallery`, `shares` or `secret`; an action, tool or field name that speaks of logging in, consent, OAuth, tokens, keys, passwords, webhooks or connecting an account (`REFUSED_WORDS` in `assistantActions.ts`); a missing `destructive` or `request`; a label without `en` and `fr`; a name already used by `mcp` or by the content engine; a right of another module; a declared `level` below the computed one. Supported field kinds: `text`, `textarea`, `email`, `url`, `number`, `date`, `select`, `hidden`, `checkbox`, `switch`, `segmented`, `period`, `datetime`, `duration` (a row button's `id` is a `hidden` field). The values of one call are 16 000 characters at most together (a request keeps them until it is approved).
+
 ### Connecting: header, connection without an access code, or secret address (older accesses only)
 
 Le serveur parle le transport MCP « Streamable HTTP » dans sa forme la plus simple : les requêtes JSON-RPC 2.0 arrivent en **POST** sur `/api/mcp`, la réponse est un JSON (`Content-Type: application/json`), sans session (`Mcp-Session-Id` n'est jamais exigé) ni flux SSE. `initialize` négocie `protocolVersion` (2025-06-18, 2025-03-26, 2024-11-05) ; toute notification (message sans `id`, dont `notifications/initialized`) reçoit **202 sans corps** ; `ping`, `tools/list` (sans pagination), `tools/call` et les lots sont acceptés ; `GET` et `DELETE` répondent **405** avec `Allow: POST`.

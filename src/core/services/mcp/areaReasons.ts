@@ -64,8 +64,13 @@ export type Refusal =
   | { why: "access_is_read_only" }
   | { why: "no_area_opens"; area: McpCategory; level: ToolLevel }
   | { why: "area_level_too_low"; area: McpCategory; level: ToolLevel; given: McpLevel }
-  | { why: "box_not_ticked" };
+  | { why: "box_not_ticked" }
+  /** (T-095, the bridge) A module's admin button runs as the person who owns the access: an access without an owner never gets it. */
+  | { why: "personal_access_only" };
 export function refusalOf(tool: ToolAccessInfo, token: AccessToken): Refusal {
+  // (T-095, the bridge) Before anything else: no owner, no admin button; a button the owner has not agreed to waits for that agreement, legacy access or not.
+  if (tool.ownerOnly === true && token.personal === undefined) return { why: "personal_access_only" };
+  if (tool.ownerOnly === true && tool.ackPending === true && canUse({ ...tool, ackPending: false }, token)) return { why: "awaiting_owner_ack", pending: "new_right" };
   const byArea = areaRefusalOf(tool, token);
   // « Never » chosen by the owner for this tool (an access set by area): no level, no agreement and no tick changes that, only another choice for the tool.
   if (byArea?.why === "never_for_this_access") return byArea;

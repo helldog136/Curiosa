@@ -6,6 +6,7 @@ import { canUse, type AccessToken } from "@/core/services/mcp/access";
 import { areaRefusalOf } from "@/core/services/mcp/areaReasons";
 import { categoryLabelKey, levelLabelKey } from "@/core/services/mcp/categories";
 import type { ReachTool } from "@/core/modules/mcpReach";
+import { bridgedDecls } from "@/core/modules/assistantActions";
 
 /**
  * The AI tools a module ADDS, read from its manifest (`mcp` + the `i18n` overlay): no data entry per module. Used by the catalogue sheet and plan, so that an assistant can say
@@ -37,7 +38,23 @@ const firstSentence = (text: string, max: number): string => {
 };
 
 /** `access`: the caller's ceiling and grants, when known. `wanted`: the site language (a text found in another language is flagged). */
-export function declaredTools(manifest: Pick<ParsedManifest, "mcp" | "i18n">, opts: { locale: string; main: string; access?: { scope: Scope; grants: Grants; fullPowers?: boolean; keyPowers?: boolean } | null; instanceKey?: string }): DeclaredTool[] {
+export function declaredTools(manifest: Pick<ParsedManifest, "mcp" | "i18n"> & Partial<Pick<ParsedManifest, "assistantActions">>, opts: { locale: string; main: string; access?: { scope: Scope; grants: Grants; fullPowers?: boolean; keyPowers?: boolean } | null; instanceKey?: string }): DeclaredTool[] {
+  const own = declaredMcpTools(manifest, opts);
+  // (T-095, the bridge) The admin buttons the module offers to assistants: never on by default, and each one waits for the owner's agreement once installed.
+  const bridged = bridgedDecls(manifest).slice(0, Math.max(0, 40 - own.length)).map((decl): DeclaredTool => {
+    const summary = firstSentence(decl.description, 140);
+    const access = opts.access;
+    const forYourAccess: DeclaredTool["forYourAccess"] | undefined = !access ? undefined : access.scope === "read" ? "access_is_read_only" : "awaiting_owner_ack";
+    return {
+      name: decl.name, readOnly: false, kind: decl.destructive ? "destructive" : "write", summary, grantedByDefault: false,
+      ...(forYourAccess ? { forYourAccess } : {}),
+      ...(opts.locale.split("-")[0] !== "en" ? { textLanguage: "en" } : {}),
+    };
+  });
+  return [...own, ...bridged];
+}
+
+function declaredMcpTools(manifest: Pick<ParsedManifest, "mcp" | "i18n">, opts: { locale: string; main: string; access?: { scope: Scope; grants: Grants; fullPowers?: boolean; keyPowers?: boolean } | null; instanceKey?: string }): DeclaredTool[] {
   return (manifest.mcp ?? []).slice(0, 40).map((decl) => {
     const { text, lang } = toolDescriptionLang(manifest, decl.name, decl.description, opts.locale, opts.main);
     const readOnly = decl.readOnly === true;

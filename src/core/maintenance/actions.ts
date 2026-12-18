@@ -357,7 +357,7 @@ async function mayDecide(id: string, by: Decider, verb: "approve" | "refuse"): P
   const r = await getRequest(id, deps.now());
   const ownsIt = !!r?.ownerId && !!by?.userId && by.userId === r.ownerId;
   if (by?.owner !== true && !ownsIt) return { ok: false, reason: "forbidden", message: `Only the owner can ${verb} a request.` };
-  if (verb === "approve" && r?.ownerId && r.status === "pending" && !(await ownerStillMayRun(r.ownerId, r.action))) {
+  if (verb === "approve" && r?.ownerId && r.status === "pending" && !(await ownerStillMayRun(r.ownerId, r.action, r.plan))) {
     await denyRequest(r.id, deps.now());
     await recordAudit({ actor: by.email, action: "mcp.personal.inert", target: redactSecrets(`${r.id} ${r.action}: above the owner's rights now`, 200) });
     return { ok: false, reason: "forbidden", message: "This request is above what its owner may do now. It was refused and will never run." };
@@ -366,7 +366,9 @@ async function mayDecide(id: string, by: Decider, verb: "approve" | "refuse"): P
 }
 
 /** The owner of the personal AI may still do what the request does, right now (and the AI is still allowed to exist). */
-async function ownerStillMayRun(ownerId: string, action: string): Promise<boolean> {
+async function ownerStillMayRun(ownerId: string, action: string, plan: Plan): Promise<boolean> {
+  // (T-095, the bridge) A module's admin button: the button's own right check, for the owner, now (its requirement row is only the gate of the list).
+  if (action === "module_admin_action") return (await import("@/core/modules/adminBridge")).bridgeOwnerMayRun(ownerId, plan);
   const owner = await resolveOwner(ownerId);
   return owner.active && requirementMet(requirementOfAction(action), owner);
 }

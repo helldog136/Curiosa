@@ -116,19 +116,28 @@ export const CONTENT_ACTIONS = [
   defineAction({ level3: "entry_unpublish", requires: PUBLISH }),
 ] as const;
 
+/**
+ * (T-095, the bridge) The level 3 action behind every admin button a module offers to assistants AS A REQUEST (`assistantActions[].request: true`): the owner approves
+ * each call. Its requirement here is only the gate of the list of requests: the real check is the button's own (`decideAdminAction` for the owner of the access), made
+ * again when the owner approves (maintenance/actions.ts `ownerStillMayRun`) and when it runs (modules/adminBridge.ts).
+ */
+export const MODULE_ACTIONS = [
+  defineAction({ level3: "module_admin_action", requires: NONE }),
+] as const;
+
 /** The same rows, with the general type (for the code that reads them all). */
 export const CORE_TOOL_ROWS: readonly CoreToolRight[] = CORE_TOOLS;
 
 type CoreRow = (typeof CORE_TOOLS)[number];
 /** The names of the level 3 actions: the only list. */
-export type Level3Action = Extract<CoreRow, { level3: string }>["level3"] | (typeof CONTENT_ACTIONS)[number]["level3"];
-export const LEVEL3_ACTIONS: readonly Level3Action[] = [...CORE_TOOLS.flatMap((r) => ("level3" in r ? [r.level3 as Level3Action] : [])), ...CONTENT_ACTIONS.map((r) => r.level3)];
+export type Level3Action = Extract<CoreRow, { level3: string }>["level3"] | (typeof CONTENT_ACTIONS)[number]["level3"] | (typeof MODULE_ACTIONS)[number]["level3"];
+export const LEVEL3_ACTIONS: readonly Level3Action[] = [...CORE_TOOLS.flatMap((r) => ("level3" in r ? [r.level3 as Level3Action] : [])), ...CONTENT_ACTIONS.map((r) => r.level3), ...MODULE_ACTIONS.map((r) => r.level3)];
 
 /** The tool that asks for a level 3 action (its name), when it is a core tool. */
 export const toolOfAction = (action: string): string | undefined => CORE_TOOL_ROWS.find((r) => r.level3 === action)?.name;
 
 /** What an action needs from the owner of the AI when it runs (re-checked at execution): the same row as the tool that asked for it. */
 export function requirementOfAction(action: string): ToolRequirement | undefined {
-  const row: { requires: ToolRequirement } | undefined = CORE_TOOL_ROWS.find((r) => r.level3 === action) ?? CONTENT_ACTIONS.find((r) => r.level3 === action);
+  const row: { requires: ToolRequirement } | undefined = CORE_TOOL_ROWS.find((r) => r.level3 === action) ?? CONTENT_ACTIONS.find((r) => r.level3 === action) ?? MODULE_ACTIONS.find((r) => r.level3 === action);
   return row?.requires;
 }
