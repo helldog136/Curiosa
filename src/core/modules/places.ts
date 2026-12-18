@@ -241,7 +241,7 @@ export type PlaceDecl = {
   settings?: string[]; fromTab?: string; blocks?: boolean; advancedOnly?: boolean; define?: PlaceDefine;
 };
 /** What the core reads from a manifest for places (a subset of ParsedManifest, so this file stays pure). */
-export type PlacesManifest = { id: string; place?: string; places?: PlaceDecl[]; tabs?: (TabDecl & { place?: string })[]; settings: { key: string; tab?: string; advanced?: boolean; rare?: boolean }[] };
+export type PlacesManifest = { id: string; /** A module with entries: its list of entries lives on the core entries page, never on a place page. */ content?: unknown; place?: string; places?: PlaceDecl[]; tabs?: (TabDecl & { place?: string })[]; settings: { key: string; tab?: string; advanced?: boolean; rare?: boolean }[] };
 
 /** One section a module contributes to a place, after normalisation of the short and full forms. */
 export type PlaceSection = {
@@ -306,8 +306,12 @@ export function moduleSections(m: PlacesManifest, aliases: Record<string, string
   return out;
 }
 
-/** Does this module place everything it shows (its own sidebar entry then goes, dual mode)? The "use" and "settings" content and every added tab must have a place. Sources and General stay on the module page. */
+/**
+ * Does this module place everything it shows (its own sidebar entry then goes, dual mode)? The "use" and "settings" content and every added tab must have a place. Sources and General stay on the module page.
+ * A module with entries (`content`) never is: its sidebar entry opens its list of entries, which no place page shows.
+ */
 export function fullyPlaced(m: PlacesManifest, sections: PlaceSection[], hostedByCore: (s: PlaceSection) => boolean = () => false): boolean {
+  if (m.content) return false;
   m = { ...m, settings: m.settings ?? [] }; // a module with places and no `settings` (contacts-like) is valid
   const live = sections.filter((s) => !hostedByCore(s));
   if (!live.length) return false;
