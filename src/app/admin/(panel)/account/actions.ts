@@ -1,5 +1,5 @@
 "use server";
-import { ACCOUNT_HREF, ADMIN_HREF, LOGIN_HREF } from "@/core/adminLinks";
+import { ACCOUNT_HREF, ADMIN_HREF, LOGIN_HREF, myAccessHref } from "@/core/adminLinks";
 
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
@@ -20,6 +20,9 @@ import type { ActionState } from "@/components/admin/ActionForm";
 import { cookies } from "next/headers";
 import { ARM_COOKIE, WINDOW_MS, armWindow, mcpAddress } from "@/core/oauth/flow";
 import { OAUTH_CARD_READY } from "@/core/oauth/ready";
+import { convertOwnAccess, setOwnAreaLevels, setOwnToolException, type OwnFailure } from "@/core/personalAi/areas";
+import { CHOICE_TEXT, KEPT_TEXT } from "../assistants/areaLabels";
+import { MY_BLOCK_TEXT } from "./myAreaLabels";
 import { createPersonalAccess, pauseOwnPersonalAccess, renameOwnPersonalAccess, resumeOwnPersonalAccess, revokeOwnPersonalAccess, setOwnAccessLevel, setOwnPersonalApproval, type PersonalFailure } from "@/core/personalAi/service";
 
 export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -204,6 +207,50 @@ export async function setMyAccessApprovalAction(tokenId: string, mode: string): 
   revalidatePath(ACCOUNT_HREF);
   // The control shows the refusal under itself and goes back to its earlier choice.
   return r.ok ? { ok: true } : { error: failureText(t, r.reason) };
+}
+
+/* ───────────── (T-095 part 10) The rights by area of one of the person's own accesses ───────────── */
+
+/** Why the person cannot change their access: it is not theirs (or no longer exists), or they may no longer have an AI access. */
+function ownFailureText(t: (k: string) => string, reason: OwnFailure): string {
+  return t(reason === "not_allowed" ? "myai.areas.err.notAllowed" : "myai.error.missing");
+}
+
+/**
+ * Saves the levels by area of one of the person's OWN accesses. The owner is read from the session, never from the form; someone else's access is "missing". The levels
+ * are clipped to what the person holds now (`ownerMax`), never above it; « Manage » needs its confirmation; a stale screen writes nothing; journal `mcp.areas.set`.
+ */
+export async function setMyAreaLevelsAction(tokenId: string, fingerprint: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx("member");
+  const r = await setOwnAreaLevels(user.id, String(tokenId ?? ""), String(fingerprint ?? ""), formData);
+  if (!r.ok) {
+    if ("area" in r) return { error: t("assistants.areas.screen.confirmNeeded", { area: t(`aim.area.${r.area}`) }) };
+    return { error: r.reason === "changed" ? t("assistants.areas.screen.changed") : ownFailureText(t, r.reason) };
+  }
+  if (r.changed) { revalidatePath(myAccessHref(tokenId)); revalidatePath(ACCOUNT_HREF); }
+  return { ok: t("assistants.areas.screen.saved", { n: r.after }) };
+}
+
+/** One choice of the advanced editor on one of the person's own accesses: « Always » only for an action the person holds, never a reserved one. */
+export async function setMyToolExceptionAction(tokenId: string, toolName: string, fingerprint: string, state: string): Promise<ActionState> {
+  const { user, t } = await adminCtx("member");
+  const r = await setOwnToolException(user.id, String(tokenId ?? ""), String(toolName ?? ""), String(fingerprint ?? ""), state);
+  if (!r.ok) {
+    if ("block" in r) return { error: t(MY_BLOCK_TEXT[r.block]) };
+    return { error: r.reason === "changed" ? t("assistants.areas.screen.changed") : r.reason === "unknown" ? t("assistants.areas.tools.unknown") : ownFailureText(t, r.reason) };
+  }
+  revalidatePath(myAccessHref(tokenId));
+  return { ok: t(CHOICE_TEXT[r.state].done, { action: r.title }) };
+}
+
+/** The person converts one of their own accesses to rights by area: only when it keeps exactly the same rights (personalAi/areas.ts says why no administrator is needed). */
+export async function convertMyAccessAction(tokenId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx("member");
+  const r = await convertOwnAccess(user.id, String(tokenId ?? ""), String(formData.get("fingerprint") ?? ""));
+  if (!r.ok) return { error: "why" in r ? t(KEPT_TEXT[r.why]) : r.reason === "changed" ? t("assistants.areas.changed") : ownFailureText(t, r.reason) };
+  revalidatePath(myAccessHref(tokenId));
+  revalidatePath(ACCOUNT_HREF);
+  return { ok: t("assistants.areas.done") };
 }
 
 /* ───────────── (T-022 part 2) Connect an assistant: the armed window ───────────── */

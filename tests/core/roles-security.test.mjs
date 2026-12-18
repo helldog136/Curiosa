@@ -563,6 +563,8 @@ test("les sites qui s'ouvrent à « tout accès » (member) sont connus : aucune
     // (C2b) The index of a group (« Accounts and connections ») opens to any access: it lists only what canOpen allows for that person (same rules as the sidebar), and 404s when there is nothing (only an administration sees the empty state).
     `${PANEL}/[group]/page.tsx`,
     `${PANEL}/account/actions.ts`,
+    // (T-095 part 10) One of the person's own AI accesses, by area: opened only by the person who owns it (the owner is part of the query, someone else's is a 404).
+    `${PANEL}/account/ai/[id]/page.tsx`,
     // (T-022 part 2) The approval of an assistant connection: the signed-in person approves for THEMSELVES only (the window is bound to that person, session and browser).
     `${PANEL}/account/connect/actions.ts`, `${PANEL}/account/connect/page.tsx`,
     `${PANEL}/account/page.tsx`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`,

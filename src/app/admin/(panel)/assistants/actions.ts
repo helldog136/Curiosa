@@ -5,13 +5,11 @@ import { adminCtx } from "@/core/admin";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { ALWAYS_LISTED, defaultFor, withinCeiling, type Grants } from "@/core/services/mcp/access";
 import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/services/mcp/grantChanges";
-import { allowedCount, proposeAreas } from "@/core/services/mcp/areaConversion";
-import { areaRows, levelsToWrite, newlyManaged, screenFingerprint } from "@/core/services/mcp/areaScreen";
-import { isMcpLevel, levelRank, type McpLevel } from "@/core/services/mcp/categories";
+import { writeAreaLevels, writeConversion, writeToolException } from "@/core/mcpAreaWrites";
 import { BLOCK_TEXT, CHOICE_TEXT, KEPT_TEXT } from "./areaLabels";
 import { createAccess, maintenanceAccessRights } from "@/core/mcpAccess";
-import { convertTokenToAreas, getTokenGrants, saveAreaLevelsIfUnchanged, saveGrantsIfUnchanged, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
-import { exceptionToolOf, grantsWithChoice, isExceptionState } from "@/core/services/mcp/toolExceptions";
+import { getTokenGrants, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
+import { isExceptionState } from "@/core/services/mcp/toolExceptions";
 import { audit } from "@/core/permissions";
 import { setNotifyMode } from "@/core/maintenance/settings";
 import { setSetting } from "@/core/settings";
@@ -237,14 +235,8 @@ export async function convertToAreasAction(tokenId: string, _prev: ActionState, 
   if (!row || row.revokedAt || !row.ownerId) return { error: t("assistants.areas.kept.noOwner") };
   const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
   if (!token) return { error: t("myai.error.missing") };
-  if (token.categoryLevels !== undefined) return { ok: t("assistants.areas.done") };
-  const proposal = proposeAreas(token, catalogue);
-  if (!proposal.ok) return { error: t(KEPT_TEXT[proposal.reason]) };
-  if (proposal.fingerprint !== String(formData.get("fingerprint") ?? "")) return { error: t("assistants.areas.changed") };
-  const written = await convertTokenToAreas(id, { scope: row.scope, grants: row.grants, ownerId: row.ownerId }, proposal.levels, proposal.grants);
-  if (!written) return { error: t("assistants.areas.changed") };
-  const levels = Object.entries(proposal.levels).map(([area, level]) => `${area}=${level}`).join(", ") || "none";
-  await audit(user.email, "mcp.areas.convert", `${row.name}: ${proposal.before} allowed before, ${proposal.after} after; ${levels}; exceptions +${proposal.allowedApart.length} -${proposal.refusedApart.length}`.slice(0, 1000));
+  const r = await writeConversion({ id, row: { name: row.name, scope: row.scope, grants: row.grants, ownerId: row.ownerId }, access: token, catalogue, fingerprint: String(formData.get("fingerprint") ?? ""), actor: user.email });
+  if (!r.ok) return { error: r.reason === "kept" ? t(KEPT_TEXT[r.why]) : t("assistants.areas.changed") };
   revalidatePath(accessHref(id));
   revalidatePath(TEAM_HREF);
   return { ok: t("assistants.areas.done") };
@@ -266,27 +258,10 @@ export async function setAreaLevelsAction(tokenId: string, fingerprint: string, 
   if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
   const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
   if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
-  const access = { ...token, categoryLevels: token.categoryLevels };
-  const rows = areaRows(access, catalogue);
-  if (screenFingerprint(access, rows) !== String(fingerprint ?? "")) return { error: t("assistants.areas.screen.changed") };
-  const wanted: Record<string, McpLevel> = {};
-  for (const r of rows) { const v = formData.get(`level.${r.area}`); if (isMcpLevel(v)) wanted[r.area] = v; }
-  const next = levelsToWrite(access, rows, wanted);
-  const confirmed = new Set(String(formData.get("confirmManage") ?? "").split(",").filter(Boolean));
-  for (const r of rows) {
-    if (next[r.area] === "manage" && levelRank(r.level) < levelRank("manage") && newlyManaged(r).length > 0 && !confirmed.has(r.area)) return { error: t("assistants.areas.screen.confirmNeeded", { area: t(`aim.area.${r.area}`) }) };
-  }
-  const changed = rows.filter((r) => (next[r.area] ?? "none") !== r.level);
-  const before = allowedCount(access, catalogue);
-  if (!changed.length) return { ok: t("assistants.areas.screen.saved", { n: before }) };
-  const written = await saveAreaLevelsIfUnchanged(id, { scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, next);
-  if (!written) return { error: t("assistants.areas.screen.changed") };
-  const after = allowedCount({ ...access, categoryLevels: next }, catalogue);
-  const what = changed.map((r) => `${r.area}=${r.level}>${next[r.area] ?? "none"}`).join(", ");
-  await audit(user.email, "mcp.areas.set", `${row.name}: ${before} allowed before, ${after} after; ${what}`.slice(0, 1000));
-  revalidatePath(accessHref(id));
-  revalidatePath(TEAM_HREF);
-  return { ok: t("assistants.areas.screen.saved", { n: after }) };
+  const r = await writeAreaLevels({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, fingerprint, form: formData, actor: user.email });
+  if (!r.ok) return { error: r.reason === "confirm" ? t("assistants.areas.screen.confirmNeeded", { area: t(`aim.area.${r.area}`) }) : t("assistants.areas.screen.changed") };
+  if (r.changed) { revalidatePath(accessHref(id)); revalidatePath(TEAM_HREF); }
+  return { ok: t("assistants.areas.screen.saved", { n: r.after }) };
 }
 
 /**
@@ -302,24 +277,14 @@ export async function setAreaLevelsAction(tokenId: string, fingerprint: string, 
 export async function setToolExceptionAction(tokenId: string, toolName: string, fingerprint: string, state: string): Promise<ActionState> {
   const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const id = String(tokenId ?? "");
-  const name = String(toolName ?? "");
   if (!isExceptionState(state)) return { error: t("assistants.areas.tools.unknown") };
   const row = await prisma.apiToken.findUnique({ where: { id } });
   if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
   const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
   if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
-  const access = { ...token, categoryLevels: token.categoryLevels };
-  const tool = exceptionToolOf(access, catalogue, name);
-  if (!tool) return { error: t("assistants.areas.tools.unknown") };
-  if (tool.fingerprint !== String(fingerprint ?? "")) return { error: t("assistants.areas.screen.changed") };
-  const label = tool.title;
-  if (tool.state === state) return { ok: t(CHOICE_TEXT[state].done, { action: label }) };
-  const block = tool.blocked[state];
-  if (block) return { error: t(BLOCK_TEXT[block]) };
-  const written = await saveGrantsIfUnchanged(id, { scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, grantsWithChoice(token.grants, name, state));
-  if (!written) return { error: t("assistants.areas.screen.changed") };
-  await audit(user.email, "mcp.areas.exception", `${row.name}: ${name} ${tool.state}>${state}`.slice(0, 1000));
+  const r = await writeToolException({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, tool: toolName, fingerprint, state, actor: user.email });
+  if (!r.ok) return { error: t(r.reason === "blocked" ? BLOCK_TEXT[r.block] : r.reason === "changed" ? "assistants.areas.screen.changed" : "assistants.areas.tools.unknown") };
   revalidatePath(accessHref(id));
   revalidatePath(TEAM_HREF);
-  return { ok: t(CHOICE_TEXT[state].done, { action: label }) };
+  return { ok: t(CHOICE_TEXT[r.state].done, { action: r.title }) };
 }

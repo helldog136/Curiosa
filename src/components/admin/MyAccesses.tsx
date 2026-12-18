@@ -37,6 +37,8 @@ export type AccessRowView = {
   fullPowers?: { pill: string; why: string };
   /** (T-095 part 7) The line under the level menu, per level offered: « After saving: X actions allowed, against Y now » (absent for the current level). */
   previews?: Record<string, string>;
+  /** (T-095 part 10) The page of this access by area (or of its conversion, when it keeps the same rights): an entry of the "⋯" menu. Absent: nothing to do there. */
+  areas?: { href: string; label: string };
 };
 export type ConnectionView = { pill: string; assistant: string; ends: string; endsIso: string; remove: string; removeConfirm: string };
 /** The live search above the list (R15): one more connection is one more row, so the list can grow. */
@@ -130,6 +132,7 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
               }} />
           )}
           <RowMenu label={labels.menu.replace("{name}", row.name)}>
+            {row.areas && <a href={row.areas.href} className="flex min-h-11 w-full items-center px-4 text-left text-sm transition-colors hover:bg-bg" data-testid="my-access-areas">{row.areas.label}</a>}
             <LevelForm row={row} levels={levels} setLevel={setLevel} labels={labels} />
             <div className="mt-1 border-t border-line pt-1">
               <form action={remove.bind(null, row.id)}><ConfirmButton menu message={c ? c.removeConfirm : labels.removeConfirm.replace("{name}", row.name)} confirmLabel={c ? c.remove : labels.removeAction} dangerConfirm>{c ? c.remove : labels.remove}</ConfirmButton></form>
