@@ -3100,7 +3100,7 @@
   "myai.copied": "Copié",
   "myai.active": "Actif",
   "myai.paused": "En pause",
-  "myai.switchLabel": "Accès {name} actif",
+  "myai.switchLabel": "Accès {name}",
   "myai.resumeNeed": "Saisissez votre mot de passe pour reprendre.",
   "myai.resume": "Reprendre l'accès",
   "myai.resumeWith": "Votre mot de passe",

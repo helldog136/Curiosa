@@ -136,6 +136,59 @@ test("my AI accesses: a row names its state only when it is the exception (pause
   assert.match(html, /aria-checked="true"[^]*aria-checked="false"/, "the switch still shows every state");
 });
 
+/** The rows of « My AI accesses », in one language, with a long name and a paused access (R14, R16, R37). */
+async function myAccessRows(locale) {
+  const { MyAccesses } = await import("../../src/components/admin/MyAccesses.tsx");
+  const t = makeTranslator(locale, locale);
+  const keys = ["name", "example", "password", "level", "submit", "new", "levelReplaces", "pending", "createdTitle", "secret", "createdOnce", "copy", "copied", "active", "paused", "switchLabel", "resumeNeed", "resume", "resumeWith", "menu", "changeLevel", "saveLevel", "remove", "removeConfirm", "removeAction", "ceiling"];
+  const labels = Object.fromEntries(keys.map((k) => [k, t(`myai.${k}`)]));
+  const noop = async () => ({});
+  const long = "Assistant de rédaction pour les billets du dimanche";
+  const rows = [
+    { id: "a", name: "Claude", level: "read", levelLabel: t("myai.level.read"), state: "active", stateLabel: t("myai.state.active") },
+    { id: "b", name: long, level: "assistant", levelLabel: t("myai.level.assistant"), state: "active", stateLabel: t("myai.state.active") },
+    { id: "c", name: "Upkeep", level: "maintenance", levelLabel: t("myai.level.maintenance"), state: "paused", stateLabel: t("myai.state.paused") },
+  ];
+  const html = renderToStaticMarkup(React.createElement(MyAccesses, { rows, levels: [], canCreate: false, create: noop, pause: noop, resume: noop, remove: noop, setLevel: noop, labels }));
+  return { t, html, long, rows: html.split('data-testid="my-access-row"').slice(1) };
+}
+const visibleText = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+test("my AI accesses (R37): no state word written next to a row switch; the accessible name keeps the access and its state; the exception word only on the paused row", async () => {
+  for (const locale of ["en", "fr"]) {
+    const { t, rows } = await myAccessRows(locale);
+    const active = t("myai.active"), paused = t("myai.paused");
+    assert.equal(rows.length, 3);
+    for (const [i, r] of rows.entries()) {
+      const sw = r.slice(r.indexOf('data-testid="my-access-switch"'), r.indexOf('data-testid="row-menu"') > 0 ? r.indexOf('data-testid="row-menu"') : undefined);
+      assert.ok(!new RegExp(`>\\s*${active}\\s*<`).test(sw) && !new RegExp(`>\\s*${paused}\\s*<`).test(sw), `${locale} row ${i}: no state word drawn beside the switch`);
+    }
+    assert.ok(!rows.some((r) => new RegExp(`(^|\\s)${active}(\\s|$)`).test(visibleText(r))), `${locale}: “${active}” is never visible on a normal row (R14)`);
+    assert.match(rows[0], new RegExp(`role="switch" aria-checked="true" aria-label="${t("myai.switchLabel", { name: "Claude" })}, ${active}"`), `${locale}: accessible name = access + state`);
+    assert.match(rows[2], new RegExp(`role="switch" aria-checked="false" aria-label="${t("myai.switchLabel", { name: "Upkeep" })}, ${paused}"`), `${locale}: accessible name of a paused access`);
+    assert.ok(!/data-testid="my-access-state"/.test(rows[0] + rows[1]), `${locale}: no state pill on an active row`);
+    assert.match(rows[2], new RegExp(`data-testid="my-access-state"[^>]*>${paused}<`), `${locale}: the paused row says it, once`);
+    assert.equal(visibleText(rows[2]).split(paused).length - 1, 1, `${locale}: “${paused}” written once on the paused row`);
+  }
+  assert.deepEqual(["en", "fr"].map((l) => makeTranslator(l, l)("myai.switchLabel")), ["Access {name}", "Accès {name}"], "the switch label names the access only: the switch adds the state once");
+});
+
+test("my AI accesses (R16): a long name is cut with an ellipsis, complete in its tooltip, and reachable with the keyboard while it is cut", async () => {
+  const { html, long } = await myAccessRows("fr");
+  const name = html.match(/<span[^>]*data-testid="my-access-name"[^>]*>[^<]*<\/span>/g) ?? [];
+  assert.equal(name.length, 3);
+  const cell = name.find((n) => n.includes(long));
+  assert.match(cell, new RegExp(`title="${long}"`), "the tooltip carries the full name");
+  assert.match(cell, /class="[^"]*\btruncate\b/, "cut with « … » on one line");
+  assert.match(cell, /focus-visible:whitespace-normal/, "keyboard focus shows the whole name in place");
+  const { isCut } = await import("../../src/components/admin/CutText.tsx");
+  assert.equal(isCut({ scrollWidth: 300, clientWidth: 140 }), true, "a cut name becomes a tab stop");
+  assert.equal(isCut({ scrollWidth: 140, clientWidth: 140 }), false, "a name that fits adds no tab stop");
+  const src = read("src/components/admin/CutText.tsx");
+  assert.match(src, /tabIndex=\{cut \? 0 : undefined\}/);
+  assert.match(read("src/components/admin/MyAccesses.tsx"), /<Switch quiet /, "the row switch is the quiet one of the core (R37)");
+});
+
 test("the mode page keeps its reassurance as a tooltip, not as a sentence under the cards (R32)", () => {
   const src = read(`${PANEL}/mode/page.tsx`);
   assert.match(src, /<HelpTip help=\{t\("mode\.page\.safe"\)\}/);
