@@ -32,7 +32,7 @@ const { parseManifest } = await import("@/core/modules/manifest");
 const { setSetting } = await import("@/core/settings");
 const { makeTranslator } = await import("@/core/i18n/dictionary");
 const { runModuleAdminAction } = await import("../../src/app/admin/(panel)/instances/module-actions.ts");
-const { describeRequest } = await import("../../src/app/admin/(panel)/assistants/requestsShared.ts");
+const { describeRequest, requestValues, VALUE_FOLD } = await import("../../src/app/admin/(panel)/assistants/requestsShared.ts");
 after(() => db.close());
 
 const MOD = "demo-bridge";
@@ -266,8 +266,9 @@ test("a request waits for the owner: nothing happens until the approval, then th
   const req = await Q.getRequest(asked.requestId, Date.now());
   assert.equal(req.action, "module_admin_action");
   assert.equal(req.ownerId, U.owner.id);
-  assert.equal(describeRequest(req, makeTranslator("en"), () => "Demo board"), 'Run "Archive a note" of the module "Demo board". Values title "Spring sale"');
-  assert.equal(describeRequest(req, makeTranslator("fr"), () => "Démo tableau"), 'Exécuter « Archive a note » du module « Démo tableau ». Valeurs title "Spring sale"');
+  assert.equal(describeRequest(req, makeTranslator("en"), () => "Demo board"), 'Run "Archive a note" of the module "Demo board".');
+  assert.equal(describeRequest(req, makeTranslator("fr"), () => "Démo tableau"), 'Exécuter « Archive a note » du module « Démo tableau ».');
+  assert.deepEqual(requestValues(req), [{ name: "title", value: "Spring sale" }], "the values the owner approves, under the sentence");
   const done = await M.approveRequest(asked.requestId, { email: "etoile_nord@example.org", owner: true, userId: U.owner.id });
   assert.equal(done.ok, true, done.message);
   assert.match(done.message, /archived/);
@@ -322,4 +323,28 @@ test("before install: the module sheet and the catalogue count the bridged butto
   assert.deepEqual(reach.find((r) => r.name === "note_archive").level, "manage");
   const listed = declaredTools(m, { locale: "en", main: "en", access: { scope: "write", grants: {} } });
   assert.deepEqual(listed.map((d) => [d.name, d.kind, d.grantedByDefault, d.forYourAccess]).sort(), [["note_archive", "write", false, "awaiting_owner_ack"], ["note_crash", "write", false, "awaiting_owner_ack"], ["note_save", "write", false, "awaiting_owner_ack"], ["notes_wipe", "destructive", false, "awaiting_owner_ack"]]);
+});
+
+test("C-467-1: the owner reads every value of a request IN FULL; a long text folds under « See all », nothing is cut", async () => {
+  await agreeNow();
+  const helper = await ticked(U.owner);
+  as(U.owner);
+  const form = new FormData(); form.append("title", "Spring sale");
+  await runModuleAdminAction(INSTANCE_ID, "saveNote", {}, form);
+  // A title of 15 000 characters (the archive field takes up to 2 000 by its schema: the save form's text area is the long one, so the plan is built by hand).
+  const long = "x".repeat(15_000);
+  const plan = { module: MOD, admin: { instance: KEY, tool: "note_archive", action: "archiveNote", label: "Archive a note", values: { title: long, [`season${PERIOD_MARK}`]: "closed" }, destructive: false } };
+  const shown = requestValues({ action: "module_admin_action", plan });
+  assert.deepEqual(shown, [{ name: "title", value: long }], "every character, the form's marks left out");
+  assert.ok(long.length > VALUE_FOLD);
+  assert.deepEqual(requestValues({ action: "navigation_set", plan: {} }), []);
+  // The card renders the whole value (folded, never sliced) and the words of the fold exist in both languages.
+  const card = fs.readFileSync("src/app/admin/(panel)/assistants/RequestsTab.tsx", "utf8");
+  assert.match(card, /<span data-testid="ai-request-value-full">\{v\.value\}<\/span>/);
+  assert.match(card, /requestValues\(r\)/);
+  for (const lang of ["en", "fr"]) for (const k of ["aim.req.values", "aim.req.value.more", "aim.req.value.less", "aim.req.value.empty"]) assert.notEqual(makeTranslator(lang)(k, { n: 3 }), k, `${lang} ${k}`);
+  assert.equal(makeTranslator("fr")("aim.req.value.more", { n: 15000 }), "Voir tout (15000 caractères)");
+  // A real request keeps its values unshortened too.
+  const asked = JSON.parse(text(await call(helper.code, "note_archive", { title: "y".repeat(1_500) })));
+  assert.equal(requestValues(await Q.getRequest(asked.requestId, Date.now()))[0].value.length, 1_500);
 });

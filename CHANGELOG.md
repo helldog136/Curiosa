@@ -45,8 +45,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) Set your own AI accesses by area.** In My account, "Set by area" opens the "By area" table of one of your accesses. Only the levels you hold are offered, the others are greyed out with their reason; an older access converts only if it keeps exactly the same rights.
 - **Les boutons d'un module peuvent passer à vos assistants, un par un.** Un module choisit lesquels ; chacun attend votre clic sur « Accorder les nouvelles actions », n'est jamais accordé d'office et fait exactement ce que fait le bouton, avec les droits de la personne titulaire de l'accès.
 - **(English) A module's buttons can go to your assistants, one by one.** A module chooses which ones; each waits for your click on "Grant the new actions", is never granted by default and does exactly what the button does, with the rights of the person who owns the access.
-- **Une demande montre ce qui sera envoyé.** Quand un bouton proposé aux assistants attend votre accord, la demande dit son nom, le module et chaque valeur ; si la personne titulaire n'a plus le droit, elle ne s'exécute jamais.
-- **(English) A request shows what will be sent.** When a button offered to assistants waits for your approval, the request says its name, the module and every value; if the person who owns the access lost the right, it never runs.
+- **Une demande montre ce qui sera envoyé.** Quand un bouton proposé aux assistants attend votre accord, la demande dit son nom, le module et chaque valeur en entier ; si la personne titulaire n'a plus le droit, elle ne s'exécute jamais.
+- **(English) A request shows what will be sent.** When a button offered to assistants waits for your approval, the request says its name, the module and every value in full; if the person who owns the access lost the right, it never runs.
 
 ### Pour les développeurs
 

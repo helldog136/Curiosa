@@ -139,11 +139,7 @@ export const moduleAdminAction = defineLevel3({
   }),
   execute: ({ plan, by, tokenId }) => executeBridge(plan, by, tokenId),
   audit: (plan) => `${plan.admin?.instance ?? "?"}/${plan.admin?.tool ?? "?"}`,
-  // The owner approves what will be sent: every value is shown (each cut at 80 characters, 400 in all), the period marks of the form left out.
-  summarize: (p, t, name) => {
-    const head = t("aim.req.module_admin_action", { name: name(p.module ?? ""), action: p.admin?.label ?? "?" });
-    const list = Object.entries(p.admin?.values ?? {}).filter(([k]) => !k.endsWith("__period")).map(([k, v]) => `${k} "${v.length > 80 ? `${v.slice(0, 79)}…` : v}"`).join(", ");
-    return list ? `${head} ${t("aim.req.module_admin_action.values", { list: list.length > 400 ? `${list.slice(0, 399)}…` : list })}` : head;
-  },
+  // The sentence names the button and the module; the values the owner approves are shown IN FULL under it, one per line (RequestsTab.tsx, `requestValues`).
+  summarize: (p, t, name) => t("aim.req.module_admin_action", { name: name(p.module ?? ""), action: p.admin?.label ?? "?" }),
 });
 
