@@ -161,7 +161,7 @@ test("served tools: the module provider and the content engine put the area (and
   await db.fixture("blog");
   await createInstance(db.prisma, { manifest: FIXTURE_MODULES.find((b) => b.manifest.id === "blog").manifest, nickname: "News", names: { en: "News" } });
   const content = await contentToolProvider.list();
-  assert.equal(content.length, 7, "the engine serves its seven tools");
+  assert.equal(content.length, 8, "the engine serves its eight tools (T-095: delete_entry)");
   for (const t of content) { assert.equal(t.category, "content", t.name); assert.equal(C.categoryOf(t), "content", t.name); assert.equal(t.level, undefined, t.name); }
   // A module with tools, its manifest given an area and a stricter level on one tool.
   await db.fixture("demo-uploads");

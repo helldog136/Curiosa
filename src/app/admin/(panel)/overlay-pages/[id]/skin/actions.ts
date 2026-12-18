@@ -6,7 +6,7 @@ import { overlayPageSkinHref } from "@/core/adminLinks";
 import { audit } from "@/core/permissions";
 import { OVERLAY_NEED } from "@/core/overlays/access";
 import { listContextValues } from "@/core/overlays/context";
-import { updateLook } from "@/core/overlays/lookService";
+import { removeSkinRule, updateLook } from "@/core/overlays/lookService";
 import { LABEL_MAX, VALUE_MAX, parseTweaks, upsertRule } from "@/core/overlays/look";
 import { getPage } from "@/core/overlays/store";
 import { clearSkinCatalogueCache } from "@/core/skins/catalogue";
@@ -76,10 +76,10 @@ export async function saveRuleAction(id: string, previousValue: string, _prev: A
   return { ok: t("ovp.skin.saved") };
 }
 
+/** Removing a rule: the ONE implementation is `removeSkinRule` (overlays/lookService.ts), shared with the assistant's request `overlay_rule_delete`. */
 export async function removeRuleAction(id: string, value: string): Promise<void> {
   const { user, locale, config } = await adminCtx(OVERLAY_NEED);
-  await updateLook(text(id, 40), (cur) => ({ ...cur, byContext: { ...cur.byContext, rules: cur.byContext.rules.filter((r) => r.value !== text(value, VALUE_MAX)) } }), locale, config.defaultLocale);
-  await audit(user.email, "overlay.skin.rule.remove", text(id, 40));
+  await removeSkinRule(text(id, 40), text(value, VALUE_MAX), user.email, locale, config.defaultLocale);
   revalidatePath(here(id));
   redirect(`${here(id)}?ok=removed`);
 }

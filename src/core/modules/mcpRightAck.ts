@@ -3,7 +3,7 @@ import { setSetting } from "@/core/settings";
 import { getActiveInstances, getInstalledModules } from "@/core/modules/registry";
 import { moduleToolCategory, moduleToolLevel } from "@/core/services/mcp/categories";
 import { actionRight } from "@/core/auth/rights";
-import { engineToolArea, engineToolLevel, engineToolRight, engineToolsOf, type EngineModule } from "@/core/content/engineTools";
+import { ENGINE_TOOL_KINDS, engineToolArea, engineToolLevel, engineToolRight, engineToolsOf, type EngineModule } from "@/core/content/engineTools";
 import { engineToolLabelKey, toolLabel } from "@/core/services/mcp/toolLabels";
 import type { LocalizedString } from "@/core/modules/types";
 import { ACK_KEY, BASELINE_KEY, EMPTY_ACK, declaredKey, engineOpenOf, parseAck, pendingFingerprint, pendingOf, withAgreed, withAreas, withEngineTools, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
@@ -52,9 +52,22 @@ export async function declaredEngineTools(): Promise<DeclaredTool[]> {
   return [...out.values()];
 }
 
-/** (T-095 part 6) The engine tools of every installed content module, with or without an instance: what the baseline records (nothing that was in force closes). */
+/**
+ * (T-095 part 6) The engine tools of every installed content module, with or without an instance: what the baseline records (nothing that was in force closes).
+ * A kind added after the guard (`agreement`, content/engineTools.ts) is never recorded here: it waits for the owner's agreement on every site.
+ */
 async function installedEngineTools(): Promise<DeclaredTool[]> {
-  return (await getInstalledModules()).flatMap((mod) => engineToolsOfModule(mod.manifest));
+  const later = new Set(ENGINE_TOOL_KINDS.filter((k) => k.agreement).map((k) => k.kind as string));
+  return (await getInstalledModules()).flatMap((mod) => engineToolsOfModule(mod.manifest)).filter((d) => !later.has(d.name));
+}
+
+/**
+ * (T-095, CORE TOOLS of rightAck.ts) The guarded core tools served NOW (`agreement: true` in coreTools.ts, listed by the core providers: a tool a site does not
+ * offer, such as the overlay tools on a site without overlays, is not on the card). Read from the composition at call time (it loads no module).
+ */
+export async function declaredCoreTools(): Promise<DeclaredTool[]> {
+  const { guardedCoreTools } = await import("@/core/platform");
+  return guardedCoreTools();
 }
 
 /**
@@ -134,12 +147,13 @@ export async function declaredToolLabels(tools: readonly DeclaredTool[], t: (key
   const labels = new Map<string, LocalizedString | undefined>();
   if (tools.some((d) => !d.engine)) for (const mod of await getInstalledModules()) for (const decl of mod.manifest.mcp ?? []) labels.set(`${mod.manifest.id}/${decl.name}`, decl.label);
   // The module id in front: a module action is never read as a core tool of the same name.
-  return tools.map((d) => toolLabel({ name: `${d.moduleId}__${d.name}`, ...(d.engine ? { labelKey: engineToolLabelKey(d.name) } : { label: labels.get(`${d.moduleId}/${d.name}`) }) }, t, locale, defaultLocale));
+  // A guarded core tool takes the core's label (`aim.label.<name>`): its name has no module in front.
+  return tools.map((d) => toolLabel(d.core ? { name: d.name } : { name: `${d.moduleId}__${d.name}`, ...(d.engine ? { labelKey: engineToolLabelKey(d.name) } : { label: labels.get(`${d.moduleId}/${d.name}`) }) }, t, locale, defaultLocale));
 }
 
-/** Every tool the card may show: the module actions that declare a right, and the content engine's tools (T-095 part 6). */
+/** Every tool the card may show: the module actions that declare a right, the content engine's tools (T-095 part 6) and the guarded core tools (T-095, deletions). */
 async function declaredTools(): Promise<DeclaredTool[]> {
-  return [...await declaredModuleTools(), ...await declaredEngineTools()];
+  return [...await declaredModuleTools(), ...await declaredEngineTools(), ...await declaredCoreTools()];
 }
 
 export async function pendingAcks(): Promise<DeclaredTool[]> {

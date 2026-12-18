@@ -26,7 +26,7 @@ On **every request** (`tools/list` and `tools/call`), `canUse` (`services/mcp/ac
 
 | Tool | The owner needs |
 |---|---|
-| `<instance>__list_entries`, `get_entry`, `create_draft`, `update_draft` | `core:entries.edit` |
+| `<instance>__list_entries`, `get_entry`, `create_draft`, `update_draft`, `delete_entry` | `core:entries.edit` (`delete_entry` on a PUBLISHED entry also needs `core:entries.publish`, checked when it runs, as the admin's button) |
 | `<instance>__publish`, `unpublish`, `update_published_meta` | `core:entries.publish` |
 | `redirects_*`, `media_*` | the editor tier |
 | `navigation_*`, `home_sections_*`, `site_settings_*`, `overlay_skin*`, `maintenance_*` reads, settings, appearance, `log_list` | the admin tier |

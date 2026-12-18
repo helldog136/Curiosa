@@ -2,6 +2,7 @@ import { prisma } from "@/core/db";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { personalKeyPowerIds } from "@/core/services/mcp/fullPowers";
 import { OAUTH_KIND } from "@/core/services/mcp/tokens";
+import { toolOfAction } from "@/core/services/mcp/coreTools";
 import { ALWAYS_HUMAN, LEVEL3 } from "./level3Registry";
 import { getApprovalMode, type ApprovalMode } from "./settings";
 import type { Level3Action } from "./requests";
@@ -56,8 +57,9 @@ export function toolAlwaysAsks(toolName: string, strictPersonal: boolean): boole
 }
 
 /** The upkeep tool names (`maintenance_<action>`) that wait for a person whatever the mode, as `maintenance_my_access` tells an assistant. Not strict: exactly `ALWAYS_HUMAN`, as before. */
+/** (T-095) The tool of an action by its row (`overlay_rule_delete` is asked by `overlay_skin_rules_delete`), `maintenance_<action>` for every upkeep action as before. */
 export const alwaysAskedTools = (strictPersonal: boolean): string[] =>
-  (strictPersonal ? LEVEL3.map((d) => d.name).filter((a) => !PERSONAL_DIRECT_ALLOWED.has(a) && !a.startsWith("entry_")) : [...ALWAYS_HUMAN]).map((a) => `maintenance_${a}`);
+  (strictPersonal ? LEVEL3.map((d) => d.name).filter((a) => !PERSONAL_DIRECT_ALLOWED.has(a) && !a.startsWith("entry_")) : [...ALWAYS_HUMAN]).map((a) => toolOfAction(a) ?? `maintenance_${a}`);
 
 /** The facts the rule needs about one access, read now from the row and the settings (a change is effective on the next request, in any process). */
 export async function approvalSubject(tokenId: string | undefined): Promise<ApprovalSubject> {

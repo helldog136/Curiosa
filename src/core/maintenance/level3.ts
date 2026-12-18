@@ -26,7 +26,8 @@ export type Params = { module?: string; instance?: string; /** Skins : l'identif
   /** `skin_set_options`: colours and fonts, as given to the tool. */ options?: Record<string, unknown>;
   /** `skin_customize`: values, look and reset, as given to the tool. */ customize?: Record<string, unknown>;
   /** `navigation_set`: the whole menu; `home_sections_set`: the whole home page, as given to the tool. */ entries?: unknown; sections?: unknown;
-  /** `site_settings_set`: the arguments, as given to the tool. */ site?: Record<string, unknown> };
+  /** `site_settings_set`: the arguments, as given to the tool. */ site?: Record<string, unknown>;
+  /** `overlay_rule_delete`: the overlay page and the context value of the rule to remove. */ page?: unknown; value?: unknown };
 
 export type Actor = { name: string; tokenId?: string };
 
