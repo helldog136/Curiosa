@@ -9,13 +9,13 @@ The core does not know any module by name. Modules talk to each other through tw
 - a **service** is something a module *offers* (`offers`) and another *requires* (`requires`, optional or not): a module asks for a service, never for another module by name;
 - a **topic** is a list of items a module *provides* (`provides`) and others *consume* (`consumes`).
 
-This map lists what the modules of the catalogue declare, as of catalogue version 1.123.0. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
+This map lists what the modules of the catalogue declare, as of catalogue version 1.130.0. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
 
 *Required by* lists the modules that cannot work without the service; *Used if present* lists those that use it when it is there and do without it otherwise; *Consumed by* lists the modules that read the items of a topic.
 
 A dash in *Offered by* or *Provided by* means the core itself provides it (the topics whose name starts with `core.`) or that no module of the catalogue does.
 
-65 modules take part, through 26 services and 28 topics.
+68 modules take part, through 28 services and 28 topics.
 
 ## Services
 
@@ -36,6 +36,8 @@ A dash in *Offered by* or *Provided by* means the core itself provides it (the t
 | `game.cover` | `game-covers` | — | `game-suggestions`, `planning`, `stream-story` |
 | `game.played` | `game-suggestions` | — | `planning` |
 | `home-assistant.bridge` | `home-assistant` | — | `twitch-bot`, `youtube-live-actions` |
+| `payment.consumer` | `shop` | — | `payment-mollie`, `payment-sumup` |
+| `payment.provider` | `payment-mollie`, `payment-sumup` | — | `shop` |
 | `privacy.subject` | `commissions`, `directory`, `partnerships`, `stream-story`, `supporters`, `thanks-wall`, `twitch-raid` | — | `contacts` |
 | `streamerbot.bridge` | `streamerbot` | — | `twitch-bot` |
 | `supporters.public` | `supporters` | — | — |
