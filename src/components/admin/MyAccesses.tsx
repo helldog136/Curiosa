@@ -19,6 +19,7 @@ import { PLAIN_INPUT, MANAGER_IGNORE } from "./managerHints";
 import { submitKeepingValues } from "./keepValues";
 import { createGate } from "./singleFlight";
 import { ui } from "./ui";
+import { CutText } from "./CutText";
 import { LiveSearch } from "./LiveSearch";
 import { searchText } from "@/core/adminkit/search";
 
@@ -119,12 +120,14 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className={c ? "min-w-[14rem] flex-1" : "min-w-0 flex-1"}>
           {/* (390 px) the switch and the menu of a connection go under its details rather than cut its name. A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
-          <p className="truncate font-medium" title={row.name}>{c ? c.assistant : row.name}</p>
+          {/* (R16) A long name is cut with « … », complete in its tooltip and, while cut, shown whole on keyboard focus (CutText). */}
+          <p className="font-medium"><CutText text={c ? c.assistant : row.name} title={row.name} testid="my-access-name" /></p>
           <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{row.fullPowers && <StatusPill tone="danger" testid="my-access-fullpowers">{row.fullPowers.pill}</StatusPill>}{c && <time dateTime={c.endsIso} className="whitespace-nowrap text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={row.fullPowers ? row.fullPowers.why : labels.ceiling} name={row.fullPowers ? row.fullPowers.pill : row.name} always /></p>
         </div>
         <div className="flex items-center gap-2">
           {row.state === "inert" ? null : (
-            <Switch label={labels.switchLabel.replace("{name}", row.name)} checked={row.state === "active"} onText={labels.active} offText={labels.paused} testid="my-access-switch"
+            /* (R37) A row switch writes no state word: its position, colour and mark say it, its accessible name keeps the access and the state; a paused row says « Paused » once, in its badge. */
+            <Switch quiet label={labels.switchLabel.replace("{name}", row.name)} checked={row.state === "active"} onText={labels.active} offText={labels.paused} testid="my-access-switch"
               onToggle={async (next) => {
                 if (!next) return pause(row.id);
                 setAsking(true);

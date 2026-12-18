@@ -52,6 +52,11 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **Une demande montre ce qui sera envoyé.** Quand un bouton proposé aux assistants attend votre accord, la demande dit son nom, le module et chaque valeur en entier ; si la personne titulaire n'a plus le droit, elle ne s'exécute jamais.
 - **(English) A request shows what will be sent.** When a button offered to assistants waits for your approval, the request says its name, the module and every value in full; if the person who owns the access lost the right, it never runs.
 
+### Corrections
+
+- **« Mes accès IA » n'écrit plus « Actif » sur chaque ligne.** L'interrupteur montre l'état ; seul un accès en pause le dit. Un nom trop long est coupé avec « … » et s'affiche en entier au survol ou au clavier.
+- **(English) "My AI accesses" no longer writes "Active" on every row.** The switch shows the state; only a paused access says so. A name too long is cut with "…" and shows in full on hover or with the keyboard.
+
 ### Pour les développeurs
 
 - Le test de la boucle d'événements de `backup-async` mesure le temps de calcul du fil principal pendant chaque retard du minuteur (`process.threadCpuUsage`) : une machine chargée ne le fait plus échouer, un vrai blocage de plus de 200 ms échoue toujours (deux tests le vérifient).
@@ -96,6 +101,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** Personal page by area (`account/ai/[id]`, `personalAi/areas.ts`): the owner of the access only; the ceiling is their current rights (`resolvePersonalOwner`, pause ignored). The three writes are shared with the page of an access (`core/mcpAreaWrites.ts`), and so are the views (`assistants/areaViews.tsx`); journal `mcp.areas.*` in their name.
 - Pont `adminActions` → outils (`assistantActions` du manifeste, `modules/adminBridge.ts`) : adhésion action par action, `destructive`, `request` et libellé `en`/`fr` obligatoires, champs fichier ou secret et noms de connexion refusés. Même chemin que le bouton (`performAdminAction`), même journal (acteur `mcp:<nom>`) ; une demande passe par `module_admin_action`.
 - **(English)** Bridge from `adminActions` to tools (manifest `assistantActions`, `modules/adminBridge.ts`): opt-in action by action; `destructive`, `request` and an `en`/`fr` label required; file or secret fields and login names refused. Same path as the button (`performAdminAction`), same journal (actor `mcp:<name>`); a request goes through `module_admin_action`.
+- Nouvelle brique `CutText` (`components/admin/CutText.tsx`) : texte sur une ligne coupé avec « … », complet dans `title`, et tant qu'il est coupé, atteignable au clavier, le focus l'affichant en entier (R16, R28). `MyAccesses` l'utilise, et son interrupteur de ligne passe en `quiet` (R37) ; `myai.switchLabel` ne nomme plus que l'accès.
+- **(English)** New `CutText` brick (`components/admin/CutText.tsx`): one-line text cut with "…", complete in `title`, and while cut, reachable with the keyboard, the focus showing it in full (R16, R28). `MyAccesses` uses it, and its row switch becomes `quiet` (R37); `myai.switchLabel` now names the access only.
 
 ## 0.62.0 — 2026-12-14
 
