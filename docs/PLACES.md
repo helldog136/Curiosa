@@ -119,7 +119,7 @@ Rules:
 | Section order | `order`, connectors first, module name, instance label |
 | Page visibility | at least one section of an active instance that this person may see (settings: administrators; blocks: `<module>:open`), and not `advancedOnly` in simple mode. Decided from manifests only |
 | A group with one page | the page shows directly, without heading |
-| Dual mode | a module that places everything it shows (its "use" and "settings" content and every added tab) leaves the sidebar; its page stays in Extensions. Others keep their `adminMenu` entry |
+| Dual mode | a module that places everything it shows (its "use" and "settings" content and every added tab) leaves the sidebar; its page stays in Extensions. A module with entries (`content`) never does: its entry opens its list of entries, which no place page shows. Others keep their `adminMenu` entry |
 | R12 | the sidebar names are checked at runtime (name and first word, per language); the later entry gets its group as qualifier (« Pages d'overlay · Administration ») |
 
 ## 6. Rendering
