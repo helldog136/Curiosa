@@ -86,7 +86,8 @@ test("levelOf: the seven tools of the content engine", () => {
 test("levelOf: every core tool of the catalogue", () => {
   const expected = {
     manage: ["log_list", "maintenance_module_configure_advanced", "maintenance_skin_remove", "maintenance_module_update", "maintenance_modules_update_all", "maintenance_core_update",
-      "maintenance_module_uninstall", "redirects_delete", "maintenance_module_install", "maintenance_instance_add", "maintenance_skin_install", "maintenance_skin_update", "maintenance_skins_update_all"],
+      "maintenance_module_uninstall", "redirects_delete", "maintenance_module_install", "maintenance_instance_add", "maintenance_skin_install", "maintenance_skin_update", "maintenance_skins_update_all",
+      "overlay_skin_rules_delete"],
     publish: ["navigation_set", "home_sections_set", "site_settings_set", "maintenance_skin_activate", "maintenance_font_set", "maintenance_skin_set_options", "maintenance_skin_customize"],
     prepare: ["maintenance_check_updates", "maintenance_backup_run", "maintenance_module_reinstall", "maintenance_module_restart", "maintenance_content_check_run", "maintenance_module_configure",
       "redirects_create", "redirects_update", "media_upload", "media_set_alt", "overlay_skin_rules_create", "overlay_skin_rules_update", "media_import"],

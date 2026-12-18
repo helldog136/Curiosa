@@ -182,8 +182,11 @@ export default {
 | `overlay_skin_rules_list` | read | yes |
 | `overlay_skin_rules_create` | write | no |
 | `overlay_skin_rules_update` | write | no |
+| `overlay_skin_rules_delete` | delete (a request) | no |
 
-They use the same validation as the administration (`overlays/lookService.ts`): a skin must be installed and working, a context must be offered by an active module, a value must be one the module knows (an id, or its unique name). No tool deletes anything: a rule is neutralised by pointing it at another skin and removed in the administration. In the rights presets, the reads belong to "read" and the writes to "full".
+They use the same validation as the administration (`overlays/lookService.ts`): a skin must be installed and working, a context must be offered by an active module, a value must be one the module knows (an id, or its unique name). In the rights presets, the reads belong to "read" and the writes to "full".
+
+`overlay_skin_rules_delete { page, value }` (T-095) removes ONE rule exactly as the administration's « Remove » button does: both call `removeSkinRule` (`overlays/lookService.ts`), which writes the same journal line (`overlay.skin.rule.remove`). It is a level 3 request (`overlay_rule_delete`, `maintenance/deletions.ts`): it follows the owner's approval setting (a strict personal access always asks), the rule is read again when it runs and a rule changed since the request is not removed. Destructive, never on by default, in no profile, the admin tier like the other overlay tools, area `appearance` at level `manage`; added after rights by area, so no area opens it before the owner agrees (rightAck.ts, CORE TOOLS).
 
 ## 7. Backup and upgrades
 

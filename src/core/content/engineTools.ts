@@ -9,7 +9,7 @@ import { CONTENT_EDIT, CONTENT_PUBLISH } from "@/core/services/mcp/ownerCeiling"
  * the areas read on the served tool (`levelOf`): a test checks it against every tool content/mcp.ts serves.
  */
 export type EngineToolKind = {
-  kind: "list_entries" | "get_entry" | "create_draft" | "update_draft" | "publish" | "unpublish" | "update_published_meta";
+  kind: "list_entries" | "get_entry" | "create_draft" | "update_draft" | "publish" | "unpublish" | "update_published_meta" | "delete_entry";
   readOnly: boolean;
   /** The engine's default for the tool (content/mcp.ts `default`). */
   default: boolean;
@@ -17,6 +17,13 @@ export type EngineToolKind = {
   request?: true;
   /** Not built when the module declares its own action of this name. */
   yields?: true;
+  /** (T-095) It deletes something (a level "manage" tool, never on by default). */
+  destructive?: true;
+  /**
+   * (T-095) Added after the guard recorded the engine tools: never written into a baseline (rightAck.ts), so it waits for the owner's agreement on every site
+   * before an area opens it, including a site whose baseline is written or completed later.
+   */
+  agreement?: true;
 };
 
 export const ENGINE_TOOL_KINDS: readonly EngineToolKind[] = [
@@ -27,6 +34,7 @@ export const ENGINE_TOOL_KINDS: readonly EngineToolKind[] = [
   { kind: "publish", readOnly: false, default: false, request: true, yields: true },
   { kind: "unpublish", readOnly: false, default: false, request: true, yields: true },
   { kind: "update_published_meta", readOnly: false, default: false, yields: true },
+  { kind: "delete_entry", readOnly: false, default: false, request: true, yields: true, destructive: true, agreement: true },
 ];
 
 /** What the engine reads from a manifest: its id, its content block, its own actions, and what `categoryOf` reads. */
@@ -47,5 +55,5 @@ export const engineToolArea = (kind: string, manifest: EngineModule): McpCategor
 
 /** The level in the areas of an engine tool, computed as `levelOf` computes it on the served tool (`<instance>__<kind>`, an instance). */
 export function engineToolLevel(k: EngineToolKind, moduleId: string): ToolLevel {
-  return levelOf({ name: `${moduleId}__${k.kind}`, instanceId: moduleId, readOnly: k.readOnly, default: k.default, destructive: false, ...(k.request ? { request: true } : {}) });
+  return levelOf({ name: `${moduleId}__${k.kind}`, instanceId: moduleId, readOnly: k.readOnly, default: k.default, destructive: k.destructive === true, ...(k.request ? { request: true } : {}) });
 }

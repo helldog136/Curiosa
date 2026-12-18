@@ -8,7 +8,8 @@
  *  - `profile`: the starting profile that first allows it, or `excluded` with the reason (profiles.ts derives `PROFILE_TOOLS` and `PROFILE_EXCLUDED` from it; the order of
  *    the rows is the order of the profile lists);
  *  - `level3`: the level 3 action (a request the owner approves, see maintenance/level3.ts) that the tool asks for, if it is one;
- *  - `category`: (T-095) the theme of assistant rights the tool belongs to (categories.ts). Required: a row without it does not compile, and a catalogue test checks it.
+ *  - `category`: (T-095) the theme of assistant rights the tool belongs to (categories.ts). Required: a row without it does not compile, and a catalogue test checks it;
+ *  - `agreement`: (T-095) a tool added after rights by area: it waits for the owner's agreement before an area opens it (rightAck.ts, CORE TOOLS).
  *
  * Adding a core tool: one row here (a catalogue test fails for a tool that has none). Adding a level 3 action: one row here, then its definition (maintenance/level3Registry.ts
  * does not compile until it exists, and a test compares the two).
@@ -20,7 +21,14 @@ import type { ToolRequirement } from "./ownerCeiling";
 export type AccessProfileName = "read" | "assistant" | "full";
 type Placement = { profile: AccessProfileName; excluded?: never } | { excluded: string; profile?: never };
 
-export type CoreToolRight = { name: string; category: McpCategory; requires: ToolRequirement; level3?: string } & Placement;
+export type CoreToolRight = {
+  name: string; category: McpCategory; requires: ToolRequirement; level3?: string;
+  /**
+   * (T-095) The tool was added after rights by area existed: no area opens it until the owner agrees to it on the AI assistants page (rightAck.ts, CORE TOOLS). An
+   * exception for the tool, full powers and the old model are not concerned (they never read the area). Every core tool added from now on that writes carries it.
+   */
+  agreement?: true;
+} & Placement;
 /** A level 3 action whose tool is not a core tool (the tool of a content instance, built by the content engine). */
 export type ActionRight = { level3: string; requires: ToolRequirement };
 
@@ -108,12 +116,16 @@ export const CORE_TOOLS = [
   defineCoreTool({ name: "maintenance_core_update", category: "upkeep", requires: UPDATES, excluded: "Updating the core is upkeep, not setup.", level3: "core_update" }),
   defineCoreTool({ name: "maintenance_module_uninstall", category: "upkeep", requires: INSTALL, excluded: "Uninstalling can lose data.", level3: "module_uninstall" }),
   defineCoreTool({ name: "redirects_delete", category: "content", requires: EDITOR, excluded: "Deletes short links." }),
+  // (T-095) Deletions a person can make in the admin, asked as requests that follow the approval setting; added after rights by area, so no area opens them before the owner agrees.
+  defineCoreTool({ name: "overlay_skin_rules_delete", category: "appearance", requires: ADMIN, excluded: "Deletes a skin rule of an overlay page.", level3: "overlay_rule_delete", agreement: true }),
 ] as const;
 
 /** Level 3 actions whose tool is built per content instance (`<instance>__publish`, `<instance>__unpublish`, content/mcp.ts): publishing is a right of its own. */
 export const CONTENT_ACTIONS = [
   defineAction({ level3: "entry_publish", requires: PUBLISH }),
   defineAction({ level3: "entry_unpublish", requires: PUBLISH }),
+  // (T-095) Deleting an entry needs the right to write content, as the admin's button (a PUBLISHED entry also needs the right to publish, checked when it runs).
+  defineAction({ level3: "entry_delete", requires: EDIT }),
 ] as const;
 
 /**

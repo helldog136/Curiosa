@@ -1,5 +1,6 @@
+import { record } from "@/core/auditRecord";
 import { listContexts } from "./context";
-import { validateLook, type LookIssue, type PageLook } from "./look";
+import { VALUE_MAX, validateLook, type LookIssue, type PageLook } from "./look";
 import type { OverlayPageData } from "./model";
 import { getPage, saveLook } from "./store";
 import { usableOverlaySkinIds } from "./skinLoad";
@@ -18,4 +19,16 @@ export async function updateLook(pageId: string, next: (current: PageLook) => un
   if (!checked.ok) return { ok: false, error: "invalid", issues: checked.issues };
   const saved = await saveLook(pageId, checked.value);
   return saved.ok ? { ok: true, page: saved.page } : { ok: false, error: "notFound", issues: [] };
+}
+
+/**
+ * Removes the skin rule of one context value from a page: the ONE implementation, called by the admin's « Remove » button (overlay-pages/[id]/skin/actions.ts
+ * `removeRuleAction`) and by the assistant's request `overlay_rule_delete` (maintenance/deletions.ts). Only that rule goes: the page, its default skin, its other
+ * rules and the skins themselves stay. The journal line is the same for both (`overlay.skin.rule.remove` with the page id); only the actor differs.
+ */
+export async function removeSkinRule(pageId: string, value: string, actor: string, lang: string, defaultLocale: string): Promise<LookUpdate> {
+  const wanted = String(value ?? "").slice(0, VALUE_MAX);
+  const r = await updateLook(pageId, (cur) => ({ ...cur, byContext: { ...cur.byContext, rules: cur.byContext.rules.filter((x) => x.value !== wanted) } }), lang, defaultLocale);
+  await record({ actor, action: "overlay.skin.rule.remove", target: pageId });
+  return r;
 }

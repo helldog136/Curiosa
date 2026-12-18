@@ -46,7 +46,7 @@ type Shown = { skin: string | null; url: string | null; code: string | null; tag
  * A fingerprint of what the owner is shown (not the content itself): the texts of every language AND the link, code, tags, cover, icon, custom fields and page skin.
  * (0.46.1) It used to cover the texts and the skin only: `update_draft` changes `url`, `code` and `tags`, so a draft could change where it points after the request.
  */
-function fingerprint(translations: { locale: string; title: string; summary: string; body: string }[], shown: Shown): string {
+export function fingerprint(translations: { locale: string; title: string; summary: string; body: string }[], shown: Shown): string {
   const rows = translations.map((t) => [t.locale, t.title, t.summary, t.body]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   return crypto.createHash("sha256").update(JSON.stringify([rows, [shown.skin, shown.url, shown.code, shown.tags, shown.cover, shown.icon, shown.fields]])).digest("hex").slice(0, 16);
 }

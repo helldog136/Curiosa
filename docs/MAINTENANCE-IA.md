@@ -263,7 +263,20 @@ Offering `listChanged` would need a long-lived `GET` event stream per connection
 
 ### Tool metadata: `request` is not `destructive`
 
-`McpTool.request` marks a tool that creates a request (or acts at once when the owner chose so). `destructive` is now reserved for what deletes (`maintenance_module_uninstall`, `maintenance_skin_remove`, `redirects_delete`, a module's own destructive actions). Profiles and the rights page read both: a request needs no "this deletes data" confirmation but is shown as a request.
+`McpTool.request` marks a tool that creates a request (or acts at once when the owner chose so). `destructive` is now reserved for what deletes (`maintenance_module_uninstall`, `maintenance_skin_remove`, `redirects_delete`, `<instance>__delete_entry`, `overlay_skin_rules_delete`, a module's own destructive actions). Profiles and the rights page read both: a request needs no "this deletes data" confirmation but is shown as a request.
+
+### Deletions a person can make in the admin (T-095)
+
+Two level 3 requests, defined in `maintenance/deletions.ts`, run by the SAME function as the admin's button (no second implementation) and writing the same journal line; destructive, never on by default, in no profile, level `manage` in their area; they follow the approval setting like uninstalling (not `ALWAYS_HUMAN`; a strict personal access always asks):
+
+| Tool | Request | Admin function | Right | Area |
+|---|---|---|---|---|
+| `<instance>__delete_entry {id}` | `entry_delete` | `deleteEntryRecord` (content/deleteEntry.ts) | `core:entries.edit`; a published entry also `core:entries.publish`, when it runs | the module's (content) |
+| `overlay_skin_rules_delete {page, value}` | `overlay_rule_delete` | `removeSkinRule` (overlays/lookService.ts) | admin tier | appearance |
+
+An entry that the menu opens or a short link follows is refused, with the places named (the admin's button would delete it and leave them pointing at nothing). The plan is prepared again when the request runs: anything changed since the request (text, status, title, the rule's skin) and nothing is deleted. Added after rights by area: no area opens them before the owner agrees on the AI assistants page (`delete_entry` is an engine kind marked `agreement`, `overlay_skin_rules_delete` a core row marked `agreement`; neither is ever written into a baseline).
+
+Deliberately left out: deleting an image (the admin has no such button, and where an image is used is only partly known), an instance (reserved right `core:modules.install`, removes data of every entry), an overlay page (no overlay page tool exists yet), a language version of an entry (a later step), a menu item (covered by `navigation_set`, which replaces the whole list), a short link (`redirects_delete` exists).
 
 ## The menu and the home page: `navigation_*` and `home_sections_*` (English addendum)
 

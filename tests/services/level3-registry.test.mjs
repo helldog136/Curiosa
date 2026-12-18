@@ -37,7 +37,7 @@ const golden_ = (list) => list.filter((a) => a !== BRIDGE);
 
 // ── The derived tables equal the hand-written ones they replaced ─────────────────────────────────────────
 
-test("the names of the level 3 actions: the 17 of core 0.47.0, plus skin_update and skins_update_all (0.61.0)", () => {
+test("the names of the level 3 actions: the 17 of core 0.47.0, plus skin_update and skins_update_all (0.61.0), entry_delete and overlay_rule_delete (T-095 deletions), plus the bridge", () => {
   assert.deepEqual(sorted(golden_(Q.LEVEL3_ACTIONS)), sorted(golden.LEVEL3_ACTIONS));
   assert.deepEqual(sorted(golden_(R.LEVEL3.map((d) => d.name))), sorted(golden.LEVEL3_ACTIONS));
   assert.ok(Q.LEVEL3_ACTIONS.includes(BRIDGE), "plus the bridge of admin buttons (T-095)");
@@ -93,7 +93,11 @@ test("the sentence of the owner and the text of the journal, for every kind of p
 // ── One definition per action, complete ─────────────────────────────────────────────────────────────────
 
 test("every level 3 action has a definition, an input, a class, a requirement, a profile placement and (when it has a core tool) a tool of that name", async () => {
+  // (T-095) The overlay tools are served only on a site that uses overlays: one page makes it one.
+  const overlayStore = await import("@/core/overlays/store");
+  const page = (await overlayStore.createPage({ name: "Main", width: 1920, height: 1080 })).page;
   const catalogue = await platform.listMcpToolCatalogue();
+  await overlayStore.deletePage(page.id);
   const byName = new Map(catalogue.map((t) => [t.name, t]));
   const rows = new Map(K.CORE_TOOL_ROWS.map((r) => [r.name, r]));
   for (const action of K.LEVEL3_ACTIONS) {
@@ -152,7 +156,7 @@ async function spied(action, { prepare, execute = async () => ({ ok: true, messa
 }
 
 const KINDS = {
-  again: ["core_update", "module_update", "modules_update_all", "module_uninstall", "module_install", "skin_install", "skin_activate", "skin_remove", "skin_update", "skins_update_all", "font_set", "instance_add", "entry_publish", "entry_unpublish"],
+  again: ["core_update", "module_update", "modules_update_all", "module_uninstall", "module_install", "skin_install", "skin_activate", "skin_remove", "skin_update", "skins_update_all", "font_set", "instance_add", "entry_publish", "entry_unpublish", "entry_delete", "overlay_rule_delete"],
   inside: ["skin_set_options", "skin_customize", "site_settings_set", "navigation_set", "home_sections_set"],
   stepwise: ["module_install"],
 };

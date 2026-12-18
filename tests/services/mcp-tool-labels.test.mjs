@@ -24,8 +24,8 @@ const tr = (lang) => (key) => dict[lang][key] ?? key;
 
 test("catalogue: every core tool and every tool of the content engine has a label in EN and FR, 40 characters at most, no colon, no underscore", () => {
   const keys = [...CORE_TOOLS.map((r) => L.coreToolLabelKey(r.name)), ...ENGINE_TOOL_KINDS.map((k) => L.engineToolLabelKey(k.kind))];
-  assert.equal(CORE_TOOLS.length, 62, "the core tools counted here");
-  assert.equal(keys.length, 69);
+  assert.equal(CORE_TOOLS.length, 63, "the core tools counted here");
+  assert.equal(keys.length, 71);
   for (const lang of ["en", "fr"]) {
     for (const key of keys) {
       const text = dict[lang][key];

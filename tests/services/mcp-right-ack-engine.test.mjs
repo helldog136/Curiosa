@@ -36,6 +36,11 @@ after(() => db.close());
 const MOD = "blog";
 const PASSWORD = "correct horse 12";
 const KINDS = ["create_draft", "get_entry", "list_entries", "publish", "unpublish", "update_draft", "update_published_meta"];
+// (T-095 deletions) An engine kind added after the guard: never written into a baseline, it waits for the owner's click on every site, a new one included.
+const LATER = ["delete_entry"];
+const ALL = [...KINDS, ...LATER].sort();
+/** What waits apart from the kinds added later (what these tests were written about: the tools that were in force). */
+const moved = async () => (await RS.pendingAcks()).filter((d) => !LATER.includes(d.name));
 let U; let KEY;
 
 const manifestFile = (id = MOD) => path.join(db.dir, "modules", id, "module.json");
@@ -98,40 +103,41 @@ test("a content module moved to another area: its engine tools wait for the owne
   const a = await accesses();
   const before = await others(a);
   assert.deepEqual(await namesOf(a.areas), ["create_draft", "get_entry", "list_entries", "update_draft"], "content prepares: publishing needs publish");
-  assert.deepEqual(await RS.pendingAcks(), []);
+  assert.deepEqual((await RS.pendingAcks()).map((d) => d.name), LATER, "a kind added after the guard waits from the start, even on a baseline written now");
 
-  // A new version in the same area: nothing waits.
+  // A new version in the same area: nothing else waits.
   await release("1.0.1");
-  assert.deepEqual(await RS.pendingAcks(), []);
+  assert.deepEqual(await moved(), []);
 
   // The module moves to `live`, where the access may manage. Without the guard, the access by areas would gain publishing.
   await release("1.1.0", "live");
   const pending = await RS.pendingAcks();
-  assert.deepEqual(pending.map((d) => d.name).sort(), KINDS, "every engine tool moved, each once");
+  assert.deepEqual(pending.map((d) => d.name).sort(), ALL, "every engine tool moved, each once");
   assert.ok(pending.every((d) => d.engine === true && d.area === "live"));
   assert.match(RA.pendingFingerprint(pending), /^blog\/content:create_draft=core:entries\.edit#2~live\^prepare@1\.1\.0\|/);
   assert.deepEqual(await namesOf(a.areas), [], "the access by areas gains nothing, and keeps nothing of the moved tools");
   assert.equal(await callable(a.areas, "create_draft", { title: "A draft" }), false, "called by name: refused");
   assert.deepEqual(await others(a), before, "the old model, full powers and a legacy access never read the area: nothing changes");
   const ops = (await OPS.availableOperations({ name: "Areas", tokenId: a.areasId }, { module: MOD })).modules[0];
-  assert.deepEqual(ops.operations.filter((o) => o.why === "awaiting_owner_ack").length, 7, "the assistant is told why, for each engine tool");
+  assert.deepEqual(ops.operations.filter((o) => o.why === "awaiting_owner_ack").length, 8, "the assistant is told why, for each engine tool");
 
   // The owner agrees on the assistants page: the click records the new area, by module and kind; the journal names the kind as it is keyed.
   as(U.editor);
   await assert.rejects(Actions.agreeToPendingAction(RA.pendingFingerprint(pending)));
   as(U.owner);
-  assert.deepEqual(await Actions.agreeToPendingAction(RA.pendingFingerprint(pending)), { ok: "Granted: 7. Assistants see them after they reconnect." });
+  assert.deepEqual(await Actions.agreeToPendingAction(RA.pendingFingerprint(pending)), { ok: "Granted: 8. Assistants see them after they reconnect." });
   assert.match((await db.prisma.auditLog.findFirst({ where: { action: "mcp.categories.ack" } })).target, /blog@1\.1\.0\/content:create_draft/);
   assert.deepEqual((await stored(RA.ACK_KEY)).tools[`${MOD}/content:publish`], { right: "core:entries.publish", level: 2, version: "1.1.0", area: "live", areaLevel: "publish" });
   assert.deepEqual(await RS.pendingAcks(), []);
-  assert.deepEqual(await namesOf(a.areas), KINDS, "live manages: every engine tool, publishing included");
+  assert.deepEqual(await namesOf(a.areas), ALL, "live manages: every engine tool, publishing and deleting included");
   assert.equal(await callable(a.areas, "create_draft", { title: "A draft" }), true);
 
-  // Back to its first area: the baseline covers it. To a third one: it waits again.
+  // Back to its first area: the baseline covers it (not a kind added later: the baseline never holds it, the agreement holds `live`). To a third one: it waits again.
   await release("1.2.0");
-  assert.deepEqual(await RS.pendingAcks(), []);
+  assert.deepEqual(await moved(), []);
+  assert.deepEqual((await RS.pendingAcks()).map((d) => d.name), LATER);
   await release("1.3.0", "partners");
-  assert.equal((await RS.pendingAcks()).length, 7);
+  assert.equal((await RS.pendingAcks()).length, 8);
   assert.deepEqual(await others(a), before);
 });
 
@@ -143,19 +149,19 @@ test("a new instance of an agreed content module waits for nothing; a content mo
   // A second blog: the same tools, in the same area, at the same level. No click.
   const second = (await createInstance(db.prisma, { manifest: manifestOf(), names: { en: "Diary" } })).key;
   assert.deepEqual(await RS.pendingAcks(), []);
-  assert.deepEqual(await namesOf(a.areas, second), KINDS, "the agreement is the module's, not the instance's");
+  assert.deepEqual(await namesOf(a.areas, second), ALL, "the agreement is the module's, not the instance's");
   // A content module installed after the baseline: its engine tools were never in force, they wait like the new actions of any module added later.
   await db.fixture("links");
   const links = (await createInstance(db.prisma, { manifest: manifestOf("links"), names: { en: "Links" } })).key;
   const waiting = await RS.pendingAcks();
   assert.ok(waiting.length > 0 && waiting.every((d) => d.moduleId === "links" && d.engine === true), JSON.stringify(waiting.map((d) => d.moduleId)));
   assert.deepEqual(await namesOf(a.areas, links), [], "held back until the click");
-  assert.deepEqual(await namesOf(a.areas, second), KINDS, "the blogs are untouched");
+  assert.deepEqual(await namesOf(a.areas, second), ALL, "the blogs are untouched");
   await click();
   assert.deepEqual(await namesOf(a.areas, links), ["create_draft", "get_entry", "list_entries", "update_draft"], "content prepares: the click opens what the area allows");
   // The engine yields `publish` to a module that declares its own: no engine entry, no engine card line for it.
   const yielded = ET.engineToolsOf({ id: "m", content: {}, mcp: [{ name: "publish" }] }).map((x) => x.kind);
-  assert.equal(yielded.length, 6);
+  assert.equal(yielded.length, 7);
   assert.equal(yielded.includes("publish"), false);
   assert.deepEqual(ET.engineToolsOf({ id: "m", type: "other" }), [], "not a content module: no engine tool");
 });
@@ -165,20 +171,20 @@ test("a change of the level in the areas waits too (a core that computes another
   const a = await accesses();
   // The level and area recorded are exactly the ones `canUse` reads on every served engine tool.
   const served = (await P.listMcpTools()).filter((t) => t.name.startsWith(`${KEY}__`));
-  assert.equal(served.length, 7);
+  assert.equal(served.length, 8);
   const declared = await RS.declaredEngineTools();
   for (const t of served) {
     const d = declared.find((x) => `${KEY}__${x.name}` === t.name);
     assert.equal(d.areaLevel, CAT.levelOf(t), t.name);
     assert.equal(d.area, CAT.categoryOf(t), t.name);
     assert.equal(d.right, t.requires.right, t.name);
-    assert.equal(t.areaPending, undefined, t.name);
+    assert.equal(t.areaPending, LATER.some((k) => t.name === `${KEY}__${k}`) ? true : undefined, t.name);
   }
   // A baseline written by a core that computed another level for create_draft: the tool waits, alone; the click records the level of now.
   const base = await stored(RA.BASELINE_KEY);
   base.tools[`${MOD}/content:create_draft`].areaLevel = "read";
   await db.prisma.setting.update({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } }, data: { value: JSON.stringify(base) } });
-  assert.deepEqual(await pendingNow(), ["content:create_draft~content^prepare"]);
+  assert.deepEqual(await pendingNow(), ["content:create_draft~content^prepare", "content:delete_entry~content^manage"]);
   assert.deepEqual(await namesOf(a.areas), ["get_entry", "list_entries", "update_draft"]);
   await click();
   assert.deepEqual(await namesOf(a.areas), ["create_draft", "get_entry", "list_entries", "update_draft"]);
@@ -200,15 +206,16 @@ test("migration: a baseline written before engine tools is completed once; nothi
   assert.equal(base.areas, true, "the mark of areas is kept");
   assert.ok(Object.keys(base.tools).includes(`${MOD}/content:publish`) && Object.keys(base.tools).some((k) => k.startsWith("links/content:")));
   assert.deepEqual(await namesOf(a.areas), open, "nothing open closed");
-  assert.deepEqual(await RS.pendingAcks(), []);
+  assert.deepEqual(await moved(), []);
+  assert.ok(!Object.keys(base.tools).some((k) => k.endsWith("/content:delete_entry")), "a kind added later is never recorded by the one-time record");
   assert.equal(await RS.recordEngineToolsOnce(), false, "once only");
   const links = (await createInstance(db.prisma, { manifest: manifestOf("links"), names: { en: "Links" } })).key;
-  assert.deepEqual(await RS.pendingAcks(), [], "an instance of a module installed at the record waits for nothing");
+  assert.deepEqual(await moved(), [], "an instance of a module installed at the record waits for nothing");
   assert.ok((await namesOf(a.areas, links)).includes("create_draft"));
 
   // Afterwards, a move waits.
   await release("1.1.0", "live");
-  assert.equal((await RS.pendingAcks()).length, 7);
+  assert.equal((await moved()).length, 7);
   assert.deepEqual(await namesOf(a.areas), []);
 
   // A module install or update records them first when start-up could not (here: an install that fails on its address).
@@ -216,7 +223,7 @@ test("migration: a baseline written before engine tools is completed once; nothi
   await db.prisma.setting.update({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } }, data: { value: JSON.stringify({ tools: {}, areas: true }) } });
   await installModule("not an address");
   assert.equal((await stored(RA.BASELINE_KEY)).content, true);
-  assert.deepEqual(await RS.pendingAcks(), []);
+  assert.deepEqual(await moved(), []);
 
   // Absent: fail closed (start-up writes it, marked, before anything is served).
   await db.prisma.setting.delete({ where: { key_locale: { key: RA.BASELINE_KEY, locale: "" } } });
@@ -266,7 +273,7 @@ test("pure rules: engine flags, the one-time record, and the guard only ever rem
   const levelSets = [undefined, {}, { live: "manage" }, { content: "prepare" }, { content: "publish", live: "read" }];
   let checked = 0; let removed = 0;
   for (const kind of ET.ENGINE_TOOL_KINDS) for (const area of ["content", "live"]) for (const o of owners) for (const kk of kinds) for (const levels of levelSets) for (const scope of ["read", "write"]) for (const grants of [{}, { [`i__${kind.kind}`]: true }, { [`i__${kind.kind}`]: false }]) {
-    const t = { name: `i__${kind.kind}`, instanceId: "i", readOnly: kind.readOnly, default: kind.default, destructive: false, ...(kind.request ? { request: true } : {}), requires: { right: ET.engineToolRight(kind.kind) }, category: area };
+    const t = { name: `i__${kind.kind}`, instanceId: "i", readOnly: kind.readOnly, default: kind.default, destructive: kind.destructive === true, ...(kind.request ? { request: true } : {}), requires: { right: ET.engineToolRight(kind.kind) }, category: area };
     const token = { scope, grants, ...(o ? { personal: o } : {}), ...kk, ...(levels ? { categoryLevels: levels } : {}) };
     const opened = A.canUse(t, token);
     const held = A.canUse({ ...t, areaPending: true }, token);

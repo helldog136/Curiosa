@@ -51,6 +51,11 @@
  * before any module install or update; a baseline written from now on is marked at once). While a READABLE baseline is not marked, engine tools are not checked
  * (exactly the behaviour before this rule, `RightState.engineOpen`); an absent, unreadable or malformed baseline checks them and covers none (fail closed).
  *
+ * CORE TOOLS (T-095, deletions). A core tool added after rights by area (`agreement: true` in coreTools.ts) would be opened at once by every area that reaches its
+ * level, with no click of the owner. Such a tool is keyed `@core/<tool>` (`coreKey`: a module id never starts with "@") and is `areaPending` until the AGREEMENT
+ * records its area and its level in the areas (`coreFlags`, exact coverage, as for engine tools). The baseline never records one (nothing was in force before):
+ * it waits on every site, existing or new, until a holder of `core:mcp.tokens` agrees on the same card. Only what an AREA would grant is held back.
+ *
  * Fail closed: an absent, unreadable or malformed setting covers nothing (every declared right is then pending, until the owner agrees). Neither setting is ever
  * written in a backup (backup/export.ts); a restore drops the agreement carried by a file and keeps the site's own baseline (backup/conversion/stage.ts).
  */
@@ -154,25 +159,41 @@ export const engineKey = (moduleId: string, kind: string): string => ackToolKey(
  */
 export function engineFlags(state: RightState, moduleId: string, kind: string, area: string, areaLevel: string): { areaPending?: true } {
   if (state.engineOpen === true) return {};
-  const key = engineKey(moduleId, kind);
-  const agreed = [state.baseline, state.ack].some((s) => { const e = entryOf(s, key); return !!e && e.area === area && e.areaLevel === areaLevel; });
+  return recordedFlags([state.baseline, state.ack], engineKey(moduleId, kind), area, areaLevel);
+}
+
+/** `areaPending` unless one of these states records this very area and this very level in the areas at `key` (exact coverage: engine and core tools). */
+function recordedFlags(states: readonly AckState[], key: string, area: string, areaLevel: string): { areaPending?: true } {
+  const agreed = states.some((s) => { const e = entryOf(s, key); return !!e && e.area === area && e.areaLevel === areaLevel; });
   return agreed ? {} : { areaPending: true };
+}
+
+/** (CORE TOOLS) The module id under which a guarded core tool is keyed: never a module's (a module id starts with a letter). */
+export const CORE_ACK_MODULE = "@core";
+/** (CORE TOOLS) The key of a guarded core tool in the agreement. */
+export const coreKey = (name: string): string => ackToolKey(CORE_ACK_MODULE, name);
+
+/** (CORE TOOLS) The flag a guarded core tool carries: `areaPending` until the AGREEMENT records this area and this level (the baseline never holds one). */
+export function coreFlags(state: RightState, name: string, area: string, areaLevel: string): { areaPending?: true } {
+  return recordedFlags([state.ack], coreKey(name), area, areaLevel);
 }
 
 /**
  * A tool declared by a module, as the agreement card and the admin action see it. `area`, `areaLevel`: its area and level in the areas now (categories.ts).
  * `engine`: a tool of the content engine (`name` is then its kind, the name the assistant sees after `<instance>__`); its key is `engineKey`.
  */
-export type DeclaredTool = { moduleId: string; version: string; name: string; readOnly?: boolean; destructive?: boolean; right: string; area: string; areaLevel: string; engine?: true };
+export type DeclaredTool = { moduleId: string; version: string; name: string; readOnly?: boolean; destructive?: boolean; right: string; area: string; areaLevel: string; engine?: true;
+  /** (CORE TOOLS) A guarded core tool (`moduleId` is `CORE_ACK_MODULE`, `name` the tool's full name); its key is `coreKey`. */
+  core?: true };
 
 /** The key of a declared tool in the baseline and the agreement. */
-export const declaredKey = (d: Pick<DeclaredTool, "moduleId" | "name" | "engine">): string => (d.engine ? engineKey(d.moduleId, d.name) : ackToolKey(d.moduleId, d.name));
+export const declaredKey = (d: Pick<DeclaredTool, "moduleId" | "name" | "engine" | "core">): string => (d.core ? coreKey(d.name) : d.engine ? engineKey(d.moduleId, d.name) : ackToolKey(d.moduleId, d.name));
 
 /** The tools still waiting (a new right, a higher level, another area or another level in the areas), sorted (module, then tool), each once even if the module has several instances. */
 export function pendingOf(state: RightState, declared: readonly DeclaredTool[]): DeclaredTool[] {
   const seen = new Map<string, DeclaredTool>();
   for (const d of declared) {
-    const f: { ackPending?: true; areaPending?: true } = d.engine ? engineFlags(state, d.moduleId, d.name, d.area, d.areaLevel) : rightFlags(state, d.moduleId, d, d.right, d.area, d.areaLevel);
+    const f: { ackPending?: true; areaPending?: true } = d.core ? coreFlags(state, d.name, d.area, d.areaLevel) : d.engine ? engineFlags(state, d.moduleId, d.name, d.area, d.areaLevel) : rightFlags(state, d.moduleId, d, d.right, d.area, d.areaLevel);
     if (f.ackPending || f.areaPending) seen.set(declaredKey(d), d);
   }
   return [...seen.values()].sort((a, b) => a.moduleId.localeCompare(b.moduleId) || declaredKey(a).localeCompare(declaredKey(b)));

@@ -22,7 +22,7 @@ import { RequestsTab } from "./RequestsTab";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
 import { declaredToolLabels, pendingAcks } from "@/core/modules/mcpRightAck";
-import { pendingFingerprint } from "@/core/services/mcp/rightAck";
+import { CORE_ACK_MODULE, pendingFingerprint } from "@/core/services/mcp/rightAck";
 import { moduleNames } from "@/core/modules/updateStatus";
 import { ackCardReason } from "@/core/modules/reachText";
 import { agreeToPendingAction } from "./actions";
@@ -50,6 +50,8 @@ export default async function AssistantsPage({ searchParams }: { searchParams: P
   const [{ pending }, fullPowers, unowned, toAgree] = await Promise.all([maintenanceSummary(), accessesWithFullPowers(), accessesWithoutOwner(), pendingAcks()]);
   // (T-095) Module actions whose declared right waits for the owner's agreement: one card with one button, nothing at all when none waits (R33).
   const agreeNames = toAgree.length > 0 ? await moduleNames(locale, config.defaultLocale).catch(() => new Map<string, string>()) : new Map<string, string>();
+  // (T-095) A guarded core tool is named as the rights page names the core's own tools.
+  if (toAgree.some((d) => d.core)) agreeNames.set(CORE_ACK_MODULE, t("mcp.platform"));
   // (T-095 part 8) Per module: how many actions, in which area, at which level (reachText.ts).
   const agreeReason = ackCardReason(toAgree, agreeNames, t);
   // (C-459-1) Each action by its short label, with its module (never its code name).
