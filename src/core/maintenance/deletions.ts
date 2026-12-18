@@ -1,5 +1,6 @@
 import { prisma } from "@/core/db";
-import { deleteEntryRecord, entryReferences } from "@/core/content/deleteEntry";
+import { deleteEntryRecord } from "@/core/content/deleteEntry";
+import { loadMenu } from "@/core/menuStore";
 import { getActiveInstances } from "@/core/modules/registry";
 import type { JsonSchemaLite } from "@/core/modules/types";
 import { removeSkinRule } from "@/core/overlays/lookService";
@@ -31,6 +32,18 @@ import type { Plan } from "./requests";
 const samePlan = (a: Plan, b: Plan): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /* ───────────── An entry of a content instance ───────────── */
+
+/**
+ * Where else the site points at this entry: the menu (an item that opens it) and the short links that follow it. The admin's button deletes anyway (the menu item
+ * then shows « no longer exists », the short link falls back to its stored address); the assistant's request REFUSES instead and names each place, so that
+ * nothing changes elsewhere without a person seeing it. Read only.
+ */
+async function entryReferences(entryId: string): Promise<{ menu: number; shortLinks: string[] }> {
+  const { items } = await loadMenu();
+  const menu = items.flatMap((n) => [n, ...(n.children ?? [])]).filter((n) => n.kind === "entry" && n.ref === entryId).length;
+  const shortLinks = (await prisma.redirect.findMany({ where: { entryId }, select: { path: true }, orderBy: { path: "asc" }, take: 20 })).map((r) => r.path);
+  return { menu, shortLinks };
+}
 
 /** May the owner of this access take a PUBLISHED entry off the site (the right to publish, as in the admin)? An access without an owner has no person to check: its own grant decides. */
 export async function ownerMayPublish(who: { ownerId?: string | null; tokenId?: string }): Promise<boolean> {
