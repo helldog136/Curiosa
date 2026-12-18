@@ -400,8 +400,9 @@ model ApiToken {
   grantId    String?   @unique
   // (T-095, part 3) Assistant rights by AREA: JSON { "<area>": "none|read|prepare|publish|manage" } (areas and levels: src/core/services/mcp/categories.ts).
   // null = the OLD model: the rights are computed exactly as before (grants + the module defaults). Non-null = the NEW model: `grants` holds the exceptions per tool,
-  // and a value that cannot be read grants NOTHING by area (fail closed). Nothing sets it automatically: only the conversion the
-  // owner clicks (part 4, src/core/services/mcp/areaConversion.ts), with the same rights before and after; a change of level puts the access back to null.
+  // and a value that cannot be read grants NOTHING by area (fail closed). A new access made from a starting point (the presets of part 7, src/core/services/mcp/categories.ts) is born non-null;
+  // an older one becomes non-null only by the conversion the owner clicks (part 4, src/core/services/mcp/areaConversion.ts), with the same rights before and after.
+  // A change of level keeps the model: a non-null access gets the new preset's levels, a null one stays null.
   categoryLevels String?
 
   @@index([ownerId])
