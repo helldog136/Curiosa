@@ -47,6 +47,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) "Act without asking" covers deletions too.** An access set to act without asking deletes without anyone validating, as for uninstalling a module. The confirmation of this choice says so.
 - **Régler vos propres accès IA par domaine.** Dans Mon compte, « Régler par domaine » ouvre le tableau « Par domaine » d'un de vos accès. Seuls les niveaux que vous détenez sont proposés, les autres sont grisés avec leur raison ; un ancien accès se convertit seulement s'il garde exactement les mêmes droits.
 - **(English) Set your own AI accesses by area.** In My account, "Set by area" opens the "By area" table of one of your accesses. Only the levels you hold are offered, the others are greyed out with their reason; an older access converts only if it keeps exactly the same rights.
+- **Les boutons d'un module peuvent passer à vos assistants, un par un.** Un module choisit lesquels ; chacun attend votre clic sur « Accorder les nouvelles actions », n'est jamais accordé d'office et fait exactement ce que fait le bouton, avec les droits de la personne titulaire de l'accès.
+- **(English) A module's buttons can go to your assistants, one by one.** A module chooses which ones; each waits for your click on "Grant the new actions", is never granted by default and does exactly what the button does, with the rights of the person who owns the access.
+- **Une demande montre ce qui sera envoyé.** Quand un bouton proposé aux assistants attend votre accord, la demande dit son nom, le module et chaque valeur en entier ; si la personne titulaire n'a plus le droit, elle ne s'exécute jamais.
+- **(English) A request shows what will be sent.** When a button offered to assistants waits for your approval, the request says its name, the module and every value in full; if the person who owns the access lost the right, it never runs.
 
 ### Pour les développeurs
 
@@ -90,6 +94,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** Agreement guard, core tools: a `coreTools.ts` row marked `agreement: true` is `areaPending` until the agreement (`@core/<tool>`, never in the baseline); an engine kind marked `agreement` never enters the baseline. `alwaysAskedTools` gives the real tool name of an action (`toolOfAction`).
 - Page personnelle par domaine (`account/ai/[id]`, `personalAi/areas.ts`) : la personne titulaire seule ; plafond = ses droits actuels (`resolvePersonalOwner`, pause ignorée). Les trois écritures sont partagées avec la page d'un accès (`core/mcpAreaWrites.ts`), les vues aussi (`assistants/areaViews.tsx`) ; journal `mcp.areas.*` à son nom.
 - **(English)** Personal page by area (`account/ai/[id]`, `personalAi/areas.ts`): the owner of the access only; the ceiling is their current rights (`resolvePersonalOwner`, pause ignored). The three writes are shared with the page of an access (`core/mcpAreaWrites.ts`), and so are the views (`assistants/areaViews.tsx`); journal `mcp.areas.*` in their name.
+- Pont `adminActions` → outils (`assistantActions` du manifeste, `modules/adminBridge.ts`) : adhésion action par action, `destructive`, `request` et libellé `en`/`fr` obligatoires, champs fichier ou secret et noms de connexion refusés. Même chemin que le bouton (`performAdminAction`), même journal (acteur `mcp:<nom>`) ; une demande passe par `module_admin_action`.
+- **(English)** Bridge from `adminActions` to tools (manifest `assistantActions`, `modules/adminBridge.ts`): opt-in action by action; `destructive`, `request` and an `en`/`fr` label required; file or secret fields and login names refused. Same path as the button (`performAdminAction`), same journal (actor `mcp:<name>`); a request goes through `module_admin_action`.
 
 ## 0.62.0 — 2026-12-14
 

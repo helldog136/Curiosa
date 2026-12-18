@@ -107,7 +107,9 @@ test("garde-fous du code : seules les deux exécutions d'adminAction demandent c
   const files = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name) && /carryRights\s*:\s*true/.test(fs.readFileSync(p, "utf8"))) files.push(p); } };
   walk("src");
-  assert.deepEqual(files.sort(), ["src/app/admin/(panel)/instances/module-actions.ts", "src/core/modules/adminTransferDeps.ts"]);
+  // (T-095) The form's server action and the assistant bridge share one runner (adminActionRun.ts); the file route keeps its own.
+  assert.deepEqual(files.sort(), ["src/core/modules/adminActionRun.ts", "src/core/modules/adminTransferDeps.ts"]);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/instances/module-actions.ts", "utf8"), /performAdminAction\(active, action, values, \{ person: user \}/);
   const api = fs.readFileSync("src/core/modules/api.ts", "utf8");
   assert.ok(!/viewer/.test(api));
   assert.ok(/asCaller/.test(api) && /caller\?\.person/.test(api));

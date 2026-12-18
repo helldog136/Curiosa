@@ -68,6 +68,11 @@ export type Plan = {
    * `navigation_set` / `home_sections_set`: the whole new menu (`entries`: menu nodes) or home page (`entries`: sections), frozen when the request is made, with a
    * fingerprint of the state it was made from (`before`: a change made by someone else in between is NOT overwritten) and a summary in labels only for the owner.
    */
+  /**
+   * (T-095) `module_admin_action`: a module's admin button offered to assistants as a request (modules/adminBridge.ts): the instance, the tool, the action of the
+   * code, the label the owner reads, and the values of the form (never a file nor a secret: assistantActions.ts refuses such fields; 16 000 characters at most).
+   */
+  admin?: { instance: string; tool: string; action: string; label: string; values: Record<string, string>; destructive: boolean };
   change?: { target: "navigation" | "home"; before: string; entries: unknown[]; summary: { beforeCount: number; afterCount: number; added: string[]; removed: string[]; changed?: string[]; reordered: boolean; same: boolean } };
 };
 export type RequestStatus = "pending" | "running" | "done" | "failed" | "denied" | "expired";

@@ -27,7 +27,8 @@ export type Params = { module?: string; instance?: string; /** Skins : l'identif
   /** `skin_customize`: values, look and reset, as given to the tool. */ customize?: Record<string, unknown>;
   /** `navigation_set`: the whole menu; `home_sections_set`: the whole home page, as given to the tool. */ entries?: unknown; sections?: unknown;
   /** `site_settings_set`: the arguments, as given to the tool. */ site?: Record<string, unknown>;
-  /** `overlay_rule_delete`: the overlay page and the context value of the rule to remove. */ page?: unknown; value?: unknown };
+  /** `overlay_rule_delete`: the overlay page and the context value of the rule to remove. */ page?: unknown; value?: unknown;
+  /** (T-095) `module_admin_action`: the bridged tool's short name (with `instance`) and the values of its form (modules/adminBridge.ts). */ adminAction?: string; values?: Record<string, string> };
 
 export type Actor = { name: string; tokenId?: string };
 

@@ -13,7 +13,7 @@ import { Callout, EmptyState, Panel } from "@/components/admin/Page";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { ui } from "@/components/admin/ui";
 import { approveRequestAction, denyRequestAction, saveNotifyAction, setApprovalAction } from "./requestsActions";
-import { describeRequest } from "./requestsShared";
+import { describeRequest, requestValues, VALUE_FOLD } from "./requestsShared";
 import { PendingButton } from "@/components/admin/PendingButton";
 import { ApprovalChoice } from "@/components/admin/ApprovalChoice";
 import { Segmented } from "@/components/admin/Segmented";
@@ -60,6 +60,30 @@ export async function RequestsTab({ t, locale, defaultLocale, notice, owner = fa
             {pending.map((r) => (
               <li key={r.id} className="space-y-3 rounded-xl border border-line-strong border-l-4 border-l-warn-text bg-surface p-4" data-testid="ai-request" data-live-item="requests" data-search={searchText([describeRequest(r, t, name), r.tokenName])}>
                 <p className="text-lg font-semibold leading-snug">{describeRequest(r, t, name)}</p>
+                {/* (T-095, the bridge) What a module's button will receive: every value in full; a long text folds under « See all », nothing is cut. */}
+                {requestValues(r).length > 0 && (
+                  <dl className="space-y-2 rounded-lg border border-line p-3 text-sm" data-testid="ai-request-values" aria-label={t("aim.req.values")}>
+                    {requestValues(r).map((v) => (
+                      <div key={v.name} className="min-w-0">
+                        <dt className="font-medium">{v.name}</dt>
+                        <dd className="min-w-0 whitespace-pre-wrap break-words">
+                          {v.value.length <= VALUE_FOLD ? (v.value || <span className="text-muted">{t("aim.req.value.empty")}</span>) : (
+                            <details className="group">
+                              <summary className="cursor-pointer list-none">
+                                <span className="group-open:hidden">{v.value.slice(0, VALUE_FOLD)}… </span>
+                                <span className="inline-flex min-h-11 items-center font-medium text-accent underline">
+                                  <span className="group-open:hidden">{t("aim.req.value.more", { n: v.value.length })}</span>
+                                  <span className="hidden group-open:inline">{t("aim.req.value.less")}</span>
+                                </span>
+                              </summary>
+                              <span data-testid="ai-request-value-full">{v.value}</span>
+                            </details>
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 <p className="text-sm leading-6">{t(`aim.risk.${r.action}`)}</p>
                 <p className="text-sm text-muted">{t("aim.from", { token: r.tokenName, date: when(r.createdAt) })} · {t("aim.expires", { date: when(r.expiresAt) })}</p>
                 <div className="flex flex-wrap gap-2">

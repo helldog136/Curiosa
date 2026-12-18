@@ -44,7 +44,7 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
   const byArea = token.categoryLevels !== undefined;
   const words = areaWords(t);
   const where = (tool: McpTool) => (byArea ? { area: words.area(categoryOf(tool)), level: words.level(levelOf(tool)) } : {});
-  type Why = "access_is_read_only" | "box_not_ticked" | "above_owner_rights" | "awaiting_owner_ack" | "never_for_this_access" | "no_area_opens" | "area_level_too_low";
+  type Why = "access_is_read_only" | "box_not_ticked" | "above_owner_rights" | "awaiting_owner_ack" | "never_for_this_access" | "no_area_opens" | "area_level_too_low" | "personal_access_only";
   const granted: { tool: string; kind: string; summary: string; area?: string; level?: string }[] = [];
   const notGranted: { tool: string; kind: string; why: Why; rightToTick: string; area?: string; level?: string; pendingReason?: "new_right" | "area_or_level_changed" }[] = [];
   const refuse = (tool: McpTool, why: Why, rightToTick: string, extra: { pendingReason?: "new_right" | "area_or_level_changed" } = {}) => notGranted.push({ tool: tool.name, kind: kindOf(tool), why, rightToTick, ...where(tool), ...extra });
@@ -58,6 +58,7 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
     else if (r.why === "access_is_read_only") refuse(tool, r.why, byArea ? t("aim.my.area.readOnly") : plain(tool));
     else if (r.why === "no_area_opens") refuse(tool, r.why, t("aim.my.area.reserved"));
     else if (r.why === "area_level_too_low") refuse(tool, r.why, t("aim.my.area.give", { level: words.level(r.level), area: words.area(r.area) }));
+    else if (r.why === "personal_access_only") refuse(tool, r.why, t("aim.my.personalOnly"));
     else refuse(tool, "box_not_ticked", plain(tool));
   }
   // Module tools whose text is not in the site language (the module has no translation): shown in English, and said so, so that nobody blames the site.

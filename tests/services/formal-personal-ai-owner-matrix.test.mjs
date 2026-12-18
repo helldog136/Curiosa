@@ -160,6 +160,9 @@ test("what is checked when a request RUNS equals what was checked when the tool 
   const bare = new Set(["navigation_set", "home_sections_set", "site_settings_set"]);
   let compared = 0;
   for (const action of LEVEL3_ACTIONS) {
+    // (T-095, the bridge) A module's admin button: no single tool asks for it, and the check at approval is the button's own for the owner (adminBridge.ts
+    // `bridgeOwnerMayRun`), proved in mcp-admin-bridge.test.mjs.
+    if (action === "module_admin_action") { compared++; continue; }
     const engine = { entry_publish: "news__publish", entry_unpublish: "news__unpublish", entry_delete: "news__delete_entry" }[action];
     const toolName = engine ?? (bare.has(action) ? action : (K.toolOfAction(action) ?? `maintenance_${action}`));
     const tool = byName.get(toolName);

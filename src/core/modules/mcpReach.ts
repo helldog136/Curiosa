@@ -7,6 +7,7 @@ import { CONTENT_EDIT, CONTENT_PUBLISH, declaredRequirement } from "@/core/servi
 import { declaredKey, engineFlags, pendingOf, rightFlags, withAgreed, withAreas, withEngineTools, type DeclaredTool, type RightState } from "@/core/services/mcp/rightAck";
 import { engineToolLabelKey, type LabelledTool } from "@/core/services/mcp/toolLabels";
 import type { LocalizedString } from "@/core/modules/types";
+import { bridgedDecls, bridgeRequirement, type AssistantActionDecl } from "@/core/modules/assistantActions";
 
 /**
  * (T-095 part 8) WHAT THE ASSISTANTS WOULD GET FROM A MODULE, before it is installed or updated: the line of the module sheet « This module adds 3 actions to the area
@@ -26,6 +27,8 @@ import type { LocalizedString } from "@/core/modules/types";
 export type ReachManifest = EngineModule & {
   id: string; version: string;
   mcp?: readonly { name: string; readOnly?: boolean; default?: boolean; destructive?: boolean; right?: string; category?: string; level?: string; label?: LocalizedString }[];
+  /** (T-095, the bridge) The admin buttons offered to assistants (assistantActions.ts). */
+  assistantActions?: readonly AssistantActionDecl[];
 };
 
 /** One action of the module, as the providers would serve it. `name` is the short name (the engine's kind for an engine tool). */
@@ -48,6 +51,18 @@ function actionsOf(m: ReachManifest): ReachAction[] {
     };
     const declared: DeclaredTool | undefined = right ? { moduleId: m.id, version: m.version, name: decl.name, readOnly: decl.readOnly === true, destructive: decl.destructive === true, right, area, areaLevel: level } : undefined;
     out.push({ name: decl.name, labelled: { name: tool.name, ...(decl.label !== undefined ? { label: decl.label } : {}) }, area, level, right, tool, ...(declared ? { declared } : {}) });
+  }
+  // (T-095, the bridge) The admin buttons the module offers to assistants: served as mcpProvider.ts serves them (owner only, the button's requirement, request flag).
+  for (const decl of bridgedDecls(m)) {
+    const area = moduleToolCategory(decl, m);
+    const level = moduleToolLevel(decl, m);
+    const requires = bridgeRequirement(m.id, decl.right, actionRight);
+    const tool: ToolAccessInfo = {
+      name: `${m.id}__${decl.name}`, readOnly: false, default: false, destructive: decl.destructive, ...(decl.request ? { request: true } : {}),
+      instanceId: m.id, moduleId: m.id, category: area, requires, ownerOnly: true, ...(decl.level !== undefined ? { level: decl.level } : {}),
+    };
+    const declared: DeclaredTool | undefined = requires.right ? { moduleId: m.id, version: m.version, name: decl.name, readOnly: false, destructive: decl.destructive, right: requires.right, area, areaLevel: level } : undefined;
+    out.push({ name: decl.name, labelled: { name: tool.name, label: decl.label }, area, level, right: requires.right || null, tool, ...(declared ? { declared } : {}) });
   }
   for (const k of engineToolsOf(m)) {
     const area = engineToolArea(k.kind, m);

@@ -135,7 +135,8 @@ test("the upload route reads the declared kinds, nothing else, and the form acti
   const route = read("src/app/api/admin/upload/route.ts");
   assert.match(route, /kind === "gallery" \? \{ only: galleryAccept\(/);
   assert.match(route, /uploadProblem\(buf, opts\)/);
-  assert.match(read("src/app/admin/(panel)/instances/module-actions.ts"), /checkGalleryValues\(values\)/);
+  assert.match(read("src/core/modules/adminActionRun.ts"), /checkGalleryValues\(values\)/, "the runner of the form's action (and of the assistant bridge)");
+  assert.match(read("src/app/admin/(panel)/instances/module-actions.ts"), /performAdminAction\(/);
   assert.match(read("src/core/modules/adminTransferHandlers.ts"), /checkGalleryValues\(values\)/, "the file-field route checks it too");
 });
 

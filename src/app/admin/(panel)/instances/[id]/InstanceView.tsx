@@ -283,7 +283,7 @@ export async function InstanceView({ id, query: sp, inModal = false }: { id: str
               <Checkbox name="search" label={t("instances.search")} help={t("instances.searchHelp")} defaultChecked={searchOn} />
             </div>
           )}
-          {advanced && (mod.manifest.mcp?.length || content) && (
+          {advanced && (mod.manifest.mcp?.length || mod.manifest.assistantActions?.length || content) && (
             <div className="min-[1100px]:col-span-2"><Checkbox name="mcp" label={t("instances.mcp")} help={t("instances.mcpHelp")} defaultChecked={mcpOn} /></div>
           )}
           {hasPage(mod.manifest) && !advanced && (

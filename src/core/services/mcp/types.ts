@@ -54,6 +54,8 @@ export type McpTool = {
   category?: McpCategory;
   /** (T-095 part 2) The level the module declares (`mcp[].level`): `levelOf` keeps the higher of it and the computed level. Absent: the computed level. */
   level?: ToolLevel;
+  /** (T-095, the bridge) A module's admin button: only for an access that belongs to a person, and only once the owner agreed to it (access.ts `canUse`). */
+  ownerOnly?: boolean;
   call: (args: Record<string, unknown>, actor: McpActor) => Promise<unknown>;
 };
 
