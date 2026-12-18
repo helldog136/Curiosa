@@ -3,13 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { listMcpToolCatalogue } from "@/core/platform";
-import { defaultFor, MAINTENANCE_PROFILE, setGrant, withinCeiling, type Grants } from "@/core/services/mcp/access";
-import { applyGrantChanges, type GrantRejection } from "@/core/services/mcp/grantChanges";
-import { createAccess } from "@/core/mcpAccess";
+import { ALWAYS_LISTED, defaultFor, withinCeiling, type Grants } from "@/core/services/mcp/access";
+import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/services/mcp/grantChanges";
+import { writeAreaLevels, writeConversion, writeToolException } from "@/core/mcpAreaWrites";
+import { BLOCK_TEXT, CHOICE_TEXT, KEPT_TEXT } from "./areaLabels";
+import { createAccess, maintenanceAccessRights } from "@/core/mcpAccess";
 import { getTokenGrants, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
+import { isExceptionState } from "@/core/services/mcp/toolExceptions";
 import { audit } from "@/core/permissions";
 import { setNotifyMode } from "@/core/maintenance/settings";
 import { setSetting } from "@/core/settings";
+import { agreeToPending } from "@/core/modules/mcpRightAck";
 import { prisma } from "@/core/db";
 import { setPersonOverride, isOverride } from "@/core/personalAi/policy";
 import { revokeAccess } from "@/core/personalAi/revoke";
@@ -44,7 +48,10 @@ export async function createTokenAction(_prev: CreateTokenState, formData: FormD
   const askedOwner = String(formData.get("owner") ?? "").trim();
   const ownerId = askedOwner || user.id;
   if (!(await mayOwnAccess(ownerId)) || !(await actorMayGiveTo(user.id, ownerId))) return { error: t("assistants.error.owner") };
-  const { token } = await createAccess({ name, scope, actorEmail: user.email, ownerId, grants: maintenance ? { [MAINTENANCE_PROFILE]: true } : undefined, note: maintenance ? "maintenance" : undefined });
+  // (T-095 part 7) « Maintenance » is born by area (its preset, never wider than the marker it had); « Standard » stays in the old model: it starts from the modules'
+  // defaults, which no preset reproduces without widening. Its page offers « Régler par domaine » (same rights) afterwards.
+  const rights = maintenance ? await maintenanceAccessRights(ownerId, await listMcpToolCatalogue()) : null;
+  const { token } = await createAccess({ name, scope, actorEmail: user.email, ownerId, ...(rights ? { grants: rights.grants, ...(rights.categoryLevels ? { categoryLevels: rights.categoryLevels } : {}) } : {}), note: maintenance ? (rights?.categoryLevels ? "maintenance, by area" : "maintenance") : undefined });
   if (maintenance) {
     // Validation humaine par défaut. (T-038 review) A new access is always a strict personal one: "act without asking" is never stored at creation, whatever the form says;
     // the person it belongs to chooses it afterwards on their own screen (setOwnPersonalApproval), with its confirmation.
@@ -93,7 +100,7 @@ export async function setGrantAction(tokenId: string, toolName: string, enabled:
   if (!token || !tool || (enabled && !token.ownerId)) return { ok: false };
   // Plafond : on n'accorde pas une action qui écrit à un jeton « lecture seule ».
   if (enabled && !withinCeiling(tool, token.scope)) return { ok: false };
-  await saveTokenGrants(tokenId, setGrant(token.grants, tool, enabled));
+  await saveTokenGrants(tokenId, setGrantInModel(token.grants, tool, enabled, token.categoryLevels !== undefined));
   await audit(user.email, `mcp.grant.${enabled ? "on" : "off"}`, `${tokenId}:${toolName}`);
   revalidatePath(accessHref(tokenId));
   revalidatePath(TEAM_HREF);
@@ -110,7 +117,7 @@ export async function applyGrantsAction(tokenId: string, changes: Record<string,
   if (!token) return { ok: false, applied: [], rejected: [] };
   // No owner: turning rights OFF only (0.47.0).
   const clean = Object.fromEntries(Object.entries(changes ?? {}).slice(0, 500).filter(([, v]) => typeof v === "boolean" && (token.ownerId || v === false)));
-  const result = applyGrantChanges(token.grants, token.scope, catalogue, clean);
+  const result = applyGrantChanges(token.grants, token.scope, catalogue, clean, token.categoryLevels !== undefined);
   if (result.applied.length) {
     await saveTokenGrants(tokenId, result.grants);
     const on = result.applied.filter((n) => clean[n]);
@@ -127,8 +134,13 @@ export async function resetGrantsAction(tokenId: string, instanceKey: string | n
   const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const [token, catalogue] = await Promise.all([getTokenGrants(tokenId), listMcpToolCatalogue()]);
   if (!token || (!token.ownerId && mode === "defaults")) return { error: t("myai.error.missing") };
+  // (T-095 part 4) An access set by area has no module defaults to go back to: its areas decide. Turning everything off stays possible (exceptions "refused").
+  const byArea = token.categoryLevels !== undefined;
+  if (byArea && mode === "defaults") return { error: t("assistants.areas.noDefaults") };
   let grants: Grants = token.grants;
-  for (const tool of catalogue.filter((t) => instanceKey === null || t.source === instanceKey)) grants = setGrant(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false);
+  // (T-095 part 8) By area, « Never » on a tool listed whatever the rights (`ALWAYS_LISTED`) now refuses it: « turn everything off » leaves them as they are, so that an
+  // assistant can still say what it lacks (in the old model a `false` there never did anything).
+  for (const tool of catalogue.filter((t) => (instanceKey === null || t.source === instanceKey) && !(byArea && mode === "none" && ALWAYS_LISTED.has(t.name)))) grants = setGrantInModel(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false, byArea);
   await saveTokenGrants(tokenId, grants);
   await audit(user.email, `mcp.grants.${mode}`, `${tokenId}:${instanceKey ?? "all"}`);
   revalidatePath(accessHref(tokenId));
@@ -193,4 +205,87 @@ export async function pauseAccessAction(tokenId: string): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   await pausePersonalAccessById(String(tokenId), user.email);
   revalidatePath(ASSISTANTS_HREF);
+}
+
+/**
+ * (T-095, guard C-9-1) The owner agrees to the module actions whose declared right waits for an agreement (services/mcp/rightAck.ts). Right `core:mcp.tokens`, like
+ * every rights change on this page. Only the list the page showed is agreed to (`fingerprint`): a module updated in between writes nothing and says so.
+ */
+export async function agreeToPendingAction(fingerprint: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const agreed = await agreeToPending(String(fingerprint ?? ""));
+  revalidatePath(ASSISTANTS_HREF);
+  revalidatePath(TEAM_HREF);
+  if (!agreed) return { error: t("assistants.ack.changed") };
+  // (T-095 part 6) A tool of the content engine is written `content:<kind>`, as it is keyed (never mistaken for a module's own action of that name).
+  // (T-095) A guarded core tool is written `core/<tool>` (no module, no version).
+  await audit(user.email, "mcp.categories.ack", agreed.map((d) => (d.core ? `core/${d.name}` : `${d.moduleId}@${d.version}/${d.engine ? `content:${d.name}` : d.name}`)).join(", ").slice(0, 1000));
+  return { ok: t("assistants.ack.done", { n: agreed.length }) };
+}
+
+/**
+ * (T-095 part 4) Converts an access of the old model to rights BY AREA, with the same rights (services/mcp/areaConversion.ts). Right `core:mcp.tokens`, checked here
+ * again. The proposal is computed again on the server from the row and the catalogue of NOW; it is written only if it is the one the preview showed (`fingerprint`),
+ * and in one statement that also checks the row did not change in between. Already converted: nothing written, said as done (idempotent). An access whose rights do
+ * not go through the boxes (full powers, legacy, no owner) is never converted. The approval setting of the access is not touched.
+ */
+export async function convertToAreasAction(tokenId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const id = String(tokenId ?? "");
+  const row = await prisma.apiToken.findUnique({ where: { id } });
+  if (!row || row.revokedAt || !row.ownerId) return { error: t("assistants.areas.kept.noOwner") };
+  const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
+  if (!token) return { error: t("myai.error.missing") };
+  const r = await writeConversion({ id, row: { name: row.name, scope: row.scope, grants: row.grants, ownerId: row.ownerId }, access: token, catalogue, fingerprint: String(formData.get("fingerprint") ?? ""), actor: user.email });
+  if (!r.ok) return { error: r.reason === "kept" ? t(KEPT_TEXT[r.why]) : t("assistants.areas.changed") };
+  revalidatePath(accessHref(id));
+  revalidatePath(TEAM_HREF);
+  return { ok: t("assistants.areas.done") };
+}
+
+/**
+ * (T-095 part 5) Saves the levels by area of an access ALREADY in the new model (the screen « By area » of its page). Right `core:mcp.tokens`, checked here again.
+ *  - The rows are computed again on the server from the row and the catalogue of NOW (services/mcp/areaScreen.ts); the form is accepted only if they are the ones
+ *    the page showed (`fingerprint`, bound by the page), and the write is one statement that also checks the row did not change in between. Nothing takes effect before this.
+ *  - Each level is clipped (`clipLevel`): never raised above what the owner may give or above "read" for a read-only access; an access without owner only goes down.
+ *  - Raising an area to "manage" needs the confirmation the page asks (`confirmManage` names the area), when it opens actions that cannot be undone.
+ *  - The exceptions per tool (`grants`) and the approval setting are never touched: publishing by area still waits for a person exactly as before.
+ *  - Journal `mcp.areas.set`: the actions allowed before and after, and each area that changed.
+ */
+export async function setAreaLevelsAction(tokenId: string, fingerprint: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const id = String(tokenId ?? "");
+  const row = await prisma.apiToken.findUnique({ where: { id } });
+  if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
+  const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
+  if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
+  const r = await writeAreaLevels({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, fingerprint, form: formData, actor: user.email });
+  if (!r.ok) return { error: r.reason === "confirm" ? t("assistants.areas.screen.confirmNeeded", { area: t(`aim.area.${r.area}`) }) : t("assistants.areas.screen.changed") };
+  if (r.changed) { revalidatePath(accessHref(id)); revalidatePath(TEAM_HREF); }
+  return { ok: t("assistants.areas.screen.saved", { n: r.after }) };
+}
+
+/**
+ * (T-095 part 6) ONE choice of the advanced editor of an access in the new model (services/mcp/toolExceptions.ts): « Follows the area », « Always » or « Never » for
+ * one action. Right `core:mcp.tokens`, checked here again.
+ *  - The tool is computed again on the server from the row and the catalogue of NOW; the choice is accepted only if it is the one the page showed (`fingerprint`),
+ *    and the write is one statement that also checks the row did not change in between.
+ *  - A choice the page did not offer is refused with its reason, whatever is sent: « Always » on a tool no area may open (a reserved right), on a tool the owner's
+ *    ceiling or the read-only scope would refuse anyway, or on an access without owner; « Follows the area » that would drop a `false` protecting an old core (C3).
+ *  - Only `grants[tool]` changes: the levels by area and the approval setting are never touched (a request still waits for a person exactly as before).
+ *  - Journal `mcp.areas.exception`: the access, the tool, the choice before and after.
+ */
+export async function setToolExceptionAction(tokenId: string, toolName: string, fingerprint: string, state: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const id = String(tokenId ?? "");
+  if (!isExceptionState(state)) return { error: t("assistants.areas.tools.unknown") };
+  const row = await prisma.apiToken.findUnique({ where: { id } });
+  if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
+  const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
+  if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
+  const r = await writeToolException({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, tool: toolName, fingerprint, state, actor: user.email });
+  if (!r.ok) return { error: t(r.reason === "blocked" ? BLOCK_TEXT[r.block] : r.reason === "changed" ? "assistants.areas.screen.changed" : "assistants.areas.tools.unknown") };
+  revalidatePath(accessHref(id));
+  revalidatePath(TEAM_HREF);
+  return { ok: t(CHOICE_TEXT[r.state].done, { action: r.title }) };
 }

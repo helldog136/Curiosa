@@ -3,18 +3,26 @@ import { notFound } from "next/navigation";
 import { adminCtx } from "@/core/admin";
 import { isOwner } from "@/core/permissions";
 import { prisma } from "@/core/db";
-import { listInstances } from "@/core/instances";
-import { getInstanceLabeler } from "@/core/modules/labels";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { getActiveInstances } from "@/core/modules/registry";
 import { siteUrl } from "@/core/config";
-import { canUse, isGranted, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
+import { canUse, grantedInModel, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
+import { proposeAreas } from "@/core/services/mcp/areaConversion";
+import { areaRows, screenFingerprint } from "@/core/services/mcp/areaScreen";
+import { AreaLevelsEditor } from "@/components/admin/AreaLevelsEditor";
+import { ToolExceptionsEditor } from "@/components/admin/ToolExceptionsEditor";
+import { exceptionAreas } from "@/core/services/mcp/toolExceptions";
+import { areaEditorView, ConversionPreview, toolEditorView, toolTexts } from "../areaViews";
+import { floatingLabels } from "@/components/admin/floating";
+import { AttentionCard } from "@/components/admin/AttentionCard";
+import { DialogLink } from "@/components/admin/EditDialog";
+import { AreaConversionDialog } from "@/components/admin/AreaConversionDialog";
 import { abilities } from "@/core/services/mcp/accessView";
 import { assistantHistoryHref } from "@/core/services/mcp/teamView";
 import { TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
 import { getApprovalMode } from "@/core/maintenance/settings";
 import { MAINTENANCE_TOOLS } from "@/core/maintenance/tools";
-import { isUrlAccessEnabled } from "@/core/services/mcp/tokens";
+import { areasOf, getTokenGrants, isUrlAccessEnabled } from "@/core/services/mcp/tokens";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { hasFullPowers } from "@/core/services/mcp/fullPowers";
 import { FullPowersWindow } from "@/components/admin/FullPowersWindow";
@@ -29,9 +37,11 @@ import { SETUP_TOOLS } from "@/core/services/mcp/profileTexts";
 import { Callout, DangerZone } from "@/components/admin/Page";
 import { ui } from "@/components/admin/ui";
 import { StatusPill } from "@/components/admin/StatusPill";
-import { applyGrantsAction, resetGrantsAction, revokeTokenAction, setUrlAccessAction } from "../actions";
+import { accessHref } from "@/core/services/mcp/assistantsLinks";
+import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeTokenAction, setAreaLevelsAction, setToolExceptionAction, setUrlAccessAction } from "../actions";
 import { setFullPowersAction, turnOffFullPowersAction } from "../fullPowersActions";
 import { fullPowersLabels } from "../fullPowersLabels";
+import { BLOCK_TEXT, KEPT_TEXT, NO_EFFECT_TEXT } from "../areaLabels";
 import { resetLimitsAction, saveLimitsAction, setApprovalAction } from "../requestsActions";
 import { remainingSlots } from "@/core/maintenance/slots";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -49,16 +59,22 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 /** Un accès : ce qu'il peut faire, comment les actions à risque sont validées, et (en mode avancé) chaque action de chaque module. Modifiable en direct. */
-export default async function AccessPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AccessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ convert?: string; tools?: string }> }) {
   const { t, locale, config, advanced, user } = await adminCtx({ right: "core:mcp.tokens" });
   const { id } = await params;
+  const query = await searchParams;
+  const wantsConversion = query.convert === "1";
+  // (T-095 part 6) `?tools=exception` (the « n exceptions » link of the screen by area) or `?tools=pending` opens the editor action by action with that filter, in either mode.
+  const toolsFilter = query.tools === "exception" || query.tools === "pending" ? query.tools : undefined;
   const row = await prisma.apiToken.findUnique({ where: { id } });
   // A personal AI (0.46.0) is managed by its owner, never from the sheet of an independent access.
   if (!row) notFound();
   const revoked = !!row.revokedAt;
   const writes = row.scope === "write";
   const fullPowers = !revoked && writes && (await hasFullPowers(id));
-  const token = { scope: writes ? ("write" as const) : ("read" as const), grants: parseGrants(row.grants), fullPowers };
+  // (T-095 part 4) `areasOf`: an access converted to rights by area is drawn with ITS rule (exception, else area); nothing changes for the old model.
+  const token = { scope: writes ? ("write" as const) : ("read" as const), grants: parseGrants(row.grants), fullPowers, ...areasOf(row) };
+  const byArea = token.categoryLevels !== undefined;
   const owner = isOwner(user);
   const urlOn = !revoked && (await isUrlAccessEnabled(id));
   const approval = await getApprovalMode(id);
@@ -72,9 +88,13 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
   const levelOf = new Map(MAINTENANCE_TOOLS.map((m) => [m.name, m.level]));
 
   const catalogue = await listMcpToolCatalogue();
+  // (T-095 part 4) The conversion to rights by area, computed exactly as the server action computes it (same access object, same catalogue): the card and its preview
+  // are drawn only when the access can be converted with the same rights; nothing at all otherwise (R33). The window, opened by its address, says why it cannot.
+  const asNow = !revoked && !byArea ? await getTokenGrants(id) : null;
+  const conversion = asNow ? proposeAreas(asNow, catalogue) : null;
   const active = await getActiveInstances();
-  const instances = await listInstances();
-  const labeler = await getInstanceLabeler(locale, config.defaultLocale);
+  // (T-095 part 10) The words of the actions, shared with the person's own page (areaViews.tsx).
+  const { labelOfSource, actionLabel, toolWords, toolSentence, toolList, entryByName } = await toolTexts(t, locale, config.defaultLocale, catalogue);
 
   // Regroupement par source : la plateforme, puis chaque instance de module. En mode simple, seul l'entretien du site se règle ici (le détail, module par module, est réservé au mode avancé).
   const groups = new Map<string, typeof catalogue>();
@@ -87,33 +107,40 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
   const shown: [string, typeof catalogue][] = [...groups.entries()].filter(([source]) => advanced || source === "maintenance");
   if (!advanced && publishing.length) shown.push(["publishing", publishing]);
   if (!advanced && setup.length) shown.push(["setup", setup]);
-  const labelOfSource = (source: string) => { const i = instances.find((x) => x.key === source); return i ? labeler.label(i) : source; };
 
+  // How the risky actions of this access are approved: in the section of the risky actions, or on its own next to the editor by area (T-095 part 6).
+  const approvalBlock = (
+    <div className="space-y-3 rounded-xl border border-line bg-bg p-4 text-sm" data-testid="maintenance-approval">
+      {revoked || askOnly || personalKey ? <p className="text-muted" data-testid={personalKey ? "personal-approval-state" : undefined}>{personalKey ? t(approval === "direct" && !askOnly ? "aim.approval.personalAct" : "aim.approval.personalAsk") : `${askOnly || approval === "human" ? t("aim.approval.askHelp") : t("aim.approval.actHelp")} ${t("aim.approval.installNote")}`}</p> : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalKey ? personalApprovalLabels(t, row.name) : approvalLabels(t, row.name)} />}
+      {advanced && token.grants[MAINTENANCE_PROFILE] === true && <p className="text-muted">{t("mcp.profile.maintenance")}</p>}
+    </div>
+  );
   // The rights page works on sections: the maintenance tools by level (the third one is "Risky actions", with its approval choice), then, in advanced mode, one per module.
   const sections: GrantSection[] = [];
   for (const [source, tools] of shown) {
-    const inst = instances.find((i) => i.key === source);
     const mod = active.find((a) => a.instance.key === source)?.mod;
     const isMaintenance = source === "maintenance";
     const isPublishing = source === "publishing";
     const isSetup = source === "setup";
-    const title = isPublishing ? `📣 ${t("aim.publish.group")}` : isSetup ? `🖼️ ${t("aim.setup.group")}` : isMaintenance ? `🛠️ ${t("aim.group")}` : source === "core" ? t("mcp.platform") : `${mod?.manifest.icon ?? "🧩"} ${inst ? labeler.label(inst) : source}`;
+    const title = isPublishing ? `📣 ${t("aim.publish.group")}` : isSetup ? `🖼️ ${t("aim.setup.group")}` : isMaintenance ? `🛠️ ${t("aim.group")}` : source === "core" ? t("mcp.platform") : `${mod?.manifest.icon ?? "🧩"} ${labelOfSource(source)}`;
     const toGrantTool = (tool: (typeof tools)[number]): GrantTool => {
       const ceilingBlocks = !withinCeiling(tool, token.scope);
       const short = tool.name.includes("__") ? tool.name.split("__")[1]! : tool.name;
       const plain = SETUP_TOOLS.includes(tool.name) ? t(`aim.tool.${tool.name}`) : isMaintenance ? t(`aim.tool.${short.replace(/^maintenance_/, "")}`) : isPublishing ? t(`aim.tool.${short}`, { name: labelOfSource(tool.source) }) : "";
       const placement = placementOf(tool);
+      // (C-459-1) The short label is the title of the row; the sentence of what it does stays in the "?", with the code name in advanced mode only.
+      const label = isPublishing ? `${actionLabel(tool)} · ${labelOfSource(tool.source)}` : actionLabel(tool);
       return {
-        name: tool.name, label: advanced ? `${title} — ${short}` : plain || short, code: advanced ? short : undefined,
-        help: isMaintenance || isPublishing || isSetup || SETUP_TOOLS.includes(tool.name) ? plain : advanced ? tool.description : undefined,
+        name: tool.name, label, code: advanced ? short : undefined,
+        help: (isMaintenance || isPublishing || isSetup || SETUP_TOOLS.includes(tool.name) ? plain : "") || (advanced ? tool.description : undefined),
         kind: tool.destructive ? "destructive" : tool.readOnly ? "read" : "write",
         kindLabel: tool.destructive ? t("mcp.destructive") : tool.readOnly ? t("mcp.action.read") : t("mcp.action.write"),
-        initial: !ceilingBlocks && isGranted(tool, token.grants), blocked: ceilingBlocks, locked: revoked || tool.instanceOptedOut,
-        confirm: tool.destructive ? t(advanced ? "mcp.confirmDestructive" : "assistants.confirmDestructive", { action: advanced ? short : t(`aim.action.${short.replace(/^maintenance_/, "")}`) }) : undefined,
+        initial: !ceilingBlocks && grantedInModel(tool, token), blocked: ceilingBlocks, locked: revoked || tool.instanceOptedOut,
+        confirm: tool.destructive ? t(advanced ? "mcp.confirmDestructive" : "assistants.confirmDestructive", { action: label }) : undefined,
         rank: placement === "read" || placement === "assistant" || placement === "full" ? placement : null,
       };
     };
-    const reset = source !== "core" && !isPublishing && !isSetup && !revoked ? (
+    const reset = source !== "core" && !isPublishing && !isSetup && !revoked && !byArea ? (
       <div className="flex flex-wrap gap-2">
         <ActionButton action={resetGrantsAction.bind(null, id, source, "defaults")}>{t("mcp.resetDefaults")}</ActionButton>
         <ActionButton action={resetGrantsAction.bind(null, id, source, "none")}>{t("mcp.disableAll")}</ActionButton>
@@ -129,15 +156,24 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
       if (!here.length) continue;
       sections.push({
         id: `maintenance-${level}`, group: title, title: t(`aim.level.${level}`), help: t(`aim.level.${level}.help`), risky: level === 3, tools: here.map(toGrantTool),
-        header: level === 3 ? (
-          <div className="space-y-3 rounded-xl border border-line bg-bg p-4 text-sm" data-testid="maintenance-approval">
-            {revoked || askOnly || personalKey ? <p className="text-muted" data-testid={personalKey ? "personal-approval-state" : undefined}>{personalKey ? t(approval === "direct" && !askOnly ? "aim.approval.personalAct" : "aim.approval.personalAsk") : `${askOnly || approval === "human" ? t("aim.approval.askHelp") : t("aim.approval.actHelp")} ${t("aim.approval.installNote")}`}</p> : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalKey ? personalApprovalLabels(t, row.name) : approvalLabels(t, row.name)} />}
-            {advanced && token.grants[MAINTENANCE_PROFILE] === true && <p className="text-muted">{t("mcp.profile.maintenance")}</p>}
-          </div>
-        ) : level === 1 ? <>{reset}{optedOut}</> : undefined,
+        header: level === 3 ? approvalBlock : level === 1 ? <>{reset}{optedOut}</> : undefined,
       });
     }
   }
+  // (T-095 part 5) The screen by area of an access in the new model, computed exactly as the server action computes it again (same access, same catalogue).
+  const screenAccess = byArea && !revoked && !fullPowers ? await getTokenGrants(id) : null;
+  const screen = screenAccess && screenAccess.categoryLevels !== undefined ? (() => {
+    const access = { ...screenAccess, categoryLevels: screenAccess.categoryLevels! };
+    const rows = areaRows(access, catalogue);
+    return { rows, fingerprint: screenFingerprint(access, rows), access };
+  })() : null;
+  // (T-095 part 6) In advanced mode (or when a link asks for it), an access in the new model is set action by action BY AREA, with a choice in three states,
+  // instead of the editor by module instance: computed exactly as `setToolExceptionAction` computes it again (same access, same catalogue).
+  const toolAreas = screen && (advanced || toolsFilter) ? exceptionAreas(screen.access, catalogue) : null;
+  const limitText = { scope: t("assistants.areas.screen.limit.scope"), owner: t("assistants.areas.screen.limit.owner"), noOwner: t("assistants.areas.screen.limit.noOwner") };
+  const editor = screen ? areaEditorView(t, screen.rows, { scope: token.scope, approval, limitText, toolWords }) : null;
+  const rowViews = editor?.rowViews ?? [];
+  const tools = toolAreas ? toolEditorView(t, toolAreas, { advanced, entryByName, toolWords, toolSentence, labelOfSource, blockText: BLOCK_TEXT, noEffectText: NO_EFFECT_TEXT }) : null;
   return (
     <div className="space-y-6">
       <div>
@@ -153,6 +189,23 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         {!revoked && <p className="mt-2 text-sm"><a href={assistantHistoryHref(row.name)} className="text-accent underline underline-offset-2" data-testid="assistant-history">{t("team.ai.history")}</a></p>}
         {token.scope === "read" && <p className="mt-2" data-testid="assistant-read-only"><StatusPill tone="info" title={t(advanced ? "mcp.readCeiling" : "assistants.detail.readOnly")}>{t("mcp.scope.read")}</StatusPill></p>}
       </div>
+
+      {conversion?.ok && (
+        <AttentionCard tone="info" title={t("assistants.areas.card.title")} reason={t("assistants.areas.card.reason")} testid="area-conversion-card"
+          action={<span className="flex flex-wrap items-center gap-2"><DialogLink href={`${accessHref(id)}?convert=1`} className={ui.btn}>{t("assistants.areas.card.open")}</DialogLink><HelpTip always name={t("assistants.areas.card.title")} help={`${t("assistants.areas.future")} ${t("assistants.areas.reserved")}`} /></span>} />
+      )}
+
+      {wantsConversion && conversion && (
+        <AreaConversionDialog title={t("assistants.areas.dialog.title", { name: row.name })} closeLabel={t("modal.close")} cancelLabel={t("editDialog.cancel")} closeHref={accessHref(id)}
+          guard={{ message: t("editDialog.message"), discard: t("editDialog.discard"), keep: t("editDialog.keep") }} submitLabel={t("assistants.areas.convert")}
+          {...(conversion.ok ? { action: convertToAreasAction.bind(null, id), fingerprint: conversion.fingerprint } : {})}>
+          {conversion.ok ? (
+            <ConversionPreview t={t} conversion={conversion} toolList={toolList} />
+          ) : (
+            <p className="text-[15px]" data-testid="area-conversion-kept">{t(KEPT_TEXT[conversion.reason])}</p>
+          )}
+        </AreaConversionDialog>
+      )}
 
       {!revoked && (urlOn || !ownedNow) && (
         <section className={`${ui.card} space-y-3`} aria-label={t("mcp.url.title")} data-testid="mcp-url-access">
@@ -191,7 +244,30 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         </section>
       )}
 
-      {!fullPowers && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)}
+      {screen && rowViews.length > 0 && (
+        <section className={`${ui.card} space-y-3`} aria-labelledby="areas-title" data-testid="access-areas">
+          <h2 id="areas-title" className="text-lg font-semibold">{t("assistants.areas.screen.title")}</h2>
+          <AreaLevelsEditor rows={rowViews} starts={editor!.starts} initialStart={editor!.initialStart} action={setAreaLevelsAction.bind(null, id, screen.fingerprint)} floating={floatingLabels(t)}
+            exceptionsHref={`${accessHref(id)}?tools=exception#tool-exceptions`} labels={editor!.labels} />
+        </section>
+      )}
+
+      {toolAreas && !fullPowers && (
+        <section id="tool-exceptions" className={`${ui.card} scroll-mt-4 space-y-3`} aria-labelledby="tool-exceptions-title" data-testid="tool-exceptions">
+          <h2 id="tool-exceptions-title" className="flex items-center gap-1 text-lg font-semibold">{t("assistants.areas.tools.title")}<HelpTip always name={t("assistants.areas.tools.title")} help={t("assistants.areas.tools.help")} /></h2>
+          <ToolExceptionsEditor areas={tools!.toolViews} save={setToolExceptionAction.bind(null, id)} initialFilter={toolsFilter && tools!.filterCounts[toolsFilter] > 0 ? toolsFilter : undefined}
+            {...(tools!.filter ? { filter: tools!.filter } : {})} labels={tools!.editorLabels} />
+        </section>
+      )}
+      {toolAreas && !fullPowers && !revoked && (
+        <section className={`${ui.card} space-y-3`} aria-labelledby="tool-approval-title" data-testid="tool-exceptions-approval">
+          <h2 id="tool-approval-title" className="text-lg font-semibold">{t("aim.level.3")}</h2>
+          {approvalBlock}
+        </section>
+      )}
+
+      {!fullPowers && !toolAreas && <span id="grants-editor" aria-hidden="true" />}
+      {!fullPowers && !toolAreas && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)} profiles={!byArea}
         riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} />}
 
       {!revoked && (
@@ -218,7 +294,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
 
       {!advanced && groups.size > 1 && <Callout tone="info" testid="assistants-more-advanced">{t("assistants.detail.moreInAdvanced")} <a href={MODE_HREF} className="underline">{t("assistants.detail.modeLink")}</a></Callout>}
 
-      {!revoked && advanced && (
+      {!revoked && advanced && !byArea && (
         <div className="border-t border-line pt-4">
           <ActionButton action={resetGrantsAction.bind(null, id, null, "defaults")}>{t("mcp.resetAll")}</ActionButton>
         </div>

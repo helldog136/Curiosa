@@ -752,8 +752,30 @@ See [TRANSLATING.md](TRANSLATING.md) to add a language.
 | `default` | Accordée d'office aux jetons ? Défaut : oui pour une lecture seule, non pour une action qui écrit. |
 | `destructive` | Irréversible (suppression…). Jamais `default: true`, jamais `readOnly` : le manifeste est refusé sinon. |
 | `uploads` | (core 0.18.0) The action receives a file from the assistant through `ctx.api.files.upload` (see "Files an assistant sends"). Needs the `files` permission; never `readOnly`, never `default: true`. An older core ignores the key. |
-| `right` | (core 0.46.0) What an **AI access** (it belongs to a person and can do only what that person can do) needs from its owner to see and call this action: a LOCAL right id of this module (one of its `rights`, or the implicit `open` / `history`), for example `"phone.edit"`. **An action without `right` is hidden from a NEW access** until the module declares one; an access that existed before every access had an owner keeps it, under the admin tier (the coarse fallback of PERSONAL-AI.md). Declare `right` so that an editor-owned access can use the action too. A right of another module, or an unknown id, is refused by the manifest check. An older core ignores the key. An access connected through OAuth (T-022) follows exactly the same rule. Whatever its `right`, an action whose name says it restores a backup, manages accesses, rights, tokens or approvals, or touches `oauth` or `mcp_enabled`, is refused to an access connected through OAuth (`neverForPersonal`, docs/SECURITE.md); keys are not concerned. See [PERSONAL-AI.md](PERSONAL-AI.md). |
+| `right` | (core 0.46.0) What an **AI access** (it belongs to a person and can do only what that person can do) needs from its owner to see and call this action: a LOCAL right id of this module (one of its `rights`, or the implicit `open` / `history`), for example `"phone.edit"`. **An action without `right` is hidden from a NEW access** until the module declares one; an access that existed before every access had an owner keeps it, under the admin tier (the coarse fallback of PERSONAL-AI.md). Declare `right` so that an editor-owned access can use the action too. (T-095) A `right` declared after the site first ran a core with the guard (a new action, a new `right` on an old one, or a higher level) opens nothing to an assistant key or connection (even with full powers) until the site owner chooses **Grant the new actions** on the AI assistants page; meanwhile a legacy access gets what an action without `right` gets (the admin fallback) (`rightAck.ts`, PERSONAL-AI.md); rights already declared then keep their behaviour, and a new version that keeps the same actions, rights and levels needs no new agreement. A module version that adds `right` to its actions should declare `"minCore": "0.63.0"`, so that it never reaches a site without the guard. A right of another module, or an unknown id, is refused by the manifest check. An older core ignores the key. An access connected through OAuth (T-022) follows exactly the same rule. Whatever its `right`, an action whose name says it restores a backup, manages accesses, rights, tokens or approvals, or touches `oauth` or `mcp_enabled`, is refused to an access connected through OAuth (`neverForPersonal`, docs/SECURITE.md); keys are not concerned. See [PERSONAL-AI.md](PERSONAL-AI.md). |
 | `input` | Schéma des arguments (sous-ensemble de JSON Schema, voir « API MCP »). |
+| `category` | (core 0.63.0, T-095) The **area** of this action when it differs from the module's `mcpCategory` (see below). One of the ten area ids; an unknown id is refused. An older core ignores the key. |
+| `level` | (core 0.63.0, T-095) Makes this action **stricter** than the level the core computes: `"read"`, `"prepare"`, `"publish"` or `"manage"`. Never looser: see below. An older core ignores the key. |
+| `label` | (core 0.63.0) The **short label** of the action for people: `{ "en": "List the scenes", "fr": "Liste des scènes" }` (English and French, like every label of the manifest; other languages through `locales/<code>.json`, key `manifest.mcp:<name>.label`). Each text 40 characters at most, without a colon or an underscore, never the action name itself: the manifest is refused otherwise. The screens of assistant rights (the advanced editor, the agreement card, the rights of an access) title the action with it; `description` stays in the « ? ». Without it, they show a readable form of the name (`scenes_list` → « Scenes list », the same in every language) and the test kit gives the advice `mcp.labelled`. Never sent to the assistant. An older core ignores the key. |
+
+#### Areas and levels of assistant rights (`mcpCategory`, `mcp[].category`, `mcp[].level`)
+
+An owner can give an assistant a **level** in an **area** (« Domaine » in French) instead of ticking actions one by one. A module says where its actions belong:
+
+```jsonc
+"mcpCategory": "audience",            // root key: the area of every action of the module
+"mcp": [
+  { "name": "poll_results", "readOnly": true, "right": "open", "description": "…" },
+  { "name": "voters_list", "readOnly": true, "default": false, "level": "manage", "category": "people", "right": "open", "description": "…" }
+]
+```
+
+- **Areas** (`mcpCategory` at the root, `category` on an action): `content`, `appearance`, `audience`, `live`, `partners`, `shop`, `people`, `connections`, `upkeep`, `other`. Any other value refuses the manifest. Without the keys: a content module (`type: "content"` or a `content` block) is in `content`, an overlay module (`type: "overlay"`) in `live`, any other module in `other`. The tools of the content engine (`list_entries`, `publish`…) take the module's `mcpCategory`.
+- **Levels** are cumulative: `read` (look), `prepare` (create and change without making anything public or losing data), `publish` (make something visible to the public), `manage` (delete, install, and read what the module keeps off by default). The core computes the level of every action from what it declares: `destructive` → `manage`; `readOnly` with `default: false` → `manage`; `readOnly` → `read`; any other write (`uploads` included) → `prepare`.
+- **Stricter, never looser.** `level` may only raise the computed level. A lower one refuses the manifest (« a module can make a tool stricter, never looser »): a `destructive` action is always `manage`, a read kept off by default is always `manage`.
+- **Data about people come first.** An action is **always** in the area `people`, whatever the module declares, when its name is on the core's closed list of tools about people (`PEOPLE_TOOLS` in `src/core/services/mcp/categories.ts`: `contacts_list`, `contact_get`, `partner_get`, `testimonials_list`…). The list holds reads of private data, and one write by exception: `testimonials_delete` (deleting a review stays with the reviews). Only this closed list forces the area: a `right` marked `sensitive` does not (an action such as opening a draw stays in its module's area). Declaring another `category` on an action of the list refuses the manifest; an inherited `mcpCategory` is overridden by the core. No starting point (« read everything ») ever opens `people`: it is granted knowingly. A read that returns names, addresses or notes of people also declares `default: false`.
+- **Older cores ignore the three keys** (the root and `mcp[]` are not strict): on such a core the area is the default above and the level is the computed one, so a stricter `level` is lost. When the stricter level matters, raise `minCore` to 0.63.0, the core that reads these keys.
+- These keys decide which area and level an action belongs to. An access set by area (every new access made from a starting point; an older one once the owner converts it) gets the actions its levels open; an older access keeps its actions one by one until converted.
 
 ### Module à contenu (`content`) : zéro code
 
@@ -2149,6 +2171,48 @@ Droit effectif d'un jeton = **plafond du jeton** (un jeton « lecture » n'écri
   arguments inconnus sont refusés ; les erreurs internes sont masquées (seules celles avec `expose: true` sont renvoyées) ;
   toute écriture et tout changement d'accès sont consignés dans le journal d'audit ; l'éditeur de contenu du cœur ne propose
   à un assistant que de créer ou modifier des **brouillons**.
+### Offering admin buttons to assistants (`assistantActions`, core 0.63.0, T-095)
+
+What a person does with the buttons of your admin pages (`adminActions`: the forms and row buttons of `adminPanel`, `adminForm`, place sections) is **never** offered to assistants on its own. You opt in **one action at a time** with the manifest key `assistantActions`; the core then serves each entry as the tool `<instance key>__<name>`, next to your `mcp` tools. An older core ignores the key.
+
+```jsonc
+// module.json
+"assistantActions": [
+  {
+    "action": "saveNote",                     // the key in adminActions (your code)
+    "name": "note_save",                      // the tool's short name, like mcp[].name
+    "label": { "en": "Save a note", "fr": "Enregistrer une note" },   // required, English AND French, 40 characters, no colon
+    "description": "Saves a note on the board, as the Save button of the module page does.",
+    "destructive": false,                     // required: does it delete something?
+    "request": false,                         // required: true = the owner approves each call
+    "right": "notes.edit",                    // exactly the right of { right, run } in the code; absent = a plain function (administrators)
+    "fields": [                               // the fields of the admin form, same keys as an adminForm field
+      { "name": "title", "label": "Title", "required": true, "maxLength": 200 },
+      { "name": "body", "label": "Text", "kind": "textarea" },
+      { "name": "pinned", "label": "Pinned", "kind": "switch" },
+      { "name": "season", "label": "Season", "kind": "period" }
+    ]
+  }
+]
+```
+
+**Design: a bridged tool is exactly as strict as the button.**
+
+- **Same right check.** Every call runs `decideAdminAction` for the PERSON who owns the access (read from the database at that moment): `<module>:open` and the declared right for `{ right, run }`, the administrator level for a plain function. The owner's ceiling on the list uses the same requirement (`<module>:<right>`, or `<module>:open` plus the administrator level). A tool whose manifest entry does not match the code (missing action, another right) is not served. An access that belongs to nobody never gets a bridged tool (`ownerOnly`), whatever is ticked or its full powers.
+- **Same server path.** The tool calls `performAdminAction` (`src/core/modules/adminActionRun.ts`), the function the admin form posts to: the same period and gallery checks, the same context (`ctx.can` and the rights carried to services are the owner's), the same module code. Nothing is re-implemented.
+- **Same journal.** The line is the button's own, `module.<instance>.<action>`, with the access as the actor (`mcp:<name>`, kind « assistant »); a refusal writes `access.denied`. No second, generic line.
+- **Same fields and errors.** The tool's input schema is built from `fields` (unknown arguments are refused; text is bounded, numbers by `min`/`max`, choices by `options`), then turned into the values the form would post (a box that is on is `"on"`, absent when off; a period carries its mode). The assistant reads the module's `ok` message, or its `error` and the errors under each field; never a stack trace.
+- **Catalogue like any tool.** Area: `category`, else the module's `mcpCategory`, else the default by type; a name on the core's list of tools about people is always in « People ». Level: computed from `destructive` (manage), `publishes` (publish), `request` (manage), else prepare; `level` may make it stricter, never looser. **Never on by default** (no bridged tool is read-only). Labels: required in English and French. The rights editors, `maintenance_my_access` and `maintenance_available_operations` list them without anything else to do.
+- **The owner agrees first.** A bridged tool is a new right for the guard (`<module>/<name>` in the agreement): it is hidden from every access, legacy ones included, until a holder of `core:mcp.tokens` agrees on the assistants page. The site's baseline never records bridged tools, so this holds on a new site too.
+- **Requests.** `request: true` turns each call into a level 3 request (`module_admin_action`): nothing runs until the owner approves it in Admin › AI assistants (the request shows the label, then every value in full on its own line; a long text folds under « See all », it is never cut), unless the access acts without asking where the site allows it. At approval the owner of the access must still be able to press the button; then the plan is prepared again and the same path runs.
+
+**Review a module that opts in, action by action (notes of the review of the bridge):**
+
+- **A destructive action without `request` runs without approval.** `destructive: true` makes the tool « Manage », never on by default, with a confirmation when it is granted; it does NOT make each call wait for the owner. An access that holds the tool calls it at once. When a deletion must be approved each time, declare `request: true` as well. Re-read every opt-in with `destructive: true` and `request: false`, module by module.
+- **Hidden fields are bridged too.** A `hidden` field of the admin form (a row id, a mode) becomes an argument the assistant fills freely: the module's code must check it as it checks any value (does the row exist, may this person touch it), never trust it because the form hid it. Check every `hidden` field when a module opts in.
+
+**Never bridgeable (the manifest is refused, with the reason):** a field of kind `file`, `audio`, `image`, `gallery`, `shares` or `secret`; an action, tool or field name that speaks of logging in, consent, OAuth, tokens, keys, passwords, webhooks or connecting an account (`REFUSED_WORDS` in `assistantActions.ts`); a missing `destructive` or `request`; a label without `en` and `fr`; a name already used by `mcp` or by the content engine; a right of another module; a declared `level` below the computed one. Supported field kinds: `text`, `textarea`, `email`, `url`, `number`, `date`, `select`, `hidden`, `checkbox`, `switch`, `segmented`, `period`, `datetime`, `duration` (a row button's `id` is a `hidden` field). The values of one call are 16 000 characters at most together (a request keeps them until it is approved).
+
 ### Connecting: header, connection without an access code, or secret address (older accesses only)
 
 Le serveur parle le transport MCP « Streamable HTTP » dans sa forme la plus simple : les requêtes JSON-RPC 2.0 arrivent en **POST** sur `/api/mcp`, la réponse est un JSON (`Content-Type: application/json`), sans session (`Mcp-Session-Id` n'est jamais exigé) ni flux SSE. `initialize` négocie `protocolVersion` (2025-06-18, 2025-03-26, 2024-11-05) ; toute notification (message sans `id`, dont `notifications/initialized`) reçoit **202 sans corps** ; `ping`, `tools/list` (sans pagination), `tools/call` et les lots sont acceptés ; `GET` et `DELETE` répondent **405** avec `Allow: POST`.

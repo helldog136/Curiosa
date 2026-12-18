@@ -9,10 +9,12 @@ import { moduleInstall } from "./install";
 import { instanceAdd } from "./instances";
 import type { Level3Def, Params } from "./level3";
 import { entryPublish, entryUnpublish } from "./publish";
+import { entryDelete, overlayRuleDelete } from "./deletions";
 import type { Plan } from "./requests";
 import { homeSectionsSet } from "./siteHome";
 import { navigationSet } from "./siteNavigation";
 import { siteSettingsSet } from "./siteSettings";
+import { moduleAdminAction } from "@/core/modules/adminBridge";
 import { skinActivate, skinCustomize, skinInstall, skinRemove, skinSetOptions, skinsUpdateAll, skinUpdate } from "./skins";
 import type { SlotClass } from "./slots";
 
@@ -29,6 +31,8 @@ const REGISTRY: { readonly [K in Level3Action]: Level3Def } = {
   module_install: moduleInstall, skin_install: skinInstall, skin_activate: skinActivate, skin_remove: skinRemove, skin_update: skinUpdate, skins_update_all: skinsUpdateAll,
   font_set: fontSet, skin_set_options: skinSetOptions, skin_customize: skinCustomize, instance_add: instanceAdd,
   entry_publish: entryPublish, entry_unpublish: entryUnpublish, site_settings_set: siteSettingsSet, navigation_set: navigationSet, home_sections_set: homeSectionsSet,
+  entry_delete: entryDelete, overlay_rule_delete: overlayRuleDelete,
+  module_admin_action: moduleAdminAction,
 };
 for (const [key, def] of Object.entries(REGISTRY)) if (def.name !== key) throw new Error(`level 3 registry: "${key}" is defined as "${def.name}"`);
 

@@ -411,7 +411,8 @@ test("ctx.can est faux hors administration : route publique, MCP, tâche planifi
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name) && /forViewer\(/.test(read(p))) users.push(p); } };
   walk("src");
   // dependencies.ts : le `create` d'un réglage `choice` (contrats 1 et 6), appelé pour la personne connectée ; seul choice.ts lui passe `viewer`.
-  assert.deepEqual(users.sort(), [`${PANEL}/entries/panel-actions.ts`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`, "src/core/modules/adminTransferDeps.ts", "src/core/modules/dependencies.ts", "src/core/modules/entryPanelsLoad.ts", "src/core/modules/placesLoad.ts"]);
+  // (T-095) adminActionRun.ts: THE runner of an adminAction, for the person who pressed the button or the owner of the assistant's access (the bridge).
+  assert.deepEqual(users.sort(), [`${PANEL}/entries/panel-actions.ts`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`, "src/core/modules/adminActionRun.ts", "src/core/modules/adminTransferDeps.ts", "src/core/modules/dependencies.ts", "src/core/modules/entryPanelsLoad.ts", "src/core/modules/placesLoad.ts"]);
   // (0.31.0) placesLoad.ts: the sections of a place page, rendered for the person who opens it (same rule as entryPanelsLoad.ts).
   const viewers = [];
   const walk2 = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk2(p); else if (/\.(ts|tsx)$/.test(e.name) && /callService\([^;]*\{\s*viewer\b/.test(read(p))) viewers.push(p); } };
@@ -563,6 +564,8 @@ test("les sites qui s'ouvrent à « tout accès » (member) sont connus : aucune
     // (C2b) The index of a group (« Accounts and connections ») opens to any access: it lists only what canOpen allows for that person (same rules as the sidebar), and 404s when there is nothing (only an administration sees the empty state).
     `${PANEL}/[group]/page.tsx`,
     `${PANEL}/account/actions.ts`,
+    // (T-095 part 10) One of the person's own AI accesses, by area: opened only by the person who owns it (the owner is part of the query, someone else's is a 404).
+    `${PANEL}/account/ai/[id]/page.tsx`,
     // (T-022 part 2) The approval of an assistant connection: the signed-in person approves for THEMSELVES only (the window is bound to that person, session and browser).
     `${PANEL}/account/connect/actions.ts`, `${PANEL}/account/connect/page.tsx`,
     `${PANEL}/account/page.tsx`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`,

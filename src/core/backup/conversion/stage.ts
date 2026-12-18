@@ -3,6 +3,7 @@ import path from "node:path";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { prisma, sqliteAdapter } from "@/core/db";
 import { FULL_POWERS_KEY } from "@/core/services/mcp/fullPowers";
+import { ACK_KEY, BASELINE_KEY } from "@/core/services/mcp/rightAck";
 import { isSystemKey } from "@/core/auth/rights";
 import { levelOf } from "@/core/auth/access";
 import { UPLOAD_NAME_RE } from "@/core/services/uploads";
@@ -72,10 +73,15 @@ export async function replaceData(tx: Db, d: Data, uploadNames: ReadonlySet<stri
   await tx.moduleRecord.deleteMany(); await tx.entryTranslation.deleteMany(); await tx.entry.deleteMany();
   await tx.instanceTranslation.deleteMany(); await tx.moduleInstance.deleteMany(); await tx.redirect.deleteMany();
   await tx.userRole.deleteMany(); await tx.role.deleteMany();
+  // (T-095) The baseline of declared module rights belongs to THIS site: kept as it is, never read from a file. A site without one gets an empty one, so that the
+  // restored modules are never taken as "declared before the guard" by a later first run (their rights wait for the owner's agreement).
+  const ownBaseline = (await tx.setting.findUnique({ where: { key_locale: { key: BASELINE_KEY, locale: "" } } }))?.value ?? JSON.stringify({ tools: {} });
   await tx.setting.deleteMany(); await tx.user.deleteMany(); await tx.retiredInstance.deleteMany(); await tx.uploadFile.deleteMany(); await tx.overlayPage.deleteMany();
 
   for (const c of chunks(d.users)) await tx.user.createMany({ data: c.map((r) => reviveDates(MODEL_BY_FILE.users, r)) as never });
-  for (const c of chunks(d.settings.filter((r) => String(r.key) !== FULL_POWERS_KEY))) await tx.setting.createMany({ data: c.map((r) => ({ key: String(r.key), locale: String(r.locale ?? ""), value: JSON.stringify(r.value) })) });
+  // Neither full powers nor the owner's agreement to declared module rights (T-095, rightAck.ts) come back from a file: both are given on THIS site only; the baseline is the site's own (above).
+  for (const c of chunks(d.settings.filter((r) => String(r.key) !== FULL_POWERS_KEY && String(r.key) !== ACK_KEY && String(r.key) !== BASELINE_KEY))) await tx.setting.createMany({ data: c.map((r) => ({ key: String(r.key), locale: String(r.locale ?? ""), value: JSON.stringify(r.value) })) });
+  await tx.setting.create({ data: { key: BASELINE_KEY, locale: "", value: ownBaseline } });
   for (const c of chunks(d.instances)) await tx.moduleInstance.createMany({ data: c.map((r) => reviveDates(MODEL_BY_FILE.instances, r)) as never });
   for (const c of chunks(d.instanceTranslations)) await tx.instanceTranslation.createMany({ data: c as never });
   for (const c of chunks(d.entries)) await tx.entry.createMany({ data: c.map((r) => reviveDates(MODEL_BY_FILE.entries, r)) as never });

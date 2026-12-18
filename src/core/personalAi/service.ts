@@ -3,9 +3,11 @@ import { prisma } from "@/core/db";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { applyProfile, type AccessProfile } from "@/core/services/mcp/profiles";
 import { MAINTENANCE_PROFILE } from "@/core/services/mcp/access";
-import { isGranted, parseGrants, withinCeiling, type Grants } from "@/core/services/mcp/access";
+import { canUse, isGranted, parseGrants, withinCeiling, type AccessToken, type Grants } from "@/core/services/mcp/access";
 import { ownerCeilingAllows } from "@/core/services/mcp/ownerCeiling";
-import { createToken, findTokenId, KEY_KIND, saveTokenGrants, saveTokenLevel } from "@/core/services/mcp/tokens";
+import { createToken, findTokenId, getTokenGrants, KEY_KIND, saveTokenGrants, saveTokenLevel, saveTokenPreset } from "@/core/services/mcp/tokens";
+import { buildPreset, presetLevels } from "@/core/services/mcp/presets";
+import type { AreaLevels, AreaPreset } from "@/core/services/mcp/categories";
 import { connectionsOf } from "@/core/oauth/connections";
 import { getApprovalModes, setApprovalMode } from "@/core/maintenance/settings";
 import { fullPowersIds } from "@/core/services/mcp/fullPowers";
@@ -89,22 +91,52 @@ export function levelOfRow(row: { scope: string; grants: string }): AccessLevel 
   return parseGrants(row.grants)[MAINTENANCE_PROFILE] === true ? "maintenance" : "assistant";
 }
 
-async function grantsForLevel(userId: string, level: AccessLevel, profileOverride?: AccessProfile): Promise<{ scope: "read" | "write"; grants: Grants }> {
-  if (level === "maintenance") return { scope: "write", grants: { [MAINTENANCE_PROFILE]: true } };
+/** The rights of a level: `categoryLevels` present = the NEW model (by area), absent = the old model (boxes and defaults). */
+export type LevelRights = { scope: "read" | "write"; grants: Grants; categoryLevels?: AreaLevels };
+
+/** What the OLD model gives a level: `wanted` before the owner's clip (the reference of a preset) and `grants`, clipped, as written until T-095 part 7. */
+async function oldGrantsForLevel(userId: string, level: AccessLevel, profileOverride?: AccessProfile): Promise<{ scope: "read" | "write"; wanted: Grants; grants: Grants }> {
+  if (level === "maintenance") return { scope: "write", wanted: { [MAINTENANCE_PROFILE]: true }, grants: { [MAINTENANCE_PROFILE]: true } };
   // `profileOverride`: the "full" starting point of the earlier API (publishing, installs by request), still clipped to what the owner can do.
   const profile: AccessProfile = profileOverride ?? (level === "assistant" ? "assistant" : "read");
   const scope = profile === "read" ? "read" : "write";
   const catalogue = await listMcpToolCatalogue();
   const wanted = applyProfile(profile, catalogue.filter((t) => !t.instanceOptedOut), {}, scope).grants;
-  return { scope, grants: await clipGrantsToOwner(userId, wanted, scope) };
+  return { scope, wanted, grants: await clipGrantsToOwner(userId, wanted, scope) };
 }
 
 /**
- * (T-022 part 2) The rights of a level, for an OAuth access approved on the consent screen: EXACTLY the computation of a new personal key (same profiles, clipped to the
- * person's ceiling). Never a tool outside the level (condition C5): the "excluded" tools are added only later, on the rights page, by a holder of `core:mcp.tokens`.
+ * (T-095 part 7) The rights a level gives a NEW access: by area, from the preset of the same name (presets.ts), clipped to the owner, never wider than what the old model
+ * gave the same level. The old model is kept for the "full" starting point of the earlier API (its installs are tied to a reserved right no area opens) and whenever the
+ * preset cannot keep its promise on this catalogue (`buildPreset` returns null). `model: "old"` asks for the old model on purpose (a level change of an old access).
  */
-export function personalLevelGrants(userId: string, level: AccessLevel): Promise<{ scope: "read" | "write"; grants: Grants }> {
-  return grantsForLevel(userId, level);
+async function rightsForLevel(userId: string, level: AccessLevel, options: { profileOverride?: AccessProfile; model?: "areas" | "old" } = {}): Promise<LevelRights> {
+  const old = await oldGrantsForLevel(userId, level, options.profileOverride);
+  if (options.model === "old" || options.profileOverride === "full") return { scope: old.scope, grants: old.grants };
+  const preset: AreaPreset = level;
+  const [catalogue, owner] = await Promise.all([listMcpToolCatalogue(), resolvePersonalOwner(userId)]);
+  const built = buildPreset(preset, catalogue, old.wanted, { personal: owner });
+  return built ? { scope: built.scope, grants: built.grants, categoryLevels: built.levels } : { scope: old.scope, grants: old.grants };
+}
+
+/** The rights of a level in the OLD model (boxes and defaults, clipped to the owner): what every new access got before T-095 part 7, and what a level change of an old access still gets. */
+export async function legacyLevelRights(userId: string, level: AccessLevel): Promise<LevelRights> {
+  return rightsForLevel(userId, level, { model: "old" });
+}
+
+/**
+ * (T-022 part 2) The rights of a level, for an OAuth access approved on the consent screen: EXACTLY the computation of a new personal key (same presets, clipped to the
+ * person's ceiling). Never a tool outside the level (condition C5): the "excluded" tools are added only later, on the rights page, by a holder of `core:mcp.tokens`.
+ * (T-095 part 7) By area, like a new key.
+ */
+export function personalLevelGrants(userId: string, level: AccessLevel): Promise<LevelRights> {
+  return rightsForLevel(userId, level);
+}
+
+/** (T-095 part 7) The levels by area a new access of this level would get for this person now (for the « what this access can do » bubbles). */
+export async function personalLevelAreas(userId: string, level: AccessLevel): Promise<AreaLevels> {
+  const [catalogue, owner] = await Promise.all([listMcpToolCatalogue(), resolvePersonalOwner(userId)]);
+  return presetLevels(level, catalogue, { personal: owner });
 }
 
 /** (T-022 part 2) The password asked again before arming the window of an OAuth connection: the same check and the same limit (5 wrong per 15 minutes) as creating a key. */
@@ -137,11 +169,11 @@ export async function createPersonalAccess(userId: string, input: { password: un
   if (pw !== "ok") return { ok: false, reason: pw };
   const level: AccessLevel = isAccessLevel(input.level) ? input.level : input.profile === "assistant" || input.profile === "full" ? "assistant" : "read";
   if (!(await levelsFor(user.id)).includes(level)) return { ok: false, reason: "not_allowed" };
-  const { scope, grants } = await grantsForLevel(user.id, level, input.profile === "full" ? "full" : undefined);
+  const { scope, grants, categoryLevels } = await rightsForLevel(user.id, level, { profileOverride: input.profile === "full" ? "full" : undefined });
   const asked = typeof input.name === "string" ? input.name.trim() : "";
   const name = await freeName(asked || `${user.name}, assistant`);
-  const code = await createToken(name, scope, user.email, { grants, ownerId: user.id });
-  await journal(user.email, "mcp.personal.create", `${name} (level ${level})`);
+  const code = await createToken(name, scope, user.email, { grants, ownerId: user.id, ...(categoryLevels ? { categoryLevels } : {}) });
+  await journal(user.email, "mcp.personal.create", `${name} (level ${level}${categoryLevels ? ", by area" : ""})`);
   return { ok: true, code, id: await findTokenId(code), name };
 }
 
@@ -168,7 +200,11 @@ export async function renameOwnPersonalAccess(userId: string, tokenId: string, n
   return { ok: true, name: next };
 }
 
-/** Changes the level of one of the person's own accesses, within what they can do now. A DIFFERENT level replaces the old rights (and full powers); the same level changes nothing. */
+/**
+ * Changes the level of one of the person's own accesses, within what they can do now. A DIFFERENT level replaces the old rights (and full powers); the same level changes nothing.
+ * (T-095 part 7) An access set BY AREA stays set by area: the levels AND the exceptions of the new level's preset replace the old ones in one write (no level is kept
+ * from before). An access of the old model gets the old model's rights for the new level, as before (moving it to areas is the conversion, with its own preview).
+ */
 export async function setOwnAccessLevel(userId: string, tokenId: string, level: unknown): Promise<PersonalResult<{ level: AccessLevel }>> {
   const user = await prisma.user.findUnique({ where: { id: String(userId ?? "") }, select: { id: true, email: true } });
   const row = user ? await ownAccess(user.id, tokenId) : null;
@@ -176,10 +212,60 @@ export async function setOwnAccessLevel(userId: string, tokenId: string, level: 
   if (!isAccessLevel(level) || !(await levelsFor(user.id)).includes(level)) return { ok: false, reason: "not_allowed" };
   // Saving the level an access already has changes nothing: hand-picked rights are never replaced by a save.
   if (levelOfRow(row) === level) return { ok: true, level };
-  const { scope, grants } = await grantsForLevel(user.id, level);
-  await saveTokenLevel(row.id, scope, grants); // also turns full powers off: a new level starts from the level alone
-  await journal(user.email, "mcp.personal.rights", `${row.name}: level ${level}`);
+  const byArea = row.categoryLevels !== null;
+  const next = await rightsForLevel(user.id, level, { model: byArea ? "areas" : "old" });
+  if (byArea && next.categoryLevels) {
+    const { grants, dropped } = keepRefusals(parseGrants(row.grants), next.grants);
+    if (!(await saveTokenPreset(row.id, next.scope, grants, next.categoryLevels))) return { ok: false, reason: "missing" };
+    await journal(user.email, "mcp.personal.rights", `${row.name}: level ${level}, by area${dropped.length ? `; ${dropped.length} allowed apart no more (${dropped.slice(0, 20).join(", ")})` : ""}`);
+    return { ok: true, level };
+  }
+  await saveTokenLevel(row.id, next.scope, next.grants); // also turns full powers off: a new level starts from the level alone
+  await journal(user.email, "mcp.personal.rights", `${row.name}: level ${level}${next.categoryLevels ? ", by area" : ""}`);
   return { ok: true, level };
+}
+
+/**
+ * (T-095 part 7) The exceptions of an access set by area after a change of level: the new preset's ones, plus every REFUSAL the access already had (a `false` is never
+ * dropped: an exception chosen by hand, or a protective one, stays). An action ALLOWED apart (`true`) is not carried over: a new level starts from its preset and never
+ * gives more than it; `dropped` names them (the preview line and the journal say so). The maintenance marker follows the new level only.
+ */
+export function keepRefusals(stored: Grants, preset: Grants): { grants: Grants; dropped: string[] } {
+  const grants: Grants = { ...preset };
+  for (const [name, on] of Object.entries(stored)) if (on === false && name !== MAINTENANCE_PROFILE) grants[name] = false;
+  const dropped = Object.entries(stored).filter(([name, on]) => on === true && name !== MAINTENANCE_PROFILE).map(([name]) => name).sort();
+  return { grants, dropped };
+}
+
+/**
+ * (T-095 part 7) For the level menu of each of the person's accesses: how many actions it allows now (`before`) and how many it would allow after a change to each level
+ * this person may give (`after`), computed exactly as `setOwnAccessLevel` would write them (same model, same preset, the owner's ceiling as seen now). Counted by name, on
+ * the tools not withdrawn from MCP.
+ */
+export async function levelChangePreviews(userId: string): Promise<Map<string, { before: number; after: Partial<Record<AccessLevel, number>>; dropped: number }>> {
+  const out = new Map<string, { before: number; after: Partial<Record<AccessLevel, number>>; dropped: number }>();
+  const levels = await levelsFor(userId);
+  const catalogue = await listMcpToolCatalogue();
+  const owner = await resolvePersonalOwner(userId);
+  const shown = catalogue.filter((t) => !t.instanceOptedOut);
+  const count = (token: AccessToken) => new Set(shown.filter((t) => canUse(t, token)).map((t) => t.name)).size;
+  const cache = new Map<string, LevelRights>();
+  for (const row of await ownedAccesses(userId)) {
+    const now = await getTokenGrants(row.id);
+    if (!now) continue;
+    const byArea = row.categoryLevels !== null;
+    const after: Partial<Record<AccessLevel, number>> = {};
+    for (const level of levels) {
+      const key = `${level}:${byArea ? "areas" : "old"}`;
+      if (!cache.has(key)) cache.set(key, await rightsForLevel(userId, level, { model: byArea ? "areas" : "old" }));
+      const preset = cache.get(key)!;
+      // Exactly what `setOwnAccessLevel` writes: for an access set by area, the refusals it already has are kept.
+      const next = byArea && preset.categoryLevels ? { ...preset, grants: keepRefusals(parseGrants(row.grants), preset.grants).grants } : preset;
+      after[level] = count({ scope: next.scope, grants: next.grants, personal: owner, coarse: row.coarseCeiling, ...(next.categoryLevels ? { categoryLevels: next.categoryLevels } : {}), ...(row.kind === KEY_KIND ? {} : { oauth: true }) });
+    }
+    out.set(row.id, { before: count(now), after, dropped: byArea ? keepRefusals(parseGrants(row.grants), {}).dropped.length : 0 });
+  }
+  return out;
 }
 
 /** Pause (no password needed: stopping is always safe). */
@@ -205,7 +291,12 @@ export async function resumeOwnPersonalAccess(userId: string, tokenId: string, p
   return { ok: true };
 }
 
-/** The person changes the rights of one of their own accesses: clipped to what they can do now. Returns how many are on after clipping. */
+/**
+ * The person changes the rights of one of their own accesses: clipped to what they can do now. Returns how many are on after clipping.
+ * (T-095 part 5) For an access set BY AREA (`categoryLevels`), `grants` holds exceptions, so the boxes sent are applied ON TOP of the stored ones instead of replacing
+ * them: a `false` is written (and an existing one is never dropped, condition C3), a `true` is written only when the owner may give it, and a box that is not sent
+ * keeps following its area. Replacing the whole map would remove refusals and hand those tools back to their area.
+ */
 export async function setOwnPersonalGrants(userId: string, tokenId: string, grants: Grants): Promise<PersonalResult<{ on: number }>> {
   const user = await prisma.user.findUnique({ where: { id: String(userId ?? "") }, select: { id: true, email: true } });
   const row = user ? await ownAccess(user.id, tokenId) : null;
@@ -213,6 +304,12 @@ export async function setOwnPersonalGrants(userId: string, tokenId: string, gran
   if (!(await resolvePersonalOwner(user.id)).active) return { ok: false, reason: "not_allowed" };
   const clean = Object.fromEntries(Object.entries(grants ?? {}).slice(0, 500).filter(([, v]) => typeof v === "boolean")) as Grants;
   const clipped = await clipGrantsToOwner(user.id, clean, row.scope === "write" ? "write" : "read");
+  if (row.categoryLevels !== null) {
+    const next: Grants = { ...parseGrants(row.grants), ...clipped };
+    await saveTokenGrants(row.id, next);
+    await journal(user.email, "mcp.personal.rights", `${row.name}: ${Object.values(clipped).filter(Boolean).length} on`);
+    return { ok: true, on: Object.values(clipped).filter(Boolean).length };
+  }
   await saveTokenGrants(row.id, clipped);
   await journal(user.email, "mcp.personal.rights", `${row.name}: ${Object.values(clipped).filter(Boolean).length} on`);
   return { ok: true, on: Object.values(clipped).filter(Boolean).length };

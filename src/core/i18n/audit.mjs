@@ -93,6 +93,8 @@ export function manifestTextEntries(man) {
   for (const t of dash.tasks ?? []) add(`dashboard.task:${t?.id}.label`, t, "label");
   for (const q of dash.quickActions ?? []) add(`dashboard.action:${q?.id}.label`, q, "label");
   for (const c of dash.cards ?? []) { add(`dashboard.card:${c?.id}.title`, c, "title"); add(`dashboard.card:${c?.id}.empty`, c, "empty"); }
+  // (C-459-1) The short label of an action, read by people on the screens of assistant rights: `{ "en": "…", "fr": "…" }` like every other label.
+  for (const t of man?.mcp ?? []) add(`mcp:${t?.name}.label`, t, "label");
   // Agent-facing: the plain string is English; `i18n.<lang>["mcp.<tool>"]` translates it.
   for (const t of man?.mcp ?? []) {
     const translations = {};

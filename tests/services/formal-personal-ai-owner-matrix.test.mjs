@@ -151,13 +151,20 @@ test("a revoked personal access never answers again, whatever its owner can do",
 
 test("what is checked when a request RUNS equals what was checked when the tool was CALLED, for every level 3 action (no drift between the two tables)", async () => {
   const C = await import("@/core/services/mcp/ownerCeiling");
+  const K = await import("@/core/services/mcp/coreTools");
   const { LEVEL3_ACTIONS } = await import("@/core/maintenance/requests");
+  // (T-095) The overlay tools are served on a site that uses overlays: one page makes it one.
+  await (await import("@/core/overlays/store")).createPage({ name: "Main", width: 1920, height: 1080 });
   const catalogue = await P.listMcpToolCatalogue();
   const byName = new Map(catalogue.map((t) => [t.name, t]));
   const bare = new Set(["navigation_set", "home_sections_set", "site_settings_set"]);
   let compared = 0;
   for (const action of LEVEL3_ACTIONS) {
-    const toolName = action === "entry_publish" ? "news__publish" : action === "entry_unpublish" ? "news__unpublish" : bare.has(action) ? action : `maintenance_${action}`;
+    // (T-095, the bridge) A module's admin button: no single tool asks for it, and the check at approval is the button's own for the owner (adminBridge.ts
+    // `bridgeOwnerMayRun`), proved in mcp-admin-bridge.test.mjs.
+    if (action === "module_admin_action") { compared++; continue; }
+    const engine = { entry_publish: "news__publish", entry_unpublish: "news__unpublish", entry_delete: "news__delete_entry" }[action];
+    const toolName = engine ?? (bare.has(action) ? action : (K.toolOfAction(action) ?? `maintenance_${action}`));
     const tool = byName.get(toolName);
     assert.ok(tool, `${action}: the tool ${toolName} exists in the catalogue`);
     assert.deepEqual(C.requirementOfAction(action), C.requirementOf(tool), `${action}: the requirement at execution is the one of the tool that asked`);

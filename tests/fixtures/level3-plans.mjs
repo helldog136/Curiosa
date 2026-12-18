@@ -28,4 +28,8 @@ export const PLAN_SAMPLES = [
   ["navigation_set", { change: { target: "navigation", before: "f1", entries: [], summary: { beforeCount: 3, afterCount: 5, added: ["Accueil", "Contact"], removed: ["Ancien"], changed: ["Blog"], reordered: true, same: false } } }],
   ["navigation_set", { change: { target: "navigation", before: "f1", entries: [], summary: { beforeCount: 3, afterCount: 3, added: [], removed: [], reordered: false, same: true } } }],
   ["home_sections_set", { change: { target: "home", before: "f2", entries: [], summary: { beforeCount: 2, afterCount: 4, added: ["Intro", "Actus"], removed: [], reordered: false, same: false } } }],
+  // (T-095) deletions
+  ["entry_delete", { entry: { instance: "actus", items: [{ id: "e1", title: "Bonjour", locales: ["en", "fr"], fp: "0123456789abcdef", status: "draft" }] } }],
+  ["entry_delete", { entry: { instance: "actus", items: [{ id: "e2", title: "", locales: ["en"], fp: "fedcba9876543210", status: "published" }] } }],
+  ["overlay_rule_delete", { overlayRule: { page: "p1", pageName: "Scène principale", value: "g42", label: "Jeu étoile", skin: "aurore" } }],
 ];

@@ -9,6 +9,7 @@ import { parseMenuPath } from "./menuPath";
 import { MENU_ICON_KEYS } from "../adminSidebar";
 import { socialSpecSchema } from "../socialSpec";
 import { shortLinkIssues, shortLinkSchema } from "./shortLink";
+import { computedLevelOf, isForcedPeople, isMcpCategory, levelRank, MCP_CATEGORIES, TOOL_LEVELS } from "../services/mcp/categories";
 import { actionRight, HISTORY, MAX_MODULE_RIGHTS, OPEN, RIGHT_ID_RE } from "../auth/rights";
 import { dashboardIssues, dashboardSchema } from "../dashboard/spec";
 import { EVENT_KEY_MAX, EVENT_KEY_RE, FIELD_KEY_RE, JOURNAL_LIMITS, LEVELS, logEventIssues } from "../journal/events";
@@ -22,6 +23,8 @@ import { overlayContextIssues, overlayContextsSchema } from "../overlays/context
 import { previewIssues, previewsSchema } from "./previews";
 import { MAX_IMAGE_HOSTS, isDeclarableImageHost } from "../adminkit/image";
 import { LANG_CODE_RE } from "../i18n/audit.mjs";
+import { toolLabelProblem } from "../services/mcp/toolLabels";
+import { bridgeDeclIssues } from "./assistantActions";
 import { MAX_ADDRESS_DECLS, returnAddressIssues, returnAddressSchema, siteAddressUseSchema } from "./addressDecl";
 
 const localized = z.union([z.string().max(500), z.record(z.string(), z.string().max(500))]);
@@ -192,6 +195,15 @@ const content = z.object({
 });
 
 /** Nom d'onglet : court (limite dure ; le kit conseille moins), en français ET en anglais de préférence. */
+/** (T-095 part 2) An area of assistant rights (`mcpCategory`, `mcp[].category`): one of the ten fixed ids. */
+const mcpArea = z.string().refine(isMcpCategory, { message: `unknown area: use one of ${MCP_CATEGORIES.join(", ")}` });
+/**
+ * (C-459-1) The short label of an action for the screens of assistant rights (toolLabels.ts): `{ "en": "…", "fr": "…" }` (a plain string is English only), each text
+ * 40 characters at most, without a colon or an underscore. The action name itself is refused below.
+ */
+const mcpLabelText = z.string().superRefine((v, ctx) => { const why = toolLabelProblem(v); if (why) ctx.addIssue({ code: "custom", message: `the label "${v}" ${why}` }); });
+const mcpLabel = z.union([mcpLabelText, z.record(z.string().regex(LANG_CODE_RE), mcpLabelText).refine((r) => { const n = Object.keys(r).length; return n >= 1 && n <= 30; }, "a label needs 1 to 30 languages")]);
+
 const tabLabel = z.union([
   z.string().trim().min(1).max(TAB_LABEL_MAX),
   z.record(z.string().regex(/^[a-z]{2}(-[A-Za-z]{2,4})?$/), z.string().trim().min(1).max(TAB_LABEL_MAX)).refine((r) => { const n = Object.keys(r).length; return n >= 1 && n <= 12; }, "a tab label needs 1 to 12 languages"),
@@ -267,7 +279,36 @@ export const manifestSchema = z.object({
     title: localized,
     help: localized.optional(),
   })).max(5).optional(),
-  mcp: z.array(z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), description: z.string().max(1000), readOnly: z.boolean().optional(), default: z.boolean().optional(), destructive: z.boolean().optional(), uploads: z.boolean().optional(), right: z.string().max(80).optional(), input: jsonSchemaLite.optional() }).refine((a) => !a.destructive || a.default !== true, "a destructive action cannot be enabled by default").refine((a) => !a.uploads || (!a.readOnly && a.default !== true), "an action that receives uploads (uploads: true) writes: it cannot be read-only nor enabled by default").refine((a) => !(a.readOnly && a.destructive), "a read-only action cannot be destructive")).max(60).optional(),
+  mcp: z.array(z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), description: z.string().max(1000), readOnly: z.boolean().optional(), default: z.boolean().optional(), destructive: z.boolean().optional(), uploads: z.boolean().optional(), right: z.string().max(80).optional(), input: jsonSchemaLite.optional(), /** (T-095 part 2) The tool's own area, when it differs from the module's `mcpCategory`. An older core ignores the key. */ category: mcpArea.optional(), /** (T-095 part 2) Makes the tool STRICTER than its computed level, never looser (checked below). An older core ignores the key. */ level: z.enum(TOOL_LEVELS, { message: `level must be one of ${TOOL_LEVELS.join(", ")}` }).optional(), /** (C-459-1) The short label of the action for the person (see `mcpLabel`). An older core ignores the key. */ label: mcpLabel.optional() }).refine((a) => !a.destructive || a.default !== true, "a destructive action cannot be enabled by default").refine((a) => !a.uploads || (!a.readOnly && a.default !== true), "an action that receives uploads (uploads: true) writes: it cannot be read-only nor enabled by default").refine((a) => !(a.readOnly && a.destructive), "a read-only action cannot be destructive").refine((a) => a.label === undefined || (typeof a.label === "string" ? [a.label] : Object.values(a.label)).every((v) => v.trim().toLowerCase() !== a.name.toLowerCase()), { message: "a label cannot be the action name itself: write it in plain words", path: ["label"] })).max(60).optional(),
+  /**
+   * (T-095, the bridge) Admin actions offered to assistants, ONE BY ONE: nothing in `adminActions` is ever offered without its entry here (assistantActions.ts).
+   * Each entry becomes the tool `<instance key>__<name>`, as strict as the button (same right, same code path, same journal), never on by default. `destructive` and
+   * `request` are required (say it honestly: a request waits for the owner's approval), the label needs English and French. Refused: a field of kind file, audio,
+   * image, gallery, shares or secret, and a name that speaks of logging in, consent, keys or connecting an account. An older core ignores the key.
+   */
+  assistantActions: z.array(z.object({
+    action: methodName,
+    name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
+    label: z.record(z.string().regex(LANG_CODE_RE), mcpLabelText).refine((r) => typeof r.en === "string" && typeof r.fr === "string" && Object.keys(r).length <= 30, "a label needs at least English and French (\"en\" and \"fr\")"),
+    description: z.string().trim().min(1).max(1000),
+    destructive: z.boolean({ message: "destructive is required (true or false): say whether the action deletes something" }),
+    request: z.boolean({ message: "request is required (true or false): true when the owner must approve each call" }),
+    publishes: z.boolean().optional(),
+    right: z.string().max(80).optional(),
+    category: mcpArea.optional(),
+    level: z.enum(TOOL_LEVELS, { message: `level must be one of ${TOOL_LEVELS.join(", ")}` }).optional(),
+    fields: z.array(z.object({
+      name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/),
+      kind: z.string().max(20).optional(),
+      label: localized.optional(),
+      help: localized.optional(),
+      required: z.boolean().optional(),
+      options: z.array(z.object({ value: z.string().max(200), label: localized.optional() })).max(50).optional(),
+      min: z.number().optional(), max: z.number().optional(), step: z.number().optional(),
+      maxLength: z.number().int().min(1).max(20000).optional(),
+      openEnded: z.boolean().optional(), optionalTime: z.boolean().optional(),
+    })).max(20).optional(),
+  }).refine((a) => Object.values(a.label).every((v) => v.trim().toLowerCase() !== a.name.toLowerCase()), { message: "a label cannot be the action name itself: write it in plain words", path: ["label"] })).max(40).optional(),
   /**
    * (core after 0.6.6) Per-language overlay for the few texts that older cores read as a plain English string: `{ "fr": { "mcp.<tool>": "..." } }` translates the
    * description of an MCP tool. Every other text is already `{ "en": "...", "fr": "..." }`. Additive: an older core ignores the key (the English string is used).
@@ -287,6 +328,12 @@ export const manifestSchema = z.object({
   family: z.enum(["content", "community", "connections", "overlays"]).optional(),
   /** (core 0.7.0, no `minCore` to declare) Where the module sits in the admin sidebar and in the Extensions list: "content", "community", "tools" or "connections". Wins over `family` and over the type rule; changes nothing else (not the pinning default). A separate key, not a new `family` value, so that an older core ignores it instead of refusing the manifest. Absent: the usual rule. */
   menuGroup: z.enum(["content", "community", "tools", "connections"]).optional(),
+  /**
+   * (T-095 part 2) The AREA of the module's assistant tools (one of `MCP_CATEGORIES`): what an owner grants when they give an assistant a level in an area. A tool may
+   * declare its own (`mcp[].category`). Absent: a content module (type or content block) is in content, an overlay module in live, any other in other. An older core
+   * ignores the key.
+   */
+  mcpCategory: mcpArea.optional(),
   /** (core 0.13.0, no `minCore` to declare) Where the module's entry sits in the admin sidebar: a dot-separated path of groups, 1 to 3 segments ("Networks.Twitch"). Words in English or French, or ids, in any case and with or without accents: the core resolves them to one canonical group. A module with a path is in the menu by default. An older core ignores the key. */
   adminMenu: z.string().min(1).max(120).refine((v) => parseMenuPath(v) !== null, { message: "adminMenu: 1 to 3 segments separated by dots, none empty, not starting with Site, Administration or Account" }).optional(),
   /** Line icon of the entry in the admin sidebar, from the core set (`MENU_ICONS` in core/adminSidebar.ts). Absent: the icon of its section. An older core ignores the key. */
@@ -464,6 +511,34 @@ export const manifestSchema = z.object({
     if (tool.right === undefined) continue;
     const full = actionRight(m.id, tool.right);
     if (!full || !declaredRights.has(full.slice(m.id.length + 1))) ctx.addIssue({ code: "custom", path: ["mcp", i, "right"], message: `"${tool.right}" must be a right of this module: one declared in "rights", or "open" / "history" (never a right of another module)` });
+  }
+  // (T-095 part 2) Areas and levels of assistant rights. A module can make a tool STRICTER, never looser: a declared level below the computed one is refused (a
+  // destructive tool is always manage, a read the module keeps off by default is manage). Data about people come first: a tool on the core's closed list of people
+  // tools (PEOPLE_TOOLS) is always in the area "people"; declaring another area on it is refused (an inherited `mcpCategory` is overridden by the core instead,
+  // see categoryOf). A right marked sensitive does not force the area.
+  for (const [i, tool] of (m.mcp ?? []).entries()) {
+    if (tool.level !== undefined) {
+      const computed = computedLevelOf({ name: `${m.id}__${tool.name}`, instanceId: m.id, readOnly: tool.readOnly === true, default: tool.default, destructive: tool.destructive, uploads: tool.uploads });
+      if (levelRank(tool.level) < levelRank(computed)) ctx.addIssue({ code: "custom", path: ["mcp", i, "level"], message: `level "${tool.level}" is below the level this tool needs ("${computed}"): a module can make a tool stricter, never looser` });
+    }
+    if (tool.category !== undefined && tool.category !== "people" && isForcedPeople(tool)) {
+      ctx.addIssue({ code: "custom", path: ["mcp", i, "category"], message: `category "${tool.category}" is refused: it is on the core's list of tools about people, so it is always in the area "people" (remove the key or write "people")` });
+    }
+  }
+  // (T-095, the bridge) Admin actions offered to assistants: the refusals of assistantActions.ts, one tool name per module, the right of this module, a level never looser.
+  const bridged = m.assistantActions ?? [];
+  for (const [i, a] of bridged.entries()) {
+    for (const issue of bridgeDeclIssues(a)) ctx.addIssue({ code: "custom", path: ["assistantActions", i, ...issue.path], message: issue.message });
+    if (tools.has(a.name)) ctx.addIssue({ code: "custom", path: ["assistantActions", i, "name"], message: `"${a.name}" is already a tool of "mcp": choose another name` });
+    if (bridged.findIndex((b) => b.name === a.name) !== i) ctx.addIssue({ code: "custom", path: ["assistantActions", i, "name"], message: `"${a.name}" is listed twice` });
+    if (bridged.findIndex((b) => b.action === a.action) !== i) ctx.addIssue({ code: "custom", path: ["assistantActions", i, "action"], message: `"${a.action}" is listed twice` });
+    if (a.right !== undefined) {
+      const full = actionRight(m.id, a.right);
+      if (!full || !declaredRights.has(full.slice(m.id.length + 1))) ctx.addIssue({ code: "custom", path: ["assistantActions", i, "right"], message: `"${a.right}" must be the right the action declares in the code: one declared in "rights", or "open" / "history" (never a right of another module)` });
+    }
+    const computed = computedLevelOf({ name: `${m.id}__${a.name}`, instanceId: m.id, readOnly: false, default: false, destructive: a.destructive, request: a.request, publishes: a.publishes });
+    if (a.level !== undefined && levelRank(a.level) < levelRank(computed)) ctx.addIssue({ code: "custom", path: ["assistantActions", i, "level"], message: `level "${a.level}" is below the level this action needs ("${computed}"): a module can make it stricter, never looser` });
+    if (a.category !== undefined && a.category !== "people" && isForcedPeople(a)) ctx.addIssue({ code: "custom", path: ["assistantActions", i, "category"], message: `category "${a.category}" is refused: it is on the core's list of tools about people, so it is always in the area "people" (remove the key or write "people")` });
   }
   for (const [i, seed] of (m.seeds ?? []).entries()) {
     if (seed.module === m.id) ctx.addIssue({ code: "custom", path: ["seeds", i, "module"], message: "a module cannot seed itself" });

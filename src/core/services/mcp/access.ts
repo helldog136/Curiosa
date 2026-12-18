@@ -4,19 +4,39 @@
  *
  *   droit effectif = plafond du jeton  ET  (accès accordé au jeton  OU  défaut du module)
  *
+ * (T-095 part 3) For an access whose `categoryLevels` is set (the NEW model, `grantedByAreas`), the second half becomes: the exception for the tool if there is one,
+ * else the level given to the tool's area. An access without it (every access today) keeps the rule above, unchanged.
+ *
  * - le plafond : un jeton « lecture » n'écrit jamais, quoi qu'on lui accorde ;
  * - l'accès : surcharge explicite posée par l'administrateur (`grants[outil] = true|false`) ;
  * - à défaut de surcharge : le défaut déclaré par le module (`default`). Une action destructrice n'a
  *   jamais `default: true` : elle n'est active que si un administrateur l'a accordée à ce jeton.
  */
 import { ownerCeilingAllows, type OwnerState, type ToolRequirement } from "./ownerCeiling";
+// (T-095 part 3) The vocabulary of areas. categories.ts imports this file too (for `neverUnderFullPowers`...): the cycle is safe because neither file uses the other at load time, only inside functions.
+import { categoryOf, isThemeDelegable, levelCovers, levelOf, type AreaLevels, type McpLevel } from "./categories";
 
 export type ToolAccessInfo = {
   name: string; readOnly: boolean; default: boolean;
   /** (0.46.0) What a personal AI needs from its owner for this tool (ownerCeiling.ts). Absent: classified by name for a core tool, hidden from personal AIs otherwise. */
   requires?: ToolRequirement; instanceId?: string; moduleId?: string;
+  /** (T-095, rightAck.ts) The module declared a right the owner has not agreed to yet: the owner ceiling treats the tool exactly as if no right were declared. */
+  ackPending?: boolean;
+  /** (T-095, rightAck.ts) The declared right is newer than the baseline of the site: a legacy access keeps the admin fallback as well. Set by the module providers only. */
+  rightIsNew?: boolean;
+  /** (T-095 part 5, rightAck.ts) The tool moved to another area, or its level in the areas changed, since the owner agreed to it: no area grants it until the owner agrees again. Set by the module providers only. */
+  areaPending?: boolean;
   /** Défaut pour un jeton « maintenance » (voir MAINTENANCE_PROFILE) : seuls les outils de maintenance peuvent l'avoir à vrai. Absent = faux. */
   profileDefault?: boolean;
+  /** (T-095 part 3) What the level of the tool is computed from (categories.ts `levelOf`), read only for an access in the NEW model (`categoryLevels`). */
+  destructive?: boolean; request?: boolean; level?: string;
+  /** (T-095 part 3) The area of a module tool (set by the providers); a core tool takes the one of its row. Read only for an access in the NEW model. */
+  category?: string;
+  /**
+   * (T-095, the bridge) A module's admin button offered to assistants (modules/adminBridge.ts): it runs for the PERSON who owns the access, so an access without an
+   * owner never gets it, and it stays closed to every access, legacy ones included, while the owner has not agreed to it (`ackPending`).
+   */
+  ownerOnly?: boolean;
 };
 export type Grants = Record<string, boolean>;
 export type Scope = "read" | "write";
@@ -68,6 +88,12 @@ export type AccessToken = {
   oauth?: boolean;
   /** (T-038) A personal KEY (never an OAuth connection) whose owner gave it full powers: every right the person's ceiling allows, minus `neverForPersonal`. Absent for every other access. */
   keyPowers?: boolean;
+  /**
+   * (T-095 part 3) The level given to each AREA (`ApiToken.categoryLevels`, parsed by `parseCategoryLevels`). ABSENT = the OLD model: the rights are computed exactly as
+   * before. Present = the NEW model (`grantedInModel`): `grants` holds exceptions per tool, an area missing from the object is "none". A stored value that cannot be read
+   * arrives here as `{}` (every area "none"): it grants nothing by area, never the old defaults.
+   */
+  categoryLevels?: AreaLevels;
 };
 
 /**
@@ -108,13 +134,46 @@ export function grantedByFullPowers(tool: ToolAccessInfo, token: AccessToken): b
 
 /**
  * Read-only tools that every valid access is shown and may call, whatever its rights: they only describe the access and what it could be given (no write, no secret, no approval).
- * Revoking one by hand (`grants[name] = false`) changes nothing. The ceiling of a personal AI does not apply either (they need nothing from the owner: `none`).
+ * For an access of the OLD model, revoking one by hand (`grants[name] = false`) changes nothing. The ceiling of a personal AI does not apply either (they need nothing from the owner: `none`).
+ * (T-095 part 8) For an access set by AREA, « Never » (`grants[name] === false`, chosen in the advanced editor) is the owner's explicit choice and is kept: the tool is
+ * refused, like any other tool set to « Never » (`alwaysListedFor`). « Follows the area » and « Always » keep it listed whatever the levels.
  */
 export const ALWAYS_LISTED: ReadonlySet<string> = new Set(["maintenance_my_access", "maintenance_available_operations"]);
+/** Is this tool listed whatever the rights of this access? (`ALWAYS_LISTED`, read only, and not set to « Never » on an access set by area.) */
+export const alwaysListedFor = (tool: Pick<ToolAccessInfo, "name" | "readOnly">, token: Pick<AccessToken, "grants" | "categoryLevels">): boolean =>
+  ALWAYS_LISTED.has(tool.name) && tool.readOnly && !(token.categoryLevels !== undefined && token.grants[tool.name] === false);
+
+/**
+ * (T-095 part 3) The NEW model, for an access with `categoryLevels` (§3.5 of the plan), once every check that comes before it has passed (OAuth refusals, the owner's
+ * ceiling, full powers, and the scope for a writing tool):
+ *  1. an exception for this tool (`grants[tool]`, true or false) decides, whatever the areas say;
+ *  2. otherwise the level given to the tool's area must cover the tool's level (levels are cumulative), with `scope: "read"` capping every area at "read";
+ *     and an area NEVER opens a tool that no area may delegate (`isThemeDelegable`: a right reserved to the owner or forbidden to assistants, a tool full powers never
+ *     grant; condition C1, no exception for upkeep), nor a tool whose declared right waits for the owner's agreement (`ackPending`, rightAck.ts), nor a tool that
+ *     moved to another area or changed level in the areas since the owner agreed (`areaPending`, rightAck.ts: only this step reads the area, so only this step closes for a move);
+ *  3. otherwise refused. The module's `default` and the maintenance profile's `profileDefault` are NOT read here (the default only feeds `levelOf`).
+ * Approval (maintenance/approval.ts) is a separate check: a tool an area opens still waits for a person exactly as before.
+ */
+export function grantedByAreas(tool: ToolAccessInfo, token: Pick<AccessToken, "scope" | "grants"> & { categoryLevels: AreaLevels }): boolean {
+  if (Object.hasOwn(token.grants, tool.name)) return token.grants[tool.name] === true;
+  if (tool.ackPending === true || tool.areaPending === true || !isThemeDelegable(tool)) return false;
+  const area = categoryOf(tool);
+  const given: McpLevel = (Object.hasOwn(token.categoryLevels, area) ? token.categoryLevels[area] : undefined) ?? "none";
+  const capped: McpLevel = token.scope === "read" && levelCovers(given, "read") ? "read" : given;
+  return levelCovers(capped, levelOf(tool));
+}
+
+/** What the access grants this tool on top of its ceiling: the old rule (`isGranted`) when it has no levels by area, the new one (`grantedByAreas`) when it has. */
+export function grantedInModel(tool: ToolAccessInfo, token: Pick<AccessToken, "scope" | "grants" | "categoryLevels">): boolean {
+  const levels = token.categoryLevels;
+  return levels === undefined ? isGranted(tool, token.grants) : grantedByAreas(tool, { scope: token.scope, grants: token.grants, categoryLevels: levels });
+}
 
 /** Le jeton peut-il voir et appeler cette action ? */
 export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
-  if (ALWAYS_LISTED.has(tool.name) && tool.readOnly) return true;
+  if (alwaysListedFor(tool, token)) return true;
+  // (T-095, the bridge) An admin button runs as a person: no owner, no tool; and nothing opens it before the owner's agreement, not even the legacy fallback.
+  if (tool.ownerOnly === true && (token.personal === undefined || tool.ackPending === true)) return false;
   if (token.oauth === true && neverForPersonal(tool)) return false;
   if (token.personal !== undefined) {
     // A personal AI: the owner's CURRENT rights are a ceiling on top of the ordinary rules, and full powers apply to a legacy access (`coarse`) and, since T-038, to a personal key that the owner gave them (`keyPowers`): in both cases the ceiling comes first.
@@ -124,9 +183,9 @@ export function canUse(tool: ToolAccessInfo, token: AccessToken): boolean {
     // (T-038) A personal KEY that the owner gave full powers (`keyPowers`, set only by tokens.ts for a strict, active, writing key; never an OAuth connection). The owner's ceiling above came
     // first; what an assistant must never reach (`neverForPersonal`, which includes the full powers exclusions) is left out. The flag `fullPowers` alone still changes nothing here.
     if (token.keyPowers === true && token.coarse !== true && token.oauth !== true && withinCeiling(tool, token.scope) && !neverForPersonal(tool)) return true;
-    return withinCeiling(tool, token.scope) && isGranted(tool, token.grants);
+    return withinCeiling(tool, token.scope) && grantedInModel(tool, token);
   }
-  return grantedByFullPowers(tool, token) || (withinCeiling(tool, token.scope) && isGranted(tool, token.grants));
+  return grantedByFullPowers(tool, token) || (withinCeiling(tool, token.scope) && grantedInModel(tool, token));
 }
 
 /** An action worth a journal line of its own under full powers: it deletes, asks for a change of the site's code, or publishes. */

@@ -1,5 +1,5 @@
 {
-  "catalogueVersion": "1.123.0",
+  "catalogueVersion": "1.130.0",
   "modules": {
     "alerts-overlay": {
       "offers": [
@@ -382,6 +382,28 @@
       ],
       "consumes": []
     },
+    "payment-mollie": {
+      "offers": [
+        "payment.provider"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "payment.consumer"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "payment-sumup": {
+      "offers": [
+        "payment.provider"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "payment.consumer"
+      ],
+      "provides": [],
+      "consumes": []
+    },
     "pinterest": {
       "offers": [],
       "requires": [],
@@ -434,6 +456,17 @@
         "social.link",
         "social.stat"
       ],
+      "consumes": []
+    },
+    "shop": {
+      "offers": [
+        "payment.consumer"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "payment.provider"
+      ],
+      "provides": [],
       "consumes": []
     },
     "snapchat": {

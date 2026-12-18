@@ -30,23 +30,32 @@ const platform = await import("@/core/platform");
 after(() => db.close());
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const sorted = (a) => [...a].sort();
+// (T-095, the bridge) The one action added after the golden tables: a module's admin button offered as a request (modules/adminBridge.ts). It is checked by
+// tests/services/mcp-admin-bridge.test.mjs (its plan, its sentence, its requirement at approval); the tables below compare everything else with the golden file.
+const BRIDGE = "module_admin_action";
+const golden_ = (list) => list.filter((a) => a !== BRIDGE);
 
 // ── The derived tables equal the hand-written ones they replaced ─────────────────────────────────────────
 
-test("the names of the level 3 actions: the 17 of core 0.47.0, plus skin_update and skins_update_all (0.61.0)", () => {
-  assert.deepEqual(sorted(Q.LEVEL3_ACTIONS), sorted(golden.LEVEL3_ACTIONS));
-  assert.deepEqual(sorted(R.LEVEL3.map((d) => d.name)), sorted(golden.LEVEL3_ACTIONS));
+test("the names of the level 3 actions: the 17 of core 0.47.0, plus skin_update and skins_update_all (0.61.0), entry_delete and overlay_rule_delete (T-095 deletions), plus the bridge", () => {
+  assert.deepEqual(sorted(golden_(Q.LEVEL3_ACTIONS)), sorted(golden.LEVEL3_ACTIONS));
+  assert.deepEqual(sorted(golden_(R.LEVEL3.map((d) => d.name))), sorted(golden.LEVEL3_ACTIONS));
+  assert.ok(Q.LEVEL3_ACTIONS.includes(BRIDGE), "plus the bridge of admin buttons (T-095)");
   assert.equal(new Set(Q.LEVEL3_ACTIONS).size, Q.LEVEL3_ACTIONS.length);
 });
 
 test("rate-limit class, background set, always-asks list, destructive set and tool inputs equal the tables they replaced", () => {
-  assert.deepEqual(R.LEVEL3_CLASS, golden.LEVEL3_CLASS);
+  const { [BRIDGE]: bridgeClass, ...classes } = R.LEVEL3_CLASS;
+  assert.deepEqual(classes, golden.LEVEL3_CLASS);
+  assert.equal(bridgeClass, "content", "a module's button: the day-to-day counter");
+  assert.ok(!R.BACKGROUND_LEVEL3.has(BRIDGE) && !A.ALWAYS_HUMAN.includes(BRIDGE) && !R.DESTRUCTIVE_LEVEL3.has(BRIDGE), "the tool itself says whether it deletes");
   assert.deepEqual(sorted(R.BACKGROUND_LEVEL3), sorted(golden.BACKGROUND_LEVEL3));
   assert.deepEqual([...A.ALWAYS_HUMAN], golden.ALWAYS_HUMAN, "same order: it is told to the AI in maintenance_my_access");
   assert.deepEqual(sorted(R.DESTRUCTIVE_LEVEL3), sorted(golden.DESTRUCTIVE_LEVEL3));
   const input = plain(R.LEVEL3_INPUT);
   // `site_settings_set` has no entry in the tool list of maintenance (siteMcp.ts builds it): its old placeholder was never read; the registry holds the schema that tool really uses.
-  const { site_settings_set: real, ...rest } = input;
+  const { site_settings_set: real, [BRIDGE]: bridgeInput, ...rest } = input;
+  assert.deepEqual(bridgeInput, { type: "object" }, "the bridged tool publishes the fields of its form; the request takes the values it checked");
   const { site_settings_set: placeholder, ...before } = golden.LEVEL3_INPUT;
   assert.deepEqual(rest, before);
   assert.deepEqual(placeholder, { type: "object" });
@@ -78,13 +87,17 @@ test("the sentence of the owner and the text of the journal, for every kind of p
     assert.equal(R.level3Def(action).audit(plan), want.audit, `audit of ${action} #${i}`);
     for (const lang of ["en", "fr"]) assert.equal(describeRequest({ action, plan }, makeTranslator(lang), (x) => x.toUpperCase()), want[lang], `${lang} sentence of ${action} #${i}`);
   });
-  assert.ok(new Set(PLAN_SAMPLES.map(([a]) => a)).size === K.LEVEL3_ACTIONS.length, "every action has a sample plan");
+  assert.ok(new Set(PLAN_SAMPLES.map(([a]) => a)).size === golden_(K.LEVEL3_ACTIONS).length, "every action has a sample plan (the bridge: in mcp-admin-bridge.test.mjs)");
 });
 
 // ── One definition per action, complete ─────────────────────────────────────────────────────────────────
 
 test("every level 3 action has a definition, an input, a class, a requirement, a profile placement and (when it has a core tool) a tool of that name", async () => {
+  // (T-095) The overlay tools are served only on a site that uses overlays: one page makes it one.
+  const overlayStore = await import("@/core/overlays/store");
+  const page = (await overlayStore.createPage({ name: "Main", width: 1920, height: 1080 })).page;
   const catalogue = await platform.listMcpToolCatalogue();
+  await overlayStore.deletePage(page.id);
   const byName = new Map(catalogue.map((t) => [t.name, t]));
   const rows = new Map(K.CORE_TOOL_ROWS.map((r) => [r.name, r]));
   for (const action of K.LEVEL3_ACTIONS) {
@@ -95,7 +108,8 @@ test("every level 3 action has a definition, an input, a class, a requirement, a
     assert.ok(SLOT_CLASSES.includes(def.slot), `${action}: class`);
     assert.ok(C.requirementOfAction(action), `${action}: requirement`);
     const toolName = K.toolOfAction(action);
-    if (/^entry_/.test(action)) { assert.equal(toolName, undefined); continue; }
+    // A content instance's publish tools and a module's bridged buttons are built per instance: no core tool of their own.
+    if (/^entry_/.test(action) || action === BRIDGE) { assert.equal(toolName, undefined); continue; }
     assert.ok(toolName, `${action}: its tool is a core tool`);
     const tool = byName.get(toolName);
     assert.ok(tool, `${action}: ${toolName} is in the catalogue`);
@@ -142,7 +156,7 @@ async function spied(action, { prepare, execute = async () => ({ ok: true, messa
 }
 
 const KINDS = {
-  again: ["core_update", "module_update", "modules_update_all", "module_uninstall", "module_install", "skin_install", "skin_activate", "skin_remove", "skin_update", "skins_update_all", "font_set", "instance_add", "entry_publish", "entry_unpublish"],
+  again: ["core_update", "module_update", "modules_update_all", "module_uninstall", "module_install", "skin_install", "skin_activate", "skin_remove", "skin_update", "skins_update_all", "font_set", "instance_add", "entry_publish", "entry_unpublish", "entry_delete", "overlay_rule_delete"],
   inside: ["skin_set_options", "skin_customize", "site_settings_set", "navigation_set", "home_sections_set"],
   stepwise: ["module_install"],
 };

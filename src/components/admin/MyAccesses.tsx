@@ -19,6 +19,7 @@ import { PLAIN_INPUT, MANAGER_IGNORE } from "./managerHints";
 import { submitKeepingValues } from "./keepValues";
 import { createGate } from "./singleFlight";
 import { ui } from "./ui";
+import { CutText } from "./CutText";
 import { LiveSearch } from "./LiveSearch";
 import { searchText } from "@/core/adminkit/search";
 
@@ -35,6 +36,10 @@ export type AccessRowView = {
   approval?: { current: "human" | "direct"; labels: ApprovalLabels };
   /** (T-038) The owner of the site gave this access full powers: a pill with its explanation in a tooltip, shown to the person it belongs to. */
   fullPowers?: { pill: string; why: string };
+  /** (T-095 part 7) The line under the level menu, per level offered: « After saving: X actions allowed, against Y now » (absent for the current level). */
+  previews?: Record<string, string>;
+  /** (T-095 part 10) The page of this access by area (or of its conversion, when it keeps the same rights): an entry of the "⋯" menu. Absent: nothing to do there. */
+  areas?: { href: string; label: string };
 };
 export type ConnectionView = { pill: string; assistant: string; ends: string; endsIso: string; remove: string; removeConfirm: string };
 /** The live search above the list (R15): one more connection is one more row, so the list can grow. */
@@ -50,7 +55,7 @@ export function MyAccesses({ rows, levels, create, pause, resume, remove, setLev
   /** (T-022 part 3) The live search above the list; absent: no search (tests of the earlier screens). */ search?: AccessSearchLabels;
   /** The address of the site (for the configuration to paste). */ baseUrl: string;
   /** The state the form starts from (tests and captures: the "created" and "error" screens). */ initial?: MyAccessState;
-  rows: AccessRowView[]; levels: { value: string; label: string }[]; canCreate: boolean;
+  rows: AccessRowView[]; /** `tip` (T-095 part 7): what a new access of this level can do, by area, in the « ? » after its button. */ levels: { value: string; label: string; tip?: string }[]; canCreate: boolean;
   create: (prev: MyAccessState, form: FormData) => Promise<MyAccessState>;
   pause: (id: string) => Promise<{ error?: string }>; resume: (id: string, password: string) => Promise<{ ok?: boolean; error?: string }>;
   remove: (id: string) => Promise<void>; setLevel: (id: string, level: string) => Promise<{ ok?: boolean; error?: string }>;
@@ -115,12 +120,14 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className={c ? "min-w-[14rem] flex-1" : "min-w-0 flex-1"}>
           {/* (390 px) the switch and the menu of a connection go under its details rather than cut its name. A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
-          <p className="truncate font-medium" title={row.name}>{c ? c.assistant : row.name}</p>
+          {/* (R16) A long name is cut with « … », complete in its tooltip and, while cut, shown whole on keyboard focus (CutText). */}
+          <p className="font-medium"><CutText text={c ? c.assistant : row.name} title={row.name} testid="my-access-name" /></p>
           <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{row.fullPowers && <StatusPill tone="danger" testid="my-access-fullpowers">{row.fullPowers.pill}</StatusPill>}{c && <time dateTime={c.endsIso} className="whitespace-nowrap text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={row.fullPowers ? row.fullPowers.why : labels.ceiling} name={row.fullPowers ? row.fullPowers.pill : row.name} always /></p>
         </div>
         <div className="flex items-center gap-2">
           {row.state === "inert" ? null : (
-            <Switch label={labels.switchLabel.replace("{name}", row.name)} checked={row.state === "active"} onText={labels.active} offText={labels.paused} testid="my-access-switch"
+            /* (R37) A row switch writes no state word: its position, colour and mark say it, its accessible name keeps the access and the state; a paused row says « Paused » once, in its badge. */
+            <Switch quiet label={labels.switchLabel.replace("{name}", row.name)} checked={row.state === "active"} onText={labels.active} offText={labels.paused} testid="my-access-switch"
               onToggle={async (next) => {
                 if (!next) return pause(row.id);
                 setAsking(true);
@@ -128,6 +135,7 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
               }} />
           )}
           <RowMenu label={labels.menu.replace("{name}", row.name)}>
+            {row.areas && <a href={row.areas.href} className="flex min-h-11 w-full items-center px-4 text-left text-sm transition-colors hover:bg-bg" data-testid="my-access-areas">{row.areas.label}</a>}
             <LevelForm row={row} levels={levels} setLevel={setLevel} labels={labels} />
             <div className="mt-1 border-t border-line pt-1">
               <form action={remove.bind(null, row.id)}><ConfirmButton menu message={c ? c.removeConfirm : labels.removeConfirm.replace("{name}", row.name)} confirmLabel={c ? c.remove : labels.removeAction} dangerConfirm>{c ? c.remove : labels.remove}</ConfirmButton></form>
@@ -159,12 +167,16 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
 function LevelForm({ row, levels, setLevel, labels }: { row: AccessRowView; levels: { value: string; label: string }[]; setLevel: (id: string, level: string) => Promise<{ ok?: boolean; error?: string }>; labels: MyAccessesLabels }) {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const [picked, setPicked] = useState(row.level);
+  // (T-095 part 7) The count the chosen level would give, live, before saving (nothing for the current level: saving it changes nothing).
+  const preview = picked !== row.level ? row.previews?.[picked] : undefined;
   // The person may no longer choose any level (the right was withdrawn): the current level is shown, nothing to pick.
   if (levels.length === 0) return <p className="px-4 py-2 text-sm"><span className="font-medium">{labels.changeLevel}</span> {row.levelLabel}</p>;
   return (
     <form className="space-y-2 px-4 py-2" onSubmit={(e) => { e.preventDefault(); const level = String(new FormData(e.currentTarget).get("level") ?? ""); start(async () => { const r = await setLevel(row.id, level); setMessage(r.error ?? null); }); }}>
       <span className="flex items-center gap-1.5"><label className="block text-sm font-medium" htmlFor={`level-${row.id}`}>{labels.changeLevel}</label><HelpTip help={labels.levelReplaces} name={labels.changeLevel} always /></span>
-      <select id={`level-${row.id}`} name="level" defaultValue={row.level} className={ui.input}>{levels.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</select>
+      <select id={`level-${row.id}`} name="level" value={picked} onChange={(e) => setPicked(e.target.value)} aria-describedby={`level-preview-${row.id}`} className={ui.input}>{levels.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</select>
+      <p id={`level-preview-${row.id}`} role="status" className="text-sm empty:hidden" data-testid="my-access-level-preview">{preview ?? ""}</p>
       <PendingButton pending={busy}>{labels.saveLevel}</PendingButton>
       {message && <p role="alert" className="text-xs font-medium text-red-700">{message}</p>}
     </form>

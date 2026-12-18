@@ -107,6 +107,7 @@ const FAULTS = {
   "mcp.safety": (f) => editManifest(f, (m) => { m.mcp.push({ name: "full_add", description: "Add a message to the page.", default: true, input: { type: "object" } }); }),
   "mcp.readOnly": (f) => REPLACE(f, "async full_list(ctx, args) {", 'async full_list(ctx, args) { await ctx.api.store.add("messages", { name: "x", text: "y" });'),
   "mcp.described": (f) => editManifest(f, (m) => { m.mcp[0].description = "List."; }),
+  "mcp.labelled": (f) => editManifest(f, (m) => { delete m.mcp[0].label; }),
   "tasks.valid": (f) => REPLACE(f, "everyMinutes: 5", "everyMinutes: 0"),
   "tasks.idempotent": (f) => REPLACE(f, 'if (known) await ctx.api.store.update(known.id, { at: 1 });\n        else await ctx.api.store.add("state", { at: 1 });', 'await ctx.api.store.add("state", { at: Date.now() });'),
   "tasks.failure": (f) => REPLACE(f, "if (!feed.ok) { /* service indisponible : on réessaiera */ }", 'if (!feed.ok) throw new Error("feed down");'),

@@ -12,19 +12,26 @@ import { slugify } from "@/core/slug";
 import { isSafeExternalUrl } from "@/core/url";
 import type { McpTool, McpToolProvider } from "@/core/services/mcp/types";
 import { McpToolError, validateArgs } from "@/core/services/mcp/validate";
+import { categoryOf } from "@/core/services/mcp/categories";
 import type { JsonSchemaLite } from "@/core/modules/types";
 import { CONTENT_EDIT, CONTENT_PUBLISH } from "@/core/services/mcp/ownerCeiling";
 import { callLevel3 } from "@/core/maintenance/actions";
 import { publishInput } from "@/core/maintenance/publish";
 import { updatePublishedSummary } from "@/core/maintenance/entryMeta";
+import { ENTRY_DELETE_INPUT, ownerMayPublish, PUBLISH_RIGHT_REFUSAL } from "@/core/maintenance/deletions";
 import { record } from "@/core/auditRecord";
+import { ENGINE_TOOL_KINDS, engineToolLevel } from "@/core/content/engineTools";
+import { engineToolLabelKey } from "@/core/services/mcp/toolLabels";
+import { engineFlags } from "@/core/services/mcp/rightAck";
+import { readRightState } from "@/core/modules/mcpRightAck";
 
 /**
  * MCP TOOL PROVIDER: the content engine.
  *
  * Every content instance (blog, sponsors, list of links...) gets editorial tools: list, read, create a draft, edit a draft, and (separate rights, never granted
  * by default) publish a draft and return an entry to draft. This is a feature of the content engine (it knows the entries), not of the MCP mechanism, so every present and
- * future content module gets them with no change of its own. Deleting is never offered here: a module can offer it itself (`destructive` actions, off by default).
+ * future content module gets them with no change of its own. (T-095) Deleting one entry is offered too (`delete_entry`), as the admin's delete button does it: a
+ * destructive request, off by default, that follows the approval setting (maintenance/deletions.ts); a module that declares its own `delete_entry` keeps it.
  *
  * Publishing never edits content, only publishes an existing draft of THIS instance, and follows the approval setting of the access like updates do
  * (maintenance/publish.ts and maintenance/actions.ts, `callLevel3`). A module that declares its own `publish` / `unpublish` action keeps it: no second tool of that name.
@@ -50,13 +57,21 @@ export const contentToolProvider: McpToolProvider = {
     const config = await getSiteConfig();
     const locales = config.locales;
     const labeler = await getInstanceLabeler("en", config.defaultLocale);
+    // (T-095 part 6) The baseline and the owner's agreement: an engine tool moved to another area, or whose level in the areas changed, waits (rightAck.ts, ENGINE TOOLS).
+    const rights = await readRightState();
 
     for (const { instance, mod } of await getActiveInstances()) {
       if (!mod.manifest.content) continue;
       const label = labeler.label(instance);
-      const add = (name: string, t: Pick<McpTool, "description" | "readOnly" | "input" | "call"> & { default?: boolean; request?: boolean; audited?: boolean }) =>
+      const add = (name: string, t: Pick<McpTool, "description" | "readOnly" | "input" | "call"> & { default?: boolean; request?: boolean; audited?: boolean; destructive?: boolean }) => {
         // (0.46.0) What a personal AI needs from its owner: publishing is the right to publish, everything else of the engine is the right to write content.
-        tools.push({ name: `${instance.key}__${name}`, title: `${label}: ${name}`, source: instance.key, instanceId: instance.id, default: t.default ?? true, destructive: false, requires: /^(publish|unpublish|update_published_meta)$/.test(name) ? CONTENT_PUBLISH : CONTENT_EDIT, ...t });
+        // (T-095 part 2) The engine's tools take the area of their module (`mcpCategory`; content by default).
+        const category = categoryOf({ name, instanceId: instance.id }, mod.manifest);
+        // (T-095 part 6) Keyed by module and kind, never by instance: a new instance of an agreed module waits for nothing. Not a kind of the engine: no flag (none exists).
+        const kind = ENGINE_TOOL_KINDS.find((k) => k.kind === name);
+        const flags = kind ? engineFlags(rights, mod.manifest.id, name, category, engineToolLevel(kind, mod.manifest.id)) : {};
+        tools.push({ name: `${instance.key}__${name}`, title: `${label}: ${name}`, labelKey: engineToolLabelKey(name), source: instance.key, instanceId: instance.id, default: t.default ?? true, destructive: false, requires: /^(publish|unpublish|update_published_meta)$/.test(name) ? CONTENT_PUBLISH : CONTENT_EDIT, category, ...flags, ...t });
+      };
 
       const listSchema: JsonSchemaLite = { type: "object", properties: { status: { type: "string", enum: ["published", "draft", "all"] }, locale: { type: "string", enum: locales }, limit: { type: "integer", minimum: 1, maximum: 100 }, cursor: str(200) } };
       add("list_entries", {
@@ -194,6 +209,20 @@ export const contentToolProvider: McpToolProvider = {
           call: (raw, actor) => {
             const a = validateArgs(metaSchema, raw);
             return updatePublishedSummary(instance, actor, { id: a.id as string, locale: a.locale as string, summary: a.summary as string });
+          },
+        });
+      }
+      // (T-095) Deleting an entry, as the admin's delete button does (content/deleteEntry.ts): a request that follows the approval setting, never on by default.
+      if (!own.has("delete_entry")) {
+        add("delete_entry", {
+          description: `[${label}] PERMANENTLY delete one entry (id), draft or published, with all its language versions: its text, link, tags and fields are lost and its public page answers "gone". Only a backup can bring it back; to take an entry off the site without losing it, use unpublish instead. A published entry also needs the owner's right to publish. Refused, with the places named, when the site menu opens the entry or a short link follows it (change those first). It follows the owner's approval setting for this access: either a request the owner approves in Admin > AI assistants (poll maintenance_request_status), or done at once.`,
+          readOnly: false, default: false, destructive: true, request: true, audited: true, input: ENTRY_DELETE_INPUT,
+          call: async (raw, actor) => {
+            const a = validateArgs(ENTRY_DELETE_INPUT, raw);
+            // Said before any request is made: a published entry needs the right to publish, as in the admin (checked again when it runs).
+            const e = await prisma.entry.findFirst({ where: { id: a.id as string, instanceId: instance.id }, select: { status: true } });
+            if (e?.status === "published" && !(await ownerMayPublish(actor))) throw new McpToolError(`Not deleted: ${PUBLISH_RIGHT_REFUSAL}`);
+            return callLevel3("entry_delete", { instance: instance.key, id: a.id }, actor);
           },
         });
       }

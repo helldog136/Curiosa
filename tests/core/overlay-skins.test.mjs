@@ -314,14 +314,16 @@ test("sauvegarde : le look suit la page et est relu sans être cru sur parole", 
 });
 
 // ── AI tools ─────────────────────────────────────────────────────────────────────────────────────────
-test("outils IA : lecture, ajout et modification d'une règle avec la validation de l'administration ; rien n'est jamais supprimé", async () => {
+test("AI tools: read, add and change a rule with the administration's validation; removing one is a destructive request (T-095)", async () => {
   const { moodKey } = await setup();
   await installSkin("epic"); await installSkin("calm");
   const { overlaySkinsToolProvider } = await import("@/core/overlaySkinsMcp");
   const tools = Object.fromEntries((await overlaySkinsToolProvider.list()).map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(tools).sort(), ["overlay_skin_rules_create", "overlay_skin_rules_list", "overlay_skin_rules_update", "overlay_skins_list"]);
-  assert.deepEqual(Object.values(tools).map((t) => [t.readOnly, t.default, t.destructive]), [[true, true, false], [true, true, false], [false, false, false], [false, false, false]], "writes are never granted by default");
-  assert.ok(!Object.keys(tools).some((n) => /delete|remove/.test(n)));
+  assert.deepEqual(Object.keys(tools).sort(), ["overlay_skin_rules_create", "overlay_skin_rules_delete", "overlay_skin_rules_list", "overlay_skin_rules_update", "overlay_skins_list"]);
+  assert.deepEqual(Object.values(tools).map((t) => [t.readOnly, t.default, t.destructive]), [[true, true, false], [true, true, false], [false, false, false], [false, false, false], [false, false, true]], "writes are never granted by default");
+  // (T-095) The only deletion is a request that follows the approval setting (tests/services/mcp-deletions.test.mjs).
+  assert.deepEqual(Object.keys(tools).filter((n) => /delete|remove/.test(n)), ["overlay_skin_rules_delete"]);
+  assert.equal(tools.overlay_skin_rules_delete.request, true);
   const actor = { name: "assistant" };
   const page = (await S.createPage({ name: "Main", width: 1920, height: 1080 })).page;
   const listed = await tools.overlay_skins_list.call({}, actor);

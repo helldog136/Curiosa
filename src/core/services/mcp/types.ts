@@ -1,4 +1,5 @@
-import type { JsonSchemaLite } from "@/core/modules/types";
+import type { JsonSchemaLite, LocalizedString } from "@/core/modules/types";
+import type { McpCategory, ToolLevel } from "./categories";
 import type { ToolRequirement } from "./ownerCeiling";
 
 /** Qui appelle : le nom du jeton et son identifiant (pour les réglages propres à un jeton). */
@@ -7,6 +8,10 @@ export type McpActor = { name: string; tokenId?: string; /** (0.46.0) The user w
 export type McpTool = {
   name: string;
   title: string;
+  /** (C-459-1, toolLabels.ts) The short label a module declares (`mcp[].label`), shown as the title of the action on the screens of assistant rights. Never sent to the assistant. */
+  label?: LocalizedString;
+  /** (C-459-1) The core locale key of the label (the tools of the content engine). */
+  labelKey?: string;
   description: string;
   readOnly: boolean;
   /** Accordée par défaut aux nouveaux jetons (le module décide) ; l'admin peut accorder/retirer, jeton par jeton. */
@@ -18,6 +23,12 @@ export type McpTool = {
    * a tool of a module declares it with `mcp[].right`. No requirement = the tool is hidden from personal AIs. Independent accesses ignore it.
    */
   requires?: ToolRequirement;
+  /** (T-095, rightAck.ts) The right declared by the module waits for the owner's agreement: personal accesses get exactly what an undeclared tool gets. Set by the module providers only. */
+  ackPending?: boolean;
+  /** (T-095, rightAck.ts) The declared right is newer than the baseline of the site: a legacy access keeps the admin fallback as well. Set by the module providers only. */
+  rightIsNew?: boolean;
+  /** (T-095 part 5, rightAck.ts) The tool moved to another area, or its level in the areas changed, since the owner agreed to it: no AREA grants it until the owner agrees again (`grantedByAreas`). Set by the module providers only. */
+  areaPending?: boolean;
   /** L'outil consigne lui-même son action dans l'audit : le serveur n'ajoute pas sa ligne générique. */
   audited?: boolean;
   /** Irreversible (deletion...): never granted by default, confirmation when granted. */
@@ -36,6 +47,15 @@ export type McpTool = {
   instanceId?: string;
   /** Journal central : le module de l'instance (pour ranger la ligne d'audit dans son historique). */
   moduleId?: string;
+  /**
+   * (T-095 part 2) The area of a module tool, resolved from its manifest (`moduleToolCategory`: forced `people`, the tool's `category`, the module's `mcpCategory`,
+   * then the defaults by type), so that `categoryOf(tool)` needs no manifest. Absent on a core tool: its row in coreTools.ts decides. Read by `canUse` only for an access with levels by area (access.ts, `grantedByAreas`).
+   */
+  category?: McpCategory;
+  /** (T-095 part 2) The level the module declares (`mcp[].level`): `levelOf` keeps the higher of it and the computed level. Absent: the computed level. */
+  level?: ToolLevel;
+  /** (T-095, the bridge) A module's admin button: only for an access that belongs to a person, and only once the owner agreed to it (access.ts `canUse`). */
+  ownerOnly?: boolean;
   call: (args: Record<string, unknown>, actor: McpActor) => Promise<unknown>;
 };
 

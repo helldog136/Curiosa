@@ -89,6 +89,8 @@ export const ACCOUNT_HREF = "/admin/account";
 export const ACCOUNT_ENROLL_HREF = "/admin/account?need2fa=1";
 /** (T-022 part 2) The approval of an assistant connection (OAuth): /api/oauth/authorize sends the browser here with an opaque request id, never the parameters. */
 export const ACCOUNT_CONNECT_HREF = "/admin/account/connect";
+/** (T-095 part 10) The rights by area of one of the signed-in person's own AI accesses (Account › My AI accesses › its name). */
+export const myAccessHref = (tokenId: string): string => `${ACCOUNT_HREF}/ai/${encodeURIComponent(tokenId)}`;
 export const MODE_HREF = "/admin/mode";
 export const BACKUP_HREF = "/admin/backup";
 export const UPDATES_HREF = "/admin/updates";

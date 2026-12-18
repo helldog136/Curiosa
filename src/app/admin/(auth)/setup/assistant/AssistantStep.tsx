@@ -10,15 +10,17 @@ import { PendingButton } from "@/components/admin/PendingButton";
 import { useFieldErrorsDom } from "@/components/admin/FieldErrors";
 import { submitKeepingValues } from "@/components/admin/keepValues";
 import { createSetupAccessAction } from "./actions";
+import { HelpTip } from "@/components/admin/HelpTip";
 
-type Profile = { id: "read" | "assistant" | "full"; name: string; lines: string[] };
+type Profile = { id: "read" | "assistant" | "full"; name: string; lines: string[]; /** (T-095 part 7) What the access gets by area, in words (absent: the profile stays action by action). */ areas?: string };
 
 /**
  * "Connect your AI assistant": two visible fields (the name, prefilled, and the profile, "Read only" by default) and one click. The result stays in this component's
  * state: the connection code is shown once and exists nowhere else.
  */
-export function AssistantStep({ baseUrl, backHref, manageHref, guide, profiles, texts, always, copy }: {
+export function AssistantStep({ baseUrl, backHref, manageHref, guide, profiles, texts, always, copy, areasTitle = "" }: {
   baseUrl: string; backHref: string; manageHref: string; guide: GuideTexts; profiles: Profile[]; texts: Record<string, string>; always: string; copy: { copy: string; copied: string };
+  /** The name of the « ? » that says, by area, what the chosen profile can do. */ areasTitle?: string;
 }) {
   const [state, run, pending] = useActionState(createSetupAccessAction, null);
   const [profile, setProfile] = useState<Profile["id"]>("read");
@@ -88,7 +90,7 @@ export function AssistantStep({ baseUrl, backHref, manageHref, guide, profiles, 
               </div>
             </fieldset>
             <div className="space-y-2 rounded-2xl border border-line p-4" aria-live="polite" data-testid="setup-assistant-allows">
-              <p className="text-sm font-semibold">{texts.allows}</p>
+              <p className="flex items-center gap-1 text-sm font-semibold">{texts.allows}{chosen.areas && <span data-testid="setup-assistant-areas"><HelpTip always help={chosen.areas} name={areasTitle} /></span>}</p>
               <ul className="list-disc space-y-1 pl-5 text-sm leading-6">{chosen.lines.map((l) => <li key={l}>{l}</li>)}</ul>
               <p className="text-sm leading-6 text-muted">{always}</p>
             </div>

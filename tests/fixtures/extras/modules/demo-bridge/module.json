@@ -1,0 +1,116 @@
+{
+  "apiVersion": 2,
+  "id": "demo-bridge",
+  "name": {
+    "en": "Demo board",
+    "fr": "Démo tableau"
+  },
+  "version": "1.0.0",
+  "main": "index.mjs",
+  "minCore": "0.2.0",
+  "description": {
+    "en": "Demo board: a test module that offers some of its admin buttons to assistants.",
+    "fr": "Démo tableau : un module de test qui propose certains de ses boutons d'administration aux assistants."
+  },
+  "author": "Tests",
+  "license": "MIT",
+  "icon": "🧪",
+  "permissions": [
+    "admin",
+    "storage",
+    "mcp"
+  ],
+  "mcpCategory": "partners",
+  "rights": [
+    {
+      "id": "notes.edit",
+      "label": {
+        "en": "edit the notes",
+        "fr": "modifier les notes"
+      },
+      "default": {
+        "admin": false
+      }
+    }
+  ],
+  "settings": [],
+  "assistantActions": [
+    {
+      "action": "saveNote",
+      "name": "note_save",
+      "label": {
+        "en": "Save a note",
+        "fr": "Enregistrer une note"
+      },
+      "description": "Saves a note on the board, as the Save the note button of the module page does.",
+      "destructive": false,
+      "request": false,
+      "right": "notes.edit",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "required": true,
+          "maxLength": 200
+        },
+        {
+          "name": "body",
+          "label": "Text",
+          "kind": "textarea"
+        },
+        {
+          "name": "pinned",
+          "label": "Pinned",
+          "kind": "switch"
+        },
+        {
+          "name": "season",
+          "label": "Season",
+          "kind": "period"
+        }
+      ]
+    },
+    {
+      "action": "archiveNote",
+      "name": "note_archive",
+      "label": {
+        "en": "Archive a note",
+        "fr": "Archiver une note"
+      },
+      "description": "Archives the note with this title. The owner approves each call.",
+      "destructive": false,
+      "request": true,
+      "right": "notes.edit",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "required": true
+        }
+      ]
+    },
+    {
+      "action": "wipeNotes",
+      "name": "notes_wipe",
+      "label": {
+        "en": "Delete every note",
+        "fr": "Supprimer toutes les notes"
+      },
+      "description": "Deletes every note of the board. Reserved to administrators; the owner approves each call.",
+      "destructive": true,
+      "request": true
+    },
+    {
+      "action": "crash",
+      "name": "note_crash",
+      "label": {
+        "en": "Try a broken button",
+        "fr": "Essayer un bouton cassé"
+      },
+      "description": "A button whose code fails.",
+      "destructive": false,
+      "request": false,
+      "right": "notes.edit"
+    }
+  ]
+}
