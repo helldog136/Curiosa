@@ -324,3 +324,21 @@ test("an unavailable placed section shows a state pill, its reason and a single 
     assert.ok(!("places.unavailable" in j));
   }
 });
+
+// Regression (owner bug, core 0.63.0 + a content module 1.2.0): a module with entries (`content`) that places its settings tab was "fully placed", so its
+// sidebar entry went away while the modules page still offered "Remove from menu"; its list of entries (the core entries page) is on no place page.
+test("a content module that places its settings keeps its own sidebar entry (its entries live on no place page)", () => {
+  const raw = {
+    apiVersion: 2, id: "sponsor-demo", name: { en: "Sponsor demo", fr: "Sponsor démo" }, version: "1.0.0", description: { en: "d", fr: "d" }, author: "x", license: "MIT", main: "index.mjs",
+    type: "content", instances: "multiple", content: { display: "codes", clickAction: "detail", features: ["summary"], basePath: "sponsors" },
+    places: [{ id: "sponsors", place: "community.partners.sponsors", order: 200, fromTab: "settings" }],
+    settings: [{ key: "disclosure", type: "text", label: { en: "Partnership mention", fr: "Mention de partenariat" } }],
+  };
+  const parsed = parseManifest(raw);
+  assert.ok(parsed.ok, JSON.stringify(parsed.errors));
+  const m = parsed.manifest;
+  assert.equal(P.moduleSections(m).length, 1, "its settings go to the place page");
+  assert.equal(P.fullyPlaced(m, P.moduleSections(m)), false, "the entries list stays reachable from the sidebar");
+  const { content, ...noContent } = m;
+  assert.equal(P.fullyPlaced(noContent, P.moduleSections(noContent)), true, "the same module without entries is fully placed (dual mode unchanged)");
+});
