@@ -403,11 +403,14 @@ test("envoi .ttf et .otf : convertis en WOFF2 (seul du WOFF2 est stocké et serv
   assert.match(r.errors.font, /Convertissez-le en \.woff2.*« ttf vers woff2 »/);
 });
 
-test("structure de la page : l'envoi est DANS la section Polices (sous les deux listes), chaque liste finit par « Utiliser ma propre police… », « Mes polices » vient en tête, le nom est sous « Plus d'options »", () => {
+test("structure de la page : le choix du texte est sur le chemin court, celui des titres et l'envoi sont DANS le groupe replié « Polices » (hors du formulaire : l'envoi est un formulaire à part), chaque liste finit par « Utiliser ma propre police… », « Mes polices » vient en tête, le nom est sous « Plus d'options »", () => {
   const page = fs.readFileSync("src/app/admin/(panel)/appearance/touches/page.tsx", "utf8");
-  assert.match(page, /data-testid="fonts-card" id="polices"[\s\S]*?<FontPickers[\s\S]*?uploadSlot=\{<FontUpload/, "le formulaire d'envoi est un enfant de la carte Polices");
+  assert.match(page, /<QuickCard>[\s\S]*?data-testid="fonts-card"[\s\S]*?<FontField role="body" \/>[\s\S]*?<\/QuickCard>/, "the text font is on the short path");
+  assert.match(page, /id="polices"/, "the anchor of the links to the fonts stays");
+  assert.match(page, /<MoreOptions id=\{FONTS_MORE_ID\}[\s\S]*?<FontField role="heading" \/>[\s\S]*?<FontsUploadBox uploadSlot=\{<FontUpload/, "the upload form is a child of the Fonts group");
+  assert.ok(page.indexOf("<FontsUploadBox") < page.indexOf("<TouchesForm"), "the upload form is outside the Adjustments form (no form inside a form)");
   assert.doesNotMatch(page, /<FontUpload t=\{t\} uploads=/, "plus de bloc d'envoi séparé plus bas");
-  assert.match(page, /<ActionForm id="retouches-form"/);
+  assert.match(page, /<TouchesForm action=\{saveAppearance\}/);
   const pick = fs.readFileSync("src/app/admin/(panel)/appearance/FontPickers.tsx", "utf8");
   assert.match(pick, /name="fontHeading" form=\{formId\}/);
   assert.match(pick, /role="listbox"[\s\S]*?data-testid=\{`font-own-\$\{role\}`\}[\s\S]*?appearance\.font\.useOwn/, "la ligne d'envoi vient après la liste, dans le même panneau");

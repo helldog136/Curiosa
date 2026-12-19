@@ -9,9 +9,9 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ## Prochaine version (non publiée)
 
-**En bref.** La page « Apparence » est refaite : trois onglets, et dans « Skins » un seul tableau pour choisir, mettre à jour et ajouter vos skins. Les skins se vérifient seuls, toutes les 6 heures : une pastille sur « Apparence » dit combien ont une mise à jour. Rien n'est installé sans vous.
+**En bref.** La page « Apparence » est refaite : trois onglets, et dans « Skins » un seul tableau pour choisir, mettre à jour et ajouter vos skins. Les skins se vérifient seuls, toutes les 6 heures : une pastille sur « Apparence » dit combien ont une mise à jour. Rien n'est installé sans vous. L'onglet « Retouches » tient en deux réglages, le reste est replié.
 
-**In short.** The "Appearance" page is rebuilt: three tabs, and in "Skins" a single table to choose, update and add your skins. Skins are checked on their own every 6 hours: a badge on "Appearance" says how many have an update. Nothing is installed without you.
+**In short.** The "Appearance" page is rebuilt: three tabs, and in "Skins" a single table to choose, update and add your skins. Skins are checked on their own every 6 hours: a badge on "Appearance" says how many have an update. Nothing is installed without you. The "Adjustments" tab fits in two settings, the rest is folded.
 
 ### Nouveautés
 
@@ -29,6 +29,12 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) A badge on "Appearance".** It counts the skins that have an update, including overlay skins and those from your own repository. It only shows for people who can install modules.
 - **Le tableau de bord ne dépend plus du réseau.** La tâche « skins à mettre à jour » reprend le dernier contrôle enregistré : elle s'affiche tout de suite, même hors ligne.
 - **(English) The dashboard no longer waits for the network.** The "skins to update" task uses the last saved check: it shows at once, even offline.
+- **Retouches : deux réglages, un clic.** La police du texte et la couleur d'accent sont seules à l'écran. Les polices des titres, les couleurs, l'en-tête et l'arrière-plan sont repliés, chacun avec une ligne qui dit ce qui est réglé.
+- **(English) Adjustments: two settings, one click.** The text font and the accent color are alone on screen. The title font, colors, header and background are folded, each with one line saying what is set.
+- **Une seule barre « Enregistrer les retouches ».** Elle reste collée en bas avec « Annuler », le résultat s'écrit à côté du bouton et la carte des deux réglages pulse une fois. « Revenir au skin » est une zone à part, qui dit ce qui sera remis ; elle n'apparaît que si vous avez retouché quelque chose.
+- **(English) One "Save adjustments" bar.** It stays stuck at the bottom with "Cancel", the answer is written next to the button and the card of the two settings pulses once. "Reset to the skin" is a zone of its own that says what will be put back; it only shows when you have adjusted something.
+- **Moins de phrases pour rien.** Les paragraphes d'explication, la phrase « rien à remettre » et la note « votre public verra un bouton » ont disparu : seul ce qui demande une décision reste écrit.
+- **(English) Fewer idle sentences.** The explanation paragraphs, the "nothing to put back" sentence and the "your visitors will see a button" note are gone: only what calls for a decision stays written.
 
 ### Pour les développeurs
 
@@ -38,6 +44,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** Motion (rules R38 to R40 of `docs/ERGONOMIE-ADMIN.md`): `--dur-*` / `--ease-*` tokens in `globals.css`, classes `motion-pulse`, `icon-fade`, `focus-veil`, `usePulse`, `IconFade`; `tests/core/motion-tokens.test.mjs` (the `LEGACY` list can only shrink).
 - `src/core/skins/updateStatus.ts` : rapport enregistré par skin (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`), branché sur le minuteur existant (6 h) ; une panne garde le dernier bon état. `sweepStagedFiles()` quitte le rendu de la page Apparence pour ce minuteur.
 - **(English)** `src/core/skins/updateStatus.ts`: saved per-skin report (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`) run by the existing 6-hour timer; a failure keeps the last good state. `sweepStagedFiles()` moves from the Appearance page render to that timer.
+- Onglet Retouches : `touchesParts.tsx` (`ColorsBridgeProvider`, `AccentQuick`, `QuickCard`, `TouchesForm`), `FontPickers.tsx` devient `FontsProvider` + `FontField` + `FontPreview` + `FontsUploadBox`, `ThemePicker` reçoit `accentElsewhere` / `push` ; le formulaire n'est reconstruit que pour un autre skin ou un point d'annulation, pas après un enregistrement. Test : `tests/core/skins-touches-lot3.test.mjs`.
+- **(English)** Adjustments tab: `touchesParts.tsx` (`ColorsBridgeProvider`, `AccentQuick`, `QuickCard`, `TouchesForm`), `FontPickers.tsx` becomes `FontsProvider` + `FontField` + `FontPreview` + `FontsUploadBox`, `ThemePicker` takes `accentElsewhere` / `push`; the form is rebuilt only for another skin or an undo point, not after a save. Test: `tests/core/skins-touches-lot3.test.mjs`.
 
 
 ## 0.63.1 — 2026-12-18

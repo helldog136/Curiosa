@@ -102,7 +102,7 @@ test("couleurs, clair et sombre : choix en deux grandes cases, onglets Clair / S
   assert.doesNotMatch(html, /name="background"/, "pas de jeu « un seul mode » en même temps");
   assert.equal(count(html, /data-testid="color-mock"/g), 2, "l'aperçu des deux modes");
   assert.match(html, /Aperçu des deux modes/);
-  assert.match(html, /data-testid="switch-note" data-switch="on"[^>]*>Votre public verra un bouton Clair \/ Sombre\./);
+  assert.doesNotMatch(html, /data-testid="switch-note"/, "all is well: nothing is written (R33)");
   // chaque champ de couleur a son étiquette
   assert.ok(count(html, /<label for="light_background-color"/g) === 1 && count(html, /<label for="dark_accent-color"/g) === 1);
   // cibles tactiles
@@ -119,11 +119,11 @@ test("couleurs, un seul mode : les champs gardent EXACTEMENT leurs noms d'avant 
   assert.doesNotMatch(one, /data-testid="switch-note"/, "sur basic (site existant) : pas de note sur le bouton Clair / Sombre");
   const duoSingle = render(colorSection({ palette: "single" }));
   assert.match(duoSingle, /name="palette" checked="" value="single"/);
-  assert.match(duoSingle, /data-switch="on"/, "un seul mode sans changer de fond : les deux modes du skin restent");
+  assert.doesNotMatch(duoSingle, /data-testid="switch-note"/, "un seul mode sans changer de fond : les deux modes du skin restent, rien à dire (R33)");
   const changed = render(colorSection({ palette: "single", single: { ...LIGHT, background: "#101018" } }));
   assert.match(changed, /data-switch="off"[^>]*>Avec ce fond, votre site n&#x27;a plus qu&#x27;un seul mode/);
   const oneModeSkin = render(colorSection({ modes: ["light"], palette: "single", single: LIGHT, both: {}, skinColors: { light: LIGHT }, skinBackgrounds: { light: LIGHT.background } }));
-  assert.match(oneModeSkin, /data-switch="off"[^>]*>Ce skin n&#x27;a qu&#x27;un seul mode/);
+  assert.doesNotMatch(oneModeSkin, /data-testid="switch-note"/, "a skin with one mode: the fact is said on the Options tab, not repeated here (R33.7)");
 });
 
 test("lisibilité en direct : un texte pâle donne un CONSEIL SOUS le champ (pas une erreur), avec les chiffres, « Essayer une couleur plus lisible » et « Garder ma couleur » ; rien ne bloque l'enregistrement", () => {

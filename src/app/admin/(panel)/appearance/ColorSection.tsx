@@ -1,30 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { buildPalette, isHexColor } from "@/core/color";
 import { ThemePicker } from "@/components/admin/ThemePicker";
 import { ui } from "@/components/admin/ui";
 import { useAL } from "./AppearanceLabels";
+import { useColorsBridge } from "./touchesParts";
 
 type Mode = "light" | "dark";
 export type Values = { background: string; accent: string; accent2: string; surface: string; text: string };
 type PickerLabels = Parameters<typeof ThemePicker>[0]["labels"];
 
 /** Petite maquette d'un mode : fond, carte, titre, texte secondaire, bouton et lien, avec les couleurs que la personne a choisies (celles du rendu du site). */
-function Mock({ v, title }: { v: Values; title: string }) {
+function Mock({ v, title }: { v: Values; title?: string })
+ {
+  const al = useAL();
   const bg = isHexColor(v.background) ? v.background : "#121214";
   const ac = isHexColor(v.accent) ? v.accent : "#e8a23b";
   const p = buildPalette(bg, ac, { accent2: isHexColor(v.accent2) ? v.accent2 : null, surface: isHexColor(v.surface) ? v.surface : null, text: isHexColor(v.text) ? v.text : null });
   return (
     <figure className="min-w-0 flex-1" data-testid="color-mock">
-      <figcaption className="mb-1.5 text-sm font-medium">{title}</figcaption>
+      {title && <figcaption className="mb-1.5 text-sm font-medium">{title}</figcaption>}
       <div aria-hidden="true" className="rounded-xl border border-line p-3" style={{ background: p["--v-bg"], color: p["--v-fg"] }}>
         <div className="rounded-lg p-3" style={{ background: p["--v-surface"], border: `1px solid ${p["--v-line"]}` }}>
           <div className="text-base font-semibold">Aa</div>
-          <div className="text-xs" style={{ color: p["--v-muted"] }}>Lorem ipsum dolor sit amet</div>
+          <div className="text-xs" style={{ color: p["--v-muted"] }}>{al("appearance.mock.text")}</div>
           <div className="mt-2 flex items-center gap-3">
-            <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: p["--v-accent"], color: p["--v-accent-fg"] }}>OK</span>
-            <span className="text-xs underline" style={{ color: p["--v-accent"] }}>Lien</span>
+            <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: p["--v-accent"], color: p["--v-accent-fg"] }}>{al("appearance.mock.button")}</span>
+            <span className="text-xs underline" style={{ color: p["--v-accent"] }}>{al("appearance.mock.link")}</span>
           </div>
         </div>
       </div>
@@ -43,10 +46,14 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
   skinBackgrounds: Partial<Record<Mode, string>>;
 }) {
   const al = useAL();
+  const bridge = useColorsBridge();
   const two = modes.length === 2;
   const [palette, setPalette] = useState<"single" | "both">(two ? initialPalette : "single");
   const [tab, setTab] = useState<Mode>(modes[0] ?? "dark");
   const [sets, setSets] = useState<{ single: Values; light?: Values; dark?: Values }>({ single, light: both.light, dark: both.dark });
+  // The short path of the page asks the accent colour of "one mode": this group then leaves the accent out and takes the one chosen there.
+  useEffect(() => { bridge?.report(palette, sets.single); }, [bridge?.report, palette, sets.single]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const accentElsewhere = !!bridge;
   const skinMode = !legacy;
   const singleMode = two ? null : (modes[0] ?? "dark");
   // « Un seul mode » : si le fond choisi n'est plus celui du skin, le site n'a plus qu'un mode et le bouton Clair / Sombre disparaît.
@@ -75,7 +82,7 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
       {palette === "single" ? (
         <ThemePicker background={sets.single.background} accent={sets.single.accent} accent2={sets.single.accent2} surface={sets.single.surface} text={sets.single.text} advanced={advanced}
           mode={skinMode ? singleMode : undefined} skinValues={skinMode ? skinColors[modes[0] ?? "dark"] : undefined} locale={locale}
-          onValues={(v) => setSets((s) => ({ ...s, single: v }))} labels={labels} names={names} />
+          onValues={(v) => setSets((s) => ({ ...s, single: v }))} labels={labels} names={names} accentElsewhere={accentElsewhere} push={bridge?.push} />
       ) : (
         <div className="space-y-3">
           <div role="tablist" aria-label={al("appearance.palette.tabs")} className="inline-flex overflow-hidden rounded-xl border border-line">
@@ -101,12 +108,12 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
         <div className="flex flex-col gap-3 sm:flex-row">
           {palette === "both" && two
             ? modes.map((m) => <Mock key={m} v={sets[m] ?? both[m]!} title={al(`appearance.mode.${m}`)} />)
-            : <Mock v={sets.single} title={two ? al("appearance.mock.yours") : al("appearance.mock.site")} />}
+            : <Mock v={sets.single} />}
         </div>
       </div>
-      {skinMode && (
-        <p className={`${ui.help} !mt-0 rounded-xl border border-line bg-bg p-3`} data-testid="switch-note" data-switch={switchOn ? "on" : "off"}>
-          {two ? al(switchOn ? "appearance.switch.on" : "appearance.switch.offOneMode") : al("appearance.switch.offSkin")}
+      {two && !switchOn && (
+        <p className={`${ui.help} !mt-0 rounded-xl border border-line bg-bg p-3`} data-testid="switch-note" data-switch="off">
+          {al("appearance.switch.offOneMode")}
         </p>
       )}
     </div>

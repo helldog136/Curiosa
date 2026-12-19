@@ -65,7 +65,7 @@ export function ImageField({ name, label, defaultValue, uploadLabel, kind = "ima
             <input {...PLAIN_INPUT} id={name} aria-label={label} readOnly tabIndex={-1} value="" className="sr-only" />
           </>
         )}
-        {!ownFile && <input {...PLAIN_INPUT} id={name} required={required} value={ref.path} onChange={(e) => change(e.target.value)} placeholder={kind === "video" || kind === "audio" ? "/uploads/…" : c(advanced ? "urlPlaceholder" : "urlPlaceholderSimple")} className={`${ui.input} min-w-0 flex-1`} />}
+        {!ownFile && <input {...PLAIN_INPUT} id={name} required={required} value={ref.path} onChange={(e) => change(e.target.value)} placeholder={kind === "video" || kind === "audio" ? "/uploads/…" : c(advanced ? "urlPlaceholder" : "urlPlaceholderSimple")} className={`${ui.input} min-w-[12rem] flex-1`} />}
         <label className={`${ui.btn} min-h-11 ${busy ? "pointer-events-none cursor-progress" : "cursor-pointer"}`} aria-busy={busy || undefined}>
           {busy ? <><Spinner />{p("sending")}</> : uploadLabel}
           <input type="file" disabled={busy} accept={kind === "audio" ? "audio/mpeg,audio/ogg,audio/wav,audio/mp4,audio/aac,.mp3,.ogg,.wav,.m4a,.aac" : kind === "video" ? "video/mp4,video/webm" : `image/png,image/jpeg,image/webp,image/gif${svg ? ",image/svg+xml" : ""}`} className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
