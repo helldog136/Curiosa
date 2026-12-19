@@ -1,6 +1,7 @@
 import { adminCtx } from "@/core/admin";
 import { floatingLabels } from "@/components/admin/floating";
 import { ActionForm } from "@/components/admin/ActionForm";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Select, TextArea, TextField, Checkbox } from "@/components/admin/Field";
 import { Segmented, fitsSegmented } from "@/components/admin/Segmented";
 import { MoreOptions } from "@/components/admin/MoreOptions";
@@ -11,15 +12,18 @@ import { previewFaces } from "@/core/fonts/css";
 import { choiceValue, parseChoice, UPLOAD_LIMITS } from "@/core/fonts/types";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { ui } from "@/components/admin/ui";
-import { CUSTOM_PALETTE, THEME_PRESETS } from "@/core/palettes";
+import { NAVIGATION_HEADER_HREF } from "@/core/adminLinks";
+import { CUSTOM_PALETTE, THEME_PRESETS, matchPalette } from "@/core/palettes";
 import { loadAppearanceView } from "@/core/skins/appearanceView";
 import { AppearanceLabelsProvider } from "../AppearanceLabels";
 import { ColorSection } from "../ColorSection";
-import { FontPickers } from "../FontPickers";
+import { FontField, FontPreview, FontsProvider, FontsUploadBox } from "../FontPickers";
 import { FontUpload } from "../FontUpload";
 import { fontModel } from "../fontModel";
 import { appearanceLabels } from "../labels";
 import { resetSkinAction, saveAppearance } from "../actions";
+import { AccentQuick, ColorsBridgeProvider, QuickCard, SavedPulseProvider, TouchesForm } from "../touchesParts";
+import { FONTS_MORE_ID, TOUCHES_FORM_ID } from "../touchesIds";
 import { AppearanceHeader } from "../AppearanceHeader";
 import { UndoBanner } from "../Banners";
 import type { Metadata } from "next";
@@ -87,15 +91,17 @@ export default async function AppearanceTouchesPage() {
   const names = Object.fromEntries([...THEME_PRESETS.map((p) => p.id), CUSTOM_PALETTE].map((id) => [id, t(`theme.${id}`)]));
   // Les champs « un seul mode » montrent la sauvegarde du site (comme avant les skins) sur basic, les valeurs effectives sinon.
   const single = legacy ? { background: config.background, accent: config.accent, accent2: config.accent2, surface: config.surface, text: config.textColor } : view.single;
-  const formKey = JSON.stringify([view.activeId, view.retouches, view.palette, view.raw]);
 
-  const layersSummary = [glowOptions.find((o) => o.value === glowLevel)?.label, bgOptions.find((o) => o.value === bgPreset)?.label].filter(Boolean).join(" · ");
+  // What is set in the background group, in one line: only what is on (a glow, a pattern, an image); nothing on = "None", nothing touched = the skin's own.
+  const layersOn = [
+    glowLevel !== "none" && glowLevel !== "skin" ? glowOptions.find((o) => o.value === glowLevel)?.label : undefined,
+    bgPreset !== "none" && bgPreset !== "skin" ? bgOptions.find((o) => o.value === bgPreset)?.label : undefined,
+    config.bg.image ? t("settings.layer.image") : undefined,
+  ].filter(Boolean);
+  const layersSummary = layersOn.length ? layersOn.join(" · ") : glowLevel === "skin" && bgPreset === "skin" ? t("appearance.fromSkin") : t("settings.glow.none");
   const layers = (
   <ol className="space-y-5">
-    <LayerRow n={1} title={t("settings.layer.color")}>
-      <span className="inline-flex items-center gap-2 text-sm"><span aria-hidden="true" className="h-5 w-5 rounded-md border border-line" style={{ background: single.background }} />{single.background}</span>
-    </LayerRow>
-    <LayerRow n={2} title={t("settings.layer.glow")} note={t("settings.layer.glowNote")}>
+    <LayerRow n={1} title={t("settings.layer.glow")} note={t("settings.layer.glowNote")}>
       {fitsSegmented(glowOptions.length)
         ? <Segmented name="glow" label={t("settings.glow")} defaultValue={glowLevel} options={glowOptions} />
         : <Select name="glow" label={t("settings.glow")} defaultValue={glowLevel} options={glowOptions} />}
@@ -120,10 +126,10 @@ export default async function AppearanceTouchesPage() {
         </ShowWhen>
       )}
     </LayerRow>
-    <LayerRow n={3} title={t("settings.layer.image")}>
-      <ImageField name="bgImage" label={t("settings.bgImage")} defaultValue={config.bg.image} uploadLabel={t("action.upload")} />
+    <LayerRow n={2} title={t("settings.layer.image")}>
+      <div data-setting="bgImage"><ImageField name="bgImage" label={t("settings.bgImage")} defaultValue={config.bg.image} uploadLabel={t("action.upload")} /></div>
     </LayerRow>
-    <LayerRow n={4} title={t("settings.layer.pattern")} note={t("settings.layer.patternNote")}>
+    <LayerRow n={3} title={t("settings.layer.pattern")} note={t("settings.layer.patternNote")}>
       {fitsSegmented(bgOptions.length)
         ? <Segmented name="bgPreset" label={t("settings.bg")} defaultValue={bgPreset} options={bgOptions} />
         : <Select name="bgPreset" label={t("settings.bg")} defaultValue={bgPreset} options={bgOptions} />}
@@ -150,66 +156,79 @@ export default async function AppearanceTouchesPage() {
   </ol>
   );
 
+  const two = view.modes.length === 2;
+  const palette0: "single" | "both" = two ? view.palette : "single";
+  const firstMode = view.modes[0] ?? "dark";
+  const skinAccent = legacy ? undefined : view.skinColors[firstMode]?.accent;
+  const accentMode = legacy ? undefined : two ? null : firstMode;
+  const sameSet = (a: Record<string, string> | undefined, b: Record<string, string> | undefined) => !!a && !!b && Object.keys(a).every((k) => (a[k] ?? "").toLowerCase() === (b[k] ?? "").toLowerCase());
+  const colorsFromSkin = !legacy && (palette0 === "both" ? view.modes.every((m) => sameSet(view.both[m], view.skinColors[m])) : sameSet(single, view.skinColors[firstMode]));
+  const colorsSummary = colorsFromSkin ? t("appearance.fromSkin") : palette0 === "both" ? t("appearance.palette.both") : names[matchPalette(single.background, single.accent, single.accent2, single.surface, single.text)];
+  const headingName = fontUi.options.find((o) => o.value === fontHeadingValue)?.label ?? t("appearance.font.skin");
+  const fontsSummary = [t("appearance.touch.fonts.summary", { font: headingName }), view.fonts.uploads.length ? t("appearance.touch.fonts.mine", { n: view.fonts.uploads.length }) : ""].filter(Boolean).join(" · ");
+  const headerSummary = t(`settings.header.${headerLayout}`);
+  // The form is rebuilt when the skin or its undo point changes (back to the skin, undo), not when the adjustments are saved: the "Saved" answer stays next to the button.
+  const formKey = JSON.stringify([view.activeId, view.snapshot?.at ?? ""]);
+  const skinName = view.active.name[locale];
+
   return (
     <AppearanceLabelsProvider labels={labels}>
-      <div className="space-y-8">
+      <div className="space-y-6">
         <AppearanceHeader t={t} current="touches" />
 
         {view.notices.length > 0 && (
-          <div role="status" data-testid="adjusted-notice" className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
-            <p className="font-medium">{t("appearance.adjusted")}</p>
-            <ul className="list-disc pl-5">{view.notices.map((n, i) => <li key={i}>{n[locale]}</li>)}</ul>
-            {view.retouched && <p>{t("appearance.adjusted.hint")}</p>}
+          <div role="status" data-testid="adjusted-notice" className="flex flex-wrap items-center gap-2">
+            <StatusPill tone="warn">{t("appearance.adjusted")}</StatusPill>
+            <HelpTip help={[...view.notices.map((n) => n[locale]), view.retouched ? t("appearance.adjusted.hint") : ""].filter(Boolean).join(" ")} name={t("appearance.adjusted")} always />
           </div>
         )}
         <UndoBanner view={view} t={t} locale={locale} />
 
-        <section aria-labelledby="touch-title" className="space-y-4" data-testid="retouches">
-          <div>
-            <h2 id="touch-title" className="text-lg font-semibold">{t("appearance.touch.title")}</h2>
-            <p className={ui.help}>{legacy ? t("appearance.touch.helpBasic") : t("appearance.touch.help", { name: view.active.name[locale] })}</p>
-          </div>
-          <div className={`${ui.card} space-y-4`} data-testid="fonts-card" id="polices">
-            <h3 className="font-semibold">{t("appearance.font.title")}</h3>
-            <FontPickers groups={fontUi.groups} options={fontUi.options} headingValue={fontHeadingValue} bodyValue={fontBodyValue} skin={view.fonts.skin} faces={previewFaces(view.fonts.uploads)}
-              uploadSlot={<FontUpload t={t} count={view.fonts.uploads.length} />} uploadCount={view.fonts.uploads.length} maxFiles={UPLOAD_LIMITS.maxFiles} formId="retouches-form" />
-          </div>
-          <ActionForm id="retouches-form" key={formKey} action={saveAppearance} floating={floatingLabels(t)} submitLabel={t("action.save")} className="space-y-6">
-            {advanced && <input type="hidden" name="__adv" value="1" />}
-            <div className={`${ui.card} space-y-4`}>
-              <h3 className="font-semibold">{t("settings.header")}</h3>
-              <HeaderLayoutPicker name="headerLayout" value={headerLayout}
-                labels={{ classic: { title: t("settings.header.classic"), help: t("settings.header.classicHelp") }, twoRows: { title: t("settings.header.twoRows"), help: t("settings.header.twoRowsHelp") },
-                  centered: { title: t("settings.header.centered"), help: t("settings.header.centeredHelp") }, minimal: { title: t("settings.header.minimal"), help: t("settings.header.minimalHelp") } }} />
-              <p className={ui.help}>{t("appearance.header.links", { page: t("nav.homeMenu") })}</p>
-            </div>
-            <div className={`${ui.card} space-y-4`}>
-              <h3 className="font-semibold">{t("settings.colors")}</h3>
-              <ColorSection locale={locale} modes={view.modes} palette={view.palette} legacy={legacy} advanced={advanced} single={single}
-                both={{ light: view.both.light, dark: view.both.dark }} skinColors={{ light: baseValues("light"), dark: baseValues("dark") }}
-                skinBackgrounds={{ light: view.skinColors.light?.background, dark: view.skinColors.dark?.background }} names={names} labels={pickerLabels} />
-            </div>
-            {advanced ? (
-              <div className={`${ui.card} space-y-5`} data-testid="bg-layers">
-                <h3 className="flex items-center gap-1.5 font-semibold">{t("settings.layers")}<HelpTip help={t("settings.layersHelp")} name={t("settings.layers")} always /></h3>
-                {layers}
-              </div>
-            ) : (
-              <MoreOptions title={t("settings.layers")} summary={layersSummary} defaultOpen={view.retouched || glowLevel !== "skin" || bgPreset !== "skin" || Boolean(config.bg.image)}>
-                <div className="space-y-5" data-testid="bg-layers">{layers}</div>
-              </MoreOptions>
-            )}
-          </ActionForm>
+        <div key={formKey} className="space-y-4" data-testid="retouches">
+          <ColorsBridgeProvider palette={palette0} single={single}>
+            <FontsProvider groups={fontUi.groups} options={fontUi.options} headingValue={fontHeadingValue} bodyValue={fontBodyValue} skin={view.fonts.skin} faces={previewFaces(view.fonts.uploads)} formId={TOUCHES_FORM_ID}>
+              <SavedPulseProvider>
+                <QuickCard>
+                  <h2 id="touch-quick" className="sr-only">{t("appearance.touch.quick")}</h2>
+                  <div id="polices" data-testid="fonts-card"><FontField role="body" /></div>
+                  <AccentQuick label={t("settings.accent")} skinAccent={skinAccent} mode={accentMode} locale={locale} />
+                  <FontPreview />
+                </QuickCard>
 
-          {!legacy && (
-            <div className={`${ui.card} space-y-3`} data-testid="reset-card">
-              <h3 className="font-semibold">{t("appearance.reset.title")}</h3>
-              <p className={ui.help}>{view.retouched ? t("appearance.reset.help", { name: view.active.name[locale] }) : t("appearance.reset.none", { name: view.active.name[locale] })}</p>
-              {view.retouched && <ActionForm action={resetSkinAction} submitLabel={t("appearance.reset.button")} secondary pendingLabel={t("appearance.reset.doing")} confirm={t("appearance.reset.confirm", { name: view.active.name[locale] })} className="space-y-1"><input type="hidden" name="what" value="reset" /></ActionForm>}
-            </div>
+                <MoreOptions id={FONTS_MORE_ID} title={t("appearance.font.title")} summary={fontsSummary}>
+                  <FontField role="heading" />
+                  <FontsUploadBox uploadSlot={<FontUpload t={t} count={view.fonts.uploads.length} />} uploadCount={view.fonts.uploads.length} maxFiles={UPLOAD_LIMITS.maxFiles} />
+                </MoreOptions>
+
+                <TouchesForm action={saveAppearance} floating={floatingLabels(t)} submitLabel={t("appearance.touch.save")} pendingLabel={t("appearance.touch.saving")}>
+                  {advanced && <input type="hidden" name="__adv" value="1" />}
+                  <MoreOptions title={t("appearance.touch.colors")} summary={colorsSummary}>
+                    <ColorSection locale={locale} modes={view.modes} palette={view.palette} legacy={legacy} advanced={advanced} single={single}
+                      both={{ light: view.both.light, dark: view.both.dark }} skinColors={{ light: baseValues("light"), dark: baseValues("dark") }}
+                      skinBackgrounds={{ light: view.skinColors.light?.background, dark: view.skinColors.dark?.background }} names={names} labels={pickerLabels} />
+                  </MoreOptions>
+                  <MoreOptions title={t("settings.header")} summary={headerSummary}>
+                    <HeaderLayoutPicker name="headerLayout" value={headerLayout}
+                      labels={{ classic: { title: t("settings.header.classic"), help: t("settings.header.classicHelp") }, twoRows: { title: t("settings.header.twoRows"), help: t("settings.header.twoRowsHelp") },
+                        centered: { title: t("settings.header.centered"), help: t("settings.header.centeredHelp") }, minimal: { title: t("settings.header.minimal"), help: t("settings.header.minimalHelp") } }} />
+                    <a href={NAVIGATION_HEADER_HREF} className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline underline-offset-2" data-testid="header-links">{t("appearance.header.links", { page: t("nav.homeMenu") })} →</a>
+                  </MoreOptions>
+                  <MoreOptions title={t("settings.layers")} summary={layersSummary}>
+                    <div className="space-y-5" data-testid="bg-layers">{layers}</div>
+                  </MoreOptions>
+                </TouchesForm>
+              </SavedPulseProvider>
+            </FontsProvider>
+          </ColorsBridgeProvider>
+
+          {!legacy && view.retouched && (
+            <section className="space-y-3 rounded-2xl border border-red-500/40 bg-surface p-5" data-testid="reset-card" aria-labelledby="reset-title">
+              <h2 id="reset-title" className="font-semibold">{t("appearance.reset.title")}</h2>
+              <p className={ui.help}>{t("appearance.reset.help", { name: skinName })}</p>
+              <ActionForm action={resetSkinAction} submitLabel={t("appearance.reset.button")} danger pendingLabel={t("appearance.reset.doing")} confirm={t("appearance.reset.confirm", { name: skinName })} className="space-y-1"><input type="hidden" name="what" value="reset" /></ActionForm>
+            </section>
           )}
-        </section>
-
+        </div>
       </div>
     </AppearanceLabelsProvider>
   );

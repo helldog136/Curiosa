@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { buildPalette, isHexColor } from "@/core/color";
 import { ThemePicker } from "@/components/admin/ThemePicker";
 import { ui } from "@/components/admin/ui";
 import { useAL } from "./AppearanceLabels";
+import { useColorsBridge } from "./touchesParts";
 
 type Mode = "light" | "dark";
 export type Values = { background: string; accent: string; accent2: string; surface: string; text: string };
@@ -43,10 +44,14 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
   skinBackgrounds: Partial<Record<Mode, string>>;
 }) {
   const al = useAL();
+  const bridge = useColorsBridge();
   const two = modes.length === 2;
   const [palette, setPalette] = useState<"single" | "both">(two ? initialPalette : "single");
   const [tab, setTab] = useState<Mode>(modes[0] ?? "dark");
   const [sets, setSets] = useState<{ single: Values; light?: Values; dark?: Values }>({ single, light: both.light, dark: both.dark });
+  // The short path of the page asks the accent colour of "one mode": this group then leaves the accent out and takes the one chosen there.
+  useEffect(() => { bridge?.report(palette, sets.single); }, [bridge?.report, palette, sets.single]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const accentElsewhere = !!bridge;
   const skinMode = !legacy;
   const singleMode = two ? null : (modes[0] ?? "dark");
   // « Un seul mode » : si le fond choisi n'est plus celui du skin, le site n'a plus qu'un mode et le bouton Clair / Sombre disparaît.
@@ -75,7 +80,7 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
       {palette === "single" ? (
         <ThemePicker background={sets.single.background} accent={sets.single.accent} accent2={sets.single.accent2} surface={sets.single.surface} text={sets.single.text} advanced={advanced}
           mode={skinMode ? singleMode : undefined} skinValues={skinMode ? skinColors[modes[0] ?? "dark"] : undefined} locale={locale}
-          onValues={(v) => setSets((s) => ({ ...s, single: v }))} labels={labels} names={names} />
+          onValues={(v) => setSets((s) => ({ ...s, single: v }))} labels={labels} names={names} accentElsewhere={accentElsewhere} push={bridge?.push} />
       ) : (
         <div className="space-y-3">
           <div role="tablist" aria-label={al("appearance.palette.tabs")} className="inline-flex overflow-hidden rounded-xl border border-line">
@@ -104,9 +109,9 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
             : <Mock v={sets.single} title={two ? al("appearance.mock.yours") : al("appearance.mock.site")} />}
         </div>
       </div>
-      {skinMode && (
-        <p className={`${ui.help} !mt-0 rounded-xl border border-line bg-bg p-3`} data-testid="switch-note" data-switch={switchOn ? "on" : "off"}>
-          {two ? al(switchOn ? "appearance.switch.on" : "appearance.switch.offOneMode") : al("appearance.switch.offSkin")}
+      {two && !switchOn && (
+        <p className={`${ui.help} !mt-0 rounded-xl border border-line bg-bg p-3`} data-testid="switch-note" data-switch="off">
+          {al("appearance.switch.offOneMode")}
         </p>
       )}
     </div>

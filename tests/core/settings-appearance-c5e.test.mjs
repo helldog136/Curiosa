@@ -86,7 +86,7 @@ test("appearance: the active skin is listed once, first, marked, with Customise 
   assert.match(html, /id="choose-skin"/, "the #choose-skin anchor stays");
 });
 
-test("appearance: halo and background are side-by-side buttons, the layers are folded in simple mode and open in advanced mode", async () => {
+test("appearance: halo and background are side-by-side buttons, the layers are folded in simple mode and in advanced mode (T-096 lot 3: the short path keeps the page within its budget of fields)", async () => {
   const simple = await render("appearance/touches/page.tsx", false);
   assert.equal(radios(simple, "glow").length, 3, "basic skin: no 'from the skin' choice");
   assert.doesNotMatch(simple, /<select[^>]*name="(glow|bgPreset)"/);
@@ -94,7 +94,7 @@ test("appearance: halo and background are side-by-side buttons, the layers are f
   const adv = await render("appearance/touches/page.tsx", true);
   assert.equal(radios(adv, "glow").length, 4, "four choices: still buttons");
   assert.match(adv, /<select[^>]*name="bgPreset"/, "five choices in advanced mode: a list (R19)");
-  assert.doesNotMatch(adv, /<details(?![^>]*\sopen)[^>]*data-more-options[^>]*>(?:(?!<\/details>)[\s\S])*data-testid="bg-layers"/);
+  assert.match(adv, /<details(?![^>]*\sopen)[^>]*data-more-options[\s\S]*data-testid="bg-layers"/, "folded in advanced mode too");
 });
 
 test("appearance: no description paragraph under the font and header titles; the light/dark note is a tip", () => {

@@ -33,6 +33,10 @@ type SkinProps = {
   locale?: "fr" | "en";
   /** Appelé à chaque changement (maquette des deux modes). */
   onValues?: (v: Values) => void;
+  /** The accent colour is asked elsewhere in the page (the short path of the Adjustments tab, a field of the same form named `${prefix}accent`): no accent field here. */
+  accentElsewhere?: boolean;
+  /** A new accent chosen in that other field: `n` grows with every choice, so the same colour twice still counts. */
+  push?: { accent: string; n: number };
 };
 
 /** Miniature d'une palette : fond, carte (surface), barre d'accent et pastille d'accent 2. */
@@ -107,7 +111,7 @@ function Advice({ issues, field, locale, labels, folded, proposing, onTry, onKee
  * « Personnalisé » ouvre le fond, l'accent et, au choix, une couleur secondaire ; la version avancée ajoute la surface et le texte.
  * Un CONSEIL de lisibilité s'affiche en direct sous le champ concerné : il ne bloque rien, ne change aucune couleur tout seul, et la couleur choisie est toujours enregistrée telle quelle.
  */
-export function ThemePicker({ background, accent, accent2, surface, text, advanced, names, labels, prefix = "", mode, presetMode, skinValues, locale = "fr", onValues }: {
+export function ThemePicker({ background, accent, accent2, surface, text, advanced, names, labels, prefix = "", mode, presetMode, skinValues, locale = "fr", onValues, accentElsewhere = false, push }: {
   background: string; accent: string; accent2: string; surface: string; text: string; advanced: boolean; names: Record<string, string>; labels: Labels;
 } & SkinProps) {
   const [bg, setBg] = useState(background);
@@ -125,6 +129,12 @@ export function ThemePicker({ background, accent, accent2, surface, text, advanc
   useEffect(() => {
     if (focusBg.current && bgRef.current) { focusBg.current = false; bgRef.current.focus(); }
   });
+  const pushed = useRef(push?.n ?? 0);
+  useEffect(() => {
+    if (!push || push.n === pushed.current) return;
+    pushed.current = push.n;
+    setAc(push.accent); setForced(false);
+  }, [push]);
   const edit = (set: (v: string) => void) => (v: string) => { set(v); setForced(false); };
   const derived = buildPalette(bg, ac);
   const valid = (v: string) => (isHexColor(v) ? v : undefined);
@@ -142,7 +152,7 @@ export function ThemePicker({ background, accent, accent2, surface, text, advanc
       onReview={() => setKeptAt((p) => { const n = { ...p }; delete n[field]; return n; })} />
   );
   // Conseils dont le champ n'est pas à l'écran (palette prête à l'emploi, ou texte et cartes en version simple) : une simple liste, sans bouton.
-  const unseen = probable.filter((i) => !showFields || (!advanced && (i.field === "text" || i.field === "surface")));
+  const unseen = probable.filter((i) => (accentElsewhere && i.field === "accent") ? false : (!showFields || (!advanced && (i.field === "text" || i.field === "surface"))));
   const current: Values = { background: bg, accent: ac, accent2: a2, surface: sf, text: tx };
   const onValuesRef = useRef(onValues);
   useEffect(() => { onValuesRef.current = onValues; });
@@ -174,13 +184,15 @@ export function ThemePicker({ background, accent, accent2, surface, text, advanc
       </div>
       {showFields ? (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={`grid gap-4 ${accentElsewhere ? "" : "sm:grid-cols-2"}`}>
             <div className="block text-sm"><label htmlFor={`${prefix}background-color`} className={ui.label}>{labels.background}</label>
               <input id={`${prefix}background-color`} name={`${prefix}background`} type="color" ref={bgRef} value={bg} onChange={(e) => edit(setBg)(e.target.value)} className={ui.colorInput} />
               {adviceFor("background", setBg)}{fixed("background", setBg)}</div>
-            <div className="block text-sm"><label htmlFor={`${prefix}accent-color`} className={ui.label}>{labels.accent}</label>
-              <input id={`${prefix}accent-color`} name={`${prefix}accent`} type="color" value={ac} onChange={(e) => edit(setAc)(e.target.value)} className={ui.colorInput} />
-              {adviceFor("accent", setAc)}{fixed("accent", setAc)}</div>
+            {!accentElsewhere && (
+              <div className="block text-sm"><label htmlFor={`${prefix}accent-color`} className={ui.label}>{labels.accent}</label>
+                <input id={`${prefix}accent-color`} name={`${prefix}accent`} type="color" value={ac} onChange={(e) => edit(setAc)(e.target.value)} className={ui.colorInput} />
+                {adviceFor("accent", setAc)}{fixed("accent", setAc)}</div>
+            )}
           </div>
           {a2 === "" ? (
             <button type="button" data-testid="theme-add-second" onClick={() => { setA2(ac); setForced(false); }} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline">{labels.addSecond}</button>
@@ -200,7 +212,7 @@ export function ThemePicker({ background, accent, accent2, surface, text, advanc
       ) : (
         <>
           <input type="hidden" name={`${prefix}background`} value={bg} />
-          <input type="hidden" name={`${prefix}accent`} value={ac} />
+          {!accentElsewhere && <input type="hidden" name={`${prefix}accent`} value={ac} />}
         </>
       )}
       <input type="hidden" name={`${prefix}accent2`} value={a2} />
