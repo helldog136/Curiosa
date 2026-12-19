@@ -320,3 +320,16 @@ test("no label says again what the title above it says; the preview of one mode 
   }
   assert.match(read("src/components/admin/ImageField.tsx"), /min-w-\[12rem\] flex-1/);
 });
+
+for (const locale of ["fr", "en"]) {
+  test(`[${locale}] the colour fields show their value next to the swatch; the preview speaks the language of the page and has no text written in code (R20, R29)`, async () => {
+    const html = await touches({ locale, advanced: false });
+    assert.match(html, /data-testid="accent-hex"[^>]*>#[0-9a-f]{6}</i, "accent value beside the swatch");
+    await setSetting("theme.background", "#101018");   // a colour that is no palette: the background field is shown
+    assert.match(await touches({ locale }), /data-testid="background-hex"[^>]*>#101018</i, "background value beside the swatch");
+    const t = makeTranslator(locale);
+    for (const k of ["appearance.mock.link", "appearance.mock.button", "appearance.mock.text"]) assert.ok(html.includes(esc(t(k))), k);
+    assert.doesNotMatch(html, /Lorem ipsum/);
+    assert.ok(!(locale === "en" && html.includes(">Lien<")), "no French word in the English preview");
+  });
+}
