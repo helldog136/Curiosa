@@ -2812,6 +2812,7 @@
   "appearance.motion.noneTip": "Les blocs et les pages apparaissent d'un coup.",
   "appearance.motion.softTip": "Les blocs apparaissent en fondu au défilement, et les pages passent de l'une à l'autre en fondu.",
   "appearance.motion.fullTip": "Une montée plus ample et plus lente ; les blocs d'un groupe apparaissent l'un après l'autre.",
+  "appearance.motion.invalid": "Choisissez Aucune, Douce ou Complète.",
   "appearance.motion.save": "Enregistrer les animations",
   "appearance.manage.title": "Skins ajoutés",
   "appearance.update.title": "Mise à jour",

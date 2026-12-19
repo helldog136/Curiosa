@@ -88,7 +88,7 @@ export async function saveAppearance(_prev: ActionState, fd: FormData): Promise<
 export async function saveMotion(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const { user, t } = await adminCtx("admin");
   const level = fd.get("motion");
-  if (!isMotionLevel(level)) return { errors: { motion: t("error.generic") } };
+  if (!isMotionLevel(level)) return { errors: { motion: t("appearance.motion.invalid") } };
   await setSetting(MOTION_KEY, level);
   await audit(user.email, "motion.update", level);
   done();

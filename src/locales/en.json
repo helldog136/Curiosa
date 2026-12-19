@@ -2812,6 +2812,7 @@
   "appearance.motion.noneTip": "Blocks and pages appear at once.",
   "appearance.motion.softTip": "Blocks fade in as visitors scroll, and pages fade into each other.",
   "appearance.motion.fullTip": "A bigger, slower rise; blocks of a group appear one after another.",
+  "appearance.motion.invalid": "Choose None, Soft or Full.",
   "appearance.motion.save": "Save animations",
   "appearance.manage.title": "Added skins",
   "appearance.update.title": "Update",

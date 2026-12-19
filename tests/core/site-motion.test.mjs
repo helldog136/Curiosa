@@ -220,7 +220,7 @@ test("form: three segmented choices, each with its precision in a « ? » (no pa
   assert.match(page, /<Segmented name="motion" label=\{t\("appearance\.motion\.label"\)\} defaultValue=\{motion\}/);
   assert.doesNotMatch(page, /appearance\.motion\.help/, "no description under a control that works (R33.8)");
   const fr = JSON.parse(read("src/locales/fr.json")), en = JSON.parse(read("src/locales/en.json"));
-  const keys = ["label", "none", "soft", "full", "noneTip", "softTip", "fullTip", "save"].map((k) => `appearance.motion.${k}`);
+  const keys = ["label", "none", "soft", "full", "noneTip", "softTip", "fullTip", "invalid", "save"].map((k) => `appearance.motion.${k}`);
   for (const k of keys) { assert.equal(typeof fr[k], "string", k); assert.equal(typeof en[k], "string", k); }
   assert.equal(Object.keys(fr).filter((k) => k.startsWith("appearance.motion.")).length, keys.length, "no unused text");
   assert.equal(Object.keys(en).filter((k) => k.startsWith("appearance.motion.")).length, keys.length);

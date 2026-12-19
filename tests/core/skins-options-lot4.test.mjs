@@ -250,6 +250,14 @@ test("save: a level is saved and read back on the page; anything else saves noth
   const radio = html.match(/<input[^>]*name="motion"[^>]*value="full"[^>]*>/)?.[0] ?? "";
   assert.match(radio, /checked/, radio);
   const bad = await actions.saveMotion(null, fd("wild"));
-  assert.ok(bad?.errors?.motion, "the problem is written under the field");
+  assert.equal(bad?.errors?.motion, makeTranslator("en")("appearance.motion.invalid"), "the problem is written under the field, with what to do");
+  assert.ok(!/something went wrong/i.test(bad.errors.motion));
   assert.equal(await getSetting("site.motion"), "full", "nothing changed");
+});
+
+test("the error of a choice in buttons is written under the whole group, never among the buttons (R22)", () => {
+  assert.match(read("src/components/admin/FieldErrors.tsx"), /const group = \(el as HTMLInputElement\)\.type === "radio" \? el\.closest\("fieldset"\) : null;/);
+  assert.match(read("src/components/admin/FieldErrors.tsx"), /\(el\.closest\("\[data-password-wrap\]"\) \?\? row \?\? group \?\? el\)\.after\(p\)/);
+  assert.match(read(`${DIR}/OptionsParts.tsx`), /\[&>\[aria-hidden=true\]\.h-20\]:hidden/, "the spacer of the sticky bar leaves no empty band inside the card");
+  assert.match(read(PAGE_FILE), /<div className="space-y-6 pb-20">/, "the room for the bar is at the foot of the page");
 });

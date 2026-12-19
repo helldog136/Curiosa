@@ -31,7 +31,7 @@ export default async function AppearanceOptionsPage() {
   const two = view.modes.length === 2;
   const state = view.switchAvailable ? "configured" : two ? "degraded" : "notConfigured";
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20">
       <AppearanceHeader t={t} current="options" />
 
       <MotionCard action={saveMotion} floating={floatingLabels(t)} submitLabel={t("appearance.motion.save")} pendingLabel={t("progress.saving")}>

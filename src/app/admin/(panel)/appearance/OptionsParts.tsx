@@ -13,7 +13,7 @@ export function MotionCard({ action, floating, submitLabel, pendingLabel, childr
   const { ref, pulse } = usePulse<HTMLElement>();
   return (
     <section ref={ref} data-testid="motion-card" className={`${ui.card} motion-pulse`}>
-      <ActionForm action={action} floating={floating} submitLabel={submitLabel} pendingLabel={pendingLabel} className="space-y-3" onSaved={pulse}>
+      <ActionForm action={action} floating={floating} submitLabel={submitLabel} pendingLabel={pendingLabel} className="space-y-3 [&>[aria-hidden=true].h-20]:hidden" onSaved={pulse}>
         {children}
       </ActionForm>
     </section>
