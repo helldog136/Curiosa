@@ -7,52 +7,35 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
-## Prochaine version (non publiée)
+## 0.64.0 — 2026-12-19
 
-**En bref.** La page « Apparence » est refaite : trois onglets, et dans « Skins » un seul tableau pour choisir, mettre à jour et ajouter vos skins. Les skins se vérifient seuls, toutes les 6 heures : une pastille sur « Apparence » dit combien ont une mise à jour. Rien n'est installé sans vous. L'onglet « Retouches » tient en deux réglages, le reste est replié.
+**En bref.** La page « Apparence » est refaite en trois onglets : un seul tableau pour vos skins, deux réglages à l'écran pour les retouches, une pastille sur le menu quand un skin a une mise à jour.
 
-**In short.** The "Appearance" page is rebuilt: three tabs, and in "Skins" a single table to choose, update and add your skins. Skins are checked on their own every 6 hours: a badge on "Appearance" says how many have an update. Nothing is installed without you. The "Adjustments" tab fits in two settings, the rest is folded.
+**In short.** The "Appearance" page is rebuilt in three tabs: one table for your skins, two settings on screen for the adjustments, and a badge on the menu when a skin has an update.
 
 ### Nouveautés
 
-- **Trois onglets : Skins, Retouches, Options.** Chacun a sa propre adresse et dit en une phrase à quoi il sert. Le lien « Polices » des réglages mène directement à l'onglet Retouches.
-- **(English) Three tabs: Skins, Adjustments, Options.** Each has its own address and says in one sentence what it is for. The "Fonts" link of the settings goes straight to the Adjustments tab.
-- **Un seul tableau pour vos skins.** Le skin en cours passe en premier. Chaque ligne a un seul bouton (« Mettre à jour » ou « Utiliser ») et un menu « ⋯ », avec une recherche en direct.
-- **(English) One table for your skins.** The skin in use comes first. Each row has one button ("Update" or "Use") and a "⋯" menu, with a live search.
-- **Mises à jour sous les yeux.** Une barre compte les mises à jour, avec « Tout mettre à jour » et « Vérifier maintenant ». Vous voyez les versions avant d'appliquer ; une mise à jour majeure se valide à part.
-- **(English) Updates in plain sight.** A bar counts the updates, with "Update all" and "Check now". You see the versions before applying; a major update is validated apart.
-- **Un seul bouton « Ajouter un skin ».** Il ouvre une fenêtre avec trois onglets : Catalogue (liste compacte avec recherche, sans les skins déjà installés), Adresse et Fichier.
-- **(English) One "Add a skin" button.** It opens a window with three tabs: Catalogue (a compact list with search, without the skins already installed), Address and File.
-- **Un mouvement discret et cohérent.** Une pulsation, une seule fois, sur le skin qui vient d'être choisi ou mis à jour ; le voile derrière les fenêtres est uni, sans flou ; tout s'arrête si votre appareil demande de réduire les animations.
-- **(English) Calm, consistent motion.** A single pulse, once, on the skin that was just chosen or updated; the veil behind windows is plain, without blur; everything stops if your device asks to reduce motion.
-- **Une pastille sur « Apparence ».** Elle compte les skins qui ont une mise à jour, y compris ceux des pages d'overlay et ceux venus de votre propre dépôt. Elle n'apparaît que pour les personnes qui peuvent installer des modules.
-- **(English) A badge on "Appearance".** It counts the skins that have an update, including overlay skins and those from your own repository. It only shows for people who can install modules.
-- **Le tableau de bord ne dépend plus du réseau.** La tâche « skins à mettre à jour » reprend le dernier contrôle enregistré : elle s'affiche tout de suite, même hors ligne.
-- **(English) The dashboard no longer waits for the network.** The "skins to update" task uses the last saved check: it shows at once, even offline.
-- **Retouches : deux réglages, un clic.** La police du texte et la couleur d'accent sont seules à l'écran. Les polices des titres, les couleurs, l'en-tête et l'arrière-plan sont repliés, chacun avec une ligne qui dit ce qui est réglé.
-- **(English) Adjustments: two settings, one click.** The text font and the accent color are alone on screen. The title font, colors, header and background are folded, each with one line saying what is set.
-- **Une seule barre « Enregistrer les retouches ».** Elle reste collée en bas avec « Annuler », le résultat s'écrit à côté du bouton et la carte des deux réglages pulse une fois. « Revenir au skin » est une zone à part, qui dit ce qui sera remis ; elle n'apparaît que si vous avez retouché quelque chose.
-- **(English) One "Save adjustments" bar.** It stays stuck at the bottom with "Cancel", the answer is written next to the button and the card of the two settings pulses once. "Reset to the skin" is a zone of its own that says what will be put back; it only shows when you have adjusted something.
-- **Moins de phrases pour rien.** Les paragraphes d'explication, la phrase « rien à remettre » et la note « votre public verra un bouton » ont disparu : seul ce qui demande une décision reste écrit.
-- **(English) Fewer idle sentences.** The explanation paragraphs, the "nothing to put back" sentence and the "your visitors will see a button" note are gone: only what calls for a decision stays written.
-- **Options : un réglage, un état.** Les animations se choisissent en trois boutons, la barre « Enregistrer les animations » n'apparaît que si vous changez. Le faux sélecteur Auto / Clair / Sombre, qui ne se cliquait pas, est remplacé par une pastille « Configuré », « Dégradé » ou « Non configuré » avec le lien pour régler.
-- **(English) Options: one setting, one state.** The animations are three buttons, the "Save animations" bar only appears when you change something. The fake Auto / Light / Dark selector, which could not be clicked, is replaced by a "Configured", "Degraded" or "Not configured" pill with the link to set it.
-- **Toute la page Apparence, plus sobre.** « Annuler » dit ce qu'il remet, la remise aux valeurs du skin ne répète plus qu'on peut annuler, la fenêtre d'aperçu et l'ajout par adresse ne décrivent plus ce qui se voit, et ce qu'un skin ne peut pas faire passe dans une bulle.
-- **(English) The whole Appearance page, plainer.** "Undo" says what it brings back, the reset to the skin's values no longer repeats that you can undo, the preview window and the add-by-address form no longer describe what is visible, and what a skin cannot do moves to a bubble.
+- **Trois onglets : Skins, Retouches, Options.** Chacun a son adresse et dit en une phrase à quoi il sert.
+- **(English) Three tabs: Skins, Adjustments, Options.** Each has its own address and says in one sentence what it is for.
+- **Un seul tableau pour vos skins.** Le skin en cours passe en premier ; chaque ligne a un bouton (« Mettre à jour » ou « Utiliser »), un menu « ⋯ » et une recherche en direct.
+- **(English) One table for your skins.** The skin in use comes first; each row has one button ("Update" or "Use"), a "⋯" menu and a live search.
+- **Les mises à jour se voient.** Les skins sont vérifiés seuls toutes les 6 heures, y compris ceux de vos pages d'overlay. Une pastille sur « Apparence » les compte ; rien ne s'installe sans vous.
+- **(English) Updates are visible.** Skins are checked on their own every 6 hours, including those of your overlay pages. A badge on "Appearance" counts them; nothing is installed without you.
+- **Un seul bouton « Ajouter un skin ».** Il ouvre une fenêtre : Catalogue (avec recherche), Adresse ou Fichier.
+- **(English) One "Add a skin" button.** It opens a window: Catalogue (with search), Address or File.
+- **Retouches : deux réglages, un clic.** La police du texte et la couleur d'accent sont seules à l'écran ; le reste est replié avec une ligne de résumé, et une seule barre « Enregistrer les retouches » reste en bas.
+- **(English) Adjustments: two settings, one click.** The text font and the accent color are alone on screen; the rest is folded with a summary line, and one "Save adjustments" bar stays at the bottom.
+- **Options : un réglage, un état.** Les animations se choisissent en trois boutons. Le faux sélecteur Clair / Sombre, qui ne se cliquait pas, devient une pastille d'état.
+- **(English) Options: one setting, one state.** Animations are three buttons. The fake Light / Dark selector, which could not be clicked, becomes a state pill.
+- **Un mouvement discret.** Une seule pulsation sur ce que vous venez de changer ; le fond des fenêtres est uni ; tout s'arrête si votre appareil demande de réduire les animations.
+- **(English) Calm motion.** A single pulse on what you just changed; window backgrounds are plain; everything stops if your device asks to reduce motion.
+- **Moins de phrases pour rien.** Les explications qui ne servent pas une décision ont disparu de la page ; une erreur de formulaire ne s'écrit plus deux fois.
+- **(English) Fewer idle sentences.** Explanations that do not help a decision are gone from the page; a form error is no longer written twice.
 
 ### Pour les développeurs
 
-- Page Apparence : trois pages (`appearance/page.tsx`, `touches/`, `options/`), `SkinsTab`, `SkinRowActions`, `UpdateAllDialog`, `AddSkinDialog`, `skinsModel.ts` ; `SkinCards`, `CatalogueCard`, `ManageSkin` supprimés ; `updateSkinStepAction` ne passe jamais `acceptMajor`.
-- **(English)** Appearance page: three pages (`appearance/page.tsx`, `touches/`, `options/`), `SkinsTab`, `SkinRowActions`, `UpdateAllDialog`, `AddSkinDialog`, `skinsModel.ts`; `SkinCards`, `CatalogueCard`, `ManageSkin` removed; `updateSkinStepAction` never passes `acceptMajor`.
-- Mouvement (règles R38 à R40 de `docs/ERGONOMIE-ADMIN.md`) : jetons `--dur-*` / `--ease-*` dans `globals.css`, classes `motion-pulse`, `icon-fade`, `focus-veil`, `usePulse`, `IconFade` ; `tests/core/motion-tokens.test.mjs` (la liste `LEGACY` ne peut que diminuer).
-- **(English)** Motion (rules R38 to R40 of `docs/ERGONOMIE-ADMIN.md`): `--dur-*` / `--ease-*` tokens in `globals.css`, classes `motion-pulse`, `icon-fade`, `focus-veil`, `usePulse`, `IconFade`; `tests/core/motion-tokens.test.mjs` (the `LEGACY` list can only shrink).
-- `src/core/skins/updateStatus.ts` : rapport enregistré par skin (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`), branché sur le minuteur existant (6 h) ; une panne garde le dernier bon état. `sweepStagedFiles()` quitte le rendu de la page Apparence pour ce minuteur.
-- **(English)** `src/core/skins/updateStatus.ts`: saved per-skin report (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`) run by the existing 6-hour timer; a failure keeps the last good state. `sweepStagedFiles()` moves from the Appearance page render to that timer.
-- Onglet Retouches : `touchesParts.tsx` (`ColorsBridgeProvider`, `AccentQuick`, `QuickCard`, `TouchesForm`), `FontPickers.tsx` devient `FontsProvider` + `FontField` + `FontPreview` + `FontsUploadBox`, `ThemePicker` reçoit `accentElsewhere` / `push` ; le formulaire n'est reconstruit que pour un autre skin ou un point d'annulation, pas après un enregistrement. Test : `tests/core/skins-touches-lot3.test.mjs`.
-- **(English)** Adjustments tab: `touchesParts.tsx` (`ColorsBridgeProvider`, `AccentQuick`, `QuickCard`, `TouchesForm`), `FontPickers.tsx` becomes `FontsProvider` + `FontField` + `FontPreview` + `FontsUploadBox`, `ThemePicker` takes `accentElsewhere` / `push`; the form is rebuilt only for another skin or an undo point, not after a save. Test: `tests/core/skins-touches-lot3.test.mjs`.
-- Onglet Options : `OptionsParts.tsx` (`MotionCard` : formulaire, barre collée, pulsation), état du bouton Clair / Sombre en `StatusPill` (états `connection.state.*`) ; la section « Clair / sombre » des pages d'emplacement pointe vers `/admin/appearance/options` ; clés retirées : `appearance.visitors.on`, `appearance.motion.help`, `appearance.personal.help`, `appearance.preview.note` et cinq clés sans usage.
-- **(English)** Options tab: `OptionsParts.tsx` (`MotionCard`: form, sticky bar, pulse), the Light / Dark button state as a `StatusPill` (`connection.state.*` states); the "Light / dark" place section points to `/admin/appearance/options`; removed keys: `appearance.visitors.on`, `appearance.motion.help`, `appearance.personal.help`, `appearance.preview.note` and five unused keys.
-
+- Page Apparence en trois pages (`appearance/`, `touches/`, `options/`) ; `updateStatus.ts` (rapport des mises à jour, minuteur de 6 h) ; jetons de mouvement `--dur-*` / `--ease-*` et règles R38 à R40 de `docs/ERGONOMIE-ADMIN.md`.
+- **(English)** Appearance page in three pages (`appearance/`, `touches/`, `options/`); `updateStatus.ts` (update report, 6-hour timer); motion tokens `--dur-*` / `--ease-*` and rules R38 to R40 of `docs/ERGONOMIE-ADMIN.md`.
 
 ## 0.63.1 — 2026-12-18
 
