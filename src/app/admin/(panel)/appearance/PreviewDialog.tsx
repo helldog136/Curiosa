@@ -10,10 +10,13 @@ import { loopTab } from "@/components/admin/modalFocus";
 export type PreviewPage = { label: string; path: string };
 
 /**
- * Aperçu d'un skin AVANT de l'utiliser : la vraie page du site, habillée du skin, dans une fenêtre de la page (rien n'est enregistré). On peut choisir la page,
- * la largeur (téléphone / ordinateur) et, si le skin a les deux modes, clair ou sombre. « Utiliser ce skin » est dans la fenêtre : on a vu, on choisit.
+ * Preview of a skin BEFORE using it: the real page of the site, dressed with the skin, in a window above the page (nothing is saved). The person can choose the page,
+ * the width (phone / computer) and, if the skin has both modes, light or dark. "Use this skin" is in the window: they have seen, they choose.
+ * The window is controlled (`open`, `onClose`): the "Preview" entry of the row menu opens it. The veil behind is the plain focus veil (no blur).
  */
-export function PreviewButton({ skinId, skinName, bothModes, pages, canChoose, active }: { skinId: string; skinName: string; bothModes: boolean; pages: PreviewPage[]; canChoose: boolean; active: boolean }) {
+export function PreviewWindow({ open, onClose, skinId, skinName, bothModes, pages, canChoose, active }: {
+  open: boolean; onClose: () => void; skinId: string; skinName: string; bothModes: boolean; pages: PreviewPage[]; canChoose: boolean; active: boolean;
+}) {
   const al = useAL();
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -33,29 +36,30 @@ export function PreviewButton({ skinId, skinName, bothModes, pages, canChoose, a
       if (r.ok) setSrc(r.url); else { setError(r.error); setLoading(false); }
     });
   };
-  const open = () => { dialog.current?.showModal(); load(path); };
-  const close = () => { dialog.current?.close(); };
-  // Le choix clair / sombre est posé sur la page montrée (même origine) ; « Automatique » le retire.
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) { d.showModal(); load(path); }
+    if (!open && d.open) d.close();
+  }, [open]);   // eslint-disable-line react-hooks/exhaustive-deps -- opens and closes with `open`; the page chosen later reloads by itself
+  // The choice light / dark is put on the page shown (same origin); "Automatic" takes it off.
   const applyMode = (m: "auto" | "light" | "dark") => {
     try {
       const root = frame.current?.contentDocument?.documentElement;
       if (!root) return;
       if (m === "auto") root.removeAttribute("data-mode"); else root.setAttribute("data-mode", m);
-    } catch { /* page d'une autre origine : rien à faire */ }
+    } catch { /* page of another origin: nothing to do */ }
   };
   useEffect(() => { applyMode(mode); }, [mode]);
 
   return (
-    <>
-      <button type="button" className={`${ui.btn} min-h-11`} onClick={open} aria-haspopup="dialog" data-testid={`preview-${skinId}`}>
-        {al("appearance.preview.open")}<span className="sr-only"> — {skinName}</span>
-      </button>
-      <dialog ref={dialog} onKeyDown={(e) => loopTab(e.nativeEvent, e.currentTarget)} aria-labelledby={`${id}-t`} onClose={() => { setSrc(null); setLoading(false); }}
-        className="m-0 h-dvh max-h-none w-screen max-w-none border border-line bg-surface p-0 text-fg backdrop:bg-black/60 sm:m-auto sm:h-[90dvh] sm:w-[min(72rem,96vw)] sm:rounded-2xl">
+    <dialog ref={dialog} onKeyDown={(e) => loopTab(e.nativeEvent, e.currentTarget)} aria-labelledby={`${id}-t`} onClose={() => { setSrc(null); setLoading(false); onClose(); }}
+      className="m-0 h-dvh max-h-none w-screen max-w-none border border-line bg-surface p-0 text-fg backdrop:bg-black/45 sm:m-auto sm:h-[90dvh] sm:w-[min(72rem,96vw)] sm:rounded-2xl">
+      {open && (
         <div className="flex h-full flex-col">
           <div className="flex flex-wrap items-center gap-3 border-b border-line p-3 sm:px-5">
             <h2 id={`${id}-t`} className="mr-auto text-lg font-semibold">{al("appearance.preview.title", { name: skinName })}</h2>
-            <button type="button" className={`${ui.btn} min-h-11`} onClick={close}>{al("appearance.preview.close")}</button>
+            <button type="button" className={`${ui.btn} min-h-11`} onClick={() => dialog.current?.close()}>{al("appearance.preview.close")}</button>
           </div>
           <div className="flex flex-wrap items-end gap-3 border-b border-line p-3 sm:px-5">
             {pages.length > 1 && (
@@ -92,14 +96,14 @@ export function PreviewButton({ skinId, skinName, bothModes, pages, canChoose, a
           </div>
           {canChoose && !active && (
             <div className="border-t border-line p-3 sm:px-5">
-              <ActionForm action={chooseSkinAction} submitLabel={al("appearance.use")} pendingLabel={al("appearance.using")} className="flex flex-wrap items-center gap-3">
+              <ActionForm action={chooseSkinAction} submitLabel={al("appearance.use")} pendingLabel={al("appearance.using")} onSaved={() => dialog.current?.close()} className="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="id" value={skinId} />
                 <p className="text-[13px] text-muted">{al("appearance.use.help")}</p>
               </ActionForm>
             </div>
           )}
         </div>
-      </dialog>
-    </>
+      )}
+    </dialog>
   );
 }

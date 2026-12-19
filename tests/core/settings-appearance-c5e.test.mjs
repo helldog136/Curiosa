@@ -78,26 +78,27 @@ test("settings: the search, sound and e-mail forms use the same sticky save bar 
 test("appearance: the active skin is listed once, first, marked, with Customise on its card and no summary card", async () => {
   process.env.CURIOSA_SKINS_REPO = "file:///nonexistent/curiosa-skins";
   const html = await render("appearance/page.tsx", false);
-  assert.equal((html.match(/<li [^>]*data-skin-card=/g) ?? []).length, 1);
-  assert.equal((html.match(/data-testid="current-skin"/g) ?? []).length, 1);
-  assert.match(html, /data-skin-card="basic"[^>]*aria-current="true"/);
-  assert.doesNotMatch(html, /id="current-title"|Le skin de votre site/);
+  // One table "My skins" (T-096 lot 2): the skin in use is its first row, marked "In use"; no card, no summary above it.
+  assert.equal((html.match(/data-live-item="skins"/g) ?? []).length, 1);
+  assert.equal((html.match(/data-testid="in-use"/g) ?? []).length, 1);
+  assert.match(html, /data-testid="skin-row-basic"[\s\S]*data-testid="in-use"/);
+  assert.doesNotMatch(html, /<li [^>]*data-skin-card=|data-testid="current-skin"|id="current-title"|Le skin de votre site/);
   assert.match(html, /id="choose-skin"/, "the #choose-skin anchor stays");
 });
 
 test("appearance: halo and background are side-by-side buttons, the layers are folded in simple mode and open in advanced mode", async () => {
-  const simple = await render("appearance/page.tsx", false);
+  const simple = await render("appearance/touches/page.tsx", false);
   assert.equal(radios(simple, "glow").length, 3, "basic skin: no 'from the skin' choice");
   assert.doesNotMatch(simple, /<select[^>]*name="(glow|bgPreset)"/);
   assert.match(simple, /<details(?![^>]*\sopen)[^>]*data-more-options[\s\S]*data-testid="bg-layers"/, "folded with its summary");
-  const adv = await render("appearance/page.tsx", true);
+  const adv = await render("appearance/touches/page.tsx", true);
   assert.equal(radios(adv, "glow").length, 4, "four choices: still buttons");
   assert.match(adv, /<select[^>]*name="bgPreset"/, "five choices in advanced mode: a list (R19)");
   assert.doesNotMatch(adv, /<details(?![^>]*\sopen)[^>]*data-more-options[^>]*>(?:(?!<\/details>)[\s\S])*data-testid="bg-layers"/);
 });
 
 test("appearance: no description paragraph under the font and header titles; the light/dark note is a tip", () => {
-  const src = read("src/app/admin/(panel)/appearance/page.tsx");
+  const src = read("src/app/admin/(panel)/appearance/touches/page.tsx");
   assert.doesNotMatch(src, /t\("appearance\.font\.help"\)|t\("settings\.headerHelp"\)/);
   assert.doesNotMatch(src, /<p className=\{ui\.help\}>\{t\("settings\.layersHelp"\)/);
 });

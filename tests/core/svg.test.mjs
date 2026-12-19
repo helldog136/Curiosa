@@ -129,7 +129,7 @@ test("fond : préréglage « svg » — le dessin enregistré est utilisé, un d
 });
 
 test("admin : le dessin SVG se colle en mode avancé, est validé avant enregistrement, et n'apparaît que si « Dessin SVG » est choisi", () => {
-  const page = fs.readFileSync("src/app/admin/(panel)/appearance/page.tsx", "utf8");
+  const page = fs.readFileSync("src/app/admin/(panel)/appearance/touches/page.tsx", "utf8");
   assert.match(page, /<ShowWhen field="bgPreset" equals="svg" initial=\{bgPreset\}>/);
   assert.match(page, /name="bgSvg"/);
   assert.match(page, /name="bgSvgFit"/);

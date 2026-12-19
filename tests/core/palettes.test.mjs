@@ -103,7 +103,7 @@ test("composant : tuile Personnalisé, états accessibles, noms de champs, coule
   assert.doesNotMatch(src, /disabled=/, "un conseil ne bloque rien");
   assert.match(src, /data-testid="theme-add-second"/);
   assert.match(src, /data-testid="theme-remove-second"/);
-  const page = fs.readFileSync("src/app/admin/(panel)/appearance/page.tsx", "utf8");
+  const page = fs.readFileSync("src/app/admin/(panel)/appearance/touches/page.tsx", "utf8");
   assert.match(page, /THEME_PRESETS\.map\(\(p\) => p\.id\)/);
   assert.match(page, /text: config\.textColor/);
   for (const l of ["fr", "en"]) {

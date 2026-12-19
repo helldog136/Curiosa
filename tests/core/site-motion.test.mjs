@@ -215,7 +215,7 @@ test("public only: the admin and the overlays never ask for a reveal, and the ol
 
 // ── the admin form and the texts ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test("form: three segmented choices, a short help under the control (no bubble, no filler); texts FR and EN in parity within the length rules", () => {
-  const page = read("src/app/admin/(panel)/appearance/page.tsx");
+  const page = read("src/app/admin/(panel)/appearance/options/page.tsx");
   assert.match(page, /<ActionForm action=\{saveMotion\} floating=\{floatingLabels\(t\)\}/);
   assert.match(page, /<Segmented name="motion" label=\{t\("appearance\.motion\.label"\)\} help=\{t\("appearance\.motion\.help"\)\} defaultValue=\{motion\}/);
   const fr = JSON.parse(read("src/locales/fr.json")), en = JSON.parse(read("src/locales/en.json"));

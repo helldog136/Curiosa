@@ -19,7 +19,7 @@ const { appearanceLabels } = await import("@/app/admin/(panel)/appearance/labels
 const { AppearanceLabelsProvider } = await import("@/app/admin/(panel)/appearance/AppearanceLabels");
 const { ColorSection } = await import("@/app/admin/(panel)/appearance/ColorSection");
 const { InspectPanel } = await import("@/app/admin/(panel)/appearance/InspectPanel");
-const { SkinCards } = await import("@/app/admin/(panel)/appearance/SkinCards");
+const { SkinsTab } = await import("@/app/admin/(panel)/appearance/SkinsTab");
 const S = await import("@/core/skins/service");
 const A = await import("@/core/skins/appearance");
 const { setSetting } = await import("@/core/settings");
@@ -166,31 +166,35 @@ test("sur basic (site existant), le même conseil s'affiche sous le champ", () =
 
 // ── cartes, détails
 
-const card = (over) => ({ id: "duo", name: { fr: "Duo de test", en: "Test duo" }, description: { fr: "Deux modes.", en: "Two modes." }, version: "1.0.0", author: "Équipe Curiosa", license: "MIT", modes: ["light", "dark"], tags: [], source: "catalogue", active: false, status: "ok", previews: [], swatches: { light: { background: "#fff", surface: "#eee", text: "#111", accent: "#a00", accent2: "#a00" }, dark: { background: "#000", surface: "#111", text: "#eee", accent: "#f99", accent2: "#f99" } }, ...over });
+const line = (over) => ({ id: "duo", name: "Duo de test", version: "1.0.0", origin: "catalogue", active: false, usable: true, bothModes: true, pictures: 0, ...over });
+const tab = (lines, locale = "fr", rights = { install: true, choose: true }, lastCheck = "") => render(React.createElement(SkinsTab, { locale, model: { lines, rights, pages: [{ label: "Accueil", path: "/" }], lastCheck } }), locale);
 
-test("cartes de skins : nom, phrase, clair/sombre, auteur, licence, skin actuel signalé, aperçu et « Utiliser ce skin » seulement pour les autres, vignette de couleurs sans image", () => {
-  const cards = [card({ id: "basic", source: "basic", name: { fr: "Skin de base", en: "Basic skin" }, modes: ["dark"], author: undefined, license: undefined, active: true }), card({}), card({ id: "p", name: { fr: "Photo", en: "Photo" }, previews: [{ file: "previews/home.webp", mode: "light", alt: { fr: "Page d'accueil", en: "Home page" } }], source: "personal" }), card({ id: "casse", status: "missing" })];
-  const html = render(React.createElement(SkinCards, { cards, locale: "fr", pages: [{ label: "Accueil", path: "/" }], canChoose: true }));
-  assert.equal(count(html, /<li [^>]*data-skin-card=/g), 4);
-  assert.match(html, /data-skin-card="basic" aria-current="true"/);
-  assert.match(html, /Skin actuel/);
-  assert.match(html, /Skin de base/);
-  assert.match(html, /Fourni avec Curiosa/);
-  assert.match(html, /Par Équipe Curiosa · Licence MIT/);
-  assert.match(html, /Hors liste vérifiée/, "un dépôt personnel est signalé");
-  assert.match(html, /<img src="\/api\/admin\/skins\/preview\/p\/1\.0\.0\/home\.webp" alt="Page d&#x27;accueil"/);
-  assert.equal(count(html, /aria-hidden="true"><div class="relative flex-1"/g) >= 1, true, "vignette de couleurs");
-  assert.equal(count(html, /data-testid="preview-/g), 3, "pas d'aperçu pour un skin cassé");
-  assert.equal(count(html, /name="id" value="(duo|p)"/g), 4, "« Utiliser ce skin » (sur la carte et dans la fenêtre d'aperçu) pour les skins utilisables qui ne sont pas déjà choisis");
-  assert.doesNotMatch(html, /name="id" value="basic"/);
-  assert.match(html, /Les fichiers de ce skin sont introuvables/);
-  for (const m of html.matchAll(/<button[^>]*data-testid="preview-[^"]*"[^>]*class="([^"]*)"/g)) assert.match(m[1], /min-h-11/);
-  const en = render(React.createElement(SkinCards, { cards, locale: "en", pages: [], canChoose: true }), "en");
-  assert.match(en, /Test duo/);
-  assert.match(en, /By Équipe Curiosa · License MIT/);
-  assert.match(en, /Use this skin/);
-  const noChoose = render(React.createElement(SkinCards, { cards, locale: "fr", pages: [], canChoose: false }));
-  assert.doesNotMatch(noChoose, /name="id" value="duo"/);
+test("tableau « Mes skins » : UN tableau, le skin en cours en premier avec sa pastille, l'origine en pastille colorée ET écrite, un seul bouton par ligne, rien pour le skin en cours, aperçu et reste dans « ⋯ »", () => {
+  const lines = [line({ id: "duo" }), line({ id: "basic", name: "Skin de base", version: "", origin: "core", active: true }), line({ id: "p", name: "Photo", origin: "address" }), line({ id: "casse", name: "Cassé", usable: false, problem: "Les fichiers de ce skin sont introuvables" })];
+  const html = tab(lines);
+  assert.equal(count(html, /data-live-item="skins"/g), 4, "une ligne par skin, une seule fois chacun");
+  assert.ok(html.indexOf('data-testid="skin-row-basic"') < html.indexOf('data-testid="skin-row-duo"'), "le skin en cours passe en premier");
+  assert.equal(count(html, /data-testid="in-use"/g), 1);
+  assert.match(html, /data-testid="in-use"[^>]*>[^<]*<span[^>]*>[^<]*<\/span>En cours</);
+  assert.match(html, /bg-sky-500\/15[^>]*>Catalogue<\/span>/, "l'origine est une pastille colorée ET écrite");
+  assert.match(html, /<span[^>]*>Adresse<\/span>/);
+  assert.match(html, /<span[^>]*>Curiosa<\/span>/);
+  assert.equal(count(html, /data-testid="skin-primary"/g), 2, "« Utiliser » pour duo et Photo ; rien pour le skin en cours ni pour le skin cassé");
+  assert.doesNotMatch(html.slice(html.indexOf('data-testid="skin-row-basic"'), html.indexOf('data-testid="skin-row-duo"')), /data-testid="skin-primary"/);
+  assert.match(html, /data-testid="skin-primary"[\s\S]*?>Utiliser ce skin</);
+  assert.equal(count(html, /data-testid="row-menu"/g), 4, "un menu « ⋯ » par ligne");
+  assert.match(html, /Inutilisable/, "un skin cassé le dit dans la colonne État");
+  assert.equal(count(html, /data-testid="live-search"/g), 1, "la recherche est là dès le départ (R15)");
+  assert.doesNotMatch(html, /data-skin-card|data-catalogue-skin|data-testid="manage-skins"/, "plus de cartes ni de second tableau");
+  const en = tab(lines, "en");
+  assert.match(en, /In use/); assert.match(en, />Use this skin</); assert.match(en, />Add a skin</);
+});
+
+test("tableau « Mes skins » sans le droit d'installer : on choisit et on voit, rien d'autre (ni barre, ni ajout, ni état, ni retrait)", () => {
+  const html = tab([line({ id: "basic", origin: "core", active: true }), line({ update: { status: "update", target: "1.4.0", stale: false, checkedLabel: "x" } })], "fr", { install: false, choose: true });
+  assert.doesNotMatch(html, /data-testid="skins-bar"|data-testid="add-skin-open"|Mise à jour 1\.4\.0|Retirer ce skin|Tout mettre à jour/);
+  assert.match(html, /data-testid="skin-primary"[\s\S]*?>Utiliser ce skin</);
+  assert.doesNotMatch(html, /<th[^>]*>État<\/th>/);
 });
 
 test("détails d'un dépôt : ce que le skin ne peut PAS faire, licences, lisibilité refusée dite avant d'installer, README en texte (jamais de HTML)", () => {
@@ -220,34 +224,41 @@ const resolveAsync = async (node) => {
   if (children === undefined) return node;
   return React.cloneElement(node, undefined, ...(Array.isArray(children) ? await Promise.all(children.map(resolveAsync)) : [await resolveAsync(children)]));
 };
-async function page(locale = "fr", role = "owner") {
+async function page(locale = "fr", role = "owner", file = "page") {
   const email = `${role}-${locale}@example.org`;
   const u = (await db.prisma.user.findUnique({ where: { email } })) ?? (await db.prisma.user.create({ data: { email, name: role, role, passwordHash: "x", locale } }));
   globalThis.curiosaTestSession = { user: { id: u.id, sv: 0 } };
-  const { default: Page } = await import("@/app/admin/(panel)/appearance/page");
+  const { default: Page } = await import(`@/app/admin/(panel)/appearance/${file}`);
   return renderToStaticMarkup(await resolveAsync(await Page({ searchParams: Promise.resolve({}) })));
 }
 const install = async (id, from) => { await cat.publish(id, { from }); assert.equal((await S.installFromCatalogue(id)).ok, true); };
 
-test("page, site existant sans skin : titre « Apparence », skin de base seul, aucune retouche à annuler, couleurs et fond comme avant, pas de bouton Revenir au skin", async () => {
+test("page, site existant sans skin : titre « Apparence », trois onglets, skin de base seul dans le tableau, aucune retouche à annuler, couleurs et fond comme avant (onglet Retouches), pas de bouton Revenir au skin", async () => {
   process.env.CURIOSA_SKINS_REPO = "file:///nonexistent/curiosa-skins";
   const html = await page("fr");
   assert.match(html, /<h1[^>]*>Apparence<\/h1>/);
-  assert.match(html, /data-testid="current-skin"[\s\S]*Skin de base/);
-  assert.equal(count(html, /<li [^>]*data-skin-card=/g), 1, "le skin actuel est la seule carte, marquée « Actuel » : pas de carte de résumé en double (R33.7)");
-  assert.equal(count(html, /data-testid="current-skin"/g), 1);
-  assert.doesNotMatch(html, /data-testid="undo-banner"|data-testid="adjusted-notice"|data-testid="active-problem"|data-testid="reset-card"/);
-  for (const f of ["background", "accent", "accent2", "surface", "text", "glow", "bgPreset", "headerLayout"]) assert.match(html, new RegExp(`name="${f}"`), f);
-  assert.match(html, /data-testid="bg-layers"/);
-  assert.match(html, /data-testid="visitor-switch"[\s\S]*Ce skin n&#x27;a qu&#x27;un seul mode/);
-  assert.doesNotMatch(html, /name="palette" value="both"/, "basic n'a qu'un mode");
-  assert.match(html, /La liste des skins est injoignable\./, "catalogue injoignable : message simple, la page s'affiche");
+  assert.match(html, /data-testid="appearance-tabs"[\s\S]*aria-current="page"[^>]*data-tab="skins"[\s\S]*data-tab="touches"[\s\S]*data-tab="options"/);
+  assert.match(html, /href="\/admin\/appearance\/touches"/);
+  assert.match(html, /data-testid="tab-intro"/, "une phrase d'objet par onglet (R1)");
+  assert.equal(count(html, /data-live-item="skins"/g), 1, "le skin de base est la seule ligne du tableau");
+  assert.match(html, /data-testid="skin-row-basic"[\s\S]*data-testid="in-use"/);
+  assert.doesNotMatch(html, /data-testid="undo-banner"|data-testid="active-problem"|data-testid="reset-card"/);
+  assert.match(html, /data-testid="add-skin-open"/, "le propriétaire voit UN bouton « Ajouter un skin »");
+  assert.doesNotMatch(html, /data-testid="add-skin"|data-testid="personal-repo"|data-testid="catalogue"/, "la fenêtre d'ajout n'est dans la page qu'une fois ouverte");
+  assert.doesNotMatch(html, /name="(background|accent|glow|bgPreset|headerLayout)"/, "les retouches ont leur onglet");
   assert.doesNotMatch(html, /\bappearance\.[a-z]+\.?[A-Za-z.]*|settings\.[a-z]+\.[a-z]+/, "aucune clé de traduction affichée telle quelle");
-  assert.match(html, /data-testid="add-skin"/, "le propriétaire voit UNE entrée « Ajouter un skin » avec deux façons");
-  assert.match(html, /<div hidden="" data-way="address"[^>]*><div[^>]*data-testid="personal-repo"/, "l'adresse est la seconde façon, masquée tant qu'on ne la choisit pas");
+  const touches = await page("fr", "owner", "touches/page");
+  for (const f of ["background", "accent", "accent2", "surface", "text", "glow", "bgPreset", "headerLayout"]) assert.match(touches, new RegExp(`name="${f}"`), f);
+  assert.match(touches, /data-testid="bg-layers"/);
+  assert.match(touches, /<h1[^>]*>Apparence<\/h1>/);
+  assert.match(touches, /data-tab="touches"/);
+  assert.doesNotMatch(touches, /name="palette" value="both"/, "basic n'a qu'un mode");
+  const options = await page("fr", "owner", "options/page");
+  assert.match(options, /data-testid="visitor-switch"[\s\S]*Ce skin n&#x27;a qu&#x27;un seul mode/);
+  assert.match(options, /data-testid="motion-card"/);
 });
 
-test("page, avec un skin à deux modes choisi : skin actuel, « Annuler », Revenir au skin, options, onglets Clair/Sombre, bouton Clair/Sombre pour les visiteurs, gestion du skin (mise à jour, retrait)", async () => {
+test("page, avec un skin à deux modes choisi : « Annuler », Personnaliser dans le menu du skin en cours, Revenir au skin, onglets Clair/Sombre (Retouches), bouton Clair/Sombre pour les visiteurs (Options), un seul tableau avec ses actions", async () => {
   process.env.CURIOSA_SKINS_REPO = cat.url;
   await install("duo", "duo");
   await setSetting("theme.accent", "#00aa00");
@@ -255,36 +266,36 @@ test("page, avec un skin à deux modes choisi : skin actuel, « Annuler », Reve
   await setSetting("theme.dark.accent", "#aaccff");
   await setSetting("theme.palette", "both");
   const html = await page("fr");
-  assert.match(html, /data-testid="current-skin"[\s\S]*Duo de test/);
   assert.match(html, /data-testid="undo-banner"[^>]*>[\s\S]*Vous venez de changer de skin[\s\S]*Skin de base/);
-  assert.match(html, /role="tablist"/);
-  assert.match(html, /data-testid="reset-card"[\s\S]*Remet les couleurs, la police, le halo, le fond et l&#x27;en-tête de « Duo de test »/);
-  // (0.44.0) the skin's own options moved to the customization page: the current skin card links to it
-  assert.match(html, /data-testid="customize-link"[^>]*>Personnaliser</);
+  assert.ok(html.indexOf('data-testid="skin-row-duo"') < html.indexOf('data-testid="skin-row-basic"'), "le skin en cours est la première ligne");
+  assert.match(html, /data-testid="skin-row-duo"[\s\S]*data-testid="in-use"/);
+  // (0.44.0) the skin's own options moved to the customization page: the menu of the skin in use links to it
+  assert.match(html, /<a [^>]*data-testid="customize-link"[^>]*>Personnaliser<\/a>/);
+  assert.match(html, /<a [^>]*href="\/admin\/appearance\/customize"[^>]*>Personnaliser<\/a>/);
   assert.doesNotMatch(html, /data-testid="skin-options"/);
-  assert.match(html, /data-testid="visitor-switch"[\s\S]*data-switch="on"[^>]*>Votre public peut choisir Clair, Sombre ou Automatique/);
-  assert.match(html, /data-testid="manage-skins"[\s\S]*data-testid="skin-row-duo"/);
-  assert.match(html, /data-catalogue-skin="duo"[\s\S]*Installé/, "le catalogue dit ce qui est installé");
-  // (R15, R16, R17, R30, R33) les skins ajoutés : UN tableau, recherche en direct dès le départ, origine en pastille écrite, au plus deux actions visibles, le reste dans « ⋯ » et dans des fenêtres
-  const manage = html.slice(html.indexOf('data-testid="manage-skins"'));
-  assert.match(manage, /<h2[^>]*>Skins ajoutés<\/h2>/);
-  assert.match(manage, /data-testid="live-search"/, "la recherche est là même pour un seul skin");
-  assert.equal(count(manage, /data-live-item="skins"/g), 1);
-  assert.match(manage, /data-search="[^"]*catalogue/, "la recherche couvre l'origine");
-  assert.match(manage, /bg-sky-500\/15[^>]*>Catalogue<\/span>/, "l'origine est une pastille colorée ET écrite");
-  assert.match(manage, /data-testid="skin-primary"[^>]*>Chercher une mise à jour<\/button>/);
-  assert.match(manage, /data-testid="row-menu"/);
-  assert.equal(count(manage, /<details/g), 1, "une seule zone repliée par ligne : le menu « ⋯ » (plus de zone repliée par skin)");
-  assert.doesNotMatch(html, /data-manage=|Mises à jour et retrait/);
+  // (R15, R16, R17, R30, R33) UN tableau, recherche en direct dès le départ, origine en pastille écrite, au plus deux actions visibles, le reste dans « ⋯ » et dans des fenêtres
+  const mine = html.slice(html.indexOf('data-testid="my-skins"'));
+  assert.match(mine, /<h2[^>]*>Mes skins<\/h2>/);
+  assert.match(mine, /data-testid="live-search"/, "la recherche est là même pour deux skins");
+  assert.equal(count(mine, /data-live-item="skins"/g), 2);
+  assert.match(mine, /data-search="[^"]*catalogue/, "la recherche couvre l'origine");
+  assert.match(mine, /bg-sky-500\/15[^>]*>Catalogue<\/span>/, "l'origine est une pastille colorée ET écrite");
+  assert.equal(count(mine, /data-testid="row-menu"/g), 2);
+  assert.doesNotMatch(html, /data-manage=|Mises à jour et retrait|Chercher une mise à jour/);
 
-  assert.match(html, /<input type="radio"[^>]*name="glow"[^>]*value="skin"[^>]*\/><span[^>]*>Celui du skin<\/span>/, "halo : « celui du skin », en boutons côte à côte (R19)");
-  assert.match(html, /<input type="radio"[^>]*name="bgPreset"[^>]*value="skin"[^>]*\/><span[^>]*>Celui du skin<\/span>/, "fond : « celui du skin », en boutons côte à côte (R19)");
-  assert.doesNotMatch(html, /<select[^>]*name="(glow|bgPreset)"/, "plus de liste déroulante pour 2 à 4 choix");
-  assert.match(html, /name="light_background"[\s\S]*name="dark_accent"/);
+  const touches = await page("fr", "owner", "touches/page");
+  assert.match(touches, /role="tablist"/);
+  assert.match(touches, /data-testid="reset-card"[\s\S]*Remet les couleurs, la police, le halo, le fond et l&#x27;en-tête de « Duo de test »/);
+  assert.match(touches, /<input type="radio"[^>]*name="glow"[^>]*value="skin"[^>]*\/><span[^>]*>Celui du skin<\/span>/, "halo : « celui du skin », en boutons côte à côte (R19)");
+  assert.match(touches, /<input type="radio"[^>]*name="bgPreset"[^>]*value="skin"[^>]*\/><span[^>]*>Celui du skin<\/span>/, "fond : « celui du skin », en boutons côte à côte (R19)");
+  assert.doesNotMatch(touches, /<select[^>]*name="(glow|bgPreset)"/, "plus de liste déroulante pour 2 à 4 choix");
+  assert.match(touches, /name="light_background"[\s\S]*name="dark_accent"/);
+  const options = await page("fr", "owner", "options/page");
+  assert.match(options, /data-testid="visitor-switch"[\s\S]*data-switch="on"[^>]*>Votre public peut choisir Clair, Sombre ou Automatique/);
   // anglais : même structure
   const en = await page("en");
   assert.match(en, /<h1[^>]*>Appearance<\/h1>/);
-  assert.match(en, /Your visitors can pick Light, Dark or Automatic/);
+  assert.match(await page("en", "owner", "options/page"), /Your visitors can pick Light, Dark or Automatic/);
   const shape = (h) => [...h.matchAll(/data-testid="([a-z-]+)"/g)].map((m) => m[1]).join(",");
   assert.equal(shape(en), shape(html), "mêmes blocs en français et en anglais");
   assert.doesNotMatch(en, /\bappearance\.[a-z]+\.?[A-Za-z.]*/);
@@ -296,7 +307,7 @@ test("page, un skin cassé : l'encadré le dit, le skin de base s'applique, rien
   await A.chooseSkin("plain-light");
   await setSetting("theme.text", "#f4f4f5");
   await setSetting("theme.background", "#ffffff");
-  let html = await page("fr");
+  let html = await page("fr", "owner", "touches/page");
   // couleurs choisies par la personne : jamais ajustées en cachette (pas d'encadré « Nous avons ajusté… »), seulement un conseil sous le champ
   assert.doesNotMatch(html, /data-testid="adjusted-notice"/);
   assert.doesNotMatch(html, /Nous avons ajusté une couleur/);
@@ -305,15 +316,17 @@ test("page, un skin cassé : l'encadré le dit, le skin de base s'applique, rien
   S.clearSkinCaches();
   html = await page("fr");
   assert.match(html, /data-testid="active-problem"[^>]*>Le skin choisi n&#x27;est plus utilisable/);
-  assert.match(html, /Les fichiers de ce skin sont introuvables/);
+  assert.match(html, /Inutilisable/);
+  assert.match(html, /title="Les fichiers de ce skin sont introuvables/, "la raison est dite sur la pastille de la ligne");
 });
 
-test("page, un administrateur (pas propriétaire) : il règle l'apparence, mais ni ajout par adresse ni gestion des skins ; le catalogue le dit", async () => {
+test("page, un administrateur (pas propriétaire) : il règle l'apparence et choisit un skin, mais ni barre de mises à jour, ni ajout, ni retrait, ni état (R35)", async () => {
   process.env.CURIOSA_SKINS_REPO = cat.url;
   await install("plain-light", "plain-light");
   const html = await page("fr", "admin");
-  assert.doesNotMatch(html, /data-testid="add-skin"|data-testid="personal-repo"|data-testid="upload-skin"|data-testid="manage-skins"/);
-  assert.match(html, /Seule la personne propriétaire du site peut ajouter ou retirer un skin\./);
+  assert.doesNotMatch(html, /data-testid="skins-bar"|data-testid="add-skin-open"|Tout mettre à jour|Vérifier maintenant|Retirer ce skin/);
+  assert.match(html, /data-testid="skin-row-plain-light"[\s\S]*data-testid="skin-primary"[\s\S]*?>Utiliser ce skin</, "il peut choisir");
+  assert.doesNotMatch(html, /Seule la personne propriétaire/, "pas de phrase de refus : ce qu'il ne peut pas ouvrir n'est pas affiché");
   assert.doesNotMatch(html, /name="id" value="plain-light"[\s\S]{0,200}Installer/);
 });
 
@@ -336,7 +349,7 @@ test("Réglages : plus d'onglet Apparence ni de rappel vers Apparence ; le lien 
   const model = read("src/core/adminSidebar.ts");
   assert.match(model, /id: "appearance", label: "nav\.appearance", href: APPEARANCE_HREF/);
   assert.ok(model.indexOf("href: APPEARANCE_HREF") < model.indexOf("href: SETTINGS_HREF"));
-  const appearance = read("src/app/admin/(panel)/appearance/page.tsx");
+  const appearance = read("src/app/admin/(panel)/appearance/touches/page.tsx");
   assert.match(appearance, /<ThemePicker|<ColorSection/);
   assert.match(appearance, /text=\{config\.textColor\}|textColor/);
 });

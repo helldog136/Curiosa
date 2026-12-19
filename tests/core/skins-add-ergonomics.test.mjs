@@ -1,9 +1,9 @@
 // "Add a skin" and the list of added skins, as automatic checks of the rules of docs/ERGONOMIE-ADMIN.md (the real components rendered with react-dom/server, EN and FR):
-//  - ONE entry with two ways (a file, an address), the other way is hidden, not removed (R1, R19);
+//  - ONE entry with three ways (the catalogue, an address, a file) in a window, the other ways are hidden, not removed (R1, R19);
 //  - the address path: one field on the short path (R2, R4), the code field only when the repository refuses (R7), ONE main button per step with a precise verb (R3),
 //    each button right under the fields it works on, the long reading folded under ONE "Details" line (R2, R7), no tick box, no filler (R32, R33);
-//  - the list of added skins: ONE table with an origin column (colour AND text, R30), a state chip per private repository (R33), at most two visible actions per row (R16),
-//    the rest in a menu and in windows, a secret never shown as an empty field (R33.3), a live search from the start (R15);
+//  - the table of skins: the actions of ONE row (one button, the rest in a menu and in windows, the loss named, R16, R24), a secret never shown as an empty field (R33.3),
+//    "Update all" (a preview first, majors never included, one line per skin), the catalogue list (compact, searchable, without the skins already installed);
 //  - words: no code word (R9), short labels without a colon (R10), no exclamation (R13), FR and EN parity (R29).
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,10 @@ const { appearanceLabels } = await import("@/app/admin/(panel)/appearance/labels
 const { AppearanceLabelsProvider } = await import("@/app/admin/(panel)/appearance/AppearanceLabels");
 const { AddSkin } = await import("@/app/admin/(panel)/appearance/AddSkin");
 const { PersonalRepo } = await import("@/app/admin/(panel)/appearance/PersonalRepo");
-const { SkinActions } = await import("@/app/admin/(panel)/appearance/ManageSkin");
+const { SkinRowActions } = await import("@/app/admin/(panel)/appearance/SkinRowActions");
+const { AddSkinDialog } = await import("@/app/admin/(panel)/appearance/AddSkinDialog");
+const { UpdateAllDialog } = await import("@/app/admin/(panel)/appearance/UpdateAllDialog");
+const { CataloguePanel } = await import("@/app/admin/(panel)/appearance/CataloguePanel");
 const { HelpTipProvider } = await import("@/components/admin/HelpTip");
 
 const URL_ = "https://github.com/etoile-nord/skin-prive";
@@ -33,25 +36,61 @@ const count = (html, re) => (html.match(re) ?? []).length;
 const wrap = (locale, el) => renderToStaticMarkup(React.createElement(HelpTipProvider, { label: "Help: {name}" }, React.createElement(AppearanceLabelsProvider, { labels: appearanceLabels(makeTranslator(locale)) }, el)));
 const repo = (locale, initial) => wrap(locale, React.createElement(PersonalRepo, { locale, initial }));
 const add = (locale, initial) => wrap(locale, React.createElement(AddSkin, { locale, initial }));
-const SKIN = { id: "etoile-nord", name: "Etoile du nord", version: "1.2.0", source: "personal", active: false, status: "ok", pictures: 0, repo: URL_, access: { state: "configured", repo: REPO } };
-const actions = (locale, skin = {}, initial) => wrap(locale, React.createElement(SkinActions, { skin: { ...SKIN, ...skin }, initial }));
+const SKIN = { id: "etoile-nord", name: "Etoile du nord", version: "1.2.0", origin: "address", active: false, usable: true, bothModes: true, pictures: 0, repo: URL_, access: { state: "configured", repo: REPO } };
+const actions = (locale, skin = {}, initial, rights = { install: true, choose: true }) => wrap(locale, React.createElement(SkinRowActions, { line: { ...SKIN, ...skin }, rights, pages: [{ label: "Home", path: "/" }], initial }));
+const UPDATE = { status: "update", target: "1.3.0", level: "minor", stale: false, checkedLabel: "19 Dec" };
 /** The form fields a person can type in (hidden inputs, radios and the file input are not fields). */
 const fields = (html) => [...html.matchAll(/<(input|textarea|select)\b[^>]*>/g)].filter((m) => !/type="(hidden|radio|file|checkbox)"/.test(m[0])).length;
 
 for (const locale of ["fr", "en"]) {
   const t = makeTranslator(locale);
 
-  test(`[${locale}] one entry, two ways: a file and an address; both panels exist, only the chosen one is shown`, () => {
-    const html = add(locale);
-    assert.equal(count(html, /role="tab"/g), 2, "two ways, side by side, as tabs (not form fields)");
+  test(`[${locale}] one entry, three ways: the catalogue, an address and a file; all panels exist, only the chosen one is shown`, () => {
+    const html = add(locale, { catalogue: { ok: true, items: [] } });
+    assert.equal(count(html, /role="tab"/g), 3, "three ways, side by side, as tabs (not form fields)");
     assert.equal(count(html, /type="radio"/g), 0);
-    assert.ok(html.includes(esc(t("appearance.way.label"))) && html.includes(esc(t("appearance.way.file"))) && html.includes(esc(t("appearance.way.address"))));
-    assert.match(html, /<div data-way="file"[^>]*><section[^>]*data-testid="upload-skin"/, "the file panel is shown first");
+    for (const k of ["appearance.way.label", "appearance.way.catalogue", "appearance.way.address", "appearance.way.file"]) assert.ok(html.includes(esc(t(k))), k);
+    assert.match(html, /<div data-way="catalogue"[^>]*>/, "the catalogue panel is shown first");
     assert.match(html, /<div hidden="" data-way="address"[^>]*>/, "the address panel is kept, hidden");
-    assert.match(html, /id="skin-way-file" aria-selected="true"/);
+    assert.match(html, /<div hidden="" data-way="file"[^>]*>/, "the file panel is kept, hidden");
+    assert.match(html, /id="skin-way-catalogue" aria-selected="true"/);
     assert.match(html, /id="skin-way-address" aria-selected="false"/);
+    assert.match(add(locale, { way: "file" }), /<div data-way="file"[^>]*><section[^>]*data-testid="upload-skin"/);
     assert.match(add(locale, { way: "address" }), /<div hidden="" data-way="file"[^>]*>/);
     assert.equal(count(html, /data-testid="add-skin"/g), 1);
+  });
+
+  test(`[${locale}] the catalogue: a compact list with a live search from the start, one main button per row, the rest in its menu; empty: one sentence and ONE action; unreachable: ONE line with "Try again"`, () => {
+    const items = [{ id: "plain-light", name: "Plain light", description: "A calm skin.", author: "Camille", modes: ["light"], version: "1.0.0", compatible: true, origin: "official" }, { id: "lune-douce", name: "Lune douce", description: "Soft.", modes: ["dark"], compatible: true, needsNewerCore: "9.9.9", origin: "official" }];
+    const html = wrap(locale, React.createElement(CataloguePanel, { locale, onInstalled() {}, onAddress() {}, initial: { ok: true, items } }));
+    assert.equal(count(html, /data-testid="live-search"/g), 1, "the search is there from the start (R15)");
+    assert.equal(count(html, /data-live-item="catalogue"/g), 2);
+    assert.equal(count(html, /data-catalogue-skin=/g), 2);
+    assert.equal(count(html, new RegExp(`>${esc(t("appearance.installAndUse"))}<`, "g")), 1, "the one that cannot be installed has no install button (and says why)");
+    assert.ok(html.includes(esc(t("skins.error.core", { version: "9.9.9" }))));
+    assert.equal(count(html, /data-testid="row-menu"/g), 2);
+    assert.equal(count(html, /<h[1-6]/g), 0, "no card, no title per skin");
+    assert.doesNotMatch(html, /bg-accent/, "no solid main button in the list");
+    const empty = wrap(locale, React.createElement(CataloguePanel, { locale, onInstalled() {}, onAddress() {}, initial: { ok: true, items: [] } }));
+    assert.ok(empty.includes(esc(t("appearance.cat.empty"))) && empty.includes(`>${esc(t("appearance.cat.byAddress"))}<`));
+    assert.equal(count(empty, /<button/g), 1, "one sentence, ONE action (R18)");
+    const down = wrap(locale, React.createElement(CataloguePanel, { locale, onInstalled() {}, onAddress() {}, initial: { ok: false, error: t("skins.error.catalogue") } }));
+    assert.ok(down.includes('data-testid="catalogue-error"') && down.includes(`>${esc(t("appearance.cat.retry"))}<`) && down.includes(esc(t("skins.error.catalogue"))));
+    assert.equal(count(down, /<button/g), 1);
+  });
+
+  test(`[${locale}] "Add a skin": ONE button on the page; the window (focus window with its own veil) holds the three ways`, () => {
+    const closed = wrap(locale, React.createElement(AddSkinDialog, { locale, primary: true }));
+    assert.equal(count(closed, /<button/g), 1);
+    assert.ok(closed.includes(`>${esc(t("appearance.add.title"))}<`) && closed.includes('aria-haspopup="dialog"'));
+    assert.doesNotMatch(closed, /data-testid="add-skin"|role="dialog"/);
+    assert.match(closed, /bg-accent|text-accent-fg/, "the main button when no update waits");
+    assert.doesNotMatch(wrap(locale, React.createElement(AddSkinDialog, { locale, primary: false })), /bg-accent/, "a plain button when an update waits (one main button per page)");
+    const open = wrap(locale, React.createElement(AddSkinDialog, { locale, primary: true, initialOpen: true }));
+    assert.match(open, /class="focus-veil /, "the plain veil, no blur");
+    assert.match(open, /role="dialog" aria-modal="true" aria-labelledby=/);
+    assert.ok(open.includes('data-testid="add-skin"'));
+    assert.doesNotMatch(open, /backdrop-blur/);
   });
 
   test(`[${locale}] address, start: one visible field with its example, ONE main button "Check the address", no code field, no tick box, no second heading`, () => {
@@ -113,43 +152,68 @@ for (const locale of ["fr", "en"]) {
     assert.equal(count(outside, /type="password"/g), 0);
   });
 
-  test(`[${locale}] an added skin: three windows, none open at the start; each says what it does and the loss is named`, () => {
-    assert.equal(count(actions(locale), /<dialog/g), 3 + 0, "update, access, remove (no earlier version here)");
-    assert.equal(count(actions(locale, { previousVersion: "1.1.0" }), /<dialog/g), 4);
+  test(`[${locale}] a skin of the table: its windows exist but none is open at the start; each says what it does and the loss is named`, () => {
+    assert.equal(count(actions(locale), /<dialog/g), 5, "preview, major update, access, remove, credits (no earlier version here)");
+    assert.equal(count(actions(locale, { previousVersion: "1.1.0" }), /<dialog/g), 6);
+    assert.equal(count(actions(locale, { origin: "core", repo: undefined, access: undefined }, undefined, { install: false, choose: true }), /<dialog/g), 2, "without the right to install: preview and credits only");
     const remove = actions(locale, { active: true, pictures: 3 }, { open: "remove" });
     assert.ok(remove.includes(esc(t("appearance.remove.confirm", { name: SKIN.name }))), "what is removed, and that the content stays");
     assert.ok(remove.includes(esc(t("appearance.remove.active"))), "what replaces the current skin");
     assert.ok(remove.includes(esc(t("appearance.cz.removePictures", { count: 3 }))));
     assert.ok(remove.includes(`>${esc(t("appearance.remove.do"))}<`));
-    const upd = actions(locale, {}, { open: "update", update: { ok: true, available: true, target: "2.0.0", level: "major" } });
-    assert.ok(upd.includes(esc(t("appearance.update.available", { version: "2.0.0" }))) && upd.includes(esc(t("appearance.update.major"))) && upd.includes(esc(t("appearance.update.acceptMajor"))), "a big update needs the person to say so");
-    assert.match(upd, /name="acceptMajor"[^>]*required|required=""[^>]*name="acceptMajor"/);
-    const same = actions(locale, {}, { open: "update", update: { ok: true, available: false } });
-    assert.ok(same.includes(esc(t("appearance.update.none"))) && !same.includes(`>${esc(t("appearance.update.do"))}<`));
-    const refused = actions(locale, {}, { open: "update", update: { ok: true, available: false, access: true } });
-    assert.ok(refused.includes(esc(t("appearance.update.access"))));
+    const major = actions(locale, { update: { ...UPDATE, target: "2.0.0", level: "major" } }, { open: "major" });
+    assert.ok(major.includes(esc(t("appearance.update.major"))) && major.includes(esc(t("appearance.update.acceptMajor"))) && major.includes("1.2.0 → 2.0.0"), "a big update needs the person to say so");
+    assert.match(major, /name="acceptMajor"[^>]*required|required=""[^>]*name="acceptMajor"/);
   });
 
-  test(`[${locale}] an added skin: at most two visible actions; the main one follows the state; a degraded access is fixed from the first button`, () => {
+  test(`[${locale}] a skin of the table: at most two visible actions; the main one follows the state (Update, else Use, nothing for the skin in use); the rest is in the menu`, () => {
     const visible = (html) => {
       const bar = html.replace(/<dialog[\s\S]*?<\/dialog>/g, "");
       const menu = bar.match(/<details[\s\S]*?<\/details>/)?.[0] ?? "";
       return { menu, direct: count(bar.replace(menu, ""), /<button/g) + (menu ? 1 : 0), all: bar };
     };
-    const ok = visible(actions(locale));
-    assert.equal(ok.direct, 2, "one button and the menu");
-    assert.ok(ok.all.includes(`>${esc(t("appearance.update.check"))}</button>`));
-    assert.ok(ok.menu.includes(esc(t("appearance.manage.access"))) && ok.menu.includes(esc(t("appearance.remove.do"))));
-    const degraded = visible(actions(locale, { access: { state: "reenter", repo: REPO } }));
-    assert.ok(degraded.all.indexOf(esc(t("appearance.manage.access"))) < degraded.all.indexOf("<details"), "the first button is Edit access");
-    assert.ok(degraded.menu.includes(esc(t("appearance.update.check"))));
-    const file = visible(actions(locale, { repo: undefined, access: undefined, upload: { date: "2026-11-19", print: "ab12cd34ef56" } }));
-    assert.equal(file.direct, 1, "a skin added from a file has only the menu");
-    assert.ok(!file.menu.includes(esc(t("appearance.manage.access"))));
+    const use = visible(actions(locale));
+    assert.equal(use.direct, 2, "one button and the menu");
+    assert.match(use.all, new RegExp(`data-testid="skin-primary"[\\s\\S]*?>${esc(t("appearance.use"))}<`));
+    for (const k of ["appearance.preview.open", "appearance.manage.access", "appearance.credits.menu", "appearance.remove.do"]) assert.ok(use.menu.includes(esc(k === "appearance.preview.open" ? t(k) : t(k))), k);
+    const upd = visible(actions(locale, { update: UPDATE }));
+    assert.equal(upd.direct, 2);
+    assert.match(upd.all, new RegExp(`data-testid="skin-primary"[\\s\\S]*?>${esc(t("appearance.update.do"))}<`));
+    assert.ok(upd.menu.includes(esc(t("appearance.use"))), "an update on offer takes the main button: Use goes to the menu");
+    const current = visible(actions(locale, { active: true, customizeHref: "/admin/appearance/customize" }));
+    assert.equal(current.direct, 1, "the skin in use has only the menu");
+    assert.ok(current.menu.includes(esc(t("appearance.cz.open"))));
+    assert.ok(!current.menu.includes(esc(t("appearance.use"))));
+    const base = visible(actions(locale, { origin: "core", repo: undefined, access: undefined, active: true }));
+    assert.ok(!base.menu.includes(esc(t("appearance.remove.do"))) && !base.menu.includes(esc(t("appearance.credits.menu"))), "the basic skin cannot be removed and has nothing to credit");
+    const noRight = visible(actions(locale, {}, undefined, { install: false, choose: true }));
+    assert.ok(!noRight.menu.includes(esc(t("appearance.remove.do"))) && !noRight.menu.includes(esc(t("appearance.manage.access"))), "without the right to install: no removal, no access");
+    assert.match(noRight.all, /data-testid="skin-primary"/, "but it can still be used");
+    const broken = visible(actions(locale, { usable: false }));
+    assert.doesNotMatch(broken.all, /data-testid="skin-primary"/, "a skin that cannot be used has no Use button");
     const win = actions(locale, { access: { state: "reenter", repo: REPO } }, { open: "access" });
     assert.ok(win.includes(esc(t("access.reenter.why"))) && win.includes(esc(t("access.field.example"))) && win.includes(esc(t("access.edit.save"))), "the reason and the way out, in the window");
     assert.ok(actions(locale, {}, { open: "access" }).includes(esc(t("access.field.keep"))), "a code that works: an empty field keeps it");
-    for (const html of [win, ok.all]) assert.ok(!/<input[^>]*type="password"[^>]*value="[^"]+"/.test(html), "a password field is never pre-filled");
+    for (const html of [win, use.all]) assert.ok(!/<input[^>]*type="password"[^>]*value="[^"]+"/.test(html), "a password field is never pre-filled");
+  });
+
+  test(`[${locale}] "Update all": the preview first (from → to), the majors listed apart "to validate one by one" and never in the button, one line per skin`, () => {
+    const L = (id, over) => ({ ...SKIN, id, name: id.toUpperCase(), update: UPDATE, ...over });
+    const lines = [L("aa", { update: { ...UPDATE, target: "1.3.0" } }), L("bb", { version: "2.0.0", update: { ...UPDATE, target: "3.0.0", level: "major" } }), L("cc", { update: { status: "needsCore", needsCore: "9.9.9", stale: false, checkedLabel: "x" } }), L("dd", { update: { status: "up-to-date", stale: false, checkedLabel: "x" } })];
+    const html = wrap(locale, React.createElement(UpdateAllDialog, { lines, onClose() {} }));
+    assert.ok(html.includes('data-testid="update-row-aa"') && html.includes("1.2.0 → 1.3.0"));
+    assert.ok(!html.slice(0, html.indexOf('data-testid="update-all-manual"')).includes("BB"), "the major update is not in the list that goes together");
+    const manual = html.slice(html.indexOf('data-testid="update-all-manual"'));
+    assert.ok(manual.includes("BB") && manual.includes("2.0.0 → 3.0.0") && manual.includes(esc(t("appearance.all.validate"))));
+    assert.ok(html.includes(esc(t("appearance.all.manual"))) && html.includes(esc(t("appearance.all.auto"))));
+    assert.ok(!html.includes('data-testid="update-row-cc"') && !html.includes('data-testid="update-row-dd"'), "a skin that needs a newer Curiosa or is up to date is not in the plan");
+    assert.equal(count(html, /data-testid="update-all-go"/g), 1);
+    assert.ok(html.includes(`>${esc(t("appearance.update.do"))}<`), "one verb, one main button");
+    const running = wrap(locale, React.createElement(UpdateAllDialog, { lines, onClose() {}, initial: { phase: "done", steps: { aa: { error: t("skins.error.failed") } } } }));
+    assert.ok(running.includes(esc(t("appearance.all.failed"))) && running.includes(esc(t("skins.error.failed"))), "a failure says that nothing changed and why");
+    assert.ok(running.includes(esc(t("appearance.all.summary", { ok: 0, ko: 1 }))));
+    const onlyMajor = wrap(locale, React.createElement(UpdateAllDialog, { lines: [lines[1]], onClose() {} }));
+    assert.ok(!onlyMajor.includes('data-testid="update-all-go"'), "nothing goes together: no button");
   });
 }
 
@@ -165,6 +229,19 @@ test("words of the new texts: no code word (R9), labels short and without colon 
     assert.ok(!banned.test(text) && !/!|Veuillez|Please/.test(text), `${lang} ${k}: ${text}`);
     assert.ok(text.length <= 60 || /\.$/.test(text), `${lang} ${k}: a label of at most 60 characters`);
     if (!/\.$/.test(text)) assert.ok(!/:/.test(text), `${lang} ${k}: no colon in a label`);
+    for (const sentence of text.split(/(?<=[.?])\s+(?=[A-ZÉ])/)) assert.ok(sentence.split(/\s+/).length <= 20, `${lang} ${k}`);
+    assert.deepEqual([...(en[k].match(/\{\w+\}/g) ?? [])].sort(), [...(fr[k].match(/\{\w+\}/g) ?? [])].sort(), `variables ${k}`);
+  }
+  const fresh = ["appearance.tabs.label", "appearance.tab.", "appearance.mine.", "appearance.inUse", "appearance.col.state", "appearance.filter.", "appearance.bar.", "appearance.check.", "appearance.state.", "appearance.credits.", "appearance.row.", "appearance.all.", "appearance.way.catalogue", "appearance.cat."];
+  const mineNew = Object.keys(en).filter((k) => fresh.some((p) => k.startsWith(p)));
+  assert.deepEqual(mineNew, Object.keys(fr).filter((k) => fresh.some((p) => k.startsWith(p))), "same keys, same order");
+  assert.ok(mineNew.length >= 50);
+  for (const [lang, d] of [["en", en], ["fr", fr]]) for (const k of mineNew) {
+    const text = d[k];
+    assert.ok(!banned.test(text) && !/!|Veuillez|Please/.test(text), `${lang} ${k}: ${text}`);
+    assert.ok(text.length <= 60 || /\.$/.test(text), `${lang} ${k}: a label of at most 60 characters`);
+    assert.ok(!/:$/.test(text), `${lang} ${k}: no final colon (R10)`);
+    if (!/\.\.\.|…$/.test(text) && !/\.$/.test(text)) assert.ok(text.length <= 60, `${lang} ${k}`);
     for (const sentence of text.split(/(?<=[.?])\s+(?=[A-ZÉ])/)) assert.ok(sentence.split(/\s+/).length <= 20, `${lang} ${k}`);
     assert.deepEqual([...(en[k].match(/\{\w+\}/g) ?? [])].sort(), [...(fr[k].match(/\{\w+\}/g) ?? [])].sort(), `variables ${k}`);
   }

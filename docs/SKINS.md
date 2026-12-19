@@ -1279,7 +1279,7 @@ Laissé aux lots suivants : le banc d'essai lit `layer.parts` et `demo` (S8) ; l
 
 | Fichier | Rôle |
 |---|---|
-| `src/app/admin/(panel)/appearance/` | la page (`page.tsx`), ses actions (`actions.ts`), la fenêtre d'aperçu (`PreviewDialog.tsx`), les cartes (`SkinCards.tsx`), le catalogue (`CatalogueCard.tsx`), l'ajout par adresse (`PersonalRepo.tsx`, `InspectPanel.tsx`), l'ajout depuis un fichier .zip (`UploadSkin.tsx`, §10.5b), la gestion (`ManageSkin.tsx`), les couleurs (`ColorSection.tsx`) |
+| `src/app/admin/(panel)/appearance/` | (T-096 lot 2) three tabs, one address each: Skins (`page.tsx`, `SkinsTab.tsx`, `skinsModel.ts`), Adjustments (`touches/page.tsx`), Options (`options/page.tsx`); the header with the tab links (`AppearanceHeader.tsx`); actions (`actions.ts`); one table of skins with its row actions (`SkinRowActions.tsx`), "Update all" (`UpdateAllDialog.tsx`), "Add a skin" window (`AddSkinDialog.tsx`, `AddSkin.tsx`, `CataloguePanel.tsx`); the preview window (`PreviewDialog.tsx`); adding from an address (`PersonalRepo.tsx`, `InspectPanel.tsx`) or a .zip file (`UploadSkin.tsx`, §10.5b); the colors (`ColorSection.tsx`) |
 | `src/core/skins/appearance.ts` | **tout ce que la page écrit** : `chooseSkin`, `resetToSkin`, `undoLastChange`, `saveSkinOptions`, `saveRetouches` (+ `parseRetouchForm`, `checkRetouchInput`), `readSnapshot` ; aucun accès à Next |
 | `src/core/skins/appearanceView.ts` | le modèle de la page (`loadAppearanceView`), composé avec les mêmes fonctions que le rendu du site ; `activePreviewTokens` pour l'éditeur d'entrée |
 | `src/core/skins/previewToken.ts`, `render.ts` (`resolveLook(…, { previewSkinId })`), `src/proxy.ts`, `src/app/(site)/layout.tsx` | l'aperçu d'un skin avant de l'utiliser |
