@@ -54,7 +54,7 @@ export function AccentQuick({ label, skinAccent, mode, locale }: { label: string
         <label htmlFor="accent-color" className={ui.label}>{label}</label>
         {changed && <button type="button" data-testid="reset-accent" onClick={() => bridge.pushAccent(skinAccent!)} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg hover:underline">{al("appearance.resetField")}<span className="sr-only"> — {label}</span></button>}
       </div>
-      <input id="accent-color" name="accent" form={TOUCHES_FORM_ID} type="color" value={v.accent} onChange={(e) => bridge.pushAccent(e.target.value)} className={`${ui.colorInput} !w-28`} />
+      <div className="flex items-center gap-3"><input id="accent-color" name="accent" form={TOUCHES_FORM_ID} type="color" value={v.accent} onChange={(e) => bridge.pushAccent(e.target.value)} className={`${ui.colorInput} !w-28 shrink-0`} /><code data-testid="accent-hex" className="text-sm text-muted">{v.accent}</code></div>
       {tips.length > 0 && <ul role="status" data-testid="warn-accent" className="mt-1.5 space-y-1 rounded-xl border border-line bg-surface px-3 py-2 text-[13px] leading-5">{tips.map((i) => <li key={`${i.pair}-${i.field}`}>{i.advice[locale]}</li>)}</ul>}
     </div>
   );

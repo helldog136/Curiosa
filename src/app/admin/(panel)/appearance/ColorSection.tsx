@@ -12,7 +12,9 @@ export type Values = { background: string; accent: string; accent2: string; surf
 type PickerLabels = Parameters<typeof ThemePicker>[0]["labels"];
 
 /** Petite maquette d'un mode : fond, carte, titre, texte secondaire, bouton et lien, avec les couleurs que la personne a choisies (celles du rendu du site). */
-function Mock({ v, title }: { v: Values; title?: string }) {
+function Mock({ v, title }: { v: Values; title?: string })
+ {
+  const al = useAL();
   const bg = isHexColor(v.background) ? v.background : "#121214";
   const ac = isHexColor(v.accent) ? v.accent : "#e8a23b";
   const p = buildPalette(bg, ac, { accent2: isHexColor(v.accent2) ? v.accent2 : null, surface: isHexColor(v.surface) ? v.surface : null, text: isHexColor(v.text) ? v.text : null });
@@ -22,10 +24,10 @@ function Mock({ v, title }: { v: Values; title?: string }) {
       <div aria-hidden="true" className="rounded-xl border border-line p-3" style={{ background: p["--v-bg"], color: p["--v-fg"] }}>
         <div className="rounded-lg p-3" style={{ background: p["--v-surface"], border: `1px solid ${p["--v-line"]}` }}>
           <div className="text-base font-semibold">Aa</div>
-          <div className="text-xs" style={{ color: p["--v-muted"] }}>Lorem ipsum dolor sit amet</div>
+          <div className="text-xs" style={{ color: p["--v-muted"] }}>{al("appearance.mock.text")}</div>
           <div className="mt-2 flex items-center gap-3">
-            <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: p["--v-accent"], color: p["--v-accent-fg"] }}>OK</span>
-            <span className="text-xs underline" style={{ color: p["--v-accent"] }}>Lien</span>
+            <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: p["--v-accent"], color: p["--v-accent-fg"] }}>{al("appearance.mock.button")}</span>
+            <span className="text-xs underline" style={{ color: p["--v-accent"] }}>{al("appearance.mock.link")}</span>
           </div>
         </div>
       </div>
