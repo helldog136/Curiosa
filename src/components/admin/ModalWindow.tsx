@@ -74,7 +74,7 @@ export function ModalWindow({ children, label, title, closeLabel, closeHref, onC
 
   const edited = () => { dirty.current = true; };
   return (
-    <div className="modal-veil fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 backdrop-blur-sm sm:items-start sm:p-4 lg:p-6" data-testid={testid}
+    <div className="focus-veil fixed inset-0 z-50 flex items-stretch justify-center sm:items-start sm:p-4 lg:p-6" data-testid={testid}
       onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-label={title ? undefined : label} aria-labelledby={title ? titleId : undefined} tabIndex={-1} data-testid={`${testid}-panel`}
         onInput={guard ? edited : undefined} onChange={guard ? edited : undefined}
