@@ -186,11 +186,11 @@ export function ThemePicker({ background, accent, accent2, surface, text, advanc
         <div className="space-y-4">
           <div className={`grid gap-4 ${accentElsewhere ? "" : "sm:grid-cols-2"}`}>
             <div className="block text-sm"><label htmlFor={`${prefix}background-color`} className={ui.label}>{labels.background}</label>
-              <div className="flex items-center gap-3"><input id={`${prefix}background-color`} name={`${prefix}background`} type="color" ref={bgRef} value={bg} onChange={(e) => edit(setBg)(e.target.value)} className={`${ui.colorInput} !w-28 shrink-0`} /><code data-testid={`${prefix}background-hex`} className="text-sm text-muted">{bg}</code></div>
+              <div className="flex items-center gap-3"><div className="w-28 shrink-0"><input id={`${prefix}background-color`} name={`${prefix}background`} type="color" ref={bgRef} value={bg} onChange={(e) => edit(setBg)(e.target.value)} className={ui.colorInput} /></div><code data-testid={`${prefix}background-hex`} className="text-sm text-muted">{bg}</code></div>
               {adviceFor("background", setBg)}{fixed("background", setBg)}</div>
             {!accentElsewhere && (
               <div className="block text-sm"><label htmlFor={`${prefix}accent-color`} className={ui.label}>{labels.accent}</label>
-                <div className="flex items-center gap-3"><input id={`${prefix}accent-color`} name={`${prefix}accent`} type="color" value={ac} onChange={(e) => edit(setAc)(e.target.value)} className={`${ui.colorInput} !w-28 shrink-0`} /><code data-testid={`${prefix}accent-hex`} className="text-sm text-muted">{ac}</code></div>
+                <div className="flex items-center gap-3"><div className="w-28 shrink-0"><input id={`${prefix}accent-color`} name={`${prefix}accent`} type="color" value={ac} onChange={(e) => edit(setAc)(e.target.value)} className={ui.colorInput} /></div><code data-testid={`${prefix}accent-hex`} className="text-sm text-muted">{ac}</code></div>
                 {adviceFor("accent", setAc)}{fixed("accent", setAc)}</div>
             )}
           </div>
