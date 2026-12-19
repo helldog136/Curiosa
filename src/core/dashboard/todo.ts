@@ -85,9 +85,9 @@ export async function draftsToFinish(env: Pick<TodoEnv, "nav" | "locale" | "defa
 // ── Mises à jour ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function skinsBehind(): Promise<number> {
-  const { listCatalogue } = await import("../skins/service");
-  const list = await listCatalogue();
-  return list.items.filter((i) => i.installed && i.updateAvailable).length;
+  // The saved report of the 6-hourly check (site, overlay and personal skins): no network when the dashboard is drawn.
+  const { peekSkinsReport, skinUpdatesCount } = await import("../skins/updateStatus");
+  return skinUpdatesCount(await peekSkinsReport());
 }
 
 // ── L'ensemble ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
