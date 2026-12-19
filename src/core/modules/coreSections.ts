@@ -40,10 +40,10 @@ export const CORE_SECTIONS: readonly CoreSection[] = [
   { id: "address", place: "site.general.address", title: "settings.address", href: `${SETTINGS_HREF}#address`, advanced: true, settings: [] },
 
   { id: "skin", place: "site.appearance.skin", title: "appearance.choose.title", href: `${APPEARANCE_HREF}#choose-skin`, settings: [{ label: "appearance.current.title" }, { label: "appearance.add.title" }] },
-  { id: "colors", place: "site.appearance.colors", title: "settings.colors", href: `${APPEARANCE_HREF}#retouches-form`, settings: [{ label: "settings.background" }, { label: "settings.accent" }] },
-  { id: "fonts", place: "site.appearance.fonts", title: "settings.font", href: `${APPEARANCE_HREF}#polices`, settings: [] },
-  { id: "background", place: "site.appearance.background", title: "settings.layers", href: `${APPEARANCE_HREF}#retouches-form`, settings: [{ label: "settings.glow" }, { label: "settings.bg" }] },
-  { id: "visitors", place: "site.appearance.skin", title: "appearance.visitors.title", href: `${APPEARANCE_HREF}`, settings: [] },
+  { id: "colors", place: "site.appearance.colors", title: "appearance.touch.colors", href: `${APPEARANCE_HREF}/touches#couleurs`, settings: [{ label: "settings.background" }, { label: "settings.accent" }] },
+  { id: "fonts", place: "site.appearance.fonts", title: "settings.font", href: `${APPEARANCE_HREF}/touches#polices`, settings: [] },
+  { id: "background", place: "site.appearance.background", title: "settings.layers", href: `${APPEARANCE_HREF}/touches#arriere-plan`, settings: [{ label: "settings.layer.glow" }, { label: "settings.layer.pattern" }] },
+  { id: "visitors", place: "site.appearance.skin", title: "appearance.visitors.title", href: `${APPEARANCE_HREF}/options`, settings: [] },
 
   { id: "home", place: "site.home.home", title: "homemenu.tab.home", href: HOME_HREF, settings: [] },
   { id: "menu", place: "site.home.menu", title: "homemenu.tab.menu", href: NAVIGATION_HREF, settings: [] },

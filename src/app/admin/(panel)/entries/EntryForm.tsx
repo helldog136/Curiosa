@@ -146,7 +146,7 @@ export function EntryForm({ t, collection, locales, locale, data, advanced, refO
           <legend className="px-2 text-sm font-medium">{t("entries.publication")}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             {(["draft", "published"] as const).map((v) => (
-              <label key={v} className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-bg p-3.5 transition-colors hover:border-accent/50 has-[:checked]:border-accent has-[:checked]:bg-accent/5">
+              <label key={v} className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-bg p-3.5 hover:border-accent/50 has-[:checked]:border-accent has-[:checked]:bg-accent/5">
                 <input type="radio" name="status" value={v} defaultChecked={data.status === v} className="mt-1 h-4 w-4 accent-[var(--v-accent)]" />
                 <span>
                   <span className="block text-[15px] font-medium">{t(`status.${v}`)}</span>

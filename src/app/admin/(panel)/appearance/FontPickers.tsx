@@ -1,17 +1,33 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/admin/confirmDialog";
 import { fontAdvice, type AdviceInfo, type Role } from "@/core/fonts/types";
+import { HelpTip } from "@/components/admin/HelpTip";
 import { ui } from "@/components/admin/ui";
 import { PLAIN_INPUT } from "@/components/admin/managerHints";
 import { useAL } from "./AppearanceLabels";
 import { deleteFontAction } from "./actions";
+import { FONTS_MORE_ID } from "./touchesIds";
 
 /** Une police proposée dans une liste : sa valeur à enregistrer, son nom, son groupe, sa pile CSS (pour s'afficher dans sa propre police) et ce que le conseil en sait. */
 export type FontOption = { value: string; label: string; group: string; stack: string | null; info: AdviceInfo | null; /** Police envoyée : les fichiers à supprimer avec elle. */ ids?: string[] };
 export type FontGroupModel = { id: string; label: string };
+
+
+type Ctx = {
+  heading: string; body: string; setHeading: (v: string) => void; setBody: (v: string) => void;
+  groups: FontGroupModel[]; options: FontOption[]; skin: Props["skin"];
+  uploadOpen: boolean; setUploadOpen: (v: boolean) => void; openUpload: () => void; onDelete: (o: FontOption) => void;
+  byValue: Map<string, FontOption>;
+};
+const FontsCtx = createContext<Ctx | null>(null);
+function useFonts(): Ctx {
+  const c = useContext(FontsCtx);
+  if (!c) throw new Error("FontField needs FontsProvider");
+  return c;
+}
 
 type Props = {
   groups: FontGroupModel[];
@@ -22,34 +38,30 @@ type Props = {
   skin: { body: string; heading: string; headingFollowsBody: boolean };
   /** Règles `@font-face` des aperçus (écrites par le cœur à partir de la bibliothèque et des polices envoyées ; les fichiers ne se téléchargent que si un aperçu les montre). */
   faces: string;
-  /** Le formulaire d'envoi (affiché sous les listes, dans cette section), le nombre de fichiers envoyés et le plafond. */
-  uploadSlot: React.ReactNode;
-  uploadCount: number;
-  maxFiles: number;
-  /** Identifiant du formulaire « Mes retouches » auquel les deux choix se rattachent. */
+  /** Identifiant du formulaire « Retouches » auquel les deux choix se rattachent (les listes sont HORS du formulaire : l'envoi d'une police est un formulaire à part). */
   formId: string;
+  children: React.ReactNode;
 };
 
 /** Sans accents ni majuscules : « Lisibilité » se trouve en tapant « lisib » ou « LISIB ». */
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
- * Les deux listes de polices (titres, texte) avec recherche en direct, groupes, aperçu dans chaque police et conseils. Les choix partent dans le formulaire
- * « Mes retouches » par deux champs cachés (`fontHeading`, `fontBody`). Les fichiers des polices ne sont téléchargés que lorsqu'une liste est ouverte.
+ * The two font choices (titles, text) live in ONE state shared by the short path (the text font), the "Fonts" group (the title font, the upload) and the preview.
+ * Both choices go with the "Adjustments" form by two hidden fields (`fontHeading`, `fontBody`). The font files are only downloaded when a list is open.
  */
-export function FontPickers({ groups, options, headingValue, bodyValue, skin, faces, uploadSlot, uploadCount, maxFiles, formId }: Props) {
+export function FontsProvider({ groups, options, headingValue, bodyValue, skin, faces, formId, children }: Props) {
   const al = useAL();
   const router = useRouter();
   const [uploadOpen, setUploadOpen] = useState(false);
-  const uploadBox = useRef<HTMLDivElement>(null);
-  // « Utiliser ma propre police… » : le formulaire s'ouvre ici, dans cette section, et le champ fichier reçoit le focus.
-  const openUpload = () => setUploadOpen(true);
-  useEffect(() => {
-    if (!uploadOpen) return;
-    const input = uploadBox.current?.querySelector<HTMLInputElement>("input[type=file]");
-    uploadBox.current?.scrollIntoView({ block: "nearest" });
-    input?.focus();
-  }, [uploadOpen]);
+  const [heading, setHeading] = useState(headingValue);
+  const [body, setBody] = useState(bodyValue);
+  // « Utiliser ma propre police… » : le groupe « Polices » s'ouvre, le formulaire d'envoi aussi, et le champ fichier reçoit le focus (voir FontsUploadBox).
+  const openUpload = useCallback(() => {
+    const d = document.getElementById(FONTS_MORE_ID);
+    if (d instanceof HTMLDetailsElement) d.open = true;
+    setUploadOpen(true);
+  }, []);
   const remove = async (o: FontOption) => {
     if (!(await askConfirm(al("appearance.font.deleteConfirm", { name: o.label }), { danger: true, confirmLabel: al("appearance.font.delete") }))) return;
     for (const id of o.ids ?? []) { const fd = new FormData(); fd.set("id", id); await deleteFontAction(null, fd); }
@@ -65,37 +77,66 @@ export function FontPickers({ groups, options, headingValue, bodyValue, skin, fa
     document.head.appendChild(style);
     return () => style.remove();
   }, [faces]);
-  const [heading, setHeading] = useState(headingValue);
-  const [body, setBody] = useState(bodyValue);
   const byValue = useMemo(() => new Map(options.map((o) => [o.value, o])), [options]);
-  const stackOf = (v: string) => byValue.get(v)?.stack ?? null;
-
-  const bodyStack = stackOf(body) ?? skin.body;
-  const headingStack = stackOf(heading) ?? (body !== "" && skin.headingFollowsBody ? bodyStack : skin.heading);
-  const advice = (role: Role, v: string) => fontAdvice(role, byValue.get(v)?.info ?? null);
-
+  const value = useMemo<Ctx>(() => ({ heading, body, setHeading, setBody, groups, options, skin, uploadOpen, setUploadOpen, openUpload, onDelete: remove, byValue }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [heading, body, groups, options, skin, uploadOpen, openUpload, byValue]);
   return (
-    <div className="space-y-4" data-testid="font-pickers">
+    <FontsCtx.Provider value={value}>
       <input type="hidden" name="fontHeading" form={formId} value={heading} />
       <input type="hidden" name="fontBody" form={formId} value={body} />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <FontList role="heading" label={al("appearance.font.heading")} value={heading} onChange={setHeading} groups={groups} options={options} advice={advice("heading", heading)} onUpload={openUpload} onDelete={remove} />
-        <FontList role="body" label={al("appearance.font.body")} value={body} onChange={setBody} groups={groups} options={options} advice={advice("body", body)} onUpload={openUpload} onDelete={remove} />
-      </div>
-      <div data-testid="font-upload" id="envoi-police">
-        <button type="button" aria-expanded={uploadOpen} onClick={() => setUploadOpen(!uploadOpen)} className="min-h-11 text-sm font-medium text-accent underline underline-offset-2">
-          {al("appearance.font.mine.summary", { n: uploadCount, max: maxFiles })}
-        </button>
-        <div ref={uploadBox} hidden={!uploadOpen} className="mt-2 rounded-xl border border-line bg-bg p-4">{uploadSlot}</div>
-      </div>
-      <figure className="rounded-xl border border-line bg-bg p-4" data-testid="font-preview" aria-label={al("appearance.font.preview")}>
-        <figcaption className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">{al("appearance.font.preview")}</figcaption>
-        <p className="text-2xl leading-tight font-bold [overflow-wrap:anywhere]" style={{ fontFamily: headingStack }} data-testid="preview-heading">{al("appearance.font.sampleTitle")}</p>
-        <p className="mt-2 text-base leading-7 [overflow-wrap:anywhere]" style={{ fontFamily: bodyStack }} data-testid="preview-body">
-          {al("appearance.font.sampleText")} <strong>{al("appearance.font.sampleBold")}</strong> <em>{al("appearance.font.sampleItalic")}</em>
-        </p>
-        {(heading === "" || body === "") && <p className={ui.help}>{al("appearance.font.skinPreview")}</p>}
-      </figure>
+      {children}
+    </FontsCtx.Provider>
+  );
+}
+
+/** One of the two font lists: `body` on the short path, `heading` in the "Fonts" group. */
+export function FontField({ role }: { role: Role }) {
+  const al = useAL();
+  const c = useFonts();
+  const value = role === "heading" ? c.heading : c.body;
+  const advice = fontAdvice(role, c.byValue.get(value)?.info ?? null);
+  return <FontList role={role} label={al(role === "heading" ? "appearance.font.heading" : "appearance.font.body")} value={value} onChange={role === "heading" ? c.setHeading : c.setBody}
+    groups={c.groups} options={c.options} advice={advice} onUpload={c.openUpload} onDelete={c.onDelete} />;
+}
+
+/** The sample text in the two chosen fonts. The precision about the fonts of a skin goes in the "?" bubble (R32). */
+export function FontPreview() {
+  const al = useAL();
+  const c = useFonts();
+  const stackOf = (v: string) => c.byValue.get(v)?.stack ?? null;
+  const bodyStack = stackOf(c.body) ?? c.skin.body;
+  const headingStack = stackOf(c.heading) ?? (c.body !== "" && c.skin.headingFollowsBody ? bodyStack : c.skin.heading);
+  return (
+    <figure className="rounded-xl border border-line bg-bg p-4" data-testid="font-preview" aria-label={al("appearance.font.preview")}>
+      <figcaption className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted">{al("appearance.font.preview")}
+        {(c.heading === "" || c.body === "") && <HelpTip help={al("appearance.font.skinPreview")} name={al("appearance.font.preview")} always />}
+      </figcaption>
+      <p className="text-2xl leading-tight font-bold [overflow-wrap:anywhere]" style={{ fontFamily: headingStack }} data-testid="preview-heading">{al("appearance.font.sampleTitle")}</p>
+      <p className="mt-2 text-base leading-7 [overflow-wrap:anywhere]" style={{ fontFamily: bodyStack }} data-testid="preview-body">
+        {al("appearance.font.sampleText")} <strong>{al("appearance.font.sampleBold")}</strong> <em>{al("appearance.font.sampleItalic")}</em>
+      </p>
+    </figure>
+  );
+}
+
+/** « Upload my own font (n of max) » and its form (a form of its own, so it sits OUTSIDE the "Adjustments" form). */
+export function FontsUploadBox({ uploadSlot, uploadCount, maxFiles }: { uploadSlot: React.ReactNode; uploadCount: number; maxFiles: number }) {
+  const al = useAL();
+  const c = useFonts();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!c.uploadOpen) return;
+    const input = box.current?.querySelector<HTMLInputElement>("input[type=file]");
+    box.current?.scrollIntoView({ block: "nearest" });
+    input?.focus();
+  }, [c.uploadOpen]);
+  return (
+    <div data-testid="font-upload" id="envoi-police">
+      <button type="button" aria-expanded={c.uploadOpen} onClick={() => c.setUploadOpen(!c.uploadOpen)} className="min-h-11 text-sm font-medium text-accent underline underline-offset-2">
+        {al("appearance.font.mine.summary", { n: uploadCount, max: maxFiles })}
+      </button>
+      <div ref={box} hidden={!c.uploadOpen} className="mt-2 rounded-xl border border-line bg-bg p-4">{uploadSlot}</div>
     </div>
   );
 }

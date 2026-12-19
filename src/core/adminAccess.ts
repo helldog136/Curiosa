@@ -39,7 +39,7 @@ export const ACCESS_RULES: readonly AccessRule[] = [
   { pattern: "/admin/home", need: "admin", files: ["(panel)/home/page.tsx"] },
   { pattern: "/admin/navigation/**", need: "admin", files: ["(panel)/navigation/page.tsx", "(panel)/navigation/header/page.tsx"] },
   { pattern: "/admin/social", need: "admin", files: ["(panel)/social/page.tsx"] },
-  { pattern: "/admin/appearance/**", need: "admin", files: ["(panel)/appearance/page.tsx", "(panel)/appearance/customize/page.tsx"] },
+  { pattern: "/admin/appearance/**", need: "admin", files: ["(panel)/appearance/page.tsx", "(panel)/appearance/touches/page.tsx", "(panel)/appearance/options/page.tsx", "(panel)/appearance/customize/page.tsx"] },
   { pattern: "/admin/settings/**", need: "admin", files: ["(panel)/settings/page.tsx", "(panel)/settings/address/page.tsx", "(panel)/settings/address/after/page.tsx", "(panel)/settings/rawg-covers/page.tsx"] },
   { pattern: "/admin/redirects/**", need: "editor", files: ["(panel)/redirects/page.tsx", "(panel)/redirects/[id]/page.tsx"] },
   { pattern: "/admin/entries/**", need: "editor", files: ["(panel)/entries/page.tsx", "(panel)/entries/new/page.tsx", "(panel)/entries/[id]/page.tsx", "(panel)/entries/templates/page.tsx"] },

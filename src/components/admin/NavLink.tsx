@@ -30,7 +30,7 @@ export function NavLink({ href, children, external, exact, also = [], badge = 0,
     if (to !== null) box.scrollTop = to;
   }, [here]);
   // Every row is a 44 px target (F-RESP-001), with a visible focus ring.
-  const cls = `flex min-h-11 items-center rounded-xl ${compact ? "px-2" : "px-3"} py-2 ${compact ? "text-sm" : "text-[15px]"} transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`;
+  const cls = `flex min-h-11 items-center rounded-xl ${compact ? "px-2" : "px-3"} py-2 ${compact ? "text-sm" : "text-[15px]"} hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`;
   return (
     <a ref={ref} href={href} aria-current={here ? "page" : undefined} className={`${cls} ${here ? "bg-accent-tint font-semibold text-accent-text" : ""}`} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
       <span className="flex min-w-0 flex-1 items-center justify-between gap-2">

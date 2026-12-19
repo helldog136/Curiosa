@@ -7,6 +7,36 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.64.0 — 2026-12-19
+
+**En bref.** La page « Apparence » est refaite en trois onglets : un seul tableau pour vos skins, deux réglages à l'écran pour les retouches, une pastille sur le menu quand un skin a une mise à jour.
+
+**In short.** The "Appearance" page is rebuilt in three tabs: one table for your skins, two settings on screen for the adjustments, and a badge on the menu when a skin has an update.
+
+### Nouveautés
+
+- **Trois onglets : Skins, Retouches, Options.** Chacun a son adresse et dit en une phrase à quoi il sert.
+- **(English) Three tabs: Skins, Adjustments, Options.** Each has its own address and says in one sentence what it is for.
+- **Un seul tableau pour vos skins.** Le skin en cours passe en premier ; chaque ligne a un bouton (« Mettre à jour » ou « Utiliser »), un menu « ⋯ » et une recherche en direct.
+- **(English) One table for your skins.** The skin in use comes first; each row has one button ("Update" or "Use"), a "⋯" menu and a live search.
+- **Les mises à jour se voient.** Les skins sont vérifiés seuls toutes les 6 heures, y compris ceux de vos pages d'overlay. Une pastille sur « Apparence » les compte ; rien ne s'installe sans vous.
+- **(English) Updates are visible.** Skins are checked on their own every 6 hours, including those of your overlay pages. A badge on "Appearance" counts them; nothing is installed without you.
+- **Un seul bouton « Ajouter un skin ».** Il ouvre une fenêtre : Catalogue (avec recherche), Adresse ou Fichier.
+- **(English) One "Add a skin" button.** It opens a window: Catalogue (with search), Address or File.
+- **Retouches : deux réglages, un clic.** La police du texte et la couleur d'accent sont seules à l'écran ; le reste est replié avec une ligne de résumé, et une seule barre « Enregistrer les retouches » reste en bas.
+- **(English) Adjustments: two settings, one click.** The text font and the accent color are alone on screen; the rest is folded with a summary line, and one "Save adjustments" bar stays at the bottom.
+- **Options : un réglage, un état.** Les animations se choisissent en trois boutons. Le faux sélecteur Clair / Sombre, qui ne se cliquait pas, devient une pastille d'état.
+- **(English) Options: one setting, one state.** Animations are three buttons. The fake Light / Dark selector, which could not be clicked, becomes a state pill.
+- **Un mouvement discret.** Une seule pulsation sur ce que vous venez de changer ; le fond des fenêtres est uni ; tout s'arrête si votre appareil demande de réduire les animations.
+- **(English) Calm motion.** A single pulse on what you just changed; window backgrounds are plain; everything stops if your device asks to reduce motion.
+- **Moins de phrases pour rien.** Les explications qui ne servent pas une décision ont disparu de la page ; une erreur de formulaire ne s'écrit plus deux fois.
+- **(English) Fewer idle sentences.** Explanations that do not help a decision are gone from the page; a form error is no longer written twice.
+
+### Pour les développeurs
+
+- Page Apparence en trois pages (`appearance/`, `touches/`, `options/`) ; `updateStatus.ts` (rapport des mises à jour, minuteur de 6 h) ; jetons de mouvement `--dur-*` / `--ease-*` et règles R38 à R40 de `docs/ERGONOMIE-ADMIN.md`.
+- **(English)** Appearance page in three pages (`appearance/`, `touches/`, `options/`); `updateStatus.ts` (update report, 6-hour timer); motion tokens `--dur-*` / `--ease-*` and rules R38 to R40 of `docs/ERGONOMIE-ADMIN.md`.
+
 ## 0.63.1 — 2026-12-18
 
 **En bref.** Une correction : le module Sponsors reste dans le menu.

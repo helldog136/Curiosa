@@ -85,7 +85,6 @@ export function PersonalRepo({ locale, initial }: { locale: "fr" | "en"; /** The
   return (
     <div className="space-y-4" data-testid="personal-repo">
       {!summary && !added && (<>
-        <p className="text-sm text-muted">{al("appearance.personal.help")}</p>
         <TextField name="repoUrl" type="url" label={al("appearance.personal.url")} example={al("appearance.personal.urlHelp")} error={urlError} autoComplete="off" inputMode="url"
           inputProps={{ value: url, spellCheck: false, onChange: (e) => { setUrl(e.target.value); reset(); setAccess({ state: "none" }); }, onBlur: () => { if (url.trim().length > 8) void refreshAccess(url.trim()); } }} />
         {showCode && <div ref={codeBox} data-testid="access-code-field"><CodeField labels={labels} error={codeError} value={code} onChange={(v) => { setCode(v); setCodeError(undefined); }} /></div>}

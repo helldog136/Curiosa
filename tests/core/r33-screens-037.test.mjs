@@ -33,11 +33,12 @@ test("AI assistants: no reassurance sentence (a loss warning stays)", () => {
 
 test("appearance: the current skin is listed once (first, marked) with no summary card, no « reviewed, install with confidence »", () => {
   const page = read("src/app/admin/(panel)/appearance/page.tsx");
-  assert.doesNotMatch(page, /data-testid="current-skin"|appearance\.current\.title/, "no summary card above the list");
-  assert.match(page, /\.\.\.view\.cards\.filter\(\(c\) => c\.active\), \.\.\.view\.cards\.filter\(\(c\) => !c\.active\)/, "the active skin leads the one list");
-  assert.doesNotMatch(read("src/app/admin/(panel)/appearance/SkinCards.tsx"), /appearance\.base/);
+  const tab = read("src/app/admin/(panel)/appearance/SkinsTab.tsx");
+  assert.doesNotMatch(page + tab, /data-testid="current-skin"|appearance\.current\.title/, "no summary card above the list");
+  assert.match(read("src/app/admin/(panel)/appearance/skinsModel.ts"), /\.\.\.lines\.filter\(\(l\) => l\.active\), \.\.\.lines\.filter\(\(l\) => !l\.active\)/, "the active skin leads the one list");
+  assert.match(tab, /const lines = orderLines\(model\.lines\)/);
   for (const v of both("appearance.add.help")) assert.doesNotMatch(v, /relus|confiance|reviewed|confidence/i);
-  assert.match(page, /view\.switchAvailable && <HelpTip always help=\{t\("appearance\.visitors\.help"\)\}/, "the light/dark explanation is a tip, and only when the switch exists");
+  assert.match(read("src/app/admin/(panel)/appearance/options/page.tsx"), /<HelpTip always help=\{t\("appearance\.visitors\.help"\)\}/, "the light/dark explanation is a tip, never a paragraph");
 });
 
 test("settings: the low-disk line is shown once per page, not under every upload field", () => {

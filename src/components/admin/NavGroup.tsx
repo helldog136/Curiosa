@@ -35,7 +35,7 @@ export function NavGroup({ id, title, icon, tree, plain, targets, stored, openBy
       <summary
         onClick={(e) => { e.preventDefault(); if (here) return; setChoice(!open); remember(id, !open); }}
         aria-expanded={open}
-        className={`flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${look} ${here ? "text-accent-text" : ""} transition-colors hover:bg-accent/10 hover:text-accent [&::-webkit-details-marker]:hidden`}
+        className={`flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${look} ${here ? "text-accent-text" : ""} hover:bg-accent/10 hover:text-accent [&::-webkit-details-marker]:hidden`}
       >
         <MenuIcon name="chevron" className={`size-4 transition-transform ${open ? "" : "-rotate-90"}`} />
         <span className="flex min-w-0 flex-1 items-center gap-2">{icon && <MenuIcon name={icon} className="size-[18px]" />}<span className="min-w-0 break-words">{title}</span></span>

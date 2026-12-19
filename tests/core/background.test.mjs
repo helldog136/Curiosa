@@ -111,7 +111,7 @@ test("fond : branché sur le site et l'admin (préréglage en tous modes, descri
   assert.match(fs.readFileSync("src/core/skins/render.ts", "utf8"), /effectiveLayers\(bg\.preset, bg\.custom, bg\.image, bg\.svg\)/, "la composition des skins lit le fond du site");
   assert.match(layout, /resolveLook\(localized,/);
   assert.match(layout, /className="cbg" aria-hidden="true"/);
-  const page = fs.readFileSync("src/app/admin/(panel)/appearance/page.tsx", "utf8");
+  const page = fs.readFileSync("src/app/admin/(panel)/appearance/touches/page.tsx", "utf8");
   for (const n of ["bgPreset", "bgImage", "bgCustom"]) assert.match(page, new RegExp(`name="${n}"`));
   assert.match(page, /advanced \? \[\{ value: "custom"/);
   assert.ok(/\{advanced && \(\s*<ShowWhen field="bgPreset" equals="custom" initial=\{bgPreset\}>\s*<TextArea name="bgCustom"/.test(page), "la description JSON n'est offerte qu'en mode avancé, et seulement si « Personnalisé » est choisi");

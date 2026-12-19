@@ -14,6 +14,7 @@ import { loadAppearanceView, definitionOf } from "@/core/skins/appearanceView";
 import { issueText, type SkinIssue } from "@/core/skins/messages";
 import { signPreview, previewUrl } from "@/core/skins/previewToken";
 import * as skins from "@/core/skins/service";
+import { noteSkinUpdated, runSkinsCheck, skinUpdatesCount } from "@/core/skins/updateStatus";
 import { eraseCustom } from "@/core/skins/customizeStore";
 import { repoAddress } from "@/core/skins/source";
 import { BASIC_ID } from "@/core/skins/constants";
@@ -87,7 +88,7 @@ export async function saveAppearance(_prev: ActionState, fd: FormData): Promise<
 export async function saveMotion(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const { user, t } = await adminCtx("admin");
   const level = fd.get("motion");
-  if (!isMotionLevel(level)) return { errors: { motion: t("error.generic") } };
+  if (!isMotionLevel(level)) return { errors: { motion: t("appearance.motion.invalid") } };
   await setSetting(MOTION_KEY, level);
   await audit(user.email, "motion.update", level);
   done();
@@ -193,8 +194,65 @@ export async function updateSkinAction(_prev: ActionState, fd: FormData): Promis
   const { user, t, locale } = await adminCtx({ right: "core:modules.install" });
   const r = await skins.update(idOf(fd), { actor: user.email, acceptMajor: fd.get("acceptMajor") === "on" || fd.get("acceptMajor") === "1" });
   if (!r.ok) return { error: await failureText(r, t, locale) };
+  await noteSkinUpdated(r.id);
   done();
   return { ok: t("appearance.updatedOk", { version: r.version }) };
+}
+
+export type UpdateStep = { ok: true; id: string; from: string; version: string } | { ok: false; id: string; error: string };
+
+/**
+ * ONE skin of "Update all", and the "Update" button of a row: the same function as the update button and the assistant tool (`skins.update`), NEVER with `acceptMajor`
+ * (a major update is only accepted by the form that asks for the tick box, one skin at a time). A failure changes nothing for that skin and does not stop the next ones.
+ */
+export async function updateSkinStepAction(id: string): Promise<UpdateStep> {
+  const { user, t, locale } = await adminCtx({ right: "core:modules.install" });
+  const skin = String(id);
+  const r = await skins.update(skin, { actor: user.email });
+  if (!r.ok) return { ok: false, id: skin, error: await failureText(r, t, locale) };
+  await noteSkinUpdated(skin);
+  done();
+  return { ok: true, id: skin, from: r.from, version: r.version };
+}
+
+/** "Check now": one complete check of the installed skins (catalogue read again, repositories one by one), saved as the report every other part of the admin reads. */
+export async function checkSkinsNowAction(): Promise<ActionState> {
+  const { t } = await adminCtx({ right: "core:modules.install" });
+  const report = await runSkinsCheck();
+  done();
+  const open = report.skins.filter((l) => l.stale && l.status !== "file").length;
+  const n = skinUpdatesCount(report);
+  if (open > 0 && open === report.skins.filter((l) => l.status !== "file").length) return { error: t("appearance.check.unreachable") };
+  if (open > 0) return { error: t("appearance.check.partial", { n: open }) };
+  return { ok: n > 0 ? t("appearance.check.found", { n }) : t("appearance.check.none") };
+}
+
+export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra" }[] } | { ok: false; error: string };
+
+/** The catalogue for "Add a skin", read when the window opens (the page itself never waits for the network). Without the skins already installed. */
+export async function loadCatalogueAction(): Promise<CatalogueListView> {
+  const { t, locale } = await adminCtx({ right: "core:modules.install" });
+  const loc: "fr" | "en" = locale === "fr" ? "fr" : "en";
+  const list = await skins.listCatalogue({ fresh: true });
+  if (list.unreachable) return { ok: false, error: list.message?.[loc] ?? t("skins.error.catalogue") };
+  return {
+    ok: true, saved: list.source !== "repository",
+    items: list.items.filter((i) => !i.installed).slice(0, 60).map((i) => ({
+      id: i.id, name: i.name[loc], description: i.description[loc], ...(i.author ? { author: i.author } : {}), modes: i.modes, ...(i.version ? { version: i.version } : {}),
+      compatible: i.compatible, ...(i.needsNewerCore ? { needsNewerCore: i.needsNewerCore } : {}), origin: i.origin,
+    })),
+  };
+}
+
+export type CreditsView = { ok: true; credits: { file: string; license?: string; author?: string; source?: string }[] } | { ok: false; error: string };
+
+/** Fonts, images and patterns of one skin and their licenses (the "Credits" entry of its menu). */
+export async function skinCreditsAction(id: string): Promise<CreditsView> {
+  const { t } = await adminCtx("admin");
+  if (String(id) === BASIC_ID) return { ok: true, credits: [] };
+  const loaded = await skins.loadInstalledSkin(String(id));
+  if (!loaded.ok) return { ok: false, error: t("skins.error.notfound") };
+  return { ok: true, credits: loaded.manifest.assets.map((a) => ({ file: a.file, ...(a.license ? { license: a.license } : {}), ...(a.author ? { author: a.author } : {}), ...(a.source ? { source: a.source } : {}) })) };
 }
 
 export async function revertSkinAction(_prev: ActionState, fd: FormData): Promise<ActionState> {

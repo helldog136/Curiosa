@@ -102,7 +102,7 @@ export function GrantsEditor({ sections, labels, save, riskyApproval, profiles =
 
   const groups = sections.reduce<string[]>((acc, s) => (acc.includes(s.group) ? acc : [...acc, s.group]), []);
   const summaryRows = (on: boolean) => Object.entries(changes).filter(([, v]) => v === on).map(([name]) => byName.get(name)).filter((x): x is NonNullable<typeof x> => !!x);
-  const btn = "inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
+  const btn = "inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium shadow-sm hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
   const primary = "inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 py-2 text-sm font-semibold text-accent-fg shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
   const dialogClass = "m-auto max-h-[90vh] w-[min(94vw,36rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/60";
 
@@ -127,7 +127,7 @@ export function GrantsEditor({ sections, labels, save, riskyApproval, profiles =
         <div className="grid gap-2 sm:grid-cols-3" role="group" aria-labelledby={`${id}-p`}>
           {(["read", "assistant", "full"] as const).map((p) => (
             <button key={p} type="button" aria-pressed={current === p} onClick={() => applyProfile(p)} data-profile={p}
-              className={`flex min-h-11 flex-col items-start gap-1 rounded-xl border p-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${current === p ? "border-accent bg-accent/10" : "border-line bg-surface hover:border-accent/60"}`}>
+              className={`flex min-h-11 flex-col items-start gap-1 rounded-xl border p-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${current === p ? "border-accent bg-accent/10" : "border-line bg-surface hover:border-accent/60"}`}>
               <span className="font-semibold">{current === p && <span aria-hidden="true">✓ </span>}{labels.profiles[p].name}{current === p && <span className="sr-only"> ({labels.profileCurrent})</span>}</span>
               <span className="text-muted">{labels.profiles[p].lines[0]}</span>
             </button>

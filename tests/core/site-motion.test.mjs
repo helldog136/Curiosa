@@ -214,22 +214,22 @@ test("public only: the admin and the overlays never ask for a reveal, and the ol
 });
 
 // ── the admin form and the texts ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test("form: three segmented choices, a short help under the control (no bubble, no filler); texts FR and EN in parity within the length rules", () => {
-  const page = read("src/app/admin/(panel)/appearance/page.tsx");
-  assert.match(page, /<ActionForm action=\{saveMotion\} floating=\{floatingLabels\(t\)\}/);
-  assert.match(page, /<Segmented name="motion" label=\{t\("appearance\.motion\.label"\)\} help=\{t\("appearance\.motion\.help"\)\} defaultValue=\{motion\}/);
+test("form: three segmented choices, one « ? » on the title, each choice says what it does in its title attribute; texts FR and EN in parity within the length rules", () => {
+  const page = read("src/app/admin/(panel)/appearance/options/page.tsx");
+  assert.match(page, /<MotionCard action=\{saveMotion\} floating=\{floatingLabels\(t\)\}/);
+  assert.match(page, /<Segmented name="motion" label=\{t\("appearance\.motion\.label"\)\} help=\{\[t\("appearance\.motion\.help"\)[^\n]*helpTip equal defaultValue=\{motion\}/);
+  assert.match(page, /helpTip equal/, "ONE bubble on the title, equal columns");
+  assert.doesNotMatch(page, /tip: t\(`appearance\.motion/, "no bubble per choice");
   const fr = JSON.parse(read("src/locales/fr.json")), en = JSON.parse(read("src/locales/en.json"));
-  const keys = ["label", "help", "none", "soft", "full", "save"].map((k) => `appearance.motion.${k}`);
+  const keys = ["label", "help", "none", "soft", "full", "noneTip", "softTip", "fullTip", "invalid", "save"].map((k) => `appearance.motion.${k}`);
   for (const k of keys) { assert.equal(typeof fr[k], "string", k); assert.equal(typeof en[k], "string", k); }
   assert.equal(Object.keys(fr).filter((k) => k.startsWith("appearance.motion.")).length, keys.length, "no unused text");
   assert.equal(Object.keys(en).filter((k) => k.startsWith("appearance.motion.")).length, keys.length);
   for (const l of [fr, en]) {
     assert.ok(l["appearance.motion.label"].length <= 60 && !/:/.test(l["appearance.motion.label"]));
-    assert.ok(l["appearance.motion.help"].length <= 60 && !/!/.test(l["appearance.motion.help"]));
-    for (const k of keys) assert.doesNotMatch(l[k], /\b(clé|slug|instance|token|jeton|API|JSON|cache|CSS|key|script)\b/i, k);
+    assert.ok(l["appearance.motion.help"].length <= 60);
+    for (const k of keys) { assert.doesNotMatch(l[k], /\b(clé|slug|instance|token|jeton|API|JSON|cache|CSS|key|script)\b/i, k); assert.ok(!/!/.test(l[k]), k); }
   }
-  assert.equal(fr["appearance.motion.help"], "Apparition au défilement et fondu entre les pages.");
-  assert.equal(en["appearance.motion.help"], "Fade-in on scroll and a fade between pages.");
   assert.deepEqual(["none", "soft", "full"].map((k) => fr[`appearance.motion.${k}`]), ["Aucune", "Douce", "Complète"]);
   assert.deepEqual(["none", "soft", "full"].map((k) => en[`appearance.motion.${k}`]), ["None", "Soft", "Full"]);
 });

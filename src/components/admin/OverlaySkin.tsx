@@ -234,7 +234,7 @@ export function TweakColour({ name, legend, skinLabel, ownLabel, value, fallback
   const [own, setOwn] = useState(!!value);
   const [colour, setColour] = useState(value ?? fallback);
   const err = useFieldError(name);
-  const pill = "inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-bg px-3.5 text-sm font-medium transition-colors hover:border-accent peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent";
+  const pill = "inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-bg px-3.5 text-sm font-medium hover:border-accent peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent";
   return (
     <fieldset className="min-w-0" data-testid={`tweak-${name}`}>
       <legend className="mb-1 text-sm font-medium">{legend}</legend>

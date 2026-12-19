@@ -214,7 +214,7 @@ export function ImageCropper({ src, initial, warnSmall, onApply, onCancel }: { s
             <div role="group" aria-label={c("ratio")} className="flex flex-wrap gap-1.5">
               {([...RATIOS.map((r) => r.id), "o", "free"] as Mode[]).map((m) => (
                 <button key={m} type="button" aria-pressed={mode === m} onClick={() => pickMode(m)}
-                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${mode === m ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent"}`}>
+                  className={`rounded-full border px-3 py-1.5 text-sm font-medium ${mode === m ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent"}`}>
                   {m === "o" ? c("original") : m === "free" ? c("free") : m}
                 </button>
               ))}

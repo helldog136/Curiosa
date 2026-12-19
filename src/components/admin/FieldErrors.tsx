@@ -118,7 +118,11 @@ export function useFieldErrorsDom(form: RefObject<HTMLElement | null>, errors: F
       // Case à cocher : sous toute la ligne (la case et son libellé), pas au milieu de la phrase.
       const holder = (el as HTMLInputElement).type === "checkbox" ? el.closest("label")?.parentElement : null;
       const row = holder?.tagName === "DIV" ? holder : null;
-      (el.closest("[data-password-wrap]") ?? row ?? el).after(p);
+      // Choix en boutons radio (`Segmented`) : le message va sous tout le groupe, pas au milieu des boutons.
+      const group = (el as HTMLInputElement).type === "radio" ? el.closest("fieldset") : null;
+      (el.closest("[data-password-wrap]") ?? row ?? group ?? el).after(p);
+      // A choice the server refused matches none of the buttons: none is shown as chosen.
+      if (group) root.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(key)}"]`).forEach((r) => { r.checked = false; });
       const before = el.getAttribute("aria-describedby");
       el.setAttribute("aria-invalid", "true");
       el.setAttribute("aria-describedby", [before, id].filter(Boolean).join(" "));

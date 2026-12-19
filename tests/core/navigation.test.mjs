@@ -63,5 +63,5 @@ test("en-tête : quatre dispositions au choix, réseaux sociaux repris de TOUS l
   const actions2 = read("src/app/admin/(panel)/navigation/actions.ts");
   assert.match(read("src/core/skins/appearance.ts"), /isHeaderLayout\(input\.headerLayout\) \? input\.headerLayout : "classic"/);
   assert.match(actions2, /!headerLink\("x", href\)\) return \{ error/);
-  assert.match(read("src/app/admin/(panel)/appearance/page.tsx"), /<HeaderLayoutPicker name="headerLayout"/);
+  assert.match(read("src/app/admin/(panel)/appearance/touches/page.tsx"), /<HeaderLayoutPicker name="headerLayout"/);
 });

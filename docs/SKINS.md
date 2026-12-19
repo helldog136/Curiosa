@@ -449,6 +449,8 @@ Un dépôt peut contenir plusieurs skins (comme `modules/` dans `curiosa-extras`
 
 Même logique que le catalogue des modules (`catalogue/README.md` du cœur, `curiosa-extras/catalogue/index.json`) : le cœur lit le fichier **sur le réseau** (au plus toutes les 15 minutes), garde la dernière copie reçue, n'en embarque aucune ; ajouter un skin au dépôt ne demande **aucune** nouvelle version du cœur.
 
+**Détection des mises à jour (0.64.0).** Le minuteur existant des mises à jour du cœur (toutes les 6 h, la première 5 minutes après le démarrage ; aucun second minuteur) relit le catalogue sans cache (`fresh`), compare chaque skin installé (de site **et** d'overlay) et enregistre un rapport (`updateStatus.ts`, réglage `updates.skinsReport`) : une ligne par skin, `up-to-date`, `update` (version visée, niveau mineur/majeur), `needsCore`, `unchecked` ou `file` (skin ajouté par fichier : rien à comparer). Un skin venu d'un dépôt personnel passe par `checkUpdate`, un à la fois, 12 au plus par passage (le moins récemment vérifié d'abord) ; un dépôt dont le code d'accès est à ressaisir n'est pas interrogé. **Une panne n'écrase jamais le dernier bon état** : la ligne est gardée et marquée `stale`, `checkedAt` reste la date de la dernière vérification réussie. Le menu (pastille sur « Apparence », visible avec `core:modules.install` seulement) et le tableau de bord lisent ce rapport sans réseau (`peekSkinsReport`). **Détection seule : rien n'est installé tout seul** ; la même passe range aussi les fichiers de skin déposés et jamais ajoutés (`sweepStagedFiles`).
+
 ```json
 {
   "version": 1,
@@ -1277,7 +1279,7 @@ Laissé aux lots suivants : le banc d'essai lit `layer.parts` et `demo` (S8) ; l
 
 | Fichier | Rôle |
 |---|---|
-| `src/app/admin/(panel)/appearance/` | la page (`page.tsx`), ses actions (`actions.ts`), la fenêtre d'aperçu (`PreviewDialog.tsx`), les cartes (`SkinCards.tsx`), le catalogue (`CatalogueCard.tsx`), l'ajout par adresse (`PersonalRepo.tsx`, `InspectPanel.tsx`), l'ajout depuis un fichier .zip (`UploadSkin.tsx`, §10.5b), la gestion (`ManageSkin.tsx`), les couleurs (`ColorSection.tsx`) |
+| `src/app/admin/(panel)/appearance/` | (T-096 lot 2) three tabs, one address each: Skins (`page.tsx`, `SkinsTab.tsx`, `skinsModel.ts`), Adjustments (`touches/page.tsx`), Options (`options/page.tsx`); the header with the tab links (`AppearanceHeader.tsx`); actions (`actions.ts`); one table of skins with its row actions (`SkinRowActions.tsx`), "Update all" (`UpdateAllDialog.tsx`), "Add a skin" window (`AddSkinDialog.tsx`, `AddSkin.tsx`, `CataloguePanel.tsx`); the preview window (`PreviewDialog.tsx`); adding from an address (`PersonalRepo.tsx`, `InspectPanel.tsx`) or a .zip file (`UploadSkin.tsx`, §10.5b); the colors (`ColorSection.tsx`) |
 | `src/core/skins/appearance.ts` | **tout ce que la page écrit** : `chooseSkin`, `resetToSkin`, `undoLastChange`, `saveSkinOptions`, `saveRetouches` (+ `parseRetouchForm`, `checkRetouchInput`), `readSnapshot` ; aucun accès à Next |
 | `src/core/skins/appearanceView.ts` | le modèle de la page (`loadAppearanceView`), composé avec les mêmes fonctions que le rendu du site ; `activePreviewTokens` pour l'éditeur d'entrée |
 | `src/core/skins/previewToken.ts`, `render.ts` (`resolveLook(…, { previewSkinId })`), `src/proxy.ts`, `src/app/(site)/layout.tsx` | l'aperçu d'un skin avant de l'utiliser |

@@ -34,6 +34,7 @@ import { overlaysUseful } from "@/core/overlays/presence";
 import { can, hasRole } from "@/core/auth/access";
 import { getUpdateCheck, readVersion } from "@/core/updates/service";
 import { peekModulesReport } from "@/core/modules/updateStatus";
+import { skinUpdatesBadge } from "@/core/skins/updateStatus";
 import { MobileMenu } from "@/components/admin/MobileMenu";
 import { ADMIN_MAIN_ID, SkipLink } from "@/components/admin/SkipLink";
 import { CropLabelsProvider } from "@/components/admin/CropLabels";
@@ -81,6 +82,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const updateAvailable = can(user, "core:updates") && (await getUpdateCheck().catch(() => null))?.available === true;
   // Modules en retard : jamais d'attente du réseau ici (menu de toutes les pages) ; la vérification se fait en arrière-plan et reste en mémoire quelques minutes.
   const modulesBehind = can(user, "core:modules.install") ? (peekModulesReport()?.outdated.length ?? 0) : 0;
+  // Skins with an update ready (site, overlay, personal): the saved report of the 6-hourly check, never the network; same right as the page that installs (R35).
+  const skinsBehind = await skinUpdatesBadge(can(user, "core:modules.install"));
   const aiWaiting = can(user, "core:mcp.tokens") ? (await maintenanceSummary().catch(() => null))?.total ?? 0 : 0;
   // Garde du démarrage (0.2.0) : un AVERTISSEMENT seulement si la mise à niveau des données n'est pas terminée (le site public reste servi, jamais bloqué : la mise à niveau reprend à chaque démarrage).
   const legacyPending = canManage ? await legacyConversionPending() : false;
@@ -152,6 +155,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const openDefault = (id: keyof typeof SECTION_STATE_ID) => !SECTIONS_CLOSED_BY_DEFAULT.includes(SECTION_STATE_ID[id]);
   const connectionsLink: SidebarLink | null = showConnections && canOpen(user, CONNECTIONS_LINK.href, owners) ? { ...CONNECTIONS_LINK, also: connectionLinks.flatMap(entryTargets) } : null;
   const siteList = [...openable(user, siteLinks({ canManage, editor }), owners), ...(connectionsLink ? [connectionsLink] : [])];
+  const siteBadges: Record<string, { count: number; label: string }> = { appearance: { count: skinsBehind, label: t("nav.badge.updates") } };
   const adminList = adminEntries.map((id) => ({ id, link: adminLink(id, { tabs: maintenanceTabList, unpinnedPages }) })).filter(({ link }) => canOpen(user, link.href, owners));
   const targetsOf = (ls: readonly { href: string; also: readonly string[] }[]) => ls.flatMap((l) => [l.href, ...l.also]);
   const sectionBadge = (items: Entry[], extra?: { badge: number }) => items.reduce((n, m) => n + m.badge, 0) + (extra?.badge ?? 0);
@@ -170,7 +174,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   };
 
   const roleLabel = user.level === "none" ? t("role.custom") : t(`role.${user.level}`);
-  const rowCls = "flex min-h-11 items-center rounded-xl px-2 py-2 text-sm transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  const rowCls = "flex min-h-11 items-center rounded-xl px-2 py-2 text-sm hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -234,8 +238,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           )}
           {siteList.length > 0 && (
             <div data-testid="nav-section-site">
-              <NavGroup id={SECTION_STATE_ID.site} title={t("nav.site")} icon="globe" targets={targetsOf(siteList)} stored={stateOf("site")} openByDefault badgeLabel="">
-                {siteList.map((l) => coreLink(l))}
+              <NavGroup id={SECTION_STATE_ID.site} title={t("nav.site")} icon="globe" targets={targetsOf(siteList)} stored={stateOf("site")} openByDefault badge={siteList.reduce((n, l) => n + (siteBadges[l.id]?.count ?? 0), 0)} badgeLabel={t("nav.badge.updates")}>
+                {siteList.map((l) => coreLink(l, siteBadges[l.id]))}
               </NavGroup>
             </div>
           )}

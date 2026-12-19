@@ -46,6 +46,16 @@
    "shell": "panel",
    "guard": "admin"
   },
+  "/admin/appearance/options": {
+   "kind": "page",
+   "shell": "panel",
+   "guard": "admin"
+  },
+  "/admin/appearance/touches": {
+   "kind": "page",
+   "shell": "panel",
+   "guard": "admin"
+  },
   "/admin/assistants": {
    "kind": "page",
    "shell": "panel",

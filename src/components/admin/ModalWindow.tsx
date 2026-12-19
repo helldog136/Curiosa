@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef } from "react";
+import { leaveWithFade } from "./modalExit";
 import { MODAL_WIDTH, type ModalSize } from "./modalWidth";
 import { askConfirm } from "./confirmDialog";
 import { openModal } from "./modalFocus";
@@ -58,8 +59,12 @@ export function ModalWindow({ children, label, title, closeLabel, closeHref, onC
   const latest = useRef({ onClose, guard });
   useEffect(() => { latest.current = { onClose, guard }; });
 
+  const veil = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
   const close = useCallback((force = false) => {
-    const { onClose: leave, guard: ask } = latest.current;
+    const { onClose: realLeave, guard: ask } = latest.current;
+    // Leaving fades the veil out (opacity only, token duration, 1 ms under reduced motion) and only then unmounts: focus, inertness and Esc stay as they were until then.
+    const leave = () => { if (leaving.current) return; leaving.current = true; leaveWithFade(veil.current, realLeave); };
     if (force || !ask || !dirty.current) { leave(); return; }
     // The question is a modal box: the page (so this window) is inert while it is open, and Esc or a click beside answer the box, not the window.
     void askConfirm(ask.message, { confirmLabel: ask.discard, cancelLabel: ask.keep, danger: true, focusCancel: true }).then((discard) => { if (discard) leave(); });
@@ -74,7 +79,7 @@ export function ModalWindow({ children, label, title, closeLabel, closeHref, onC
 
   const edited = () => { dirty.current = true; };
   return (
-    <div className="modal-veil fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 backdrop-blur-sm sm:items-start sm:p-4 lg:p-6" data-testid={testid}
+    <div ref={veil} className="focus-veil fixed inset-0 z-50 flex items-stretch justify-center sm:items-start sm:p-4 lg:p-6" data-testid={testid}
       onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div ref={panel} role="dialog" aria-modal="true" aria-label={title ? undefined : label} aria-labelledby={title ? titleId : undefined} tabIndex={-1} data-testid={`${testid}-panel`}
         onInput={guard ? edited : undefined} onChange={guard ? edited : undefined}
@@ -83,7 +88,7 @@ export function ModalWindow({ children, label, title, closeLabel, closeHref, onC
         <div className={`sticky top-0 z-10 -mx-4 mb-2 flex items-center gap-3 border-b border-line/60 bg-surface px-3 py-2 sm:-mx-8 sm:px-5 ${title ? "justify-between" : "justify-end"}`}>
           {title && <h2 id={titleId} className={`${wrapTitle ? "min-w-0 break-words" : "min-w-0 truncate"} pl-1 text-lg font-semibold sm:pl-0`} title={title}>{title}</h2>}
           {(() => {
-            const look = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium text-fg shadow-sm transition-colors hover:border-accent hover:text-accent";
+            const look = "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium text-fg shadow-sm hover:border-accent hover:text-accent";
             const inner = <><span aria-hidden>✕</span>{closeLabel}</>;
             return closeHref
               ? <a href={closeHref} onClick={(e) => { e.preventDefault(); close(); }} data-testid="modal-close" className={look}>{inner}</a>

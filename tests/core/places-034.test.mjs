@@ -258,3 +258,18 @@ test("new texts exist in both languages with the same variables", () => {
   assert.ok(keys.length >= 20);
   for (const k of keys) { assert.ok(fr[k], `fr ${k}`); assert.deepEqual((en[k].match(/\{\w+\}/g) ?? []).sort(), (fr[k].match(/\{\w+\}/g) ?? []).sort(), k); }
 });
+
+test("every core section link with an anchor points at a page that really holds that anchor", () => {
+  const dir = (href) => path.join("src/app/admin/(panel)", href.replace(/^\/admin\//, ""));
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
+  for (const s of C.CORE_SECTIONS) {
+    const m = /^(\/admin\/[a-z/-]+)#([\w-]+)$/.exec(s.href);
+    if (!m) continue;
+    const d = dir(m[1]);
+    assert.ok(fs.existsSync(d), `${s.id}: page ${m[1]} exists`);
+    const src = walk(d).map((f) => fs.readFileSync(f, "utf8")).join("\n");
+    assert.ok(src.includes(`id="${m[2]}"`) || src.includes(`"${m[2]}"`), `${s.id}: anchor #${m[2]} exists under ${m[1]}`);
+  }
+  assert.equal(C.CORE_SECTIONS.find((s) => s.id === "colors").href, "/admin/appearance/touches#couleurs");
+  assert.equal(C.CORE_SECTIONS.find((s) => s.id === "background").href, "/admin/appearance/touches#arriere-plan");
+});
