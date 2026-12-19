@@ -38,7 +38,7 @@ test("appearance: the current skin is listed once (first, marked) with no summar
   assert.match(read("src/app/admin/(panel)/appearance/skinsModel.ts"), /\.\.\.lines\.filter\(\(l\) => l\.active\), \.\.\.lines\.filter\(\(l\) => !l\.active\)/, "the active skin leads the one list");
   assert.match(tab, /const lines = orderLines\(model\.lines\)/);
   for (const v of both("appearance.add.help")) assert.doesNotMatch(v, /relus|confiance|reviewed|confidence/i);
-  assert.match(read("src/app/admin/(panel)/appearance/options/page.tsx"), /view\.switchAvailable && <HelpTip always help=\{t\("appearance\.visitors\.help"\)\}/, "the light/dark explanation is a tip, and only when the switch exists");
+  assert.match(read("src/app/admin/(panel)/appearance/options/page.tsx"), /<HelpTip always help=\{t\("appearance\.visitors\.help"\)\}/, "the light/dark explanation is a tip, never a paragraph");
 });
 
 test("settings: the low-disk line is shown once per page, not under every upload field", () => {

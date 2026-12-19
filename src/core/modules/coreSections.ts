@@ -43,7 +43,7 @@ export const CORE_SECTIONS: readonly CoreSection[] = [
   { id: "colors", place: "site.appearance.colors", title: "appearance.touch.colors", href: `${APPEARANCE_HREF}/touches#couleurs`, settings: [{ label: "settings.background" }, { label: "settings.accent" }] },
   { id: "fonts", place: "site.appearance.fonts", title: "settings.font", href: `${APPEARANCE_HREF}/touches#polices`, settings: [] },
   { id: "background", place: "site.appearance.background", title: "settings.layers", href: `${APPEARANCE_HREF}/touches#arriere-plan`, settings: [{ label: "settings.layer.glow" }, { label: "settings.layer.pattern" }] },
-  { id: "visitors", place: "site.appearance.skin", title: "appearance.visitors.title", href: `${APPEARANCE_HREF}`, settings: [] },
+  { id: "visitors", place: "site.appearance.skin", title: "appearance.visitors.title", href: `${APPEARANCE_HREF}/options`, settings: [] },
 
   { id: "home", place: "site.home.home", title: "homemenu.tab.home", href: HOME_HREF, settings: [] },
   { id: "menu", place: "site.home.menu", title: "homemenu.tab.menu", href: NAVIGATION_HREF, settings: [] },

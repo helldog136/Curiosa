@@ -1,6 +1,7 @@
 "use client";
 
 import { MoreOptions } from "@/components/admin/MoreOptions";
+import { HelpTip } from "@/components/admin/HelpTip";
 import { useAL } from "./AppearanceLabels";
 import type { InspectView } from "./actions";
 
@@ -34,7 +35,7 @@ export function InspectPanel({ data, locale }: { data: Summary; locale: "fr" | "
           ))}
         </ul>
       )}
-      <p className="text-sm" data-testid="inspect-permissions"><span aria-hidden="true">✓</span> {al("appearance.permissions")}</p>
+      <p className="flex items-center gap-1 text-sm" data-testid="inspect-permissions"><span aria-hidden="true">✓</span> {al("appearance.permissions.short")}<HelpTip always help={al("appearance.permissions")} name={al("appearance.permissions.short")} /></p>
       {data.unreadable && data.unreadable.length > 0 && (
         <div role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">
           <p className="font-medium">{al("appearance.unreadable")}</p>

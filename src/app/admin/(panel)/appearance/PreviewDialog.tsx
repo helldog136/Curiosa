@@ -86,7 +86,7 @@ export function PreviewWindow({ open, onClose, skinId, skinName, bothModes, page
               </fieldset>
             )}
           </div>
-          <p className="px-3 pt-2 text-[13px] text-muted sm:px-5">{al("appearance.preview.note")}{loading && !error ? <span role="status"> · {al("appearance.preview.loading")}</span> : null}</p>
+          <p role="status" className="px-3 pt-2 text-[13px] text-muted empty:hidden sm:px-5">{loading && !error ? al("appearance.preview.loading") : null}</p>
           <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-bg/60 p-2 sm:p-4">
             {error ? <p role="alert" className="m-4 rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{error}</p> : src && (
               <iframe ref={frame} src={src} title={al("appearance.preview.frameTitle", { name: skinName })} data-testid="preview-frame"

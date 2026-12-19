@@ -201,7 +201,7 @@ test("détails d'un dépôt : ce que le skin ne peut PAS faire, licences, lisibi
   const data = { ok: true, mode: "summary", url: "https://x/y", origin: "personal", compatible: true, installable: false, name: { fr: "Pâle", en: "Pale" }, description: { fr: "Trop pâle.", en: "Too pale." }, version: "1.0.0", author: "Moi", license: "MIT", modes: ["light"], sizeKb: 12,
     assets: [{ file: "fonts/a.woff2", kind: "font", license: "OFL-1.1", author: "Fonderie" }], readme: "# Titre\n<script>alert(1)</script> **gras**", licenseText: "MIT License", previews: [{ alt: "Accueil", dataUrl: "data:image/webp;base64,AAAA" }], issues: ["Une remarque."], unreadable: ["Le texte serait trop pâle sur le fond (rapport 2,1 ; il faut au moins 4,5)."] };
   const html = render(React.createElement(InspectPanel, { data, locale: "fr" }));
-  assert.match(html, /data-testid="inspect-permissions"[^>]*><span aria-hidden="true">✓<\/span> Ce skin ne peut changer que l&#x27;apparence : il ne peut ni faire tourner de programme/);
+  assert.match(html, /data-testid="inspect-permissions"[^>]*><span aria-hidden="true">✓<\/span> Ne change que l&#x27;apparence[\s\S]*Ce skin ne peut changer que l&#x27;apparence : il ne peut ni faire tourner de programme/, "visible: three words and a ✓; the long precision is in the « ? »");
   assert.match(html, /role="alert"[^>]*>[\s\S]*Ce skin n&#x27;est pas assez lisible, il ne sera pas installé :[\s\S]*trop pâle/);
   assert.match(html, /fonts\/a\.woff2<\/span> · OFL-1\.1 · Fonderie/);
   assert.match(html, /<pre[^>]*>[^<]*&lt;script&gt;alert\(1\)&lt;\/script&gt;/, "le README est du texte : rien n'est interprété");
@@ -254,7 +254,7 @@ test("page, site existant sans skin : titre « Apparence », trois onglets, skin
   assert.match(touches, /data-tab="touches"/);
   assert.doesNotMatch(touches, /name="palette" value="both"/, "basic n'a qu'un mode");
   const options = await page("fr", "owner", "options/page");
-  assert.match(options, /data-testid="visitor-switch"[\s\S]*Ce skin n&#x27;a qu&#x27;un seul mode/);
+  assert.match(options, /data-testid="visitor-switch"[^>]*data-switch="off"[\s\S]*Non configuré[\s\S]*Ce skin n&#x27;a qu&#x27;un seul mode[\s\S]*Changer de skin/);
   assert.match(options, /data-testid="motion-card"/);
 });
 
@@ -266,7 +266,7 @@ test("page, avec un skin à deux modes choisi : « Annuler », Personnaliser dan
   await setSetting("theme.dark.accent", "#aaccff");
   await setSetting("theme.palette", "both");
   const html = await page("fr");
-  assert.match(html, /data-testid="undo-banner"[^>]*>[\s\S]*Vous venez de changer de skin[\s\S]*Skin de base/);
+  assert.match(html, /data-testid="undo-banner"[^>]*>[\s\S]*Skin changé\. Annuler remet « Skin de base » et vos retouches/);
   assert.ok(html.indexOf('data-testid="skin-row-duo"') < html.indexOf('data-testid="skin-row-basic"'), "le skin en cours est la première ligne");
   assert.match(html, /data-testid="skin-row-duo"[\s\S]*data-testid="in-use"/);
   // (0.44.0) the skin's own options moved to the customization page: the menu of the skin in use links to it
@@ -285,17 +285,17 @@ test("page, avec un skin à deux modes choisi : « Annuler », Personnaliser dan
 
   const touches = await page("fr", "owner", "touches/page");
   assert.match(touches, /role="tablist"/);
-  assert.match(touches, /data-testid="reset-card"[\s\S]*Remet les couleurs, la police, le halo, le fond et l&#x27;en-tête de « Duo de test »/);
+  assert.match(touches, /data-testid="reset-card"[\s\S]*Remet les couleurs, la police, le halo, le fond et l&#x27;en-tête de « Duo de test »\./);
   assert.match(touches, /<input type="radio"[^>]*name="glow"[^>]*value="skin"[^>]*\/><span[^>]*>Celui du skin<\/span>/, "halo : « celui du skin », en boutons côte à côte (R19)");
   assert.match(touches, /<input type="radio"[^>]*name="bgPreset"[^>]*value="skin"[^>]*\/><span[^>]*>Celui du skin<\/span>/, "fond : « celui du skin », en boutons côte à côte (R19)");
   assert.doesNotMatch(touches, /<select[^>]*name="(glow|bgPreset)"/, "plus de liste déroulante pour 2 à 4 choix");
   assert.match(touches, /name="light_background"[\s\S]*name="dark_accent"/);
   const options = await page("fr", "owner", "options/page");
-  assert.match(options, /data-testid="visitor-switch"[\s\S]*data-switch="on"[^>]*>Votre public peut choisir Clair, Sombre ou Automatique/);
+  assert.match(options, /data-testid="visitor-switch"[^>]*data-switch="on"[\s\S]*Configuré/);
   // anglais : même structure
   const en = await page("en");
   assert.match(en, /<h1[^>]*>Appearance<\/h1>/);
-  assert.match(await page("en", "owner", "options/page"), /Your visitors can pick Light, Dark or Automatic/);
+  assert.match(await page("en", "owner", "options/page"), /data-switch="on"[\s\S]*Configured/);
   const shape = (h) => [...h.matchAll(/data-testid="([a-z-]+)"/g)].map((m) => m[1]).join(",");
   assert.equal(shape(en), shape(html), "mêmes blocs en français et en anglais");
   assert.doesNotMatch(en, /\bappearance\.[a-z]+\.?[A-Za-z.]*/);
@@ -315,7 +315,7 @@ test("page, un skin cassé : l'encadré le dit, le skin de base s'applique, rien
   fs.rmSync(path.join(SKINS, "plain-light"), { recursive: true });
   S.clearSkinCaches();
   html = await page("fr");
-  assert.match(html, /data-testid="active-problem"[^>]*>Le skin choisi n&#x27;est plus utilisable/);
+  assert.match(html, /data-testid="active-problem"[^>]*>Le skin choisi n&#x27;est plus utilisable[^<]*\. Le skin de base s&#x27;applique\./);
   assert.match(html, /Inutilisable/);
   assert.match(html, /title="Les fichiers de ce skin sont introuvables/, "la raison est dite sur la pastille de la ligne");
 });
