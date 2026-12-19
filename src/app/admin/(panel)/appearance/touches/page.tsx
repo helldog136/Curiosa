@@ -202,7 +202,7 @@ export default async function AppearanceTouchesPage() {
 
                 <TouchesForm action={saveAppearance} floating={floatingLabels(t)} submitLabel={t("appearance.touch.save")} pendingLabel={t("appearance.touch.saving")}>
                   {advanced && <input type="hidden" name="__adv" value="1" />}
-                  <MoreOptions title={t("appearance.touch.colors")} summary={colorsSummary}>
+                  <MoreOptions id="couleurs" title={t("appearance.touch.colors")} summary={colorsSummary}>
                     <ColorSection locale={locale} modes={view.modes} palette={view.palette} legacy={legacy} advanced={advanced} single={single}
                       both={{ light: view.both.light, dark: view.both.dark }} skinColors={{ light: baseValues("light"), dark: baseValues("dark") }}
                       skinBackgrounds={{ light: view.skinColors.light?.background, dark: view.skinColors.dark?.background }} names={names} labels={pickerLabels} />
@@ -213,7 +213,7 @@ export default async function AppearanceTouchesPage() {
                         centered: { title: t("settings.header.centered"), help: t("settings.header.centeredHelp") }, minimal: { title: t("settings.header.minimal"), help: t("settings.header.minimalHelp") } }} />
                     <a href={NAVIGATION_HEADER_HREF} className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline underline-offset-2" data-testid="header-links">{t("appearance.header.links", { page: t("nav.homeMenu") })} →</a>
                   </MoreOptions>
-                  <MoreOptions title={t("settings.layers")} summary={layersSummary}>
+                  <MoreOptions id="arriere-plan" title={t("settings.layers")} summary={layersSummary}>
                     <div className="space-y-5" data-testid="bg-layers">{layers}</div>
                   </MoreOptions>
                 </TouchesForm>

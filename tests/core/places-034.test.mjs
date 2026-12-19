@@ -270,6 +270,6 @@ test("every core section link with an anchor points at a page that really holds 
     const src = walk(d).map((f) => fs.readFileSync(f, "utf8")).join("\n");
     assert.ok(src.includes(`id="${m[2]}"`) || src.includes(`"${m[2]}"`), `${s.id}: anchor #${m[2]} exists under ${m[1]}`);
   }
-  assert.equal(C.CORE_SECTIONS.find((s) => s.id === "colors").href, "/admin/appearance/touches#retouches-form");
-  assert.equal(C.CORE_SECTIONS.find((s) => s.id === "background").href, "/admin/appearance/touches#retouches-form");
+  assert.equal(C.CORE_SECTIONS.find((s) => s.id === "colors").href, "/admin/appearance/touches#couleurs");
+  assert.equal(C.CORE_SECTIONS.find((s) => s.id === "background").href, "/admin/appearance/touches#arriere-plan");
 });
