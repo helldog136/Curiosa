@@ -211,7 +211,7 @@ export function PageTabs({ tabs, initial, labels, history = "push", surface = "p
       <button key={t.id} id={`tab-${t.id}`} type="button" role="tab" aria-selected={on} aria-controls={`tabpanel-${t.id}`} tabIndex={on ? 0 : -1}
         data-testid={`tab-${t.id}`} data-group={split ? (t.group ?? "content") : undefined} data-dirty={mark?.dirty ? "1" : undefined} data-error={mark?.error ? "1" : undefined}
         onClick={() => { choose(t.id); toPanelTop(); }}
-        className={`relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-[15px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-4 ${on ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}>
+        className={`relative flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3.5 text-[15px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-4 ${on ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}>
         {split && t.group === "module" && <span className="sr-only">{groupLabel}</span>}
         {t.label}
         {mark?.error ? (

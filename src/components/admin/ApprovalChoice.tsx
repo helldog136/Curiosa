@@ -57,7 +57,7 @@ export function ApprovalChoice({ current, onChange, labels }: { current: "human"
           return (
             <button key={o.value} ref={refs[i]} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={pending} data-value={o.value}
               onClick={() => void choose(o.value)} onKeyDown={(e) => onKey(e, i)}
-              className="flex min-h-11 min-w-[10rem] flex-1 items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-checked:bg-accent aria-checked:text-accent-fg aria-checked:shadow-sm disabled:cursor-progress">
+              className="flex min-h-11 min-w-[10rem] flex-1 items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-checked:bg-accent aria-checked:text-accent-fg aria-checked:shadow-sm disabled:cursor-progress">
               <span aria-hidden="true" className={`mr-1.5 ${on ? "" : "invisible"}`}>✓</span><span className="[overflow-wrap:anywhere]">{o.label}</span>
             </button>
           );

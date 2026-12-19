@@ -84,7 +84,7 @@ export function SetupWizard({ strings, uiLocales, locales, initialLang = "en", n
     <ProgressLabelsProvider labels={progressLabels}>
     <div className="mx-auto max-w-xl px-4 py-10 sm:py-16">
       <div className="mb-6 flex items-center gap-3" role="progressbar" aria-valuenow={progressPercent(step, isLast)} aria-valuemin={0} aria-valuemax={100} aria-label={stepText}>
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${progressPercent(step, isLast)}%` }} /></div>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-accent" style={{ width: `${progressPercent(step, isLast)}%` }} /></div>
         <span className="text-sm text-muted" data-testid="setup-step">{stepText}</span>
       </div>
       <div className={`${ui.card} !p-6 sm:!p-9`}>

@@ -155,7 +155,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
                           {(["up", "down"] as const).map((dir) => (
                             <form key={dir} action={moveSocial.bind(null, r.key, dir)}>
                               <button type="submit" disabled={dir === "up" ? i === 0 : i === rows.length - 1} aria-label={t(dir === "up" ? "social.up" : "social.down", { name: r.name })} title={t(dir === "up" ? "social.up" : "social.down", { name: r.name })}
-                                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface text-lg transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"><span aria-hidden="true">{dir === "up" ? "↑" : "↓"}</span></button>
+                                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface text-lg hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"><span aria-hidden="true">{dir === "up" ? "↑" : "↓"}</span></button>
                             </form>
                           ))}
                         </div>

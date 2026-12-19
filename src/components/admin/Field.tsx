@@ -141,7 +141,7 @@ export function CheckboxGroup({ label, name, options, checked, help, hint, flag 
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-bg">
         {options.map((o) => (
           <li key={o.value}>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-[15px] transition-colors hover:bg-surface">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-[15px] hover:bg-surface">
               <input type="checkbox" name={name} value={o.value} defaultChecked={checked.includes(o.value)} className="h-5 w-5 shrink-0 accent-[var(--v-accent)]" />
               <span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span>
             </label>

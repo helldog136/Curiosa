@@ -38,7 +38,7 @@ export function TopicPicker({ options, current, allHref, labels }: { options: To
     <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="topic-facets">
       <details ref={root} className="relative" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) queueMicrotask(() => input.current?.focus()); else setQuery(""); }}>
         <summary data-testid="topic-picker" aria-label={labels.label}
-          className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-bg px-4 text-[15px] font-medium transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+          className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-bg px-4 text-[15px] font-medium hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
           <span>{labels.label}</span><span aria-hidden className="text-xs text-muted">▾</span>
         </summary>
         <div className="absolute left-0 top-full z-30 mt-1 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-2 shadow-lg">

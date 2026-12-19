@@ -150,7 +150,7 @@ export default async function RedirectsPage({ searchParams }: { searchParams: Pr
               <nav aria-label={t("redirects.state.label")} className="flex flex-wrap gap-2" data-testid="redirects-states">
                 {[["", t("table.all"), list.counts.all] as const, ...STATES.map((s) => [s, t(`redirects.state.pill.${s}`), list.counts[s]] as const)].map(([id, label, n]) => (
                   <Link key={id || "all"} href={href(q, 1, id)} aria-current={(state ?? "") === id ? "true" : undefined} scroll={false}
-                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors ${(state ?? "") === id ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent hover:text-accent"}`}>
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${(state ?? "") === id ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent hover:text-accent"}`}>
                     {label}<span className={(state ?? "") === id ? "opacity-80" : "text-muted"}>{n}</span>
                   </Link>
                 ))}

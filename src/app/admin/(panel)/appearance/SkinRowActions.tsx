@@ -20,8 +20,8 @@ import { isMajor, primaryOf, type SkinLine } from "./skinsModel";
 
 export type Which = "major" | "access" | "revert" | "remove" | "credits" | "preview";
 
-const MENU = "flex min-h-11 w-full items-center justify-start gap-2 px-4 text-left text-sm transition-colors hover:bg-bg";
-const MENU_DANGER = "mt-2 flex min-h-11 w-full items-center justify-start gap-2 border-t border-line px-4 text-left text-sm font-medium text-red-700 transition-colors hover:bg-red-500/10";
+const MENU = "flex min-h-11 w-full items-center justify-start gap-2 px-4 text-left text-sm hover:bg-bg";
+const MENU_DANGER = "mt-2 flex min-h-11 w-full items-center justify-start gap-2 border-t border-line px-4 text-left text-sm font-medium text-red-700 hover:bg-red-500/10";
 
 function RowDialog(props: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
   const al = useAL();

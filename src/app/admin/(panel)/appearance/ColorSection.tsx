@@ -61,7 +61,7 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
             {(["single", "both"] as const).map((p) => (
               <label key={p} className="block cursor-pointer">
                 <input type="radio" name="palette" value={p} checked={palette === p} onChange={() => setPalette(p)} className="peer sr-only" />
-                <span className="block min-h-11 rounded-2xl border border-line bg-bg p-4 transition-colors peer-checked:border-accent peer-checked:bg-accent/5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+                <span className="block min-h-11 rounded-2xl border border-line bg-bg p-4 peer-checked:border-accent peer-checked:bg-accent/5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
                   <span className="block text-sm font-semibold">{al(`appearance.palette.${p}`)}</span>
                   <span className="block text-[13px] text-muted">{al(`appearance.palette.${p}Help`)}</span>
                 </span>
