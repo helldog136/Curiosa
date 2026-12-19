@@ -163,14 +163,16 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
   // The status line: a check that failed in the browser, else what the server answered (nothing while sending: the button says it works).
   // A success fades after STATUS_OK_MS like everywhere else (the answer it belongs to is remembered as "faded"); a problem stays until the next send.
   const [faded, setFaded] = useState<unknown>(null);
-  const answered: ActionStatusValue = state ? statusFromAnswer(state, { done: p("done"), fixFields: p("fixFields") }) : null;
+  // One field in error already says it under the field (and has the focus): a second line "see above" would say the same thing twice (R33.7).
+  const oneFieldError = !state?.error && Object.keys(state?.errors ?? {}).length === 1;
+  const answered: ActionStatusValue = state && !oneFieldError ? statusFromAnswer(state, { done: p("done"), fixFields: p("fixFields") }) : null;
   useEffect(() => {
     if (!state || statusLifetime(answered) === null) return;
     const timer = window.setTimeout(() => setFaded(state), statusLifetime(answered)!);
     return () => window.clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
-  const status: ActionStatusValue = pending ? null : clientErrors ? { tone: "error", text: p("fixFields") } : faded === state ? null : answered;
+  const status: ActionStatusValue = pending ? null : clientErrors ? (Object.keys(clientErrors).length > 1 ? { tone: "error", text: p("fixFields") } : null) : faded === state ? null : answered;
   const recent: "ok" | "error" | null = state && state !== seen ? (state.ok ? "ok" : state.error || state.errors ? "error" : null) : null;
   const visible = !!floating && (dirty || recent !== null);
   useEffect(() => { show(id, visible, ref.current, dirty); }, [id, visible, dirty]);

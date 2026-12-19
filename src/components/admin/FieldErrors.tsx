@@ -121,6 +121,8 @@ export function useFieldErrorsDom(form: RefObject<HTMLElement | null>, errors: F
       // Choix en boutons radio (`Segmented`) : le message va sous tout le groupe, pas au milieu des boutons.
       const group = (el as HTMLInputElement).type === "radio" ? el.closest("fieldset") : null;
       (el.closest("[data-password-wrap]") ?? row ?? group ?? el).after(p);
+      // A choice the server refused matches none of the buttons: none is shown as chosen.
+      if (group) root.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(key)}"]`).forEach((r) => { r.checked = false; });
       const before = el.getAttribute("aria-describedby");
       el.setAttribute("aria-invalid", "true");
       el.setAttribute("aria-describedby", [before, id].filter(Boolean).join(" "));

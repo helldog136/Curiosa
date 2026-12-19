@@ -29,24 +29,25 @@ export default async function AppearanceOptionsPage() {
   const view = await loadAppearanceView();
   const motion = await getMotion();
   const two = view.modes.length === 2;
-  const state = view.switchAvailable ? "configured" : two ? "degraded" : "notConfigured";
+  const state = view.switchAvailable ? "configured" : two ? "oneMode" : "single";
+  const only = view.modes[0] === "light" ? "lightOnly" : "darkOnly";
   return (
     <div className="space-y-6 pb-20">
       <AppearanceHeader t={t} current="options" />
 
       <MotionCard action={saveMotion} floating={floatingLabels(t)} submitLabel={t("appearance.motion.save")} pendingLabel={t("progress.saving")}>
-        <Segmented name="motion" label={t("appearance.motion.label")} defaultValue={motion}
-          options={MOTION_LEVELS.map((v) => ({ value: v, label: t(`appearance.motion.${v}`), tip: t(`appearance.motion.${v}Tip`) }))} />
+        <Segmented name="motion" label={t("appearance.motion.label")} help={t("appearance.motion.help")} helpTip equal defaultValue={motion}
+          options={MOTION_LEVELS.map((v) => ({ value: v, label: t(`appearance.motion.${v}`), title: t(`appearance.motion.${v}Tip`) }))} />
       </MotionCard>
 
       <section aria-labelledby="visitors-title" className={`${ui.card} flex flex-wrap items-center gap-x-3 gap-y-2`} data-testid="visitor-switch" data-switch={view.switchAvailable ? "on" : "off"}>
         <h2 id="visitors-title" className="flex items-center gap-1 text-lg font-semibold">{t("appearance.visitors.title")}<HelpTip always help={t("appearance.visitors.help")} name={t("appearance.visitors.title")} /></h2>
-        <StatusPill tone={state === "configured" ? "ok" : state === "degraded" ? "warn" : "neutral"} testid="visitor-state">{t(`connection.state.${state}`)}</StatusPill>
+        <StatusPill tone={state === "configured" ? "ok" : state === "oneMode" ? "warn" : "neutral"} testid="visitor-state">{state === "configured" ? t("connection.state.configured") : state === "oneMode" ? t("appearance.visitors.oneMode") : t(`appearance.modes.${only}`)}</StatusPill>
         {state !== "configured" && (
           <>
-            <p className="basis-full text-sm" data-testid="visitor-reason">{state === "degraded" ? t("appearance.visitors.offOneMode") : t("appearance.visitors.offSkin")}</p>
-            <Link href={state === "degraded" ? `${APPEARANCE_HREF}/touches#couleurs` : `${APPEARANCE_HREF}#choose-skin`} className={`${ui.btn} min-h-11`} data-testid="visitor-fix">
-              {state === "degraded" ? t("appearance.visitors.fixColors") : t("appearance.change")} →
+            <p className="basis-full text-sm" data-testid="visitor-reason">{state === "oneMode" ? t("appearance.visitors.offOneMode") : t("appearance.visitors.offSkin")}</p>
+            <Link href={state === "oneMode" ? `${APPEARANCE_HREF}/touches#couleurs` : `${APPEARANCE_HREF}#choose-skin`} className={`${ui.btn} min-h-11`} data-testid="visitor-fix">
+              {state === "oneMode" ? t("appearance.visitors.fixColors") : t("appearance.change")} →
             </Link>
           </>
         )}

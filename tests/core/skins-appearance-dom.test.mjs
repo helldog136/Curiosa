@@ -254,7 +254,7 @@ test("page, site existant sans skin : titre « Apparence », trois onglets, skin
   assert.match(touches, /data-tab="touches"/);
   assert.doesNotMatch(touches, /name="palette" value="both"/, "basic n'a qu'un mode");
   const options = await page("fr", "owner", "options/page");
-  assert.match(options, /data-testid="visitor-switch"[^>]*data-switch="off"[\s\S]*Non configuré[\s\S]*Ce skin n&#x27;a qu&#x27;un seul mode[\s\S]*Changer de skin/);
+  assert.match(options, /data-testid="visitor-switch"[^>]*data-switch="off"[\s\S]*(?:Clair|Sombre) seulement[\s\S]*Ce skin n&#x27;a qu&#x27;un seul mode[\s\S]*Changer de skin/);
   assert.match(options, /data-testid="motion-card"/);
 });
 

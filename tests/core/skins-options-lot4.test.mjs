@@ -103,16 +103,17 @@ for (const locale of ["fr", "en"]) {
     assert.doesNotMatch(html, /aria-hidden="true"[^>]*class="[^"]*inline-flex overflow-hidden/, "no fake segmented row");
     for (const k of ["auto", "light", "dark"]) assert.ok(!visibleTexts(html).includes(t(`appearance.mode.${k}`)), `no « ${t(`appearance.mode.${k}`)} » pill`);
     assert.ok(!("appearance.visitors.on" in (locale === "fr" ? fr : en)), "no sentence that says all is well");
-    assert.ok(!("appearance.motion.help" in (locale === "fr" ? fr : en)), "no description under the working control");
-    // each animation level carries its precision in a bubble
-    assert.equal(count(html, /role="tooltip"/g), 3 + 1, "three levels + the Light / Dark explanation");
-    for (const k of ["none", "soft", "full"]) assert.ok(html.includes(decode(t(`appearance.motion.${k}Tip`)).replaceAll("'", "&#x27;")), k);
+    // ONE bubble on the animations title (+ the Light / Dark one); each level says what it does in its title attribute
+    assert.equal(count(html, /role="tooltip"/g), 1 + 1, "one for the animations, one for Light / Dark");
+    for (const k of ["none", "soft", "full"]) assert.ok(html.includes(`title="${decode(t(`appearance.motion.${k}Tip`)).replaceAll("'", "&#x27;")}"`), k);
+    assert.match(html, /grid-template-columns:repeat\(3, ?minmax\(0, ?1fr\)\)/, "three equal columns, no wrapping");
   });
   test(`[${locale}] the Light / Dark button is told as a state: Configured with a skin of two modes; Degraded (reason + the way to fix it) when the colors keep one; Not configured when the skin has one (R33a)`, async () => {
     // basic skin: one mode
     let html = await options({ locale });
     assert.match(html, /data-testid="visitor-switch"[^>]*data-switch="off"/);
-    assert.ok(html.includes(`>${t("connection.state.notConfigured")}</span>`) || html.includes(`${t("connection.state.notConfigured")}</span>`));
+    assert.ok(html.includes(`${t("appearance.modes.lightOnly")}</span>`) || html.includes(`${t("appearance.modes.darkOnly")}</span>`), "a one-mode skin says which mode it has");
+    assert.doesNotMatch(html, new RegExp(t("connection.state.notConfigured")), "never « Not configured » for a skin that has one mode");
     assert.ok(html.includes(decode(t("appearance.visitors.offSkin")).replaceAll("'", "&#x27;")));
     assert.match(html, /data-testid="visitor-fix"[^>]*>[\s\S]*→/);
     assert.match(html, /href="\/admin\/appearance#choose-skin"/, "it leads to the Skins tab, to the anchor that exists");
@@ -128,12 +129,13 @@ for (const locale of ["fr", "en"]) {
     await setSetting("theme.background", "#101018");
     html = await options({ locale });
     assert.match(html, /data-switch="off"/);
-    assert.ok(html.includes(`${t("connection.state.degraded")}</span>`));
+    assert.ok(html.includes(`${t("appearance.visitors.oneMode")}</span>`));
+    assert.doesNotMatch(html, new RegExp(t("connection.state.degraded")), "no « Degraded »: simple words");
     assert.ok(html.includes(decode(t("appearance.visitors.offOneMode")).replaceAll("'", "&#x27;")));
     assert.match(html, /href="\/admin\/appearance\/touches#couleurs"/);
     assert.ok(html.includes(decode(t("appearance.visitors.fixColors"))));
     // the state words are the three of the kit, never an internal word (R33a)
-    for (const s of ["configured", "degraded", "notConfigured"]) assert.deepEqual(K.forbiddenStatus(t(`connection.state.${s}`)), []);
+    for (const w of [t("connection.state.configured"), t("appearance.visitors.oneMode"), t("appearance.modes.lightOnly"), t("appearance.modes.darkOnly")]) assert.deepEqual(K.forbiddenStatus(w), [], w);
   });
   test(`[${locale}] the words of the three tabs: no code word, short labels, no filler, no conditional wording, vouvoiement, retired words (R9–R13, R32, R33, R34)`, async () => {
     await install("duo", "duo");
@@ -155,7 +157,7 @@ for (const locale of ["fr", "en"]) {
   });
   test(`[${locale}] the page clean-up: the sentences that only reassured or described are gone; each undo and reset text says what comes back (R32, R33)`, () => {
     const d = locale === "fr" ? fr : en;
-    for (const k of ["appearance.visitors.on", "appearance.motion.help", "appearance.personal.help", "appearance.preview.note", "appearance.intro", "appearance.choose.help", "appearance.ownerOnly", "appearance.catalogue.empty", "appearance.update.none"]) assert.ok(!(k in d), `${k} is removed`);
+    for (const k of ["appearance.visitors.on", "appearance.personal.help", "appearance.preview.note", "appearance.intro", "appearance.choose.help", "appearance.ownerOnly", "appearance.catalogue.empty", "appearance.update.none"]) assert.ok(!(k in d), `${k} is removed`);
     for (const k of ["appearance.undo.choose", "appearance.undo.reset", "appearance.reset.help", "appearance.activeProblem", "appearance.use.help"]) {
       assert.deepEqual(K.conditionalWording(d[k]), [], k);
       assert.deepEqual(K.fillerPhrases(d[k]), [], k);
@@ -171,7 +173,7 @@ for (const locale of ["fr", "en"]) {
 test("the three tabs, the preview window and the add window: no reassurance sentence left in the code of the page (R32)", () => {
   for (const f of ["PreviewDialog.tsx", "PersonalRepo.tsx", "options/page.tsx"]) {
     const src = read(`${DIR}/${f}`);
-    for (const k of ["appearance.preview.note", "appearance.personal.help", "appearance.visitors.on", "appearance.motion.help"]) assert.ok(!src.includes(k), `${f}: ${k}`);
+    for (const k of ["appearance.preview.note", "appearance.personal.help", "appearance.visitors.on"]) assert.ok(!src.includes(`"${k}"`), `${f}: ${k}`);
   }
   assert.match(read(`${DIR}/InspectPanel.tsx`), /<HelpTip always help=\{al\("appearance\.permissions"\)\}/, "what the skin cannot do is in a bubble, three words stay visible");
   assert.doesNotMatch(read("src/core/modules/coreSections.ts"), /appearance\.visitors\.title", href: `\$\{APPEARANCE_HREF\}`/, "the place section points at the Options tab");
@@ -260,4 +262,11 @@ test("the error of a choice in buttons is written under the whole group, never a
   assert.match(read("src/components/admin/FieldErrors.tsx"), /\(el\.closest\("\[data-password-wrap\]"\) \?\? row \?\? group \?\? el\)\.after\(p\)/);
   assert.match(read(`${DIR}/OptionsParts.tsx`), /\[&>\[aria-hidden=true\]\.h-20\]:hidden/, "the spacer of the sticky bar leaves no empty band inside the card");
   assert.match(read(PAGE_FILE), /<div className="space-y-6 pb-20">/, "the room for the bar is at the foot of the page");
+});
+
+test("a form with ONE field in error says it once, under the field (R33.7); a refused choice leaves no button shown as chosen", () => {
+  const form = read("src/components/admin/ActionForm.tsx");
+  assert.match(form, /const oneFieldError = !state\?\.error && Object\.keys\(state\?\.errors \?\? \{\}\)\.length === 1;/);
+  assert.match(form, /Object\.keys\(clientErrors\)\.length > 1/);
+  assert.match(read("src/components/admin/FieldErrors.tsx"), /if \(group\) root\.querySelectorAll<HTMLInputElement>/);
 });
