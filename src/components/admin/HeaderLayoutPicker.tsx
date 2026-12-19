@@ -16,7 +16,7 @@ export function HeaderLayoutPicker({ name, value, labels }: { name: string; valu
         {HEADER_LAYOUTS.map((id) => (
           <label key={id} className="block cursor-pointer">
             <input type="radio" name={name} value={id} defaultChecked={value === id} className="peer sr-only" />
-            <span className={`${ui.card} block space-y-2 transition-colors peer-checked:border-accent peer-checked:bg-accent/5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent`}>
+            <span className={`${ui.card} block space-y-2 peer-checked:border-accent peer-checked:bg-accent/5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent`}>
               <svg viewBox="0 0 96 26" className="h-12 w-full rounded-lg border border-line bg-bg fill-current text-muted" aria-hidden="true">{SKETCH[id]}</svg>
               <span className="block text-sm font-semibold">{labels[id].title}</span>
               <span className="block text-xs text-muted">{labels[id].help}</span>

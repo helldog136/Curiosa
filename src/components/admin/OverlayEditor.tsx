@@ -341,7 +341,7 @@ export function OverlayEditor({ initial, available, resolutions, limits, preview
                   <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                     {g.items.map((a) => (
                       <li key={a.key} className="flex">
-                        <button type="button" onClick={() => add(a)} title={a.description || a.label} className="flex min-h-[5rem] w-full flex-col items-start gap-0.5 rounded-xl border border-line bg-bg px-3 py-2 text-left transition-colors hover:border-accent">
+                        <button type="button" onClick={() => add(a)} title={a.description || a.label} className="flex min-h-[5rem] w-full flex-col items-start gap-0.5 rounded-xl border border-line bg-bg px-3 py-2 text-left hover:border-accent">
                           <span className="text-sm font-medium">{a.label}{a.hint && <span className="font-normal text-muted"> · {a.hint}</span>}</span>
                           {a.description && <span className="line-clamp-2 text-[13px] leading-5 text-muted">{a.description}</span>}
                         </button>
@@ -469,7 +469,7 @@ export function OverlayEditor({ initial, available, resolutions, limits, preview
                 <div className="grid w-40 grid-cols-3 gap-1" role="group">
                   {GRID_ANCHORS.map((a) => (
                     <button key={a} type="button" onClick={() => update(anchorElement(elements, sel.uid, a, Number(margin), page))} aria-label={s(`ed.anchor.${a}`)} title={s(`ed.anchor.${a}`)}
-                      className="flex h-10 items-center justify-center rounded-lg border border-line bg-bg text-lg leading-none transition-colors hover:border-accent hover:text-accent" aria-describedby="ov-anchor-help">
+                      className="flex h-10 items-center justify-center rounded-lg border border-line bg-bg text-lg leading-none hover:border-accent hover:text-accent" aria-describedby="ov-anchor-help">
                       <span aria-hidden>{ARROWS[a]}</span>
                     </button>
                   ))}

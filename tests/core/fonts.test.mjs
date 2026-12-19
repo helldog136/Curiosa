@@ -404,7 +404,7 @@ test("envoi .ttf et .otf : convertis en WOFF2 (seul du WOFF2 est stocké et serv
 });
 
 test("structure de la page : l'envoi est DANS la section Polices (sous les deux listes), chaque liste finit par « Utiliser ma propre police… », « Mes polices » vient en tête, le nom est sous « Plus d'options »", () => {
-  const page = fs.readFileSync("src/app/admin/(panel)/appearance/page.tsx", "utf8");
+  const page = fs.readFileSync("src/app/admin/(panel)/appearance/touches/page.tsx", "utf8");
   assert.match(page, /data-testid="fonts-card" id="polices"[\s\S]*?<FontPickers[\s\S]*?uploadSlot=\{<FontUpload/, "le formulaire d'envoi est un enfant de la carte Polices");
   assert.doesNotMatch(page, /<FontUpload t=\{t\} uploads=/, "plus de bloc d'envoi séparé plus bas");
   assert.match(page, /<ActionForm id="retouches-form"/);

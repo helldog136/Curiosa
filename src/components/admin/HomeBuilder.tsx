@@ -69,7 +69,7 @@ export function HomeBuilder({ choices, initial, labels, blockLabels, locales }: 
                 <div role="radiogroup" aria-label={labels.size} className="inline-flex overflow-hidden rounded-xl border border-line">
                   {Object.entries(labels.sizes).map(([z, name]) => (
                     <button key={z} type="button" role="radio" aria-checked={b.size === z} onClick={() => patch(b.uid, { size: z })}
-                      className={`px-3.5 py-2 text-sm transition-colors ${b.size === z ? "bg-accent font-semibold text-accent-fg" : "bg-surface hover:bg-accent/10"}`}>{name}</button>
+                      className={`px-3.5 py-2 text-sm ${b.size === z ? "bg-accent font-semibold text-accent-fg" : "bg-surface hover:bg-accent/10"}`}>{name}</button>
                   ))}
                 </div>
                 <label className="flex items-center gap-2 text-sm" title={labels.aloneHelp}>
@@ -127,7 +127,7 @@ export function HomeBuilder({ choices, initial, labels, blockLabels, locales }: 
           <ul className="grid gap-2 sm:grid-cols-2">
             {choices.filter((c) => c.core).map((c) => (
               <li key={c.value}>
-                <button type="button" onClick={() => add(c)} data-testid={`add-${c.core}`} className="flex w-full items-center gap-3 rounded-xl border border-line bg-bg px-3 py-3 text-left transition-colors hover:border-accent">
+                <button type="button" onClick={() => add(c)} data-testid={`add-${c.core}`} className="flex w-full items-center gap-3 rounded-xl border border-line bg-bg px-3 py-3 text-left hover:border-accent">
                   <span className="text-2xl" aria-hidden>{c.icon}</span>
                   <span className="min-w-0"><span className="block text-sm font-semibold leading-tight">{c.title}</span><span className="block text-xs text-muted">{c.subtitle}</span></span>
                 </button>
@@ -139,7 +139,7 @@ export function HomeBuilder({ choices, initial, labels, blockLabels, locales }: 
           <ul className="grid gap-2 sm:grid-cols-2">
             {choices.filter((c) => !c.core).map((c) => (
               <li key={c.value}>
-                <button type="button" onClick={() => add(c)} className="flex w-full items-center gap-3 rounded-xl border border-line bg-bg px-3 py-2.5 text-left transition-colors hover:border-accent">
+                <button type="button" onClick={() => add(c)} className="flex w-full items-center gap-3 rounded-xl border border-line bg-bg px-3 py-2.5 text-left hover:border-accent">
                   <span className="text-xl" aria-hidden>{c.icon}</span>
                   <span className="min-w-0"><span className="block text-sm font-medium leading-tight">{c.title}</span><span className="block truncate text-xs text-muted">{c.subtitle}</span></span>
                 </button>

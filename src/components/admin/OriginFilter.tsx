@@ -7,7 +7,7 @@ export function OriginFilter({ t, current, href, counts }: { t: Translator; curr
     <div role="group" aria-label={t("catalogue.filter.label")} className="flex flex-wrap gap-2" data-testid="origin-filter">
       {items.map(([o, key, n]) => (
         <a key={String(o)} href={href(o)} aria-current={current === o ? "true" : undefined}
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors ${current === o ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent hover:text-accent"}`}>{t(key)}<span className={current === o ? "opacity-80" : "text-muted"}>{n}</span></a>
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${current === o ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent hover:text-accent"}`}>{t(key)}<span className={current === o ? "opacity-80" : "text-muted"}>{n}</span></a>
       ))}
     </div>
   );

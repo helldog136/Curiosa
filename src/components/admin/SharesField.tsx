@@ -245,14 +245,14 @@ export function SharesField({ name, label, items, defaultValue, addHref, help, l
                       onChange={(e) => setDraft({ id, text: e.target.value })}
                       onBlur={(e) => { if (draft?.id === id) commit(id, e.target.value); }}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(id, e.currentTarget.value); } }}
-                      className={`shares-pct-input min-h-11 w-full rounded-xl border bg-bg py-2 pl-3 pr-8 text-right text-[15px] tabular-nums transition-colors hover:border-accent/50 focus:border-accent disabled:bg-neutral-soft disabled:text-muted ${bad ? "border-danger-text" : "border-line-strong"}`} />
+                      className={`shares-pct-input min-h-11 w-full rounded-xl border bg-bg py-2 pl-3 pr-8 text-right text-[15px] tabular-nums hover:border-accent/50 focus:border-accent disabled:bg-neutral-soft disabled:text-muted ${bad ? "border-danger-text" : "border-line-strong"}`} />
                     <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted">%</span>
                   </label>
                 </div>
                 <div data-area="lock">
                   {!solo && (
                     <button type="button" aria-pressed={isLocked} aria-label={lockLabel} title={lockLabel} data-share-lock={id} onClick={() => toggleLock(id)}
-                      className={`grid size-11 place-items-center rounded-xl border p-0 transition-colors ${isLocked ? "border-accent-text bg-accent-tint text-accent-text" : "border-line-strong bg-surface text-muted hover:border-accent"}`}>
+                      className={`grid size-11 place-items-center rounded-xl border p-0 ${isLocked ? "border-accent-text bg-accent-tint text-accent-text" : "border-line-strong bg-surface text-muted hover:border-accent"}`}>
                       <LockIcon closed={isLocked} />
                     </button>
                   )}

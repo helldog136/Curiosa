@@ -183,6 +183,20 @@ export async function peekSkinsReport(): Promise<SkinsReport | null> {
   return { checkedAt: saved.checkedAt, skins };
 }
 
+/**
+ * After an update made from the admin: the saved line of that skin says "up to date" for the version now installed (what was just installed is what the check offered),
+ * so the page does not write "not checked" next to a skin that was updated a second ago. The date of the last good check does not change. Nothing happens without a report.
+ */
+export async function noteSkinUpdated(id: string): Promise<void> {
+  const saved = await readSavedSkinsReport();
+  if (!saved) return;
+  const row = (await readRows().catch((): SkinRow[] => [])).find((r) => r.id === id);
+  const old = saved.skins.find((l) => l.id === id);
+  if (!row || !old) return;
+  const next: SkinUpdateLine = { id, kind: kindOf(row), status: "up-to-date", checkedAt: old.checkedAt ?? saved.checkedAt, stale: false, at: here(row) };
+  await saveSkinsReport({ ...saved, skins: saved.skins.map((l) => (l.id === id ? next : l)) });
+}
+
 /** How many installed skins (site and overlay) have an update ready to install. A skin that needs a newer core is not counted: nothing can be done about it yet. */
 export const skinUpdatesCount = (report: SkinsReport | null): number => report?.skins.filter((l) => l.status === "update").length ?? 0;
 

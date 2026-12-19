@@ -33,7 +33,7 @@ export function Segmented({ label, name, options, defaultValue, help, example, e
       <div className="flex flex-wrap gap-1.5 rounded-2xl border border-line-strong bg-bg p-1" role="presentation">
         {options.map((o) => {
           const choice = (
-            <label key={o.value} className="relative flex min-h-11 min-w-fit max-w-full flex-auto cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:text-muted has-[:disabled]:line-through has-[:disabled]:decoration-1 has-[:disabled]:hover:bg-transparent">
+            <label key={o.value} className="relative flex min-h-11 min-w-fit max-w-full flex-auto cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:text-muted has-[:disabled]:line-through has-[:disabled]:decoration-1 has-[:disabled]:hover:bg-transparent">
               <input type="radio" name={name} value={o.value} defaultChecked={o.value === current} required={required} disabled={o.disabled || undefined} className="peer sr-only" />
               <span className="[overflow-wrap:break-word] [hyphens:none]">{o.label}</span>
             </label>

@@ -9,12 +9,22 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ## Prochaine version (non publiée)
 
-**En bref.** Vos skins se vérifient maintenant seuls, toutes les 6 heures : une pastille sur « Apparence » dit combien ont une mise à jour. Rien n'est installé sans vous.
+**En bref.** La page « Apparence » est refaite : trois onglets, et dans « Skins » un seul tableau pour choisir, mettre à jour et ajouter vos skins. Les skins se vérifient seuls, toutes les 6 heures : une pastille sur « Apparence » dit combien ont une mise à jour. Rien n'est installé sans vous.
 
-**In short.** Your skins are now checked on their own every 6 hours: a badge on "Appearance" says how many have an update. Nothing is installed without you.
+**In short.** The "Appearance" page is rebuilt: three tabs, and in "Skins" a single table to choose, update and add your skins. Skins are checked on their own every 6 hours: a badge on "Appearance" says how many have an update. Nothing is installed without you.
 
 ### Nouveautés
 
+- **Trois onglets : Skins, Retouches, Options.** Chacun a sa propre adresse et dit en une phrase à quoi il sert. Le lien « Polices » des réglages mène directement à l'onglet Retouches.
+- **(English) Three tabs: Skins, Adjustments, Options.** Each has its own address and says in one sentence what it is for. The "Fonts" link of the settings goes straight to the Adjustments tab.
+- **Un seul tableau pour vos skins.** Le skin en cours passe en premier. Chaque ligne a un seul bouton (« Mettre à jour » ou « Utiliser ») et un menu « ⋯ », avec une recherche en direct.
+- **(English) One table for your skins.** The skin in use comes first. Each row has one button ("Update" or "Use") and a "⋯" menu, with a live search.
+- **Mises à jour sous les yeux.** Une barre compte les mises à jour, avec « Tout mettre à jour » et « Vérifier maintenant ». Vous voyez les versions avant d'appliquer ; une mise à jour majeure se valide à part.
+- **(English) Updates in plain sight.** A bar counts the updates, with "Update all" and "Check now". You see the versions before applying; a major update is validated apart.
+- **Un seul bouton « Ajouter un skin ».** Il ouvre une fenêtre avec trois onglets : Catalogue (liste compacte avec recherche, sans les skins déjà installés), Adresse et Fichier.
+- **(English) One "Add a skin" button.** It opens a window with three tabs: Catalogue (a compact list with search, without the skins already installed), Address and File.
+- **Un mouvement discret et cohérent.** Une pulsation, une seule fois, sur le skin qui vient d'être choisi ou mis à jour ; le voile derrière les fenêtres est uni, sans flou ; tout s'arrête si votre appareil demande de réduire les animations.
+- **(English) Calm, consistent motion.** A single pulse, once, on the skin that was just chosen or updated; the veil behind windows is plain, without blur; everything stops if your device asks to reduce motion.
 - **Une pastille sur « Apparence ».** Elle compte les skins qui ont une mise à jour, y compris ceux des pages d'overlay et ceux venus de votre propre dépôt. Elle n'apparaît que pour les personnes qui peuvent installer des modules.
 - **(English) A badge on "Appearance".** It counts the skins that have an update, including overlay skins and those from your own repository. It only shows for people who can install modules.
 - **Le tableau de bord ne dépend plus du réseau.** La tâche « skins à mettre à jour » reprend le dernier contrôle enregistré : elle s'affiche tout de suite, même hors ligne.
@@ -22,6 +32,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Pour les développeurs
 
+- Page Apparence : trois pages (`appearance/page.tsx`, `touches/`, `options/`), `SkinsTab`, `SkinRowActions`, `UpdateAllDialog`, `AddSkinDialog`, `skinsModel.ts` ; `SkinCards`, `CatalogueCard`, `ManageSkin` supprimés ; `updateSkinStepAction` ne passe jamais `acceptMajor`.
+- **(English)** Appearance page: three pages (`appearance/page.tsx`, `touches/`, `options/`), `SkinsTab`, `SkinRowActions`, `UpdateAllDialog`, `AddSkinDialog`, `skinsModel.ts`; `SkinCards`, `CatalogueCard`, `ManageSkin` removed; `updateSkinStepAction` never passes `acceptMajor`.
+- Mouvement (règles R38 à R40 de `docs/ERGONOMIE-ADMIN.md`) : jetons `--dur-*` / `--ease-*` dans `globals.css`, classes `motion-pulse`, `icon-fade`, `focus-veil`, `usePulse`, `IconFade` ; `tests/core/motion-tokens.test.mjs` (la liste `LEGACY` ne peut que diminuer).
+- **(English)** Motion (rules R38 to R40 of `docs/ERGONOMIE-ADMIN.md`): `--dur-*` / `--ease-*` tokens in `globals.css`, classes `motion-pulse`, `icon-fade`, `focus-veil`, `usePulse`, `IconFade`; `tests/core/motion-tokens.test.mjs` (the `LEGACY` list can only shrink).
 - `src/core/skins/updateStatus.ts` : rapport enregistré par skin (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`), branché sur le minuteur existant (6 h) ; une panne garde le dernier bon état. `sweepStagedFiles()` quitte le rendu de la page Apparence pour ce minuteur.
 - **(English)** `src/core/skins/updateStatus.ts`: saved per-skin report (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`) run by the existing 6-hour timer; a failure keeps the last good state. `sweepStagedFiles()` moves from the Appearance page render to that timer.
 

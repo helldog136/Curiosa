@@ -65,7 +65,7 @@ export const SETTINGS_LANGUAGES_HREF = `${SETTINGS_HREF}#languages`;
 export const SETTINGS_AI_HREF = `${SETTINGS_HREF}#ai`;
 export const SETTINGS_ADDRESS_TAB_HREF = `${SETTINGS_HREF}#address`;
 export const SETTINGS_PRIVACY_HREF = `${SETTINGS_HREF}#privacy`;
-export const APPEARANCE_FONTS_HREF = `${APPEARANCE_HREF}#polices`;
+export const APPEARANCE_FONTS_HREF = `${APPEARANCE_HREF}/touches#polices`;
 /** The "Link and button" tab of the Home and menu entry (it used to be a client tab of the menu page: `/admin/navigation#header` is mapped here). */
 export const NAVIGATION_HEADER_HREF = `${NAVIGATION_HREF}/header`;
 

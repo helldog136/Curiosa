@@ -56,7 +56,7 @@ export function Tabs({ tabs, initial, children }: { tabs: TabDef[]; initial?: st
       <div role="tablist" className="flex flex-wrap gap-x-1 border-b border-line">
         {tabs.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => choose(t.id)}
-            className={`-mb-px min-h-11 border-b-2 px-3 py-2 text-[15px] font-medium transition-colors sm:px-4 ${active === t.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
+            className={`-mb-px min-h-11 border-b-2 px-3 py-2 text-[15px] font-medium sm:px-4 ${active === t.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
             {t.label}
           </button>
         ))}

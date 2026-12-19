@@ -73,7 +73,7 @@ export function PaletteBody({ items, labels, onPick, initialQuery = "" }: { item
           value={query} placeholder={labels.search}
           onChange={(e) => { setQuery(e.target.value); setActive(0); }}
           onKeyDown={onKey}
-          className="w-full rounded-xl border border-line-strong bg-bg px-4 py-3 text-base min-h-11 transition-colors placeholder:text-muted/70 hover:border-accent/50 focus:border-accent"
+          className="w-full rounded-xl border border-line-strong bg-bg px-4 py-3 text-base min-h-11 placeholder:text-muted/70 hover:border-accent/50 focus:border-accent"
           data-testid="palette-input"
         />
         <p id={exampleId} className="mt-1.5 text-[13px] leading-5 text-muted">{labels.example}</p>
@@ -108,7 +108,7 @@ export function PaletteBody({ items, labels, onPick, initialQuery = "" }: { item
       {!expanded && (
         <div className="flex flex-wrap items-center gap-3 px-1 py-2" data-testid="palette-empty">
           <p className="text-[15px]">{labels.none}</p>
-          <button type="button" className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-medium shadow-sm transition-colors hover:border-accent hover:text-accent"
+          <button type="button" className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-sm font-medium shadow-sm hover:border-accent hover:text-accent"
             onClick={() => { setQuery(""); setActive(0); input.current?.focus(); }} data-testid="palette-clear">{labels.clear}</button>
         </div>
       )}

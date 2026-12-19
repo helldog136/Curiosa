@@ -52,7 +52,7 @@ export function Pills({ label, allLabel, options, value, onChange, pillKey }: {
         const on = value === o.value;
         return (
           <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(o.value)}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors ${on ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent hover:text-accent"}`}>
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium ${on ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface hover:border-accent hover:text-accent"}`}>
             {o.label}{o.count !== undefined && <span className={on ? "opacity-80" : "text-muted"}>{o.count}</span>}
           </button>
         );

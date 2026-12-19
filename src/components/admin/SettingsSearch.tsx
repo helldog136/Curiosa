@@ -130,7 +130,7 @@ export function SettingsSearch({ variant, labels, endpoint, contentEndpoint, ini
         aria-activedescendant={!page && active >= 0 ? `${listId}-${active}` : undefined} aria-label={labels.label} placeholder={labels.placeholder} {...PLAIN_INPUT} data-testid={page ? "settings-search-page" : "settings-search"}
         onFocus={() => { void load(); setOpen(true); }} onBlur={() => { setTimeout(() => setOpen(false), 150); }} onKeyDown={onKey}
         onChange={(e) => { setQuery(e.target.value); setActive(-1); setOpen(true); }}
-        className={`w-full rounded-full border border-line bg-bg py-2.5 pl-9 pr-10 text-[15px] [&::-webkit-search-cancel-button]:hidden outline-none transition-colors focus:border-accent ${page ? "min-h-12 text-base" : "min-h-11"}`} />
+        className={`w-full rounded-full border border-line bg-bg py-2.5 pl-9 pr-10 text-[15px] [&::-webkit-search-cancel-button]:hidden outline-none focus:border-accent ${page ? "min-h-12 text-base" : "min-h-11"}`} />
       {query && <button type="button" aria-label={labels.clear} onClick={() => { setQuery(""); setActive(-1); input.current?.focus(); }} className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-fg">✕</button>}
     </div>
   );
@@ -158,7 +158,7 @@ export function SettingsSearch({ variant, labels, endpoint, contentEndpoint, ini
 
   const chip = (on: boolean, label: string, toggle: () => void, testid: string) => (
     <button type="button" aria-pressed={on} onClick={toggle} data-testid={testid}
-      className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-colors ${on ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface text-muted hover:border-accent hover:text-accent"}`}>{label}</button>
+      className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium ${on ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface text-muted hover:border-accent hover:text-accent"}`}>{label}</button>
   );
   return (
     <div className="space-y-4" data-testid="settings-search-full">

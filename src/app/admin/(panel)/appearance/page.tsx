@@ -1,378 +1,84 @@
 import { APPEARANCE_HREF } from "@/core/adminLinks";
 import { HostedSections } from "@/components/admin/HostedSections";
 import { plainQuery } from "@/core/modules/coreSections";
-import { Suspense } from "react";
-import Link from "next/link";
 import { adminCtx } from "@/core/admin";
-import { floatingLabels } from "@/components/admin/floating";
-import { ActionForm } from "@/components/admin/ActionForm";
-import { Select, TextArea, TextField, Checkbox } from "@/components/admin/Field";
-import { Segmented, fitsSegmented } from "@/components/admin/Segmented";
-import { MoreOptions } from "@/components/admin/MoreOptions";
-import { HeaderLayoutPicker } from "@/components/admin/HeaderLayoutPicker";
-import { ImageField } from "@/components/admin/ImageField";
-import { ShowWhen } from "@/components/admin/ShowWhen";
-import { previewFaces } from "@/core/fonts/css";
-import { choiceValue, parseChoice, UPLOAD_LIMITS } from "@/core/fonts/types";
-import { HelpTip } from "@/components/admin/HelpTip";
-import { ui } from "@/components/admin/ui";
-import { CUSTOM_PALETTE, THEME_PRESETS } from "@/core/palettes";
 import { can } from "@/core/permissions";
+import { accessState } from "@/core/gitAccess";
 import { loadAppearanceView } from "@/core/skins/appearanceView";
 import { pictureUsage } from "@/core/skins/customizeStore";
-import { listCatalogue } from "@/core/skins/service";
-import { AppearanceLabelsProvider } from "./AppearanceLabels";
-import { CatalogueCard, type CatalogueCardModel } from "./CatalogueCard";
-import { ColorSection } from "./ColorSection";
-import { SkinActions, type ManagedSkin } from "./ManageSkin";
-import { Badge } from "@/components/admin/Badge";
-import { LiveSearch } from "@/components/admin/LiveSearch";
-import { RowTable, type TableRow } from "@/components/admin/RowTable";
-import type { BadgeTone } from "@/core/blocks";
-import { accessState } from "@/core/gitAccess";
 import { readRows } from "@/core/skins/registry";
-import { AddSkin } from "./AddSkin";
-import { SkinCards } from "./SkinCards";
-import { FontPickers } from "./FontPickers";
-import { FontUpload } from "./FontUpload";
-import { fontModel } from "./fontModel";
-import { type PreviewPage } from "./PreviewDialog";
-import { appearanceLabels } from "./labels";
-import { resetSkinAction, saveAppearance, saveMotion, undoSkinAction } from "./actions";
-import { getMotion } from "@/core/motion";
-import { MOTION_LEVELS } from "@/core/motionConfig";
+import { peekSkinsReport } from "@/core/skins/updateStatus";
+import { ui } from "@/components/admin/ui";
 import { SETTINGS_HREF } from "@/core/adminLinks";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
-
-/** Exemple affiché tant qu'aucune description personnalisée n'est enregistrée : le format est décrit dans docs/BACKGROUND.md. */
-const BG_EXAMPLE = JSON.stringify([
-  { type: "radial", x: 50, y: 0, w: 80, h: 50, stops: [{ color: "accent", a: 22 }, { color: "accent", at: 100, a: 0 }] },
-  { type: "grid", color: "fg", gap: 48, opacity: 6, side: "top", span: 80 },
-], null, 2);
-
-/** Une couche de l'arrière-plan : numéro (du bas vers le haut), titre, ce qu'elle fait, puis ses réglages. */
-function LayerRow({ n, title, note, children }: { n: number; title: string; note?: string; children: React.ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line text-xs font-semibold text-muted">{n}</span>
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex items-center gap-1.5">
-          <p className="font-medium">{title}</p>
-          {note && <HelpTip help={note} name={title} always />}
-        </div>
-        {children}
-      </div>
-    </li>
-  );
-}
-
-/** Le catalogue officiel des skins : lu à part (flux) pour que la page s'affiche tout de suite même si le dépôt est lent. */
-async function Catalogue({ locale, canInstall }: { locale: "fr" | "en"; canInstall: boolean }) {
-  const { t } = await adminCtx("admin");
-  const list = await listCatalogue();
-  const items: CatalogueCardModel[] = list.items.slice(0, 60).map((i) => ({
-    id: i.id, name: i.name[locale], description: i.description[locale], author: i.author, modes: i.modes, version: i.version, installed: i.installed, installedVersion: i.installedVersion,
-    updateAvailable: i.updateAvailable, compatible: i.compatible, needsNewerCore: i.needsNewerCore, origin: i.origin,
-  }));
-  return (
-    <div className="space-y-3" data-testid="catalogue">
-      {list.unreachable && <p role="status" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">{list.message?.[locale] ?? t("skins.error.catalogue")}</p>}
-      {!list.unreachable && items.length === 0 && <p className={ui.help}>{t("appearance.catalogue.empty")}</p>}
-      {!canInstall && items.length > 0 && <p className={ui.help}>{t("appearance.ownerOnly")}</p>}
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {items.map((i) => <CatalogueCard key={i.id} item={i} locale={locale} canInstall={canInstall} />)}
-      </ul>
-    </div>
-  );
-}
-
-const ORIGIN_TONE: Record<"catalogue" | "address" | "file", BadgeTone> = { catalogue: "info", address: "accent", file: "neutral" };
-/** Where an added skin comes from: the catalogue, an address (repository) or a file. */
-const originOf = (m: ManagedSkin): "catalogue" | "address" | "file" => (m.upload ? "file" : m.source === "personal" ? "address" : "catalogue");
-
-const FLASH = { updated: "appearance.updatedOk", reverted: "appearance.revertedOk", removed: "appearance.removedOk", removedActive: "appearance.removedActive" } as const;
+import { AppearanceHeader } from "./AppearanceHeader";
+import { AppearanceLabelsProvider } from "./AppearanceLabels";
+import { UndoBanner } from "./Banners";
+import type { PreviewPage } from "./PreviewDialog";
+import { SkinsTab, type SkinsModel } from "./SkinsTab";
+import { appearanceLabels } from "./labels";
+import type { SkinLine, SkinOrigin } from "./skinsModel";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return adminTitle(({ t }) => t("nav.appearance"));
+  return adminTitle(({ t }) => `${t("nav.appearance")}, ${t("appearance.tab.skins")}`);
 }
 
-export default async function AppearancePage({ searchParams }: { searchParams?: Promise<{ done?: string; v?: string }> }) {
+/** The Skins tab: the state of the updates and ONE table of the skins of the site (the one in use first). The adjustments and the options have their own tabs. */
+export default async function AppearancePage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = (await searchParams) ?? {};
-  const flashKey = Object.hasOwn(FLASH, String(sp.done)) ? FLASH[sp.done as keyof typeof FLASH] : null;
-  const flashVersion = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(String(sp.v)) ? String(sp.v) : "";
-  const { t, config, advanced, user, locale: rawLocale } = await adminCtx("admin");
+  const { t, config, user, locale: rawLocale } = await adminCtx("admin");
   const locale: "fr" | "en" = rawLocale === "fr" ? "fr" : "en";
-  // « isOwner » : peut installer des extensions (droit `core:modules.install` : propriétaire, coordinateur technique).
-  const isOwner = can(user, "core:modules.install");
+  // « install » : peut installer des modules et des skins (droit `core:modules.install` : propriétaire, coordinateur technique). Sans lui : choisir et voir, rien d'autre.
+  const install = can(user, "core:modules.install");
   const view = await loadAppearanceView();
-  const motion = await getMotion();
-  const legacy = view.activeId === "basic";
   const labels = appearanceLabels(t);
 
   // Pages que l'aperçu peut montrer : l'accueil, puis les premières pages du menu (adresses du site seulement).
   const pages: PreviewPage[] = [{ label: t("appearance.preview.home"), path: "/" }];
   for (const n of config.nav) if (n.href.startsWith("/") && !n.href.startsWith("//") && pages.length < 6) pages.push({ label: n.label[locale] ?? n.label[config.defaultLocale] ?? n.href, path: n.href });
 
-  const headerLayout = (view.raw.headerLayout ?? (legacy ? config.header.layout : view.skinDefaults.headerLayout)) as typeof config.header.layout;
-  const glowLevel = legacy ? config.glow.level : (view.raw.glow ?? "skin");
-  const bgPreset = legacy ? config.bg.preset : (view.raw.bgPreset ?? "skin");
-  // Polices (docs/POLICES.md) : l'ancien réglage `theme.font` est repris comme choix du texte tant qu'aucun nouveau choix n'existe ; un choix qui vise une police disparue s'affiche « celle du skin ».
-  const fontUi = fontModel(t, view.fonts.uploads);
-  const known = new Set(fontUi.options.map((o) => o.value));
-  const asKnown = (v: string | undefined) => { const c = choiceValue(parseChoice(v)); return known.has(c) ? c : ""; };
-  const fontBodyValue = asKnown(view.raw.fontBody ?? view.raw.font);
-  const fontHeadingValue = asKnown(view.raw.fontHeading);
-  const glowOptions = [
-    ...(legacy ? [] : [{ value: "skin", label: t("appearance.fromSkin") }]),
-    { value: "none", label: t("settings.glow.none") }, { value: "soft", label: t("settings.glow.soft") }, { value: "strong", label: t("settings.glow.strong") },
-    ...(advanced ? [{ value: "custom", label: t("settings.glow.custom") }] : []),
-  ];
-  const bgOptions = [
-    ...(legacy ? [] : [{ value: "skin", label: t("appearance.fromSkin") }]),
-    { value: "none", label: t("settings.bg.none") }, { value: "dusk", label: t("settings.bg.dusk") }, { value: "grid", label: t("settings.bg.grid") },
-    ...(advanced ? [{ value: "svg", label: t("settings.bg.svg") }, { value: "custom", label: t("settings.bg.custom") }] : []),
-  ];
-  const baseValues = (m: "light" | "dark" | undefined) => view.skinColors[m ?? "dark"];
-  const pickerLabels = {
-    background: t("settings.background"), accent: t("settings.accent"), accent2: t("settings.accent2"), surface: t("settings.surface"), text: t("settings.text"),
-    addSecond: t("settings.accent2.add"), removeSecond: t("settings.accent2.remove"), optionalHint: t("settings.colorOptionalHint"), invalid: t("settings.colorInvalid"),
-    resetField: t("appearance.resetField"),
-    advice: { tryOne: t("appearance.advice.try"), keep: t("appearance.advice.keep"), use: t("appearance.advice.use"), proposal: t("appearance.advice.proposal", { color: "{color}" }), kept: t("appearance.advice.kept"), review: t("appearance.advice.review") },
-  };
-  const names = Object.fromEntries([...THEME_PRESETS.map((p) => p.id), CUSTOM_PALETTE].map((id) => [id, t(`theme.${id}`)]));
-  // Les champs « un seul mode » montrent la sauvegarde du site (comme avant les skins) sur basic, les valeurs effectives sinon.
-  const single = legacy ? { background: config.background, accent: config.accent, accent2: config.accent2, surface: config.surface, text: config.textColor } : view.single;
-  const formKey = JSON.stringify([view.activeId, view.retouches, view.palette, view.raw]);
+  const rows = await readRows();
+  const byId = new Map(rows.map((r) => [r.id, r] as const));
+  // The saved report of the update check (never the network): only for a person who may act on it (R35).
+  const report = install ? await peekSkinsReport().catch(() => null) : null;
+  const reportOf = new Map((report?.skins ?? []).map((l) => [l.id, l] as const));
+  const fmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+  const when = (ms: number | null | undefined) => (ms ? fmt.format(ms) : "");
+  const whenShort = (ms: number | null | undefined) => (ms ? short.format(ms) : "");
 
-  const pictureCounts = Object.fromEntries(await Promise.all(view.cards.filter((c) => c.source !== "basic").map(async (c) => [c.id, (await pictureUsage(c.id)).files] as const)));
-  // (0.42.0) A skin from a private repository: where it comes from and what is saved for it (never the code), for the summary line in its management area.
-  const ownerRows = isOwner ? await readRows() : [];
-  const repos = new Map(ownerRows.map((r) => [r.id, r.repo] as const));
-  const uploads = new Map(ownerRows.filter((r) => r.upload).map((r) => [r.id, { date: r.installedAt.slice(0, 10), print: r.upload!.sha256.slice(0, 12) }] as const));
-  const managed: ManagedSkin[] = await Promise.all(view.cards.filter((c) => c.source !== "basic").map(async (c) => {
-    const repo = repos.get(c.id);
-    const access = c.source === "personal" && repo ? await accessState(repo) : undefined;   // no address for a skin added from a file: nothing to look up
-    return { id: c.id, name: c.name[locale], version: c.version, source: c.source as "catalogue" | "personal", active: c.active, previousVersion: c.previousVersion, status: c.status, pictures: pictureCounts[c.id] ?? 0, ...(uploads.has(c.id) ? { upload: uploads.get(c.id)! } : {}), ...(repo && access && access.state !== "none" ? { repo, access } : {}) };
+  const lines: SkinLine[] = await Promise.all(view.cards.map(async (c): Promise<SkinLine> => {
+    const row = byId.get(c.id);
+    const origin: SkinOrigin = c.source === "basic" ? "core" : row?.upload ? "file" : c.source === "personal" ? "address" : "catalogue";
+    const repo = install && row?.repo ? row.repo : undefined;
+    const access = repo && c.source === "personal" ? await accessState(repo) : undefined;
+    const rep = reportOf.get(c.id);
+    return {
+      id: c.id, name: c.name[locale], version: c.source === "basic" ? "" : c.version, origin, active: c.active,
+      usable: c.status === "ok", ...(c.status === "ok" ? {} : { problem: t(`appearance.status.${c.status}`) }),
+      bothModes: c.modes.length === 2, ...(c.previousVersion ? { previousVersion: c.previousVersion } : {}),
+      ...(c.active && view.customizable ? { customizeHref: `${APPEARANCE_HREF}/customize` } : {}),
+      pictures: c.source === "basic" ? 0 : (await pictureUsage(c.id)).files,
+      ...(repo && access && access.state !== "none" ? { repo, access } : {}),
+      ...(install && row?.upload ? { upload: { date: row.installedAt.slice(0, 10), print: row.upload.sha256.slice(0, 12) } } : {}),
+      ...(rep && c.source !== "basic" ? { update: { status: rep.status, ...(rep.target ? { target: rep.target } : {}), ...(rep.level ? { level: rep.level } : {}), ...(rep.needsCore ? { needsCore: rep.needsCore } : {}), stale: rep.stale, checkedLabel: whenShort(rep.checkedAt), ...(rep.checkedAt ? { checkedTitle: when(rep.checkedAt) } : {}) } } : {}),
+    };
   }));
-
-  const layersSummary = [glowOptions.find((o) => o.value === glowLevel)?.label, bgOptions.find((o) => o.value === bgPreset)?.label].filter(Boolean).join(" · ");
-  const layers = (
-  <ol className="space-y-5">
-    <LayerRow n={1} title={t("settings.layer.color")}>
-      <span className="inline-flex items-center gap-2 text-sm"><span aria-hidden="true" className="h-5 w-5 rounded-md border border-line" style={{ background: single.background }} />{single.background}</span>
-    </LayerRow>
-    <LayerRow n={2} title={t("settings.layer.glow")} note={t("settings.layer.glowNote")}>
-      {fitsSegmented(glowOptions.length)
-        ? <Segmented name="glow" label={t("settings.glow")} defaultValue={glowLevel} options={glowOptions} />
-        : <Select name="glow" label={t("settings.glow")} defaultValue={glowLevel} options={glowOptions} />}
-      {advanced && (
-        <ShowWhen field="glow" equals="custom" initial={glowLevel}>
-          <fieldset className="space-y-3 rounded-2xl border border-line p-4">
-            <legend className="px-2 text-sm font-medium">{t("settings.glow.tuning")}</legend>
-            <p className={ui.help}>{t("settings.glow.tuningHelp")}</p>
-            <div className="space-y-2">
-              <Checkbox name="glow_followAccent" label={t("settings.glow.followAccent")} defaultChecked={!config.glow.custom.color} />
-              <TextField name="glow_color" type="color" label={t("settings.glow.color")} help={t("settings.glow.colorHelp")} defaultValue={config.glow.custom.color || single.accent} />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField name="glow_count" type="number" label={t("settings.glow.count")} help={t("settings.glow.countHelp")} defaultValue={String(config.glow.custom.count)} />
-              <TextField name="glow_size" type="number" label={t("settings.glow.size")} help={t("settings.glow.sizeHelp")} defaultValue={String(config.glow.custom.size)} />
-              <TextField name="glow_variance" type="number" label={t("settings.glow.variance")} help={t("settings.glow.varianceHelp")} defaultValue={String(config.glow.custom.variance)} />
-              <TextField name="glow_hue" type="number" label={t("settings.glow.hue")} help={t("settings.glow.hueHelp")} defaultValue={String(config.glow.custom.hue)} />
-              <TextField name="glow_intensity" type="number" label={t("settings.glow.intensity")} help={t("settings.glow.intensityHelp")} defaultValue={String(config.glow.custom.intensity)} />
-              <TextField name="glow_seed" type="number" label={t("settings.glow.seed")} help={t("settings.glow.seedHelp")} defaultValue={String(config.glow.custom.seed)} />
-            </div>
-          </fieldset>
-        </ShowWhen>
-      )}
-    </LayerRow>
-    <LayerRow n={3} title={t("settings.layer.image")}>
-      <ImageField name="bgImage" label={t("settings.bgImage")} defaultValue={config.bg.image} uploadLabel={t("action.upload")} />
-    </LayerRow>
-    <LayerRow n={4} title={t("settings.layer.pattern")} note={t("settings.layer.patternNote")}>
-      {fitsSegmented(bgOptions.length)
-        ? <Segmented name="bgPreset" label={t("settings.bg")} defaultValue={bgPreset} options={bgOptions} />
-        : <Select name="bgPreset" label={t("settings.bg")} defaultValue={bgPreset} options={bgOptions} />}
-      {advanced && (
-        <ShowWhen field="bgPreset" equals="svg" initial={bgPreset}>
-          <div className="space-y-3">
-            <TextArea name="bgSvg" label={t("settings.bgSvg")} help={t("settings.bgSvgHelp")} rows={12} mono defaultValue={config.bg.svg.markup} />
-            <Select name="bgSvgFit" label={t("settings.bgSvgFit")} defaultValue={config.bg.svg.fit}
-              options={[{ value: "cover", label: t("settings.bgSvgFit.cover") }, { value: "contain", label: t("settings.bgSvgFit.contain") }, { value: "tile", label: t("settings.bgSvgFit.tile") }]} />
-            <Select name="bgSvgAlign" label={t("settings.bgSvgAlign")} help={t("settings.bgSvgAlignHelp")} defaultValue={config.bg.svg.align}
-              options={[{ value: "center", label: t("settings.bgSvgAlign.center") }, { value: "left", label: t("settings.bgSvgAlign.left") }, { value: "right", label: t("settings.bgSvgAlign.right") }]} />
-            <ShowWhen field="bgSvgFit" equals="tile" initial={config.bg.svg.fit}>
-              <TextField name="bgSvgTile" type="number" label={t("settings.bgSvgTile")} help={t("settings.bgSvgTileHelp")} defaultValue={String(config.bg.svg.tile)} />
-            </ShowWhen>
-          </div>
-        </ShowWhen>
-      )}
-      {advanced && (
-        <ShowWhen field="bgPreset" equals="custom" initial={bgPreset}>
-          <TextArea name="bgCustom" label={t("settings.bgCustom")} help={t("settings.bgCustomHelp")} rows={10} mono defaultValue={config.bg.custom || BG_EXAMPLE} />
-        </ShowWhen>
-      )}
-    </LayerRow>
-  </ol>
-  );
+  const model: SkinsModel = { lines, rights: { install, choose: true }, pages, lastCheck: when(report?.checkedAt) };
 
   return (
     <AppearanceLabelsProvider labels={labels}>
-      <div className="space-y-8">
-        <header>
-          <h1 className={ui.pageTitle}>{t("nav.appearance")}</h1>
-          <p className={ui.pageIntro}>{t("appearance.intro")}</p>
-        </header>
-
-        {flashKey && <p role="status" data-testid="flash" className="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-4 text-sm text-emerald-700">{t(flashKey, { version: flashVersion })}</p>}
+      <div className="space-y-6">
+        <AppearanceHeader t={t} current="skins" />
         {view.activeProblem && <p role="alert" data-testid="active-problem" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">{t("appearance.activeProblem")}</p>}
-        {view.notices.length > 0 && (
-          <div role="status" data-testid="adjusted-notice" className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
-            <p className="font-medium">{t("appearance.adjusted")}</p>
-            <ul className="list-disc pl-5">{view.notices.map((n, i) => <li key={i}>{n[locale]}</li>)}</ul>
-            {view.retouched && <p>{t("appearance.adjusted.hint")}</p>}
-          </div>
-        )}
-        {view.snapshot && (
-          <div role="status" data-testid="undo-banner" className="space-y-2 rounded-xl border border-line bg-surface p-4 text-sm">
-            <p>{view.snapshot.kind === "choose" ? t("appearance.undo.choose", { name: view.snapshot.fromName?.[locale] ?? t("appearance.undo.unknown") }) : t("appearance.undo.reset")}</p>
-            <ActionForm action={undoSkinAction} submitLabel={t("appearance.undo.button")} secondary pendingLabel={t("appearance.undo.doing")} className="space-y-1"><input type="hidden" name="what" value="undo" /></ActionForm>
-          </div>
-        )}
-
-        <section id="choose-skin" aria-labelledby="choose-title" className="space-y-3 scroll-mt-4">
-          <h2 id="choose-title" className="flex items-center gap-1 text-lg font-semibold">{t("appearance.choose.title")} <HelpTip always help={t("appearance.choose.help")} name={t("appearance.choose.title")} /></h2>
-          <SkinCards cards={[...view.cards.filter((c) => c.active), ...view.cards.filter((c) => !c.active)]} locale={locale} pages={pages} canChoose customizeHref={view.customizable ? `${APPEARANCE_HREF}/customize` : undefined} />
-        </section>
-
-        <section aria-labelledby="add-title" className="space-y-3">
-          <h2 id="add-title" className="flex items-center gap-1 text-lg font-semibold">{t("appearance.add.title")} <HelpTip always help={t("appearance.add.help")} name={t("appearance.add.title")} /></h2>
-          <Suspense fallback={<p role="status" className={ui.help}>{t("appearance.catalogue.loading")}</p>}>
-            <Catalogue locale={locale} canInstall={isOwner} />
-          </Suspense>
-          {isOwner && <AddSkin locale={locale} />}
-        </section>
-
-        <section aria-labelledby="touch-title" className="space-y-4" data-testid="retouches">
-          <div>
-            <h2 id="touch-title" className="text-lg font-semibold">{t("appearance.touch.title")}</h2>
-            <p className={ui.help}>{legacy ? t("appearance.touch.helpBasic") : t("appearance.touch.help", { name: view.active.name[locale] })}</p>
-          </div>
-          <div className={`${ui.card} space-y-4`} data-testid="fonts-card" id="polices">
-            <h3 className="font-semibold">{t("appearance.font.title")}</h3>
-            <FontPickers groups={fontUi.groups} options={fontUi.options} headingValue={fontHeadingValue} bodyValue={fontBodyValue} skin={view.fonts.skin} faces={previewFaces(view.fonts.uploads)}
-              uploadSlot={<FontUpload t={t} count={view.fonts.uploads.length} />} uploadCount={view.fonts.uploads.length} maxFiles={UPLOAD_LIMITS.maxFiles} formId="retouches-form" />
-          </div>
-          <ActionForm id="retouches-form" key={formKey} action={saveAppearance} floating={floatingLabels(t)} submitLabel={t("action.save")} className="space-y-6">
-            {advanced && <input type="hidden" name="__adv" value="1" />}
-            <div className={`${ui.card} space-y-4`}>
-              <h3 className="font-semibold">{t("settings.header")}</h3>
-              <HeaderLayoutPicker name="headerLayout" value={headerLayout}
-                labels={{ classic: { title: t("settings.header.classic"), help: t("settings.header.classicHelp") }, twoRows: { title: t("settings.header.twoRows"), help: t("settings.header.twoRowsHelp") },
-                  centered: { title: t("settings.header.centered"), help: t("settings.header.centeredHelp") }, minimal: { title: t("settings.header.minimal"), help: t("settings.header.minimalHelp") } }} />
-              <p className={ui.help}>{t("appearance.header.links", { page: t("nav.homeMenu") })}</p>
-            </div>
-            <div className={`${ui.card} space-y-4`}>
-              <h3 className="font-semibold">{t("settings.colors")}</h3>
-              <ColorSection locale={locale} modes={view.modes} palette={view.palette} legacy={legacy} advanced={advanced} single={single}
-                both={{ light: view.both.light, dark: view.both.dark }} skinColors={{ light: baseValues("light"), dark: baseValues("dark") }}
-                skinBackgrounds={{ light: view.skinColors.light?.background, dark: view.skinColors.dark?.background }} names={names} labels={pickerLabels} />
-            </div>
-            {advanced ? (
-              <div className={`${ui.card} space-y-5`} data-testid="bg-layers">
-                <h3 className="flex items-center gap-1.5 font-semibold">{t("settings.layers")}<HelpTip help={t("settings.layersHelp")} name={t("settings.layers")} always /></h3>
-                {layers}
-              </div>
-            ) : (
-              <MoreOptions title={t("settings.layers")} summary={layersSummary} defaultOpen={view.retouched || glowLevel !== "skin" || bgPreset !== "skin" || Boolean(config.bg.image)}>
-                <div className="space-y-5" data-testid="bg-layers">{layers}</div>
-              </MoreOptions>
-            )}
-          </ActionForm>
-
-          {!legacy && (
-            <div className={`${ui.card} space-y-3`} data-testid="reset-card">
-              <h3 className="font-semibold">{t("appearance.reset.title")}</h3>
-              <p className={ui.help}>{view.retouched ? t("appearance.reset.help", { name: view.active.name[locale] }) : t("appearance.reset.none", { name: view.active.name[locale] })}</p>
-              {view.retouched && <ActionForm action={resetSkinAction} submitLabel={t("appearance.reset.button")} secondary pendingLabel={t("appearance.reset.doing")} confirm={t("appearance.reset.confirm", { name: view.active.name[locale] })} className="space-y-1"><input type="hidden" name="what" value="reset" /></ActionForm>}
-            </div>
-          )}
-        </section>
-
-        <section className={ui.card} data-testid="motion-card">
-          <ActionForm action={saveMotion} floating={floatingLabels(t)} submitLabel={t("appearance.motion.save")} pendingLabel={t("progress.saving")} className="space-y-3">
-            <Segmented name="motion" label={t("appearance.motion.label")} help={t("appearance.motion.help")} defaultValue={motion}
-              options={MOTION_LEVELS.map((v) => ({ value: v, label: t(`appearance.motion.${v}`) }))} />
-          </ActionForm>
-        </section>
-
-        <section aria-labelledby="visitors-title" className={`${ui.card} space-y-2`} data-testid="visitor-switch">
-          <h2 id="visitors-title" className="flex items-center gap-1 text-lg font-semibold">{t("appearance.visitors.title")}{view.switchAvailable && <HelpTip always help={t("appearance.visitors.help")} name={t("appearance.visitors.title")} />}</h2>
-          <p className="text-sm" data-switch={view.switchAvailable ? "on" : "off"}>{view.switchAvailable ? t("appearance.visitors.on") : view.modes.length === 2 ? t("appearance.visitors.offOneMode") : t("appearance.visitors.offSkin")}</p>
-          {view.switchAvailable && (
-            <div aria-hidden="true" className="inline-flex overflow-hidden rounded-xl border border-line text-xs">
-              {(["auto", "light", "dark"] as const).map((m) => <span key={m} className={`px-3 py-2 ${m === "auto" ? "bg-accent text-accent-fg" : "bg-surface"}`}>{t(`appearance.mode.${m}`)}</span>)}
-            </div>
-          )}
-        </section>
-
-        {isOwner && managed.length > 0 && (
-          <section aria-labelledby="manage-title" className="space-y-3" data-testid="manage-skins">
-            <h2 id="manage-title" className="text-lg font-semibold">{t("appearance.manage.title")}</h2>
-            <LiveSearch scope="skins" placeholder={t("appearance.manage.search")} noneLabel={t("search.none")} clearLabel={t("search.clear")} countLabel={t("search.count")} />
-            <RowTable scope="skins" actionsLabel={t("appearance.manage.actions")} testid="skins-table"
-              columns={[{ key: "skin", label: t("appearance.manage.col.skin"), width: "w-[38%]" }, { key: "origin", label: t("appearance.manage.col.origin"), width: "w-[18%]" }, { key: "access", label: t("appearance.manage.col.access"), width: "w-[20%]", optional: true }]}
-              rows={managed.map((m): TableRow => {
-                const origin = originOf(m);
-                const state = m.repo && m.access && m.access.state !== "none" ? m.access.state : null;
-                const originLabel = t(`appearance.origin.${origin}`);
-                const accessLabel = state === "configured" ? t("connection.state.configured") : state ? t("connection.state.degraded") : "";
-                return {
-                  key: m.id, testid: `skin-row-${m.id}`,
-                  search: [m.name, m.version, originLabel, accessLabel, m.active && t("appearance.current")],
-                  cells: {
-                    skin: (
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
-                        <span className="min-w-0 truncate font-medium" title={m.name}>{m.name}</span>
-                        <span className="shrink-0 text-muted">{m.version}</span>
-                        {m.active && <Badge tone="ok">{t("appearance.current")}</Badge>}
-                      </div>
-                    ),
-                    origin: (
-                      <span className="inline-flex items-center gap-1">
-                        <Badge tone={ORIGIN_TONE[origin]}>{originLabel}</Badge>
-                        {m.upload && <HelpTip always help={`${t("appearance.file.update")} ${t("appearance.file.provenance", { date: m.upload.date, print: m.upload.print })}`} name={originLabel} />}
-                      </span>
-                    ),
-                    access: state ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Badge tone={state === "configured" ? "ok" : "warn"}>{accessLabel}</Badge>
-                        {state === "reenter" && <HelpTip always help={t("access.reenter.why")} name={accessLabel} />}
-                      </span>
-                    ) : null,
-                  },
-                  actions: <SkinActions skin={m} />,
-                };
-              })} />
-          </section>
-        )}
-
-        {view.credits.length > 0 && (
-          <section aria-labelledby="credits-title" className="space-y-2">
-            <details className="rounded-2xl border border-line bg-surface">
-              <summary id="credits-title" className="min-h-11 cursor-pointer px-5 py-3 text-[15px] font-medium">{t("appearance.credits.title")}</summary>
-              <ul className="space-y-1 px-5 pb-4 text-sm">
-                {view.credits.map((c) => <li key={c.file}><span className="font-mono text-[13px]">{c.file}</span> · {c.license ?? "?"}{c.author ? ` · ${c.author}` : ""}{c.source ? <> · <span className="break-all text-muted">{c.source}</span></> : null}</li>)}
-              </ul>
-            </details>
-          </section>
-        )}
-
+        <UndoBanner view={view} t={t} locale={locale} />
+        <SkinsTab model={model} locale={locale} />
         <p className={ui.help}><Link href={SETTINGS_HREF} className="text-accent hover:underline">{t("appearance.toSettings")}</Link></p>
       </div>
       {/* (0.34.0) Sections that modules add to this core page (docs/PLACES.md). */}
-      <HostedSections page="site.appearance" base={APPEARANCE_HREF} query={plainQuery(sp as Record<string, string | string[] | undefined>)} />
+      <HostedSections page="site.appearance" base={APPEARANCE_HREF} query={plainQuery(sp)} />
     </AppearanceLabelsProvider>
   );
 }
