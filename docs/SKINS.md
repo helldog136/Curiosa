@@ -449,6 +449,8 @@ Un dépôt peut contenir plusieurs skins (comme `modules/` dans `curiosa-extras`
 
 Même logique que le catalogue des modules (`catalogue/README.md` du cœur, `curiosa-extras/catalogue/index.json`) : le cœur lit le fichier **sur le réseau** (au plus toutes les 15 minutes), garde la dernière copie reçue, n'en embarque aucune ; ajouter un skin au dépôt ne demande **aucune** nouvelle version du cœur.
 
+**Détection des mises à jour (0.64.0).** Le minuteur existant des mises à jour du cœur (toutes les 6 h, la première 5 minutes après le démarrage ; aucun second minuteur) relit le catalogue sans cache (`fresh`), compare chaque skin installé (de site **et** d'overlay) et enregistre un rapport (`updateStatus.ts`, réglage `updates.skinsReport`) : une ligne par skin, `up-to-date`, `update` (version visée, niveau mineur/majeur), `needsCore`, `unchecked` ou `file` (skin ajouté par fichier : rien à comparer). Un skin venu d'un dépôt personnel passe par `checkUpdate`, un à la fois, 12 au plus par passage (le moins récemment vérifié d'abord) ; un dépôt dont le code d'accès est à ressaisir n'est pas interrogé. **Une panne n'écrase jamais le dernier bon état** : la ligne est gardée et marquée `stale`, `checkedAt` reste la date de la dernière vérification réussie. Le menu (pastille sur « Apparence », visible avec `core:modules.install` seulement) et le tableau de bord lisent ce rapport sans réseau (`peekSkinsReport`). **Détection seule : rien n'est installé tout seul** ; la même passe range aussi les fichiers de skin déposés et jamais ajoutés (`sweepStagedFiles`).
+
 ```json
 {
   "version": 1,

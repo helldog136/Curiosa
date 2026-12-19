@@ -7,6 +7,25 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+**En bref.** Vos skins se vérifient maintenant seuls, toutes les 6 heures : une pastille sur « Apparence » dit combien ont une mise à jour. Rien n'est installé sans vous.
+
+**In short.** Your skins are now checked on their own every 6 hours: a badge on "Appearance" says how many have an update. Nothing is installed without you.
+
+### Nouveautés
+
+- **Une pastille sur « Apparence ».** Elle compte les skins qui ont une mise à jour, y compris ceux des pages d'overlay et ceux venus de votre propre dépôt. Elle n'apparaît que pour les personnes qui peuvent installer des modules.
+- **(English) A badge on "Appearance".** It counts the skins that have an update, including overlay skins and those from your own repository. It only shows for people who can install modules.
+- **Le tableau de bord ne dépend plus du réseau.** La tâche « skins à mettre à jour » reprend le dernier contrôle enregistré : elle s'affiche tout de suite, même hors ligne.
+- **(English) The dashboard no longer waits for the network.** The "skins to update" task uses the last saved check: it shows at once, even offline.
+
+### Pour les développeurs
+
+- `src/core/skins/updateStatus.ts` : rapport enregistré par skin (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`), branché sur le minuteur existant (6 h) ; une panne garde le dernier bon état. `sweepStagedFiles()` quitte le rendu de la page Apparence pour ce minuteur.
+- **(English)** `src/core/skins/updateStatus.ts`: saved per-skin report (`runSkinsCheck`, `peekSkinsReport`, `readSavedSkinsReport`) run by the existing 6-hour timer; a failure keeps the last good state. `sweepStagedFiles()` moves from the Appearance page render to that timer.
+
+
 ## 0.63.1 — 2026-12-18
 
 **En bref.** Une correction : le module Sponsors reste dans le menu.

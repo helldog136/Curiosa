@@ -8,7 +8,8 @@
  *   extra      un index JSON https supplémentaire (SKINS_INDEX_URL) qui ne peut qu'AJOUTER des skins ; jamais installé sans confirmation.
  *   personal   tout autre dépôt : jamais listé ici, installé sur confirmation explicite (service.ts).
  *
- * Aucun minuteur : la liste se relit à la demande, avec un cache qui expire.
+ * Pas de minuteur propre : la liste se relit à la demande, avec un cache qui expire. Le minuteur existant des mises à jour (updates/scheduler.ts, toutes les 6 h)
+ * la relit pourtant en entier (`fresh`) pour le rapport des mises à jour de skins (updateStatus.ts) : détection seule, jamais d'installation.
  */
 import { isSafeGitRef } from "../gitRef";
 import fs from "node:fs";

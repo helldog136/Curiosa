@@ -32,7 +32,6 @@ import type { BadgeTone } from "@/core/blocks";
 import { accessState } from "@/core/gitAccess";
 import { readRows } from "@/core/skins/registry";
 import { AddSkin } from "./AddSkin";
-import { sweepStagedFiles } from "@/core/skins/uploadService";
 import { SkinCards } from "./SkinCards";
 import { FontPickers } from "./FontPickers";
 import { FontUpload } from "./FontUpload";
@@ -106,7 +105,6 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
   const locale: "fr" | "en" = rawLocale === "fr" ? "fr" : "en";
   // « isOwner » : peut installer des extensions (droit `core:modules.install` : propriétaire, coordinateur technique).
   const isOwner = can(user, "core:modules.install");
-  if (isOwner) await sweepStagedFiles();   // a checked skin nobody added within 30 minutes is removed
   const view = await loadAppearanceView();
   const motion = await getMotion();
   const legacy = view.activeId === "basic";
