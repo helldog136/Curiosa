@@ -45,3 +45,11 @@ export function isFrameworkSignal(error: unknown): boolean {
   const digest = (error as { digest?: unknown } | null)?.digest;
   return typeof digest === "string" && digest.startsWith("NEXT_");
 }
+
+/**
+ * Does the form still write the general line "fix the fields"? Not when exactly ONE field is in error AND its message was really written under a field
+ * (R33.7: said once). A key with no field of that name (the message went nowhere), several keys, or no message in the page: the line stays.
+ */
+export function needsFixFieldsLine(errorKeys: number, messageShown: boolean): boolean {
+  return errorKeys > 1 || (errorKeys === 1 && !messageShown);
+}
