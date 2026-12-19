@@ -217,7 +217,7 @@ test("public only: the admin and the overlays never ask for a reveal, and the ol
 test("form: three segmented choices, one « ? » on the title, each choice says what it does in its title attribute; texts FR and EN in parity within the length rules", () => {
   const page = read("src/app/admin/(panel)/appearance/options/page.tsx");
   assert.match(page, /<MotionCard action=\{saveMotion\} floating=\{floatingLabels\(t\)\}/);
-  assert.match(page, /<Segmented name="motion" label=\{t\("appearance\.motion\.label"\)\} help=\{t\("appearance\.motion\.help"\)\} helpTip equal defaultValue=\{motion\}/);
+  assert.match(page, /<Segmented name="motion" label=\{t\("appearance\.motion\.label"\)\} help=\{\[t\("appearance\.motion\.help"\)[^\n]*helpTip equal defaultValue=\{motion\}/);
   assert.match(page, /helpTip equal/, "ONE bubble on the title, equal columns");
   assert.doesNotMatch(page, /tip: t\(`appearance\.motion/, "no bubble per choice");
   const fr = JSON.parse(read("src/locales/fr.json")), en = JSON.parse(read("src/locales/en.json"));

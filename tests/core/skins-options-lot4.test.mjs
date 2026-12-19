@@ -264,9 +264,32 @@ test("the error of a choice in buttons is written under the whole group, never a
   assert.match(read(PAGE_FILE), /<div className="space-y-6 pb-20">/, "the room for the bar is at the foot of the page");
 });
 
-test("a form with ONE field in error says it once, under the field (R33.7); a refused choice leaves no button shown as chosen", () => {
+test("the general « fix the fields » line: kept when the message went nowhere (no field of that name), when several fields fail, or when nothing was written; dropped only for ONE message really written under its field (R33.7)", async () => {
+  const { needsFixFieldsLine } = await import("@/components/admin/actionStatus");
+  assert.equal(needsFixFieldsLine(1, true), false, "one key with its field: said once, under the field");
+  assert.equal(needsFixFieldsLine(1, false), true, "one key with NO field of that name: the line is the only place the error is told");
+  assert.equal(needsFixFieldsLine(2, true), true);
+  assert.equal(needsFixFieldsLine(3, false), true);
+  assert.equal(needsFixFieldsLine(0, false), false, "no key: nothing to fix");
+  // the form asks the page whether a message was really written, never the count alone
   const form = read("src/components/admin/ActionForm.tsx");
-  assert.match(form, /const oneFieldError = !state\?\.error && Object\.keys\(state\?\.errors \?\? \{\}\)\.length === 1;/);
-  assert.match(form, /Object\.keys\(clientErrors\)\.length > 1/);
+  assert.match(form, /querySelector\("\[data-field-error\]"\)/);
+  assert.match(form, /needsFixFieldsLine\(1, messageShown\)/);
+  assert.match(form, /needsFixFieldsLine\(Object\.keys\(clientErrors\)\.length, messageShown\)/);
   assert.match(read("src/components/admin/FieldErrors.tsx"), /if \(group\) root\.querySelectorAll<HTMLInputElement>/);
+});
+
+test("each animation level has its description as accessible text too (read with the choice, not only a mouse title), and the title « ? » lists the three", async () => {
+  const seg = read("src/components/admin/Segmented.tsx");
+  assert.match(seg, /aria-describedby=\{o\.title \? `\$\{name\}__\$\{o\.value\}__d` : undefined\}/);
+  for (const locale of ["fr", "en"]) {
+    const html = await options({ locale });
+    const tr = makeTranslator(locale);
+    for (const v of ["none", "soft", "full"]) {
+      const text = decode(tr(`appearance.motion.${v}Tip`)).replaceAll("'", "&#x27;");
+      assert.ok(html.includes(`<span id="motion__${v}__d" class="sr-only">${text}</span>`), `${locale} ${v}`);
+      assert.match(html, new RegExp(`<input[^>]*name="motion" value="${v}"[^>]*aria-describedby="motion__${v}__d"|<input[^>]*aria-describedby="motion__${v}__d"[^>]*name="motion"|<input[^>]*name="motion"[^>]*aria-describedby="motion__${v}__d"`));
+    }
+    assert.ok(html.includes(decode(tr("appearance.motion.softTip")).replaceAll("'", "&#x27;")));
+  }
 });

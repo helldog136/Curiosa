@@ -36,7 +36,7 @@ export default async function AppearanceOptionsPage() {
       <AppearanceHeader t={t} current="options" />
 
       <MotionCard action={saveMotion} floating={floatingLabels(t)} submitLabel={t("appearance.motion.save")} pendingLabel={t("progress.saving")}>
-        <Segmented name="motion" label={t("appearance.motion.label")} help={t("appearance.motion.help")} helpTip equal defaultValue={motion}
+        <Segmented name="motion" label={t("appearance.motion.label")} help={[t("appearance.motion.help"), ...MOTION_LEVELS.map((v) => `${t(`appearance.motion.${v}`)} — ${t(`appearance.motion.${v}Tip`)}`)].join("\n")} helpTip equal defaultValue={motion}
           options={MOTION_LEVELS.map((v) => ({ value: v, label: t(`appearance.motion.${v}`), title: t(`appearance.motion.${v}Tip`) }))} />
       </MotionCard>
 

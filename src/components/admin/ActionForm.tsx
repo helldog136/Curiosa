@@ -16,7 +16,7 @@ import { SecretReveal, type OneTimeSecret } from "./OneTimeSecret";
 import { collectNativeErrors, validatableFields, type InvalidKey } from "./nativeValidation";
 import { StickyActionBar } from "./StickyActionBar";
 import { ActionStatus } from "./ActionStatus";
-import { statusFromAnswer, statusLifetime, type ActionStatusValue } from "./actionStatus";
+import { needsFixFieldsLine, statusFromAnswer, statusLifetime, type ActionStatusValue } from "./actionStatus";
 
 /** `error` : erreur GÉNÉRALE (bandeau). `errors` : erreurs PAR CHAMP, affichées sous chaque champ (voir FieldErrors.tsx) ; une action peut renvoyer l'une, l'autre ou les deux. */
 export type ActionState = {
@@ -164,7 +164,10 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
   // A success fades after STATUS_OK_MS like everywhere else (the answer it belongs to is remembered as "faded"); a problem stays until the next send.
   const [faded, setFaded] = useState<unknown>(null);
   // One field in error already says it under the field (and has the focus): a second line "see above" would say the same thing twice (R33.7).
-  const oneFieldError = !state?.error && Object.keys(state?.errors ?? {}).length === 1;
+  const [messageShown, setMessageShown] = useState(false);
+  useEffect(() => { setMessageShown(!!ref.current?.querySelector("[data-field-error]")); }, [state, clientErrors]);
+  const answeredKeys = Object.keys(state?.errors ?? {}).length;
+  const oneFieldError = !state?.error && answeredKeys === 1 && !needsFixFieldsLine(1, messageShown);
   const answered: ActionStatusValue = state && !oneFieldError ? statusFromAnswer(state, { done: p("done"), fixFields: p("fixFields") }) : null;
   useEffect(() => {
     if (!state || statusLifetime(answered) === null) return;
@@ -172,7 +175,7 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
     return () => window.clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
-  const status: ActionStatusValue = pending ? null : clientErrors ? (Object.keys(clientErrors).length > 1 ? { tone: "error", text: p("fixFields") } : null) : faded === state ? null : answered;
+  const status: ActionStatusValue = pending ? null : clientErrors ? (needsFixFieldsLine(Object.keys(clientErrors).length, messageShown) ? { tone: "error", text: p("fixFields") } : null) : faded === state ? null : answered;
   const recent: "ok" | "error" | null = state && state !== seen ? (state.ok ? "ok" : state.error || state.errors ? "error" : null) : null;
   const visible = !!floating && (dirty || recent !== null);
   useEffect(() => { show(id, visible, ref.current, dirty); }, [id, visible, dirty]);

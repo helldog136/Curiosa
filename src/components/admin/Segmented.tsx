@@ -38,8 +38,9 @@ export function Segmented({ label, name, options, defaultValue, help, example, e
         {options.map((o) => {
           const choice = (
             <label key={o.value} title={o.title} className={`relative flex min-h-11 max-w-full ${equal ? "min-w-0" : "min-w-fit flex-auto"} cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[:disabled]:cursor-not-allowed has-[:disabled]:text-muted has-[:disabled]:line-through has-[:disabled]:decoration-1 has-[:disabled]:hover:bg-transparent`}>
-              <input type="radio" name={name} value={o.value} defaultChecked={o.value === current} required={required} disabled={o.disabled || undefined} className="peer sr-only" />
+              <input type="radio" name={name} value={o.value} defaultChecked={o.value === current} required={required} disabled={o.disabled || undefined} aria-describedby={o.title ? `${name}__${o.value}__d` : undefined} className="peer sr-only" />
               <span className="[overflow-wrap:break-word] [hyphens:none]">{o.label}</span>
+              {o.title && <span id={`${name}__${o.value}__d`} className="sr-only">{o.title}</span>}
             </label>
           );
           return o.tip ? <span key={o.value} className="flex min-w-fit max-w-full flex-auto items-center gap-0.5" data-segmented-tip="">{choice}<HelpTip help={o.tip} name={o.label} always /></span> : choice;
