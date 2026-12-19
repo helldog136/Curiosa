@@ -132,7 +132,7 @@ export function SkinsTab({ model, locale, initial }: { model: SkinsModel; locale
             {l.upload && model.rights.install && <HelpTip always help={`${al("appearance.file.update")} ${al("appearance.file.provenance", { date: l.upload.date, print: l.upload.print })}`} name={originLabel} />}
           </span>
         ),
-        state: state ? <StatusPill tone={state.tone} title={!l.usable && l.problem ? l.problem : undefined}>{stateText}</StatusPill> : null,
+        state: state ? <StatusPill tone={state.tone} title={!l.usable && l.problem ? l.problem : state.title}>{stateText}</StatusPill> : null,
       },
       actions: <SkinRowActions line={l} rights={model.rights} pages={model.pages} onRemoved={(text) => removed.show({ tone: "ok", text })} />,
     };
@@ -150,7 +150,7 @@ export function SkinsTab({ model, locale, initial }: { model: SkinsModel; locale
         <LiveSearch scope="skins" placeholder={al("appearance.manage.search")} noneLabel={al("search.none")} clearLabel={al("search.clear")} countLabel={al("search.count")}
           filters={count > 0 ? [{ key: "update", allLabel: al("appearance.filter.all"), options: [{ value: "yes", label: al("appearance.filter.updates"), count }] }] : []} />
         <RowTable scope="skins" actionsLabel={al("appearance.manage.actions")} testid="skins-table"
-          columns={[{ key: "skin", label: al("appearance.manage.col.skin"), width: "w-[36%]" }, { key: "origin", label: al("appearance.manage.col.origin"), width: "w-[16%]" }, ...(showState ? [{ key: "state", label: al("appearance.col.state"), width: "w-[22%]", optional: true }] : [])]}
+          columns={[{ key: "skin", label: al("appearance.manage.col.skin"), width: "w-[32%]" }, { key: "origin", label: al("appearance.manage.col.origin"), width: "w-[14%]" }, ...(showState ? [{ key: "state", label: al("appearance.col.state"), width: "w-[26%]", optional: true }] : [])]}
           rows={rows} />
       </section>
       {all && <UpdateAllDialog lines={model.lines} onClose={(updated) => { setAll(false); if (updated > 0) pulseElement(document.querySelector<HTMLElement>("[data-pulse-bar]")); }} />}

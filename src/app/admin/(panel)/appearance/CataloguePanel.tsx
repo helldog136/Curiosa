@@ -43,6 +43,12 @@ export function CataloguePanel({ locale, onInstalled, onAddress, initial }: { lo
   }
   return (
     <div className="space-y-3" data-testid="catalogue">
+      {view.saved && (
+        <div className="flex flex-wrap items-center gap-3" data-testid="catalogue-saved">
+          <p role="status" className="min-w-0 flex-1 text-sm">{al("appearance.cat.saved")}</p>
+          <PendingButton type="button" variant="btn" pending={busy} pendingLabel={al("appearance.reading")} onClick={load}>{al("appearance.cat.retry")}</PendingButton>
+        </div>
+      )}
       <LiveSearch scope="catalogue" placeholder={al("appearance.cat.search")} noneLabel={al("search.none")} clearLabel={al("search.clear")} countLabel={al("search.count")} />
       <ul className="divide-y divide-line">
         {view.items.map((i) => <CatalogueRow key={i.id} item={i} locale={locale} onInstalled={onInstalled} />)}

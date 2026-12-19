@@ -68,7 +68,11 @@ export function SkinRowActions({ line, rights, pages, onRemoved, initial }: { li
     const r = await updateSkinStepAction(line.id);
     return r.ok ? { ok: al("appearance.updatedOk", { version: r.version }) } : { error: r.error };
   });
-  const use = () => run(() => { const fd = new FormData(); fd.set("id", line.id); return chooseSkinAction(null, fd); });
+  const use = () => run(async () => {
+    const fd = new FormData(); fd.set("id", line.id);
+    const r = await chooseSkinAction(null, fd);
+    return r?.ok ? { ok: al("appearance.row.chosen") } : r;   // short: the "Undo" line above the table says the rest
+  });
   const majorDone = async (prev: ActionState, fd: FormData): Promise<ActionState> => {
     const r = await updateSkinAction(prev, fd);
     if (r?.ok) { setOpen(null); show({ tone: "ok", text: r.ok }); }
@@ -81,13 +85,13 @@ export function SkinRowActions({ line, rights, pages, onRemoved, initial }: { li
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2" data-actions={line.id}>
+    <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap" data-actions={line.id}>
       <ActionStatus status={status.status} small className="max-w-56 text-right" testid="row-status" />
       {kind === "update" && (
-        <PendingButton type="button" variant="btn" pending={pending} pendingLabel={al("appearance.update.doing")} onClick={isMajor(line) ? () => setOpen("major") : update} testid="skin-primary" aria-label={`${al("appearance.update.do")} — ${line.name}`}>{al("appearance.update.do")}</PendingButton>
+        <PendingButton type="button" variant="btn" pending={pending} pendingLabel={al("appearance.update.doing")} onClick={isMajor(line) ? () => setOpen("major") : update} className="whitespace-nowrap" testid="skin-primary" aria-label={`${al("appearance.update.do")} — ${line.name}`}>{al("appearance.update.do")}</PendingButton>
       )}
       {kind === "use" && (
-        <PendingButton type="button" variant="btn" pending={pending} pendingLabel={al("appearance.using")} onClick={use} testid="skin-primary" aria-label={`${al("appearance.use")} — ${line.name}`}>{al("appearance.use")}</PendingButton>
+        <PendingButton type="button" variant="btn" pending={pending} pendingLabel={al("appearance.using.short")} onClick={use} className="whitespace-nowrap" testid="skin-primary" aria-label={`${al("appearance.use")} — ${line.name}`}>{al("appearance.use.short")}</PendingButton>
       )}
       <RowMenu label={al("appearance.manage.menu", { name: line.name })}>
         {line.usable && <button type="button" className={MENU} onClick={choose("preview")}>{al("appearance.preview.open")}</button>}

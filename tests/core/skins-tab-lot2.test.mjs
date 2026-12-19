@@ -53,6 +53,7 @@ test("model: the state column says only the exception (R14): nothing for a skin 
   assert.deepEqual(M.stateOf(L({ update: { status: "needsCore", needsCore: "0.70.0", stale: false, checkedLabel: "x" } })), { tone: "warn", key: "appearance.state.needsCore", vars: { version: "0.70.0" } });
   assert.deepEqual(M.stateOf(L({ update: { status: "up-to-date", stale: true, checkedLabel: "18 Dec" } })), { tone: "neutral", key: "appearance.state.staleSince", vars: { date: "18 Dec" } });
   assert.equal(M.stateOf(L({ update: { status: "unchecked", stale: true, checkedLabel: "" } })).key, "appearance.state.unchecked");
+  assert.equal(M.stateOf(L({ update: { status: "up-to-date", stale: true, checkedLabel: "18 Dec", checkedTitle: "Dec 18, 2026, 2:40 PM" } })).title, "Dec 18, 2026, 2:40 PM", "the short day in the chip, the full moment in the tooltip");
   assert.equal(M.stateOf(L({ update: upd({ stale: true }) })).key, "appearance.state.update", "a failed attempt keeps offering the last good answer");
   assert.equal(M.stateOf(L({ usable: false })).key, "appearance.state.broken");
   assert.equal(M.stateOf(L({ access: { state: "reenter" }, update: upd() })).key, "appearance.state.reenter", "the access to fix comes first");
@@ -151,6 +152,11 @@ test("the catalogue of the window does not repeat the skins already installed", 
   const r = await actions.loadCatalogueAction();
   assert.ok(r.ok);
   assert.deepEqual(r.items.map((i) => i.id), ["plain-light"]);
+  assert.equal(r.saved, false, "read from the repository");
+  await cat.down();
+  S.clearSkinCaches();
+  const copy = await actions.loadCatalogueAction();
+  assert.deepEqual([copy.ok, copy.saved], [true, true], "the repository does not answer: the last copy received is used and said to be a copy");
   await cat.down({ wipe: true });
   S.clearSkinCaches();
   const down = await actions.loadCatalogueAction();

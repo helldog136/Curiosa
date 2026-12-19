@@ -181,19 +181,19 @@ test("tableau « Mes skins » : UN tableau, le skin en cours en premier avec sa 
   assert.match(html, /<span[^>]*>Curiosa<\/span>/);
   assert.equal(count(html, /data-testid="skin-primary"/g), 2, "« Utiliser » pour duo et Photo ; rien pour le skin en cours ni pour le skin cassé");
   assert.doesNotMatch(html.slice(html.indexOf('data-testid="skin-row-basic"'), html.indexOf('data-testid="skin-row-duo"')), /data-testid="skin-primary"/);
-  assert.match(html, /data-testid="skin-primary"[\s\S]*?>Utiliser ce skin</);
+  assert.match(html, /data-testid="skin-primary"[\s\S]*?>Utiliser</);
   assert.equal(count(html, /data-testid="row-menu"/g), 4, "un menu « ⋯ » par ligne");
   assert.match(html, /Inutilisable/, "un skin cassé le dit dans la colonne État");
   assert.equal(count(html, /data-testid="live-search"/g), 1, "la recherche est là dès le départ (R15)");
   assert.doesNotMatch(html, /data-skin-card|data-catalogue-skin|data-testid="manage-skins"/, "plus de cartes ni de second tableau");
   const en = tab(lines, "en");
-  assert.match(en, /In use/); assert.match(en, />Use this skin</); assert.match(en, />Add a skin</);
+  assert.match(en, /In use/); assert.match(en, />Use</); assert.match(en, />Add a skin</);
 });
 
 test("tableau « Mes skins » sans le droit d'installer : on choisit et on voit, rien d'autre (ni barre, ni ajout, ni état, ni retrait)", () => {
   const html = tab([line({ id: "basic", origin: "core", active: true }), line({ update: { status: "update", target: "1.4.0", stale: false, checkedLabel: "x" } })], "fr", { install: false, choose: true });
   assert.doesNotMatch(html, /data-testid="skins-bar"|data-testid="add-skin-open"|Mise à jour 1\.4\.0|Retirer ce skin|Tout mettre à jour/);
-  assert.match(html, /data-testid="skin-primary"[\s\S]*?>Utiliser ce skin</);
+  assert.match(html, /data-testid="skin-primary"[\s\S]*?>Utiliser</);
   assert.doesNotMatch(html, /<th[^>]*>État<\/th>/);
 });
 
@@ -325,7 +325,7 @@ test("page, un administrateur (pas propriétaire) : il règle l'apparence et cho
   await install("plain-light", "plain-light");
   const html = await page("fr", "admin");
   assert.doesNotMatch(html, /data-testid="skins-bar"|data-testid="add-skin-open"|Tout mettre à jour|Vérifier maintenant|Retirer ce skin/);
-  assert.match(html, /data-testid="skin-row-plain-light"[\s\S]*data-testid="skin-primary"[\s\S]*?>Utiliser ce skin</, "il peut choisir");
+  assert.match(html, /data-testid="skin-row-plain-light"[\s\S]*data-testid="skin-primary"[\s\S]*?>Utiliser</, "il peut choisir");
   assert.doesNotMatch(html, /Seule la personne propriétaire/, "pas de phrase de refus : ce qu'il ne peut pas ouvrir n'est pas affiché");
   assert.doesNotMatch(html, /name="id" value="plain-light"[\s\S]{0,200}Installer/);
 });

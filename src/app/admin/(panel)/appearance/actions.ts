@@ -227,7 +227,7 @@ export async function checkSkinsNowAction(): Promise<ActionState> {
   return { ok: n > 0 ? t("appearance.check.found", { n }) : t("appearance.check.none") };
 }
 
-export type CatalogueListView = { ok: true; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra" }[] } | { ok: false; error: string };
+export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra" }[] } | { ok: false; error: string };
 
 /** The catalogue for "Add a skin", read when the window opens (the page itself never waits for the network). Without the skins already installed. */
 export async function loadCatalogueAction(): Promise<CatalogueListView> {
@@ -236,7 +236,7 @@ export async function loadCatalogueAction(): Promise<CatalogueListView> {
   const list = await skins.listCatalogue({ fresh: true });
   if (list.unreachable) return { ok: false, error: list.message?.[loc] ?? t("skins.error.catalogue") };
   return {
-    ok: true,
+    ok: true, saved: list.source !== "repository",
     items: list.items.filter((i) => !i.installed).slice(0, 60).map((i) => ({
       id: i.id, name: i.name[loc], description: i.description[loc], ...(i.author ? { author: i.author } : {}), modes: i.modes, ...(i.version ? { version: i.version } : {}),
       compatible: i.compatible, ...(i.needsNewerCore ? { needsNewerCore: i.needsNewerCore } : {}), origin: i.origin,

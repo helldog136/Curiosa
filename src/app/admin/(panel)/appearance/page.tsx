@@ -45,7 +45,9 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
   const report = install ? await peekSkinsReport().catch(() => null) : null;
   const reportOf = new Map((report?.skins ?? []).map((l) => [l.id, l] as const));
   const fmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const short = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
   const when = (ms: number | null | undefined) => (ms ? fmt.format(ms) : "");
+  const whenShort = (ms: number | null | undefined) => (ms ? short.format(ms) : "");
 
   const lines: SkinLine[] = await Promise.all(view.cards.map(async (c): Promise<SkinLine> => {
     const row = byId.get(c.id);
@@ -61,7 +63,7 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
       pictures: c.source === "basic" ? 0 : (await pictureUsage(c.id)).files,
       ...(repo && access && access.state !== "none" ? { repo, access } : {}),
       ...(install && row?.upload ? { upload: { date: row.installedAt.slice(0, 10), print: row.upload.sha256.slice(0, 12) } } : {}),
-      ...(rep && c.source !== "basic" ? { update: { status: rep.status, ...(rep.target ? { target: rep.target } : {}), ...(rep.level ? { level: rep.level } : {}), ...(rep.needsCore ? { needsCore: rep.needsCore } : {}), stale: rep.stale, checkedLabel: when(rep.checkedAt) } } : {}),
+      ...(rep && c.source !== "basic" ? { update: { status: rep.status, ...(rep.target ? { target: rep.target } : {}), ...(rep.level ? { level: rep.level } : {}), ...(rep.needsCore ? { needsCore: rep.needsCore } : {}), stale: rep.stale, checkedLabel: whenShort(rep.checkedAt), ...(rep.checkedAt ? { checkedTitle: when(rep.checkedAt) } : {}) } } : {}),
     };
   }));
   const model: SkinsModel = { lines, rights: { install, choose: true }, pages, lastCheck: when(report?.checkedAt) };

@@ -71,6 +71,10 @@ for (const locale of ["fr", "en"]) {
     assert.equal(count(html, /data-testid="row-menu"/g), 2);
     assert.equal(count(html, /<h[1-6]/g), 0, "no card, no title per skin");
     assert.doesNotMatch(html, /bg-accent/, "no solid main button in the list");
+    assert.doesNotMatch(html, /data-testid="catalogue-saved"/, "a fresh answer says nothing about its age");
+    const saved = wrap(locale, React.createElement(CataloguePanel, { locale, onInstalled() {}, onAddress() {}, initial: { ok: true, saved: true, items } }));
+    assert.ok(saved.includes('data-testid="catalogue-saved"') && saved.includes(esc(t("appearance.cat.saved"))) && saved.includes(`>${esc(t("appearance.cat.retry"))}<`), "the last copy received is said, with a way to try again");
+    assert.equal(count(saved, /data-live-item="catalogue"/g), 2, "the list is still usable");
     const empty = wrap(locale, React.createElement(CataloguePanel, { locale, onInstalled() {}, onAddress() {}, initial: { ok: true, items: [] } }));
     assert.ok(empty.includes(esc(t("appearance.cat.empty"))) && empty.includes(`>${esc(t("appearance.cat.byAddress"))}<`));
     assert.equal(count(empty, /<button/g), 1, "one sentence, ONE action (R18)");
@@ -174,7 +178,7 @@ for (const locale of ["fr", "en"]) {
     };
     const use = visible(actions(locale));
     assert.equal(use.direct, 2, "one button and the menu");
-    assert.match(use.all, new RegExp(`data-testid="skin-primary"[\\s\\S]*?>${esc(t("appearance.use"))}<`));
+    assert.match(use.all, new RegExp(`data-testid="skin-primary"[\\s\\S]*?>${esc(t("appearance.use.short"))}<`));
     for (const k of ["appearance.preview.open", "appearance.manage.access", "appearance.credits.menu", "appearance.remove.do"]) assert.ok(use.menu.includes(esc(k === "appearance.preview.open" ? t(k) : t(k))), k);
     const upd = visible(actions(locale, { update: UPDATE }));
     assert.equal(upd.direct, 2);

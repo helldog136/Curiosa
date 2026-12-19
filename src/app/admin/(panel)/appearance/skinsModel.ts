@@ -13,8 +13,10 @@ export type SkinUpdateInfo = {
   needsCore?: string;
   /** The last attempt failed or was skipped: `status` is what the last good check said. */
   stale: boolean;
-  /** Date of the last good check, already written for the person ("19 Dec, 14:05"); empty: never checked. */
+  /** Day of the last good check, short, already written for the person ("19 Dec"); empty: never checked. */
   checkedLabel: string;
+  /** The same moment in full ("Dec 19, 2026, 2:40 PM"), for the tooltip. */
+  checkedTitle?: string;
 };
 
 export type SkinLine = {
@@ -51,7 +53,7 @@ export function stateOf(line: SkinLine): SkinState | null {
   if (u.status === "update") return u.level === "major"
     ? { tone: "warn", key: "appearance.state.major", vars: { version: u.target ?? "" } }
     : { tone: "warn", key: "appearance.state.update", vars: { version: u.target ?? "" } };
-  if (u.status === "unchecked" || (u.stale && u.status !== "file")) return u.checkedLabel ? { tone: "neutral", key: "appearance.state.staleSince", vars: { date: u.checkedLabel } } : { tone: "neutral", key: "appearance.state.unchecked" };
+  if (u.status === "unchecked" || (u.stale && u.status !== "file")) return u.checkedLabel ? { tone: "neutral", key: "appearance.state.staleSince", vars: { date: u.checkedLabel }, ...(u.checkedTitle ? { title: u.checkedTitle } : {}) } : { tone: "neutral", key: "appearance.state.unchecked" };
   return null;   // up to date, or from a file: nothing to say
 }
 
