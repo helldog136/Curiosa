@@ -8,7 +8,7 @@ import { Panel } from "./Page";
 import { ui } from "./ui";
 
 /** One group of buttons side by side where the pressed one shows the current choice; each button is a form, so it works without a script. */
-const segment = (on: boolean) => `min-h-11 px-4 py-2 text-sm transition-colors ${on ? "bg-accent font-semibold text-accent-fg" : "bg-surface hover:bg-accent/10"}`;
+const segment = (on: boolean) => `min-h-11 px-4 py-2 text-sm ${on ? "bg-accent font-semibold text-accent-fg" : "bg-surface hover:bg-accent/10"}`;
 
 /**
  * "Preferences" of My account: the admin mode (simple or advanced) and the admin theme (auto, light, dark). They used to sit at the bottom of the sidebar.

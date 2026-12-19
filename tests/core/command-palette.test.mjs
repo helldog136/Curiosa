@@ -226,6 +226,7 @@ function browserPage() {
     "./modalWidth": transpile("src/components/admin/modalWidth.ts", ts.ModuleKind.CommonJS),
     "./modalFocus": transpile("src/components/admin/modalFocus.ts", ts.ModuleKind.CommonJS),
     "./confirmDialog": transpile("src/components/admin/confirmDialog.ts", ts.ModuleKind.CommonJS),
+    "./modalExit": transpile("src/components/admin/modalExit.ts", ts.ModuleKind.CommonJS),
     "./ModalWindow": transpile("src/components/admin/ModalWindow.tsx", ts.ModuleKind.CommonJS),
     "./adminLinks": transpile("src/core/adminLinks.ts", ts.ModuleKind.CommonJS),
     "@/core/adminSidebar": transpile("src/core/adminSidebar.ts", ts.ModuleKind.CommonJS),

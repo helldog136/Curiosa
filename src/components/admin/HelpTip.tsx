@@ -65,7 +65,7 @@ export function HelpTip({ help, name, always = false }: { help?: string | null; 
         onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) send("keyboardFocus"); }}
         onBlur={() => send("blur")}
         className="group -my-[11px] -ml-1 inline-flex h-11 w-11 shrink-0 cursor-help items-center justify-center rounded-full">
-        <span aria-hidden="true" className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs font-semibold leading-none transition-colors group-hover:border-accent group-hover:text-accent ${open ? "border-accent bg-accent/10 text-accent" : "border-line bg-surface text-muted"}`}>?</span>
+        <span aria-hidden="true" className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs font-semibold leading-none group-hover:border-accent group-hover:text-accent ${open ? "border-accent bg-accent/10 text-accent" : "border-line bg-surface text-muted"}`}>?</span>
       </button>
       <span ref={bubble} id={id} role="tooltip" hidden={!open}
         style={{ position: "fixed", left: 0, top: 0, width: "max-content", maxWidth: `min(${HELP_BUBBLE_MAX_WIDTH}px, calc(100vw - 16px))` }}

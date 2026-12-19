@@ -337,7 +337,7 @@ export function GalleryField({ name, label, defaultValue, accept, max, min, item
 
   const groupId = `g_${name}`;
   const count = text(labels, "gallery.count", { n: counted, max: limit });
-  const small = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-base transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
+  const small = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-base hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent";
 
   return (
     <div ref={root} data-gallery="" data-gallery-count={counted} role="group" aria-label={label} className="min-w-0">
@@ -347,7 +347,7 @@ export function GalleryField({ name, label, defaultValue, accept, max, min, item
       </div>
       <input ref={hidden} type="hidden" name={name} value={value} data-gallery-value="" />
       <input type="hidden" name={`${name}${GALLERY_MARK}`} value={galleryMark(kinds, limit, least, rules)} />
-      <div {...dropProps} className={`relative rounded-2xl border border-dashed p-3 transition-colors ${dragging ? "border-accent bg-accent/10" : "border-line bg-bg/40"}`}>
+      <div {...dropProps} className={`relative rounded-2xl border border-dashed p-3 ${dragging ? "border-accent bg-accent/10" : "border-line bg-bg/40"}`}>
         <ul role="list" data-gallery-grid="" className="grid list-none grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3 p-0">
           {entries.map((entry, index) => {
             const itemName = entry.name;
@@ -421,7 +421,7 @@ export function GalleryField({ name, label, defaultValue, accept, max, min, item
               <p className="flex aspect-square items-center justify-center rounded-xl border border-line bg-surface p-3 text-center text-sm text-muted" data-gallery-full="">{text(labels, "gallery.full")}</p>
             ) : (
               <button ref={addButton} id={`${groupId}_add`} type="button" data-gallery-focus="" data-gallery-add="" onClick={() => picker.current?.click()}
-                className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-accent/60 bg-surface p-3 text-sm font-medium text-accent transition-colors hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-accent/60 bg-surface p-3 text-sm font-medium text-accent hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 <span aria-hidden="true" className="text-2xl leading-none">+</span>
                 <span>{text(labels, "gallery.add")}</span>
               </button>
@@ -476,7 +476,7 @@ function TileMenu({ label, children }: { label: string; children: React.ReactNod
   }, []);
   return (
     <details ref={box} className="relative" data-gallery-menu="">
-      <summary aria-label={label} title={label} className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg border border-line bg-surface text-base text-muted transition-colors hover:border-accent hover:text-accent [&::-webkit-details-marker]:hidden"><span aria-hidden="true">⋯</span></summary>
+      <summary aria-label={label} title={label} className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg border border-line bg-surface text-base text-muted hover:border-accent hover:text-accent [&::-webkit-details-marker]:hidden"><span aria-hidden="true">⋯</span></summary>
       <div className="absolute bottom-full right-0 z-20 mb-1 w-64 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-lg">{children}</div>
     </details>
   );

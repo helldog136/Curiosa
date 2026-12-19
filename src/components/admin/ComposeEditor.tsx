@@ -38,7 +38,7 @@ const BG: Record<PreviewBg, React.CSSProperties> = {
   light: { backgroundColor: "#f4f4f2" },
 };
 const field = "w-full rounded-xl border border-line bg-bg px-3 py-2 text-[15px] min-h-11";
-const small = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-line bg-surface px-3 text-sm font-medium transition-colors hover:border-accent hover:text-accent disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const small = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-xl border border-line bg-surface px-3 text-sm font-medium hover:border-accent hover:text-accent disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 /** Two to four choices as buttons (R19), controlled, outside any form (the editor is not part of the page's form). */
 function Seg<T extends string | number>({ label, value, options, onChange, help, testid }: { label: string; value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void; help?: string; testid?: string }) {
@@ -48,7 +48,7 @@ function Seg<T extends string | number>({ label, value, options, onChange, help,
       <legend className="mb-1.5 flex items-center gap-1 text-[15px] font-medium">{label}{help && <HelpTip help={help} name={label} />}</legend>
       <div className="flex flex-wrap gap-1 rounded-2xl border border-line bg-bg p-1">
         {options.map((o) => (
-          <label key={String(o.value)} className="relative flex min-h-11 min-w-[3.25rem] flex-1 cursor-pointer items-center justify-center rounded-xl px-2 py-1.5 text-center text-sm font-medium transition-colors hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+          <label key={String(o.value)} className="relative flex min-h-11 min-w-[3.25rem] flex-1 cursor-pointer items-center justify-center rounded-xl px-2 py-1.5 text-center text-sm font-medium hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
             <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
             <span className="[overflow-wrap:anywhere]">{o.label}</span>
           </label>

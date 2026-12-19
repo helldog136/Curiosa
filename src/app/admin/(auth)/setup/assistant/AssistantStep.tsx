@@ -82,7 +82,7 @@ export function AssistantStep({ baseUrl, backHref, manageHref, guide, profiles, 
               <legend className={`${ui.label} max-w-full`}>{texts.profile}</legend>
               <div className="flex flex-wrap gap-1.5 rounded-2xl border border-line bg-bg p-1" role="presentation">
                 {profiles.map((p) => (
-                  <label key={p.id} className="relative flex min-h-11 min-w-[7rem] flex-1 cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium transition-colors hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
+                  <label key={p.id} className="relative flex min-h-11 min-w-[7rem] flex-1 cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-medium hover:bg-surface has-[:checked]:bg-accent has-[:checked]:text-accent-fg has-[:checked]:shadow-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent">
                     <input type="radio" name="profile" value={p.id} checked={profile === p.id} onChange={() => setProfile(p.id)} className="peer sr-only" />
                     <span className="[overflow-wrap:anywhere]">{p.name}</span>
                   </label>

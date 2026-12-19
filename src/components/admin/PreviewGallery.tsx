@@ -49,7 +49,7 @@ export function PreviewGallery({ items, labels }: { items: GalleryItem[]; labels
           <li key={item.src} className={at === big ? "sm:col-span-2" : ""}>
             <figure className="m-0 space-y-2">
               <button type="button" onClick={() => setOpen(index)} aria-haspopup="dialog" aria-label={fill(labels.open, { caption: item.caption })}
-                className="block min-h-11 w-full cursor-zoom-in overflow-hidden rounded-2xl border border-line bg-bg p-0 transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                className="block min-h-11 w-full cursor-zoom-in overflow-hidden rounded-2xl border border-line bg-bg p-0 hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 {/* eslint-disable-next-line @next/next/no-img-element -- image servie par le cœur lui-même, déjà vérifiée et dimensionnée */}
                 <img src={item.src} alt={item.alt} width={item.width} height={item.height} loading="lazy" decoding="async" onError={() => setFailed((s) => new Set(s).add(index))} className="block h-auto w-full" />
               </button>

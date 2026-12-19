@@ -419,7 +419,7 @@ export function RowMenuItem({ instanceId, label, action, href, id, confirm: conf
   const own = useActionStatus();
   const scope = useStatusScope();
   const show = scope?.show ?? own.show;
-  const item = `flex min-h-11 w-full items-center px-4 text-left text-sm transition-colors hover:bg-bg disabled:cursor-progress disabled:opacity-60 ${danger ? "font-medium text-red-700" : ""}`;
+  const item = `flex min-h-11 w-full items-center px-4 text-left text-sm hover:bg-bg disabled:cursor-progress disabled:opacity-60 ${danger ? "font-medium text-red-700" : ""}`;
   if (href) return presentation === "dialog" && !entry ? <DialogLink href={href} role="menuitem" className={item}>{label}</DialogLink> : <a href={href} role="menuitem" className={item}>{label}</a>;
   return (
     <form onSubmit={(e) => {

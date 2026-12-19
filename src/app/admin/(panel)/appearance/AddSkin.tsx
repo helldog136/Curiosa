@@ -34,7 +34,7 @@ export function AddSkin({ locale, onDone, initial }: {
         {WAYS.map((w) => (
           <button key={w} type="button" role="tab" id={`skin-way-${w}`} aria-selected={way === w} aria-controls={`skin-panel-${w}`} tabIndex={way === w ? 0 : -1} data-testid={`skin-way-${w}`}
             onClick={() => setWay(w)}
-            className={`min-h-11 min-w-[6rem] flex-1 rounded-xl px-3 py-2 text-center text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${way === w ? "bg-accent text-accent-fg shadow-sm" : "hover:bg-surface"}`}>
+            className={`min-h-11 min-w-[6rem] flex-1 rounded-xl px-3 py-2 text-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${way === w ? "bg-accent text-accent-fg shadow-sm" : "hover:bg-surface"}`}>
             <span className="[overflow-wrap:anywhere]">{al(`appearance.way.${w}`)}</span>
           </button>
         ))}

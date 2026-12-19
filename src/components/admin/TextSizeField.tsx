@@ -44,12 +44,12 @@ export function TextSizeField({ legend, help, value, inherit, errorPath, onChang
         {choices.map((c) => (
           <span key={c.key} className="relative">
             <input id={`${name}-${c.key}`} type="radio" name={name} className="peer sr-only" checked={checked(c)} onChange={() => pick(c.percent)} />
-            <label htmlFor={`${name}-${c.key}`} className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-bg px-3.5 text-sm font-medium transition-colors hover:border-accent peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">{c.label}</label>
+            <label htmlFor={`${name}-${c.key}`} className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-bg px-3.5 text-sm font-medium hover:border-accent peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">{c.label}</label>
           </span>
         ))}
         <span className="relative">
           <input id={`${name}-other`} type="radio" name={name} className="peer sr-only" checked={other} onChange={() => { setOther(true); if (draft === "") { const seed = value ?? 125; setDraft(String(seed)); onChange(seed); } }} />
-          <label htmlFor={`${name}-other`} className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-bg px-3.5 text-sm font-medium transition-colors hover:border-accent peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">{s("ed.textSize.other")}</label>
+          <label htmlFor={`${name}-other`} className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-line bg-bg px-3.5 text-sm font-medium hover:border-accent peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:text-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">{s("ed.textSize.other")}</label>
         </span>
       </div>
       {other && (

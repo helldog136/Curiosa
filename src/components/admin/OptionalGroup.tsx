@@ -28,7 +28,7 @@ export function OptionalGroup({ id, title, addLabel, removeLabel, initiallyOpen,
         <section aria-label={title} className="space-y-4 rounded-2xl border border-line bg-bg/40 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-[15px] font-semibold">{title}</h3>
-            <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-2.5 py-1 text-sm font-medium text-red-600 transition-colors hover:bg-red-500/10">
+            <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-2.5 py-1 text-sm font-medium text-red-600 hover:bg-red-500/10">
               {removeLabel}
             </button>
           </div>

@@ -24,7 +24,7 @@ const GROUNDS = [
   '[data-rpv-bg="dark"] .cmp{background-color:#16181d}',
   '[data-rpv-bg="light"] .cmp{background-color:#f4f4f2}',
 ].join("\n");
-const small = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-medium transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const small = "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-medium hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const on = "!border-accent !bg-accent !text-accent-fg";
 const engineOf = (): Engine | null => {
   if (typeof window === "undefined") return null;

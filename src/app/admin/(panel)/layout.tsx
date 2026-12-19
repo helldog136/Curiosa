@@ -174,7 +174,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   };
 
   const roleLabel = user.level === "none" ? t("role.custom") : t(`role.${user.level}`);
-  const rowCls = "flex min-h-11 items-center rounded-xl px-2 py-2 text-sm transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  const rowCls = "flex min-h-11 items-center rounded-xl px-2 py-2 text-sm hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
   return (
     <div className="flex min-h-screen flex-col">

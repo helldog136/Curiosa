@@ -44,7 +44,7 @@ function Choices({ name, label, hint, options, value, onChange, segmented, error
       <legend className={`${ui.label} max-w-full`}>{label}<HelpTip help={hint} name={label} always /></legend>
       <div className={segmented ? "flex flex-wrap gap-1.5 rounded-2xl border border-line bg-bg p-1" : "flex flex-wrap gap-2"} role="presentation">
         {options.map((o) => (
-          <label key={o.id} className={`relative flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
+          <label key={o.id} className={`relative flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
             segmented ? "min-w-[7rem] flex-1 justify-center rounded-xl px-4 py-2 text-center hover:bg-accent/10 has-[:checked]:bg-accent has-[:checked]:text-accent-fg" : "rounded-xl border border-line bg-surface px-3 py-2 hover:border-accent has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent"}`}>
             <input type="radio" name={name} value={o.id} checked={value === o.id} onChange={() => onChange(o.id)} className="peer sr-only" />
             {o.swatch && <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-full border border-line" style={{ background: o.swatch }} />}
@@ -139,7 +139,7 @@ function ToggleControl({ c, value, set }: { c: CzControl; value: unknown; set: (
     <div className="flex min-h-11 items-center justify-between gap-3">
       <span className="flex items-center gap-1 text-[15px] font-medium">{c.label}<HelpTip help={c.hint} name={c.label} always /></span>
       <button type="button" role="switch" aria-checked={on} aria-label={c.label} onClick={() => set(!on)}
-        className={`inline-flex min-h-11 min-w-[6.5rem] items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ${on ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface"}`}>
+        className={`inline-flex min-h-11 min-w-[6.5rem] items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium ${on ? "border-accent bg-accent text-accent-fg" : "border-line bg-surface"}`}>
         <span aria-hidden="true">{on ? "●" : "○"}</span>{on ? al("appearance.cz.on") : al("appearance.cz.off")}
       </button>
     </div>

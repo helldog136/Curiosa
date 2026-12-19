@@ -54,7 +54,7 @@ function problems(u) {
   if (u.value === "none" || /^none\b/.test(u.value)) return [];
   const out = [];
   const words = u.value.replace(/calc\([^)]*\)|var\([^)]*\)|cubic-bezier\([^)]*\)/g, (m) => m.replace(/\s+/g, "")).split(/\s+/);
-  const raw = u.value.match(/calc\(.*?\)\)?|var\(--[a-z-]+\)|cubic-bezier\([^)]*\)|[^\s]+/g) ?? [];
+  const raw = u.value.match(/calc\([^()]*(?:\([^()]*\)[^()]*)*\)|var\(--[a-z-]+\)|cubic-bezier\([^)]*\)|[^\s]+/g) ?? [];
   if (u.prop === "animation" || u.prop === "transition") {
     const durs = raw.filter((w) => /^(\d|\.)/.test(w) && /(ms|s)$/.test(w));
     if (durs.length) out.push(`hard-coded duration ${durs.join(", ")}`);
@@ -130,4 +130,33 @@ test("R38: no component writes its own duration or easing inline (style attribut
     for (const m of src.matchAll(/(?:transition|animation)(?:Duration|TimingFunction)?\s*:\s*["'`][^"'`]*\d(?:ms|s)\b|\bduration-\[|\bease-\[|\bdelay-\[/g)) found.push(`${f}: ${m[0]}`);
   }
   assert.deepEqual(found, [], "use the motion tokens (var(--dur-*), var(--ease-*)) in globals.css");
+});
+
+// Tailwind's `transition-colors` / `transition-all` animate colours (or everything) over 150 ms with a curve outside the tokens. In the administration a colour change is
+// instant; motion is written in globals.css with the tokens. LEGACY_CLASSES lists the files that still carry one (file -> count): it can only SHRINK.
+const LEGACY_CLASSES = new Map([]);
+const adminFiles = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? adminFiles(`${d}/${e.name}`) : /\.(tsx|ts)$/.test(e.name) ? [`${d}/${e.name}`] : []));
+const classCounts = new Map(
+  [...adminFiles("src/components/admin"), ...adminFiles("src/app/admin")]
+    .map((f) => [f, (fs.readFileSync(f, "utf8").match(/(?<![\w-])transition-(?:colors|all)(?![\w-])/g) ?? []).length])
+    .filter(([, n]) => n > 0),
+);
+
+test("R38: the administration code uses neither `transition-colors` nor `transition-all` (LEGACY_CLASSES only shrinks)", () => {
+  const bad = [...classCounts].filter(([f, n]) => n > (LEGACY_CLASSES.get(f) ?? 0)).map(([f, n]) => `${f}: ${n}`);
+  assert.deepEqual(bad, [], "remove the class (instant colour change) or animate opacity/transform with the tokens in globals.css");
+  for (const [f, n] of LEGACY_CLASSES) assert.ok((classCounts.get(f) ?? 0) === n, `${f} has fewer than ${n} now: lower or remove its LEGACY_CLASSES entry`);
+});
+
+test("R38: a window leaves with an opacity-only fade of 75 % of the entry, and the exit is wired into ModalWindow", () => {
+  const exit = uses.find((u) => u.key.startsWith(".focus-veil[data-closing] { animation"));
+  assert.ok(exit, "the exit rule exists");
+  assert.deepEqual(problems(exit), []);
+  assert.match(exit.value, /calc\(var\(--dur-fade\) \* var\(--dur-exit-k\)\)/);
+  assert.deepEqual([...keyframes.get("modal-veil-out").matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]).filter((v, i, a) => a.indexOf(v) === i), ["opacity"]);
+  const modal = fs.readFileSync("src/components/admin/ModalWindow.tsx", "utf8");
+  assert.match(modal, /leaveWithFade\(veil\.current, realLeave\)/);
+  const helper = fs.readFileSync("src/components/admin/modalExit.ts", "utf8");
+  assert.match(helper, /prefers-reduced-motion: reduce/, "reduced motion leaves at once");
+  assert.ok(Number(helper.match(/EXIT_CEILING_MS = (\d+)/)[1]) <= 400);
 });

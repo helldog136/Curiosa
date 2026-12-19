@@ -68,7 +68,7 @@ export function UpdateAllDialog({ lines, onClose, initial }: { lines: readonly S
   return (
     <ModalWindow size="form" title={al("appearance.bar.updateAll")} closeLabel={al("modal.close")} testid="update-all" footer={footer}
       onClose={() => { if (phase !== "running") onClose(updated.current); }}>
-      <div className="space-y-5 pb-2">
+      <div className="flex flex-col gap-5">
         {plan.auto.length > 0 && (
           <section className="space-y-1" aria-labelledby="all-auto">
             {plan.manual.length > 0 && <h3 id="all-auto" className="text-sm font-semibold">{al("appearance.all.auto")}</h3>}
@@ -88,7 +88,7 @@ export function UpdateAllDialog({ lines, onClose, initial }: { lines: readonly S
             </ul>
           </section>
         )}
-        <p role="status" aria-live="polite" className="min-h-5 text-sm font-medium" data-testid="update-all-summary">{summary}</p>
+        <p role="status" aria-live="polite" className="text-sm font-medium empty:hidden" data-testid="update-all-summary">{summary}</p>
       </div>
     </ModalWindow>
   );

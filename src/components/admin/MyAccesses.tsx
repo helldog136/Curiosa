@@ -135,7 +135,7 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
               }} />
           )}
           <RowMenu label={labels.menu.replace("{name}", row.name)}>
-            {row.areas && <a href={row.areas.href} className="flex min-h-11 w-full items-center px-4 text-left text-sm transition-colors hover:bg-bg" data-testid="my-access-areas">{row.areas.label}</a>}
+            {row.areas && <a href={row.areas.href} className="flex min-h-11 w-full items-center px-4 text-left text-sm hover:bg-bg" data-testid="my-access-areas">{row.areas.label}</a>}
             <LevelForm row={row} levels={levels} setLevel={setLevel} labels={labels} />
             <div className="mt-1 border-t border-line pt-1">
               <form action={remove.bind(null, row.id)}><ConfirmButton menu message={c ? c.removeConfirm : labels.removeConfirm.replace("{name}", row.name)} confirmLabel={c ? c.remove : labels.removeAction} dangerConfirm>{c ? c.remove : labels.remove}</ConfirmButton></form>
