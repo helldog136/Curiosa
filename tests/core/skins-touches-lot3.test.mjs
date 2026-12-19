@@ -311,3 +311,12 @@ test("save: a wrong image address is told under its field with an example, and n
 test("the image field sits in a data-setting block, so its error is written under the visible input (R22)", () => {
   assert.match(read(PAGE_FILE), /<div data-setting="bgImage"><ImageField name="bgImage"/);
 });
+
+test("no label says again what the title above it says; the preview of one mode has no second caption; the image address wraps instead of shrinking (R10, R14)", () => {
+  for (const [l, d] of [["fr", fr], ["en", en]]) {
+    assert.ok(!d["settings.glow"].toLowerCase().includes(d["settings.layer.glow"].toLowerCase().split(" ").at(-1)), `${l}: glow`);
+    assert.notEqual(d["settings.bg"], d["settings.layer.pattern"], `${l}: pattern`);
+    assert.ok(!("appearance.mock.site" in d) && !("appearance.mock.yours" in d), `${l}: caption keys gone`);
+  }
+  assert.match(read("src/components/admin/ImageField.tsx"), /min-w-\[12rem\] flex-1/);
+});

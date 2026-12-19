@@ -12,13 +12,13 @@ export type Values = { background: string; accent: string; accent2: string; surf
 type PickerLabels = Parameters<typeof ThemePicker>[0]["labels"];
 
 /** Petite maquette d'un mode : fond, carte, titre, texte secondaire, bouton et lien, avec les couleurs que la personne a choisies (celles du rendu du site). */
-function Mock({ v, title }: { v: Values; title: string }) {
+function Mock({ v, title }: { v: Values; title?: string }) {
   const bg = isHexColor(v.background) ? v.background : "#121214";
   const ac = isHexColor(v.accent) ? v.accent : "#e8a23b";
   const p = buildPalette(bg, ac, { accent2: isHexColor(v.accent2) ? v.accent2 : null, surface: isHexColor(v.surface) ? v.surface : null, text: isHexColor(v.text) ? v.text : null });
   return (
     <figure className="min-w-0 flex-1" data-testid="color-mock">
-      <figcaption className="mb-1.5 text-sm font-medium">{title}</figcaption>
+      {title && <figcaption className="mb-1.5 text-sm font-medium">{title}</figcaption>}
       <div aria-hidden="true" className="rounded-xl border border-line p-3" style={{ background: p["--v-bg"], color: p["--v-fg"] }}>
         <div className="rounded-lg p-3" style={{ background: p["--v-surface"], border: `1px solid ${p["--v-line"]}` }}>
           <div className="text-base font-semibold">Aa</div>
@@ -106,7 +106,7 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
         <div className="flex flex-col gap-3 sm:flex-row">
           {palette === "both" && two
             ? modes.map((m) => <Mock key={m} v={sets[m] ?? both[m]!} title={al(`appearance.mode.${m}`)} />)
-            : <Mock v={sets.single} title={two ? al("appearance.mock.yours") : al("appearance.mock.site")} />}
+            : <Mock v={sets.single} />}
         </div>
       </div>
       {two && !switchOn && (
