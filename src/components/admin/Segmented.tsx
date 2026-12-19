@@ -46,7 +46,7 @@ export function Segmented({ label, name, options, defaultValue, help, example, e
         })}
       </div>
       {note && <p id={`${name}__note`} className={ui.help}>{note}</p>}
-      <HelpBelow help={tip} className={ui.help} />
+      {!helpTip && <HelpBelow help={tip} className={ui.help} />}
       <FieldErrorText id={`err-${name}`} message={error ?? null} />
     </fieldset>
   );
