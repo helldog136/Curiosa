@@ -212,7 +212,7 @@ test("the menu badge needs the right to install (R35); without it, no number and
 test("the dashboard reads the saved report, never the network", () => {
   const todo = fs.readFileSync("src/core/dashboard/todo.ts", "utf8");
   assert.ok(!/listCatalogue/.test(todo), "no catalogue read at render time");
-  assert.match(todo, /peekSkinsReport/);
+  assert.match(todo, /skinUpdatesNow/, "the same rows as the table (it reads the saved report through peekSkinsReport)");
   const page = ["page", "touches/page", "options/page"].map((f) => fs.readFileSync(`src/app/admin/(panel)/appearance/${f}.tsx`, "utf8")).join("\n");
   assert.ok(!/sweepStagedFiles/.test(page), "no write during the render of the page");
 });

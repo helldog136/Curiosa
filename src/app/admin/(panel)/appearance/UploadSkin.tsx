@@ -17,12 +17,12 @@ const MAX_BYTES = 4 * 1024 * 1024;
  * sur le vrai site (rien n'est enregistré), « Ajouter ce skin », puis « Utiliser ce skin » ou « Garder tel quel ». Aucune case à cocher : un skin ne change que l'apparence
  * et n'exécute rien ; la phrase à côté du bouton dit qui en est responsable, et le clic sur le bouton est la confirmation. Le fichier .zip n'est jamais gardé.
  */
-export function UploadSkin({ initial, bare = false }: { /** Inside "Add a skin" (the card and its way choice are there): no card of its own. */ bare?: boolean; /** The state the block starts in (render tests and screenshots). */ initial?: { view?: Ready; error?: string; added?: { id: string; name: string } } }) {
+export function UploadSkin({ initial, bare = false }: { /** Inside "Add a skin" (the card and its way choice are there): no card of its own. */ bare?: boolean; /** The state the block starts in (render tests and screenshots). */ initial?: { view?: Ready; error?: string; added?: { id: string; name: string; kind?: "site" | "overlay" } } }) {
   const al = useAL();
   const router = useRouter();
   const [view, setView] = useState<Ready | null>(initial?.view ?? null);
   const [error, setError] = useState<string | null>(initial?.error ?? null);
-  const [added, setAdded] = useState<{ id: string; name: string } | null>(initial?.added ?? null);
+  const [added, setAdded] = useState<{ id: string; name: string; kind?: "site" | "overlay" } | null>(initial?.added ?? null);
   const [done, setDone] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ token: string; url: string } | null>(null);
   const [over, setOver] = useState(false);
@@ -60,7 +60,7 @@ export function UploadSkin({ initial, bare = false }: { /** Inside "Add a skin" 
     const fd = new FormData();
     fd.set("token", view.token);
     const r = await addUploadedSkinAction(null, fd);
-    if (r?.ok) { setAdded({ id: view.id, name: view.name }); setView(null); router.refresh(); }
+    if (r?.ok) { setAdded({ id: view.id, name: view.name, kind: view.kind }); setView(null); router.refresh(); }
     else setError(r?.errors?.skinFile ?? r?.error ?? al("skins.error.failed"));
   });
   const use = () => added && startUse(async () => {
@@ -71,13 +71,8 @@ export function UploadSkin({ initial, bare = false }: { /** Inside "Add a skin" 
   });
 
   return (
-    <section className={bare ? "space-y-4" : `${ui.card} space-y-4`} data-testid="upload-skin" aria-labelledby="upload-skin-title">
-      <div>
-        {bare ? <p id="upload-skin-title" className="text-sm text-muted">{al("appearance.file.intro")}</p> : <>
-          <h3 id="upload-skin-title" className="font-semibold">{al("appearance.file.title")}</h3>
-          <p className={ui.help}>{al("appearance.file.intro")}</p>
-        </>}
-      </div>
+    <section className={bare ? "space-y-4" : `${ui.card} space-y-4`} data-testid="upload-skin" {...(bare ? { "aria-label": al("appearance.file.title") } : { "aria-labelledby": "upload-skin-title" })}>
+      {!bare && <h3 id="upload-skin-title" className="font-semibold">{al("appearance.file.title")}</h3>}
 
       {!view && !added && (
         <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}
@@ -123,7 +118,7 @@ export function UploadSkin({ initial, bare = false }: { /** Inside "Add a skin" 
         </div>
       )}
 
-      {added && <SkinAdded name={added.name} using={using} onUse={use} onKeep={clear} />}
+      {added && <SkinAdded name={added.name} kind={added.kind} using={using} onUse={use} onKeep={clear} />}
       {done && <p role="status" className="text-sm font-medium text-emerald-700">{done}</p>}
     </section>
   );

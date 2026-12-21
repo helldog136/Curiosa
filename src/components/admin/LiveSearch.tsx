@@ -61,7 +61,7 @@ export function Pills({ label, allLabel, options, value, onChange, pillKey }: {
   );
 }
 
-export type LiveFilter = { key: string; allLabel: string; options: { value: string; label: string; count?: number }[] };
+export type LiveFilter = { key: string; allLabel: string; /** The name of the group of pills for screen readers (default: `allLabel`). */ label?: string; options: { value: string; label: string; count?: number }[] };
 
 type Props = {
   scope: string;
@@ -84,10 +84,14 @@ type Props = {
   serverCount?: string;
   /** (T-095 part 6) Page mode: the pills chosen when the page opens (an address such as `?tools=exception` that links to a filtered list), by filter key. */
   initialPills?: Record<string, string>;
+  /** Page mode: a pill chosen by the page itself ("Check now" shows the updates). A new `id` applies it again. */
+  request?: { id: number; key: string; value: string } | null;
+  /** Page mode: a token that changes when the rows of the list change, so the filter is applied to the new rows too. */
+  watch?: string;
   className?: string;
 };
 
-export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLabel, filters = [], mode = "page", action, keep = {}, param = "q", initialQuery = "", busyLabel, serverCount, initialPills, className = "" }: Props) {
+export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLabel, filters = [], mode = "page", action, keep = {}, param = "q", initialQuery = "", busyLabel, serverCount, initialPills, request, watch, className = "" }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [pills, setPills] = useState<Record<string, string>>(initialPills ?? {});
@@ -120,7 +124,13 @@ export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLab
     // Les compteurs s'affichent à l'image suivante (le filtrage des lignes, lui, est immédiat).
     const frame = requestAnimationFrame(() => { setNone(total > 0 && shown === 0); setCounts({ shown, total }); });
     return () => cancelAnimationFrame(frame);
-  }, [mode, scope, query, pills]);
+  }, [mode, scope, query, pills, watch]);
+  const applied = useRef(0);
+  useEffect(() => {
+    if (!request || request.id === applied.current) return;
+    applied.current = request.id;
+    setPills((p) => ({ ...p, [request.key]: request.value }));
+  }, [request]);
 
   // Mode serveur : la page rend elle-même « Aucun résultat » (NoResults) ; son bouton remplace celui du champ.
   useEffect(() => {
@@ -162,7 +172,7 @@ export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLab
     <div className={`space-y-3 ${className}`} data-live-search={scope}>
       <SearchField value={query} onChange={change} onClear={clear} placeholder={placeholder} clearLabel={clearLabel} busy={busy} inputRef={input} hideClear={none || serverNone} />
       {filters.map((f) => (
-        <Pills key={f.key} pillKey={f.key} label={f.allLabel} allLabel={f.allLabel} options={f.options} value={pills[f.key] ?? "all"} onChange={(v) => setPills((p) => ({ ...p, [f.key]: v }))} />
+        <Pills key={f.key} pillKey={f.key} label={f.label ?? f.allLabel} allLabel={f.allLabel} options={f.options} value={pills[f.key] ?? "all"} onChange={(v) => setPills((p) => ({ ...p, [f.key]: v }))} />
       ))}
       <ResultCount text={busy && busyLabel ? busyLabel : mode === "server" ? (serverNone ? "" : serverCount ?? "") : none ? "" : count} />
       {none && (

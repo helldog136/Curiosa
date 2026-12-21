@@ -222,7 +222,7 @@ test("demandes : la page des demandes décrit chaque action de skin en français
   for (const [action, plan, fr, en] of [
     ["skin_install", { skin: "duo", name: "Duo", to: "1.2.0" }, /Installer le skin « Duo » \(version 1\.2\.0\)/, /Install the “Duo” skin \(version 1\.2\.0\)/],
     ["skin_activate", { skin: "duo", name: "Duo", from: "basic" }, /Utiliser le skin « Duo »[^.]*\. Vos retouches de couleurs sont mises de côté/, /Use the “Duo” skin[^.]*\. Your color adjustments are set aside/],
-    ["skin_remove", { skin: "duo", name: "Duo", from: "1.0.0" }, /Retirer le skin « Duo »\. Votre contenu ne change pas/, /Remove the “Duo” skin\. Your content does not change/],
+    ["skin_remove", { skin: "duo", name: "Duo", from: "1.0.0" }, /Retirer le skin « Duo »\.$/, /Remove the “Duo” skin\.$/],
   ]) {
     const req = { id: "req_x", action, plan };
     assert.match(describeRequest(req, makeTranslator("fr"), (x) => x), fr);

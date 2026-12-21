@@ -37,7 +37,6 @@ test("appearance: the current skin is listed once (first, marked) with no summar
   assert.doesNotMatch(page + tab, /data-testid="current-skin"|appearance\.current\.title/, "no summary card above the list");
   assert.match(read("src/app/admin/(panel)/appearance/skinsModel.ts"), /\.\.\.lines\.filter\(\(l\) => l\.active\), \.\.\.lines\.filter\(\(l\) => !l\.active\)/, "the active skin leads the one list");
   assert.match(tab, /const lines = orderLines\(model\.lines\)/);
-  for (const v of both("appearance.add.help")) assert.doesNotMatch(v, /relus|confiance|reviewed|confidence/i);
   assert.match(read("src/app/admin/(panel)/appearance/options/page.tsx"), /<HelpTip always help=\{t\("appearance\.visitors\.help"\)\}/, "the light/dark explanation is a tip, never a paragraph");
 });
 

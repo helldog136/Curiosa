@@ -19,8 +19,13 @@ export type SkinUpdateInfo = {
   checkedTitle?: string;
 };
 
+/** Site skin or overlay skin: the "Type" column of the one table (R30). */
+export type SkinKind = "site" | "overlay";
+
 export type SkinLine = {
   id: string;
+  /** The kind of the skin: one table for both (R30), the chip of the "Type" column and the filter say it. */
+  kind: SkinKind;
   name: string;
   version: string;
   origin: SkinOrigin;
@@ -37,6 +42,8 @@ export type SkinLine = {
   repo?: string;
   access?: AccessState;
   upload?: { date: string; print: string };
+  /** The skin in use only, when the last change can still be taken back: what "Undo" brings back (the skin before, or the adjustments). */
+  undo?: { kind: "choose" | "reset"; name: string };
   /** Only for a person who may install (the report is hidden from the others). */
   update?: SkinUpdateInfo;
 };
@@ -61,19 +68,34 @@ export function stateOf(line: SkinLine): SkinState | null {
 export const canUpdate = (l: SkinLine): boolean => l.update?.status === "update" && l.origin !== "file";
 export const isMajor = (l: SkinLine): boolean => canUpdate(l) && l.update?.level === "major";
 
-export type PlanItem = { id: string; name: string; from: string; to: string; level?: string };
+export type PlanItem = { id: string; kind: SkinKind; name: string; from: string; to: string; level?: string };
 /** "Update all": the minor and patch updates go together; the major ones are never included, they are validated one by one. */
 export function planUpdateAll(lines: readonly SkinLine[]): { auto: PlanItem[]; manual: PlanItem[] } {
-  const item = (l: SkinLine): PlanItem => ({ id: l.id, name: l.name, from: l.version, to: l.update?.target ?? "", ...(l.update?.level ? { level: l.update.level } : {}) });
+  const item = (l: SkinLine): PlanItem => ({ id: l.id, kind: l.kind, name: l.name, from: l.version, to: l.update?.target ?? "", ...(l.update?.level ? { level: l.update.level } : {}) });
   const open = lines.filter(canUpdate);
   return { auto: open.filter((l) => !isMajor(l)).map(item), manual: open.filter(isMajor).map(item) };
 }
 
-/** What the single button of a row does: update when a new version is on offer, else use the skin; nothing for the skin in use. */
+/**
+ * What the single button of a row does: update when a new version is on offer; "use" for a site skin that is not in use; nothing for the skin in use and for an overlay
+ * skin without an update (an overlay skin is chosen page by page, on the page of the overlay).
+ */
 export function primaryOf(line: SkinLine, rights: { install: boolean }): "update" | "use" | null {
   if (rights.install && canUpdate(line)) return "update";
-  if (!line.active && line.usable) return "use";
+  if (line.kind === "site" && !line.active && line.usable) return "use";
   return null;
+}
+
+/** Every update on offer, both kinds, in the order of the table: the SAME rows feed the bar, the answer of "Check now" and "Update all" (one source). */
+export const offersOf = (lines: readonly SkinLine[]): PlanItem[] => lines.filter(canUpdate).map((l) => ({ id: l.id, kind: l.kind, name: l.name, from: l.version, to: l.update?.target ?? "", ...(l.update?.level ? { level: l.update.level } : {}) }));
+
+/** How many rows of each kind (the numbers of the quick filters Site / Overlay). */
+export const countByKind = (lines: readonly SkinLine[]): Record<SkinKind, number> => ({ site: lines.filter((l) => l.kind === "site").length, overlay: lines.filter((l) => l.kind === "overlay").length });
+
+/** The skins named in a summary: "Vitrail 2.2.2 → 2.3.0 ; Nuit 1.0.0 → 1.0.1", at most `max` of them, then "+ n". */
+export function offersText(items: readonly { name: string; from: string; to: string }[], max = 3): string {
+  const shown = items.slice(0, max).map((i) => `${i.name} ${i.from} → ${i.to}`).join(" ; ");
+  return items.length > max ? `${shown} ; +${items.length - max}` : shown;
 }
 
 /** The order of the rows: the skin in use first, then the others as they come (stable: a skin does not jump when its state changes). */

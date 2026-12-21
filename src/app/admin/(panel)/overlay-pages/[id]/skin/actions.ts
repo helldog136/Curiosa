@@ -9,23 +9,12 @@ import { listContextValues } from "@/core/overlays/context";
 import { removeSkinRule, updateLook } from "@/core/overlays/lookService";
 import { LABEL_MAX, VALUE_MAX, parseTweaks, upsertRule } from "@/core/overlays/look";
 import { getPage } from "@/core/overlays/store";
-import { clearSkinCatalogueCache } from "@/core/skins/catalogue";
-import * as skins from "@/core/skins/service";
 import type { ActionState } from "@/components/admin/ActionForm";
 import type { SwitchResult } from "@/components/admin/Switch";
 
 /** Admin actions of the skin tab. Same rules as the other overlay actions: the admin tier is required first, everything from the form is validated again on the server. */
 const text = (v: unknown, max = 200) => String(v ?? "").slice(0, max);
 const here = (id: string) => overlayPageSkinHref(text(id, 40));
-
-/** (0.10.1) "Refresh the list": reads the skin catalogue again right now (otherwise at most every 15 minutes), previews and animated previews included. */
-export async function refreshSkinCatalogueAction(id: string): Promise<void> {
-  await adminCtx(OVERLAY_NEED);
-  clearSkinCatalogueCache();
-  await skins.listCatalogue({ kind: "overlay", fresh: true }).catch(() => null);
-  revalidatePath(here(id));
-  redirect(`${here(id)}?ok=refreshed`);
-}
 
 export async function setPageSkinAction(id: string, skin: string): Promise<void> {
   const { user, locale, config } = await adminCtx(OVERLAY_NEED);
@@ -82,13 +71,6 @@ export async function removeRuleAction(id: string, value: string): Promise<void>
   await removeSkinRule(text(id, 40), text(value, VALUE_MAX), user.email, locale, config.defaultLocale);
   revalidatePath(here(id));
   redirect(`${here(id)}?ok=removed`);
-}
-
-export async function installOverlaySkinAction(id: string, skinId: string): Promise<void> {
-  const { user } = await adminCtx(OVERLAY_NEED);
-  const r = await skins.installFromCatalogue(text(skinId, 41), { actor: user.email });
-  revalidatePath(here(id));
-  redirect(`${here(id)}${r.ok ? "?ok=installed" : "?e=install"}`);
 }
 
 /** Values the picker offers (searched by the person), for a page whose context is chosen. */

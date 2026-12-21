@@ -7,6 +7,35 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.65.0 — 2026-12-21
+
+**En bref.** Tous vos skins, ceux du site et ceux d'overlay, sont dans un seul tableau de la page « Apparence », avec leurs mises à jour. Les phrases qui annonçaient ce que fait un bouton ou qui rassuraient ont disparu.
+
+**In short.** All your skins, site and overlay, are in one table on the "Appearance" page, with their updates. The sentences that announced what a button does or that reassured you are gone.
+
+### Nouveautés
+
+- **Tous vos skins dans un seul tableau.** Les skins du site et ceux d'overlay sont dans « Mes skins », avec leur type écrit et coloré, des filtres et une recherche. La barre, la pastille du menu et « Vérifier maintenant » comptent les mêmes lignes.
+- **(English) All your skins in one table.** Site and overlay skins are in "My skins", with their type written and coloured, filters and a search. The bar, the menu badge and "Check now" count the same rows.
+- **Mettre à jour un skin d'overlay.** « Mettre à jour », « Tout mettre à jour », la version précédente et le retrait marchent pour les deux types.
+- **(English) Update an overlay skin.** "Update", "Update all", the previous version and removal work for both types.
+- **Ajouter un skin : le type d'abord.** Une ligne du catalogue se déplie avec ses captures et sa licence, et n'a qu'un bouton « Installer ». Ensuite, elle propose « Utiliser » ou affiche « Installé ».
+- **(English) Add a skin: the type first.** A catalogue row opens with its pictures and licence and has a single "Install" button. Then it offers "Use" or shows "Installed".
+- **« Annuler » à côté du skin changé.** Il reste quelques secondes sur la ligne ; ensuite, « Revenir à… » est dans le menu « ⋯ » du skin en cours. Il n'y a plus de bandeau en haut de la page.
+- **(English) "Undo" beside the skin you changed.** It stays a few seconds on the row; afterwards "Go back to…" is in the "⋯" menu of the skin in use. There is no banner at the top of the page any more.
+- **Moins de texte, plus de clarté.** Les explications qui ne servent pas une décision sont dans des info-bulles « ? » ; un contrôle automatique refuse les phrases de réassurance connues.
+- **(English) Less text, more clarity.** Explanations that do not help a decision are in "?" tooltips; an automatic check refuses the known reassurance sentences.
+
+### Changements
+
+- **Page d'overlay, onglet Skin.** Il sert seulement à choisir le skin de la page, avec un lien « Gérer les skins → ». Ajouter un skin d'overlay se fait depuis « Apparence » et demande le droit d'installer des modules.
+- **(English) Overlay page, Skin tab.** It only chooses the skin of the page, with a "Manage skins →" link. Adding an overlay skin is done from "Appearance" and needs the right to install modules.
+
+### Pour les développeurs
+
+- `updateOffers()` (`updateStatus.ts`) est la source unique des mises à jour ; `contact_ensure_by_account` rejoint la liste fermée des outils « personnes » ; `FILLER_PHRASES` (`testsupport/ergonomics.mjs`) refuse les phrases de réassurance.
+- **(English)** `updateOffers()` (`updateStatus.ts`) is the one source of updates; `contact_ensure_by_account` joins the closed list of "people" tools; `FILLER_PHRASES` (`testsupport/ergonomics.mjs`) refuses reassurance sentences.
+
 ## 0.64.0 — 2026-12-19
 
 **En bref.** La page « Apparence » est refaite en trois onglets : un seul tableau pour vos skins, deux réglages à l'écran pour les retouches, une pastille sur le menu quand un skin a une mise à jour.

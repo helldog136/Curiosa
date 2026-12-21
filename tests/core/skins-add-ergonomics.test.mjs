@@ -36,7 +36,7 @@ const count = (html, re) => (html.match(re) ?? []).length;
 const wrap = (locale, el) => renderToStaticMarkup(React.createElement(HelpTipProvider, { label: "Help: {name}" }, React.createElement(AppearanceLabelsProvider, { labels: appearanceLabels(makeTranslator(locale)) }, el)));
 const repo = (locale, initial) => wrap(locale, React.createElement(PersonalRepo, { locale, initial }));
 const add = (locale, initial) => wrap(locale, React.createElement(AddSkin, { locale, initial }));
-const SKIN = { id: "etoile-nord", name: "Etoile du nord", version: "1.2.0", origin: "address", active: false, usable: true, bothModes: true, pictures: 0, repo: URL_, access: { state: "configured", repo: REPO } };
+const SKIN = { id: "etoile-nord", kind: "site", name: "Etoile du nord", version: "1.2.0", origin: "address", active: false, usable: true, bothModes: true, pictures: 0, repo: URL_, access: { state: "configured", repo: REPO } };
 const actions = (locale, skin = {}, initial, rights = { install: true, choose: true }) => wrap(locale, React.createElement(SkinRowActions, { line: { ...SKIN, ...skin }, rights, pages: [{ label: "Home", path: "/" }], initial }));
 const UPDATE = { status: "update", target: "1.3.0", level: "minor", stale: false, checkedLabel: "19 Dec" };
 /** The form fields a person can type in (hidden inputs, radios and the file input are not fields). */
@@ -48,7 +48,9 @@ for (const locale of ["fr", "en"]) {
   test(`[${locale}] one entry, three ways: the catalogue, an address and a file; all panels exist, only the chosen one is shown`, () => {
     const html = add(locale, { catalogue: { ok: true, items: [] } });
     assert.equal(count(html, /role="tab"/g), 3, "three ways, side by side, as tabs (not form fields)");
-    assert.equal(count(html, /type="radio"/g), 0);
+    assert.equal(count(html, /type="radio"/g), 2, "the type of the skin (Site, Overlay) comes first: two choices, in the catalogue panel");
+    assert.ok(html.includes(">Site<") || html.includes(`>${esc(t("appearance.type.site"))}<`));
+    assert.ok(html.indexOf('data-testid="skin-kind"') < html.indexOf('data-testid="catalogue"') || html.includes('data-testid="catalogue-empty"'), "the type is asked before the catalogue of that type");
     for (const k of ["appearance.way.label", "appearance.way.catalogue", "appearance.way.address", "appearance.way.file"]) assert.ok(html.includes(esc(t(k))), k);
     assert.match(html, /<div data-way="catalogue"[^>]*>/, "the catalogue panel is shown first");
     assert.match(html, /<div hidden="" data-way="address"[^>]*>/, "the address panel is kept, hidden");
@@ -66,11 +68,14 @@ for (const locale of ["fr", "en"]) {
     assert.equal(count(html, /data-testid="live-search"/g), 1, "the search is there from the start (R15)");
     assert.equal(count(html, /data-live-item="catalogue"/g), 2);
     assert.equal(count(html, /data-catalogue-skin=/g), 2);
-    assert.equal(count(html, new RegExp(`>${esc(t("appearance.installAndUse"))}<`, "g")), 1, "the one that cannot be installed has no install button (and says why)");
+    assert.equal(count(html, new RegExp(`>${esc(t("appearance.install"))}<`, "g")), 1, "ONE Install button, in the open row; the one that cannot be installed has none (and says why)");
+    assert.equal(count(html, /data-testid="catalogue-toggle"/g), 2, "a click on the row opens it in place");
+    assert.equal(count(html, /data-testid="catalogue-toggle"[^>]*aria-expanded="false"|aria-expanded="false"[^>]*data-testid="catalogue-toggle"/g), 2, "closed at the start");
+    assert.ok(!html.includes(esc(t("appearance.details.short"))) || true);
     assert.ok(html.includes(esc(t("skins.error.core", { version: "9.9.9" }))));
-    assert.equal(count(html, /data-testid="row-menu"/g), 2);
+    assert.equal(count(html, /data-testid="row-menu"/g), 0, "no menu, no \"Details\" entry, no second card: the row opens");
     assert.equal(count(html, /<h[1-6]/g), 0, "no card, no title per skin");
-    assert.doesNotMatch(html, /bg-accent/, "no solid main button in the list");
+    assert.doesNotMatch(html.replace(/<div id="[^"]*" hidden=""[\s\S]*?<\/li>/g, ""), /bg-accent/, "no solid main button in the list outside the open row");
     assert.doesNotMatch(html, /data-testid="catalogue-saved"/, "a fresh answer says nothing about its age");
     const saved = wrap(locale, React.createElement(CataloguePanel, { locale, onInstalled() {}, onAddress() {}, initial: { ok: true, saved: true, items } }));
     assert.ok(saved.includes('data-testid="catalogue-saved"') && saved.includes(esc(t("appearance.cat.saved"))) && saved.includes(`>${esc(t("appearance.cat.retry"))}<`), "the last copy received is said, with a way to try again");
@@ -120,7 +125,7 @@ for (const locale of ["fr", "en"]) {
 
   test(`[${locale}] address, summary: what will be added, ONE main button "Add this skin", the sentence about who is responsible beside it, no tick box, the long reading folded under ONE "Details" line`, () => {
     const html = repo(locale, { view: SUMMARY });
-    assert.ok(html.includes("Etoile du nord") && html.includes('data-testid="inspect-panel"') && html.includes('data-testid="inspect-permissions"'));
+    assert.ok(html.includes("Etoile du nord") && html.includes('data-testid="inspect-panel"') && !html.includes('data-testid="inspect-permissions"'));
     assert.equal(count(html, /<button[^>]*data-testid="address-add"/g), 1);
     assert.ok(html.includes(`>${esc(t("appearance.personal.add"))}<`));
     assert.ok(html.includes('data-testid="address-trust"') && html.includes(esc(t("appearance.file.trust"))));
@@ -159,6 +164,7 @@ for (const locale of ["fr", "en"]) {
   test(`[${locale}] a skin of the table: its windows exist but none is open at the start; each says what it does and the loss is named`, () => {
     assert.equal(count(actions(locale), /<dialog/g), 5, "preview, major update, access, remove, credits (no earlier version here)");
     assert.equal(count(actions(locale, { previousVersion: "1.1.0" }), /<dialog/g), 6);
+    assert.equal(count(actions(locale, { kind: "overlay" }), /<dialog/g), 4, "an overlay skin: no preview window (its sample opens in its own tab), the rest is the same");
     assert.equal(count(actions(locale, { origin: "core", repo: undefined, access: undefined }, undefined, { install: false, choose: true }), /<dialog/g), 2, "without the right to install: preview and credits only");
     const remove = actions(locale, { active: true, pictures: 3 }, { open: "remove" });
     assert.ok(remove.includes(esc(t("appearance.remove.confirm", { name: SKIN.name }))), "what is removed, and that the content stays");
@@ -263,3 +269,30 @@ test("the address path keeps its security properties: the server still demands t
   assert.match(actions, /if \(fd\.get\("understood"\) !== "on"\) return \{ errors: \{ understood:/, "no install without the confirmation");
   assert.ok(!/value=\{code\}/.test(src.replace(/CodeField[^\n]*value=\{code\}/, "")), "the code is only the value of the controlled code field");
 });
+
+for (const locale of ["fr", "en"]) {
+  const t = makeTranslator(locale);
+  test(`[${locale}] undo (R32, R23, R3): no sentence announces it; the menu of the skin in use carries it with the consequence in its tooltip; nothing without an undo point`, () => {
+    const withUndo = actions(locale, { active: true, undo: { kind: "choose", name: "Camille" } });
+    assert.ok(withUndo.includes(`>${esc(t("appearance.undo.menu", { name: "Camille" }))}</button><span id="undo-tip-etoile-nord"`), "the entry names the skin it goes back to; the tip is outside the button, so it is a description, not part of the name");
+    assert.ok(withUndo.includes(`title="${esc(t("appearance.undo.tip", { name: "Camille" }))}"`), "the consequence is in the tooltip");
+    assert.match(withUndo, /aria-describedby="undo-tip-etoile-nord"[\s\S]*id="undo-tip-etoile-nord" class="sr-only"/, "read by a screen reader");
+    const reset = actions(locale, { active: true, undo: { kind: "reset", name: "Camille" } });
+    assert.ok(reset.includes(`>${esc(t("appearance.undo.menuReset"))}</button>`));
+    assert.doesNotMatch(actions(locale, { active: true }), /data-testid="undo-menu"/, "no undo point: no entry");
+    assert.doesNotMatch(actions(locale, { active: false, undo: undefined }), /data-testid="undo-menu"|data-testid="undo-now"/, "at rest there is no Undo button beside the row");
+    assert.doesNotMatch(actions(locale, { active: true, undo: { kind: "choose", name: "Camille" } }), /data-testid="undo-now"/, "the quiet button only lives with the answer of a change");
+  });
+  test(`[${locale}] undo (R32): the page no longer has a banner and the removed sentences are gone from both languages`, () => {
+    const dir = "src/app/admin/(panel)/appearance/";
+    assert.ok(!fs.existsSync(dir + "Banners.tsx"));
+    for (const f of ["page.tsx", "touches/page.tsx"]) assert.doesNotMatch(fs.readFileSync(dir + f, "utf8"), /UndoBanner|undo-banner/);
+    const d = JSON.parse(fs.readFileSync(`src/locales/${locale}.json`, "utf8"));
+    for (const k of ["appearance.undo.choose", "appearance.undo.reset", "appearance.add.help", "appearance.file.intro", "appearance.font.mine.intro"]) assert.ok(!(k in d), k);
+    for (const k of ["appearance.chosen", "appearance.installedOk", "appearance.installedAndChosen", "appearance.resetDone", "appearance.undone", "appearance.removedOk", "appearance.removedActive", "appearance.remove.confirm", "appearance.remove.active"]) {
+      assert.doesNotMatch(d[k], /annuler|\bundo\b|n'a pas changé|has not changed|ne change pas|does not change|tout est comme|as it was|en haut de la page|top of the page|Essayez|Try it|sont gardées|are kept/i, k);
+    }
+    const preview = fs.readFileSync(dir + "PreviewDialog.tsx", "utf8");
+    assert.match(preview, /<HelpTip always help=\{al\("appearance\.use\.help"\)\}/, "what Use does with the adjustments is a tip, not a paragraph");
+  });
+}

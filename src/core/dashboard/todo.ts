@@ -86,8 +86,8 @@ export async function draftsToFinish(env: Pick<TodoEnv, "nav" | "locale" | "defa
 
 async function skinsBehind(): Promise<number> {
   // The saved report of the 6-hourly check (site, overlay and personal skins): no network when the dashboard is drawn.
-  const { peekSkinsReport, skinUpdatesCount } = await import("../skins/updateStatus");
-  return skinUpdatesCount(await peekSkinsReport());
+  const { skinUpdatesNow } = await import("../skins/updateStatus");
+  return skinUpdatesNow();
 }
 
 // ── L'ensemble ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
