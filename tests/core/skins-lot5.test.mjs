@@ -96,8 +96,7 @@ test("a check that finds an update for a site skin AND an overlay skin: the answ
   await cat.publish("duo", { from: "duo", version: "1.1.0" });
   const answer = await actions.checkSkinsNowAction();
   assert.equal(answer.found, 2);
-  assert.match(answer.ok, /^2 updates found, shown in the table: /);
-  assert.match(answer.ok, /1\.0\.0 → 1\.1\.0/);
+  assert.equal(answer.ok, "2 updates found, shown in the table.");
   assert.ok(!/up to date/i.test(answer.ok), "never \"up to date\" next to a count");
   const rows = (await S.installed()).map((r) => ({ id: r.id, kind: r.kind, name: r.name.en, version: r.version }));
   const { offers, unknown } = U.updateOffers(await U.peekSkinsReport(), rows);
@@ -105,7 +104,6 @@ test("a check that finds an update for a site skin AND an overlay skin: the answ
   assert.deepEqual(unknown, []);
   assert.equal(U.skinUpdatesCount(await U.peekSkinsReport()), 2);
   assert.equal(await U.skinUpdatesBadge(true), 2);
-  for (const o of offers) assert.ok(answer.ok.includes(`${o.name} ${o.from} → ${o.to}`), `the answer names ${o.id}`);
   const html = await appearance();
   assert.match(html, /data-testid="bar-count"[^>]*>[\s\S]*?Updates: 2</);
   assert.equal(count(html, /data-live-item="skins"/g), 3, "the Curiosa skin, the site skin and the overlay skin: ONE table");
@@ -113,7 +111,7 @@ test("a check that finds an update for a site skin AND an overlay skin: the answ
   assert.match(html, /data-testid="kind-duo"[^>]*>Overlay</);
   assert.match(html, /data-testid="kind-plain-light"[^>]*>Site</);
   assert.ok(!/data-testid="bar-count"[^>]*>[\s\S]{0,80}Up to date/.test(html));
-  assert.match(html, /data-testid="bar-names"[^>]*>[^<]*1\.0\.0 → 1\.1\.0/);
+  for (const o of offers) assert.ok(html.match(/data-testid="bar-names"[^>]*>([^<]*)</)[1].includes(`${o.name} ${o.from} → ${o.to}`), `the bar names ${o.id} and its versions`);
   assert.equal(count(html, /data-testid="bar-unknown"/g), 0);
 });
 
@@ -121,15 +119,16 @@ test("quick filters Site / Overlay carry their numbers, and the search sees the 
   await as("owner");
   await twoKinds();
   const html = await appearance();
-  const pills = html.match(/<div[^>]*data-live-pills="type"[\s\S]*?<\/div>/)?.[0] ?? "";
-  assert.match(pills, /aria-label="Type"/);
+  const pills = html.match(/<div[^>]*data-live-pills="view"[\s\S]*?<\/div>/)?.[0] ?? "";
+  assert.match(pills, /aria-label="Show"/);
+  assert.equal(count(html, /data-live-pills=/g), 1, "ONE row of quick filters");
   assert.match(pills, />Site<span[^>]*>2</, "the Curiosa skin and the site skin");
   assert.match(pills, />Overlay<span[^>]*>1</);
-  assert.match(html, /data-live-type="overlay"/);
-  assert.match(html, /data-live-type="site"/);
+  assert.match(html, /data-live-view="overlay"/);
+  assert.match(html, /data-live-view="site"/);
   assert.match(html, /data-search="[^"]*overlay[^"]*"/, "the type is part of what the search reads");
   await S.remove("duo");
-  assert.ok(!/data-live-pills="type"/.test(await appearance()), "no overlay skin: no filter (a filter that cannot change anything is noise)");
+  assert.ok(!/data-live-pills="view"/.test(await appearance()), "no overlay skin: no filter (a filter that cannot change anything is noise)");
 });
 
 test("a report line without an installed skin is named, never counted or hidden in silence", async () => {
@@ -238,6 +237,19 @@ for (const locale of ["fr", "en"]) {
     assert.ok(html.indexOf('data-testid="skin-kind"') < html.indexOf('data-testid="catalogue-empty"'));
   });
 }
+
+test("an overlay skin added by an address or a file is not offered \"Use this skin\" (it is chosen on the overlay pages): the added line and one quiet button", async () => {
+  const { SkinAdded } = await import("@/app/admin/(panel)/appearance/SkinAdded");
+  for (const locale of ["fr", "en"]) {
+    const t = makeTranslator(locale);
+    const wrap = (el) => renderToStaticMarkup(React.createElement(AppearanceLabelsProvider, { labels: appearanceLabels(t) }, el));
+    const site = wrap(React.createElement(SkinAdded, { name: "Lune douce", kind: "site", using: false, onUse() {}, onKeep() {} }));
+    assert.equal(count(site, /data-testid="skin-use"/g), 1);
+    const overlay = wrap(React.createElement(SkinAdded, { name: "Vitrail", kind: "overlay", using: false, onUse() {}, onKeep() {} }));
+    assert.equal(count(overlay, /data-testid="skin-use"/g), 0);
+    assert.ok(overlay.includes(`>${t("appearance.file.done")}<`) && !overlay.includes(t("appearance.file.keep")));
+  }
+});
 
 // ── the overlay page keeps only the choice, and links here
 

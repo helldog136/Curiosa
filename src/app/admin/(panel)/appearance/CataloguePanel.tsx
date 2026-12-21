@@ -103,7 +103,7 @@ export function CatalogueRow({ item, kind, locale, onInstalled, initial }: { ite
           <span aria-hidden="true" className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}>›</span>
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate" title={item.name}>{item.name}</span>{item.version && <span className="shrink-0 text-sm font-normal text-muted">{item.version}</span>}{item.origin === "extra" && <StatusPill tone="warn">{al("appearance.personalTag")}</StatusPill>}</span>
-            <span className="block truncate text-[13px] text-muted" title={item.description}>{item.description}</span>
+            <span className={`block text-[13px] text-muted ${open ? "" : "truncate"}`} title={open ? undefined : item.description}>{item.description}</span>
           </span>
         </button>
         {installed && kind === "site" && !chosen && <PendingButton type="button" variant="btn" pending={using} pendingLabel={al("appearance.using.short")} onClick={useIt} testid="catalogue-use" aria-label={`${al("appearance.use")} — ${item.name}`}>{al("appearance.use.short")}</PendingButton>}

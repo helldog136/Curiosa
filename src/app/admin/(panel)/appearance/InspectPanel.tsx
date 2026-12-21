@@ -23,7 +23,7 @@ export function InspectPanel({ data, locale, compact, noPreviews }: { data: Summ
     <div className={compact ? "space-y-4" : "space-y-4 rounded-xl border border-line bg-bg p-4"} data-testid="inspect-panel">
       <div>
         {!compact && <h4 className="text-base font-semibold">{name} <span className="text-sm font-normal text-muted">{data.version}</span></h4>}
-        {compact ? <p className="text-sm">{data.description?.[locale]}</p> : <p className="text-sm text-muted">{data.description?.[locale]}</p>}
+        {!compact && <p className="text-sm text-muted">{data.description?.[locale]}</p>}
         <p className="mt-1 text-[13px] text-muted">
           {data.author ? al("appearance.by", { author: data.author }) : ""}{data.license ? ` · ${al("appearance.license", { license: data.license })}` : ""}{data.sizeKb ? ` · ${al("appearance.size", { kb: data.sizeKb })}` : ""}
         </p>

@@ -120,7 +120,7 @@ export function SkinsTab({ model, locale, addKind, initial }: { model: SkinsMode
   const [all, setAll] = useState(initial?.updateAll ?? false);
   const [request, setRequest] = useState<{ id: number; key: string; value: string } | null>(null);
   const removed = useActionStatus();
-  const showUpdates = (n: number) => { if (n > 0) setRequest((r) => ({ id: (r?.id ?? 0) + 1, key: "update", value: "yes" })); };
+  const showUpdates = (n: number) => { if (n > 0) setRequest((r) => ({ id: (r?.id ?? 0) + 1, key: "view", value: "update" })); };
 
   // A skin that was not in the table before has just been added: its name pulses once.
   const known = useRef(new Set(model.lines.map((l) => l.id)));
@@ -139,7 +139,7 @@ export function SkinsTab({ model, locale, addKind, initial }: { model: SkinsMode
     return {
       key: l.id, testid: `skin-row-${l.id}`,
       search: [l.name, l.version, kindLabel, originLabel, stateText, l.active && al("appearance.inUse")],
-      filters: { type: l.kind, update: canUpdate(l) && model.rights.install ? "yes" : "no" },
+      filters: { view: canUpdate(l) && model.rights.install ? `${l.kind} update` : l.kind },
       cells: {
         skin: <SkinCell line={l} />,
         type: (
@@ -154,10 +154,12 @@ export function SkinsTab({ model, locale, addKind, initial }: { model: SkinsMode
       actions: <SkinRowActions line={l} rights={model.rights} pages={model.pages} onRemoved={(text) => removed.show({ tone: "ok", text })} />,
     };
   });
-  const filters = [
-    ...(kinds.overlay > 0 ? [{ key: "type", label: al("appearance.filter.type"), allLabel: al("appearance.filter.all"), options: [{ value: "site", label: al("appearance.type.site"), count: kinds.site }, { value: "overlay", label: al("appearance.type.overlay"), count: kinds.overlay }] }] : []),
-    ...(count > 0 ? [{ key: "update", label: al("appearance.filter.updates"), allLabel: al("appearance.filter.all"), options: [{ value: "yes", label: al("appearance.filter.updates"), count }] }] : []),
+  // ONE row of quick filters (R15, R30): all · Site · Overlay · Updates. A row answers several of them (a site skin with an update is "site" and "update").
+  const options = [
+    ...(kinds.overlay > 0 ? [{ value: "site", label: al("appearance.type.site"), count: kinds.site }, { value: "overlay", label: al("appearance.type.overlay"), count: kinds.overlay }] : []),
+    ...(count > 0 ? [{ value: "update", label: al("appearance.filter.updates"), count }] : []),
   ];
+  const filters = options.length > 0 ? [{ key: "view", label: al("appearance.filter.view"), allLabel: al("appearance.filter.all"), options }] : [];
 
   return (
     <div className="space-y-6" data-testid="skins-tab">

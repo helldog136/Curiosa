@@ -563,6 +563,8 @@ export function readInstalledPreview(id: string, version: string, file: string):
 export type InspectAsset = { file: string; kind: "font" | "image" | "pattern"; license?: string; author?: string; source?: string; family?: string };
 export type InspectSummary = {
   id: string;
+  /** Site skin or overlay skin (the manifest's `kind`). */
+  kind: "site" | "overlay";
   name: Text;
   description: Text;
   version: string;
@@ -643,7 +645,7 @@ export function summaryOf(root: string, v: SkinValidation): InspectSummary {
     return b ? [{ file: p.file, mode: p.mode, alt: p.alt, dataUrl: `data:image/webp;base64,${b.toString("base64")}` }] : [];
   });
   const summary: InspectSummary = {
-    id: m.id, name: m.name, description: m.description, version: m.version, author: m.author, license: m.license, minCore: m.minCore, skinContract: m.skinContract,
+    id: m.id, kind: m.kind === "overlay" ? "overlay" : "site", name: m.name, description: m.description, version: m.version, author: m.author, license: m.license, minCore: m.minCore, skinContract: m.skinContract,
     modes: m.modes, tags: m.tags,
     assets: m.assets.map((a) => ({ file: a.file, kind: a.kind, license: a.license, author: a.author, source: a.source, family: a.family })),
     options: (m.options ?? []).map((o) => ({ id: o.id, label: o.label, values: o.values.map((x) => ({ id: x.id, label: x.label })) })),
