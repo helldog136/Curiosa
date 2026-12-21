@@ -1559,14 +1559,14 @@
   {
    "action": "skin_activate",
    "audit": "aurore",
-   "en": "Use the “Aurore” skin for your site. Your color adjustments are set aside: you will be able to undo in Appearance.",
-   "fr": "Utiliser le skin « Aurore » pour votre site. Vos retouches de couleurs sont mises de côté : vous pourrez annuler dans Apparence."
+   "en": "Use the “Aurore” skin for your site. Your color adjustments are set aside.",
+   "fr": "Utiliser le skin « Aurore » pour votre site. Vos retouches de couleurs sont mises de côté."
   },
   {
    "action": "skin_remove",
    "audit": "aurore",
-   "en": "Remove the “Aurore” skin. Your content does not change.",
-   "fr": "Retirer le skin « Aurore ». Votre contenu ne change pas."
+   "en": "Remove the “Aurore” skin.",
+   "fr": "Retirer le skin « Aurore »."
   },
   {
    "action": "skin_update",
