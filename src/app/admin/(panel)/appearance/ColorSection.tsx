@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { buildPalette, isHexColor } from "@/core/color";
 import { ThemePicker } from "@/components/admin/ThemePicker";
-import { ui } from "@/components/admin/ui";
+import { HelpTip } from "@/components/admin/HelpTip";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { useAL } from "./AppearanceLabels";
 import { useColorsBridge } from "./touchesParts";
 
@@ -112,8 +113,8 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
         </div>
       </div>
       {two && !switchOn && (
-        <p className={`${ui.help} !mt-0 rounded-xl border border-line bg-bg p-3`} data-testid="switch-note" data-switch="off">
-          {al("appearance.switch.offOneMode")}
+        <p className="flex items-center gap-1 text-sm" data-testid="switch-note" data-switch="off">
+          <StatusPill tone="warn">{al("appearance.visitors.oneMode")}</StatusPill><HelpTip always help={al("appearance.switch.offOneMode")} name={al("appearance.visitors.oneMode")} />
         </p>
       )}
     </div>

@@ -112,6 +112,7 @@ La relecture refuse la PR si un écran dépasse les budgets R4/R5 sans repli, si
 - [ ] Liens vers les autres modules avec leur état (R25).
 - [ ] Fiche d'extension : description, visuels et ce qui est ajouté d'abord ; présentation longue repliée en mode simple ; détails techniques repliés ; bouton d'installation dans une barre toujours visible (R31).
 - [ ] Aucune phrase de réassurance ou de description à l'écran ; précisions en info-bulle ; avertissements de perte conservés (R32).
+- [ ] Textes retirés ou passés en info-bulle : liste (R32).
 - [ ] Tout ce qui est affiché est utile, exact et actionnable : configuré = résumé + « Modifier » ; états en mots simples ; aucune consigne conditionnelle ; aucun doublon (R33).
 - [ ] « Module » partout, jamais « extension » ni « fonctionnalité » pour une pièce installée (R34).
 - [ ] Entrées, tuiles et raccourcis visibles seulement pour qui peut les ouvrir ; refus nommé (R35).

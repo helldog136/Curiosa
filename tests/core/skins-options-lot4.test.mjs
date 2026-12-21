@@ -158,14 +158,14 @@ for (const locale of ["fr", "en"]) {
   test(`[${locale}] the page clean-up: the sentences that only reassured or described are gone; each undo and reset text says what comes back (R32, R33)`, () => {
     const d = locale === "fr" ? fr : en;
     for (const k of ["appearance.visitors.on", "appearance.personal.help", "appearance.preview.note", "appearance.intro", "appearance.choose.help", "appearance.ownerOnly", "appearance.catalogue.empty", "appearance.update.none"]) assert.ok(!(k in d), `${k} is removed`);
-    for (const k of ["appearance.undo.choose", "appearance.undo.reset", "appearance.reset.help", "appearance.activeProblem", "appearance.use.help"]) {
+    for (const k of ["appearance.undo.tip", "appearance.undo.tipReset", "appearance.reset.help", "appearance.activeProblem", "appearance.use.help"]) {
       assert.deepEqual(K.conditionalWording(d[k]), [], k);
       assert.deepEqual(K.fillerPhrases(d[k]), [], k);
     }
     assert.doesNotMatch(d["appearance.activeProblem"], /en attendant|in the meantime/i, "exact: the basic skin applies, full stop (R33.6)");
     assert.doesNotMatch(d["appearance.reset.help"], /annuler|undo/i, "the confirmation says it; the paragraph does not reassure");
-    assert.doesNotMatch(d["appearance.undo.choose"] + d["appearance.undo.reset"], /sont gardées|are kept/, "no reassurance: what Undo brings back");
-    assert.ok(d["appearance.undo.choose"].includes("{name}"));
+    assert.doesNotMatch(d["appearance.undo.tip"] + d["appearance.undo.tipReset"], /sont gardées|are kept/, "no reassurance: what Undo brings back");
+    assert.ok(d["appearance.undo.tip"].includes("{name}") && d["appearance.undo.menu"].includes("{name}"));
     assert.ok(d["appearance.toSettings"].length <= 30, "the link says where it goes, nothing more");
   });
 }
@@ -182,7 +182,7 @@ test("the three tabs, the preview window and the add window: no reassurance sent
 
 test("texts: every key the Options tab and its parts use exists in French and English with the same {variables}", () => {
   const used = new Set();
-  for (const f of [PAGE_FILE, `${DIR}/OptionsParts.tsx`, `${DIR}/InspectPanel.tsx`, `${DIR}/PreviewDialog.tsx`, `${DIR}/page.tsx`, `${DIR}/Banners.tsx`]) for (const m of read(f).matchAll(/["'`]((?:appearance|connection|progress)\.[A-Za-z0-9_.]+)["'`]/g)) used.add(m[1]);
+  for (const f of [PAGE_FILE, `${DIR}/OptionsParts.tsx`, `${DIR}/InspectPanel.tsx`, `${DIR}/PreviewDialog.tsx`, `${DIR}/page.tsx`, `${DIR}/SkinRowActions.tsx`]) for (const m of read(f).matchAll(/["'`]((?:appearance|connection|progress)\.[A-Za-z0-9_.]+)["'`]/g)) used.add(m[1]);
   for (const k of used) {
     if (k.endsWith(".") || k.includes("${")) continue;
     if (!(k in en) && !(k in fr)) continue;

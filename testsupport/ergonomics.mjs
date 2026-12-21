@@ -115,6 +115,11 @@ export const FILLER_PHRASES = [
   "sans risque", "rien n'est perdu", "rien ne sera perdu", "ne vous inquietez pas", "pas d'inquietude", "rien n'est obligatoire", "rien n'est impose", "rien d'obligatoire", "rien ne change",
   "nothing to do", "nothing to set", "nothing to configure", "nothing to worry", "you have nothing to", "there is nothing to", "that's normal", "that is normal", "everything works", "everything is working", "all is well", "everything is fine", "everything is in order",
   "everything is up to date", "risk-free", "without risk", "nothing is lost", "nothing will be lost", "don't worry", "do not worry", "nothing is required", "nothing is mandatory",
+  // (R32) announcements and reassurance seen on the Appearance page: what a button will do, "you can undo", "your content is untouched", "this tab shows…", "don't forget…".
+  // Narrow on purpose: "nothing is…" or "this section" alone are also true facts and errors ("This section could not be displayed"), so only the DESCRIBING forms are listed.
+  "ne change que", "only changes the look", "only changes the appearance", "vous pouvez annuler", "vous pourrez annuler", "you can undo", "you will be able to undo", "tout est comme avant", "everything is as before", "everything is as it was",
+  "contenu inchange", "contenu n'a pas change", "contenu ne change pas", "content unchanged", "content has not changed", "content does not change", "no risk", "n'oubliez pas", "don't forget", "do not forget",
+  "cet onglet", "this tab", "cette section sert", "cette section montre", "cette section permet", "cette section affiche", "this section is for", "this section shows", "this section lets", "this section displays",
 ];
 /** R33g — exceptions justifiées (même forme que CONDITIONAL_WHITELIST). */
 export const FILLER_WHITELIST = [];

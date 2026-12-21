@@ -263,3 +263,30 @@ test("the address path keeps its security properties: the server still demands t
   assert.match(actions, /if \(fd\.get\("understood"\) !== "on"\) return \{ errors: \{ understood:/, "no install without the confirmation");
   assert.ok(!/value=\{code\}/.test(src.replace(/CodeField[^\n]*value=\{code\}/, "")), "the code is only the value of the controlled code field");
 });
+
+for (const locale of ["fr", "en"]) {
+  const t = makeTranslator(locale);
+  test(`[${locale}] undo (R32, R23, R3): no sentence announces it; the menu of the skin in use carries it with the consequence in its tooltip; nothing without an undo point`, () => {
+    const withUndo = actions(locale, { active: true, undo: { kind: "choose", name: "Camille" } });
+    assert.ok(withUndo.includes(`>${esc(t("appearance.undo.menu", { name: "Camille" }))}</button><span id="undo-tip-etoile-nord"`), "the entry names the skin it goes back to; the tip is outside the button, so it is a description, not part of the name");
+    assert.ok(withUndo.includes(`title="${esc(t("appearance.undo.tip", { name: "Camille" }))}"`), "the consequence is in the tooltip");
+    assert.match(withUndo, /aria-describedby="undo-tip-etoile-nord"[\s\S]*id="undo-tip-etoile-nord" class="sr-only"/, "read by a screen reader");
+    const reset = actions(locale, { active: true, undo: { kind: "reset", name: "Camille" } });
+    assert.ok(reset.includes(`>${esc(t("appearance.undo.menuReset"))}</button>`));
+    assert.doesNotMatch(actions(locale, { active: true }), /data-testid="undo-menu"/, "no undo point: no entry");
+    assert.doesNotMatch(actions(locale, { active: false, undo: undefined }), /data-testid="undo-menu"|data-testid="undo-now"/, "at rest there is no Undo button beside the row");
+    assert.doesNotMatch(actions(locale, { active: true, undo: { kind: "choose", name: "Camille" } }), /data-testid="undo-now"/, "the quiet button only lives with the answer of a change");
+  });
+  test(`[${locale}] undo (R32): the page no longer has a banner and the removed sentences are gone from both languages`, () => {
+    const dir = "src/app/admin/(panel)/appearance/";
+    assert.ok(!fs.existsSync(dir + "Banners.tsx"));
+    for (const f of ["page.tsx", "touches/page.tsx"]) assert.doesNotMatch(fs.readFileSync(dir + f, "utf8"), /UndoBanner|undo-banner/);
+    const d = JSON.parse(fs.readFileSync(`src/locales/${locale}.json`, "utf8"));
+    for (const k of ["appearance.undo.choose", "appearance.undo.reset", "appearance.add.help", "appearance.file.intro", "appearance.font.mine.intro"]) assert.ok(!(k in d), k);
+    for (const k of ["appearance.chosen", "appearance.installedOk", "appearance.installedAndChosen", "appearance.resetDone", "appearance.undone", "appearance.removedOk", "appearance.removedActive", "appearance.remove.confirm", "appearance.remove.active"]) {
+      assert.doesNotMatch(d[k], /annuler|\bundo\b|n'a pas changé|has not changed|ne change pas|does not change|tout est comme|as it was|en haut de la page|top of the page|Essayez|Try it|sont gardées|are kept/i, k);
+    }
+    const preview = fs.readFileSync(dir + "PreviewDialog.tsx", "utf8");
+    assert.match(preview, /<HelpTip always help=\{al\("appearance\.use\.help"\)\}/, "what Use does with the adjustments is a tip, not a paragraph");
+  });
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { ActionForm } from "@/components/admin/ActionForm";
+import { HelpTip } from "@/components/admin/HelpTip";
 import { ui } from "@/components/admin/ui";
 import { useAL } from "./AppearanceLabels";
 import { chooseSkinAction, previewLinkAction } from "./actions";
@@ -14,8 +15,8 @@ export type PreviewPage = { label: string; path: string };
  * the width (phone / computer) and, if the skin has both modes, light or dark. "Use this skin" is in the window: they have seen, they choose.
  * The window is controlled (`open`, `onClose`): the "Preview" entry of the row menu opens it. The veil behind is the plain focus veil (no blur).
  */
-export function PreviewWindow({ open, onClose, skinId, skinName, bothModes, pages, canChoose, active }: {
-  open: boolean; onClose: () => void; skinId: string; skinName: string; bothModes: boolean; pages: PreviewPage[]; canChoose: boolean; active: boolean;
+export function PreviewWindow({ open, onClose, skinId, skinName, bothModes, pages, canChoose, active, onChosen }: {
+  open: boolean; onClose: () => void; skinId: string; skinName: string; bothModes: boolean; pages: PreviewPage[]; canChoose: boolean; active: boolean; /** Called once the skin is in place (the row says it, with "Undo"). */ onChosen?: () => void;
 }) {
   const al = useAL();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -96,9 +97,9 @@ export function PreviewWindow({ open, onClose, skinId, skinName, bothModes, page
           </div>
           {canChoose && !active && (
             <div className="border-t border-line p-3 sm:px-5">
-              <ActionForm action={chooseSkinAction} submitLabel={al("appearance.use")} pendingLabel={al("appearance.using")} onSaved={() => dialog.current?.close()} className="flex flex-wrap items-center gap-3">
+              <ActionForm action={chooseSkinAction} submitLabel={al("appearance.use")} pendingLabel={al("appearance.using")} onSaved={() => { dialog.current?.close(); onChosen?.(); }} className="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="id" value={skinId} />
-                <p className="text-[13px] text-muted">{al("appearance.use.help")}</p>
+                <HelpTip always help={al("appearance.use.help")} name={al("appearance.use")} />
               </ActionForm>
             </div>
           )}

@@ -25,7 +25,6 @@ import { resetSkinAction, saveAppearance } from "../actions";
 import { AccentQuick, ColorsBridgeProvider, QuickCard, SavedPulseProvider, TouchesForm } from "../touchesParts";
 import { FONTS_MORE_ID, TOUCHES_FORM_ID } from "../touchesIds";
 import { AppearanceHeader } from "../AppearanceHeader";
-import { UndoBanner } from "../Banners";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
 
@@ -182,7 +181,6 @@ export default async function AppearanceTouchesPage() {
             <HelpTip help={[...view.notices.map((n) => n[locale]), view.retouched ? t("appearance.adjusted.hint") : ""].filter(Boolean).join(" ")} name={t("appearance.adjusted")} always />
           </div>
         )}
-        <UndoBanner view={view} t={t} locale={locale} />
 
         <div key={formKey} className="space-y-4" data-testid="retouches">
           <ColorsBridgeProvider palette={palette0} single={single}>
@@ -223,8 +221,7 @@ export default async function AppearanceTouchesPage() {
 
           {!legacy && view.retouched && (
             <section className="space-y-3 rounded-2xl border border-red-500/40 bg-surface p-5" data-testid="reset-card" aria-labelledby="reset-title">
-              <h2 id="reset-title" className="font-semibold">{t("appearance.reset.title")}</h2>
-              <p className={ui.help}>{t("appearance.reset.help", { name: skinName })}</p>
+              <h2 id="reset-title" className="flex items-center gap-1 font-semibold">{t("appearance.reset.title")}<HelpTip always help={t("appearance.reset.help", { name: skinName })} name={t("appearance.reset.title")} /></h2>
               <ActionForm action={resetSkinAction} submitLabel={t("appearance.reset.button")} danger pendingLabel={t("appearance.reset.doing")} confirm={t("appearance.reset.confirm", { name: skinName })} className="space-y-1"><input type="hidden" name="what" value="reset" /></ActionForm>
             </section>
           )}

@@ -71,13 +71,8 @@ export function UploadSkin({ initial, bare = false }: { /** Inside "Add a skin" 
   });
 
   return (
-    <section className={bare ? "space-y-4" : `${ui.card} space-y-4`} data-testid="upload-skin" aria-labelledby="upload-skin-title">
-      <div>
-        {bare ? <p id="upload-skin-title" className="text-sm text-muted">{al("appearance.file.intro")}</p> : <>
-          <h3 id="upload-skin-title" className="font-semibold">{al("appearance.file.title")}</h3>
-          <p className={ui.help}>{al("appearance.file.intro")}</p>
-        </>}
-      </div>
+    <section className={bare ? "space-y-4" : `${ui.card} space-y-4`} data-testid="upload-skin" {...(bare ? { "aria-label": al("appearance.file.title") } : { "aria-labelledby": "upload-skin-title" })}>
+      {!bare && <h3 id="upload-skin-title" className="font-semibold">{al("appearance.file.title")}</h3>}
 
       {!view && !added && (
         <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}

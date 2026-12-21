@@ -37,6 +37,8 @@ export type SkinLine = {
   repo?: string;
   access?: AccessState;
   upload?: { date: string; print: string };
+  /** The skin in use only, when the last change can still be taken back: what "Undo" brings back (the skin before, or the adjustments). */
+  undo?: { kind: "choose" | "reset"; name: string };
   /** Only for a person who may install (the report is hidden from the others). */
   update?: SkinUpdateInfo;
 };
