@@ -166,17 +166,18 @@ test("sur basic (site existant), le même conseil s'affiche sous le champ", () =
 
 // ── cartes, détails
 
-const line = (over) => ({ id: "duo", name: "Duo de test", version: "1.0.0", origin: "catalogue", active: false, usable: true, bothModes: true, pictures: 0, ...over });
+const line = (over) => ({ id: "duo", kind: "site", name: "Duo de test", version: "1.0.0", origin: "catalogue", active: false, usable: true, bothModes: true, pictures: 0, ...over });
 const tab = (lines, locale = "fr", rights = { install: true, choose: true }, lastCheck = "") => render(React.createElement(SkinsTab, { locale, model: { lines, rights, pages: [{ label: "Accueil", path: "/" }], lastCheck } }), locale);
 
-test("tableau « Mes skins » : UN tableau, le skin en cours en premier avec sa pastille, l'origine en pastille colorée ET écrite, un seul bouton par ligne, rien pour le skin en cours, aperçu et reste dans « ⋯ »", () => {
+test("tableau « Mes skins » : UN tableau, le skin en cours en premier avec sa pastille, le type en pastille colorée ET écrite avec l'origine, un seul bouton par ligne, rien pour le skin en cours, aperçu et reste dans « ⋯ »", () => {
   const lines = [line({ id: "duo" }), line({ id: "basic", name: "Skin de base", version: "", origin: "core", active: true }), line({ id: "p", name: "Photo", origin: "address" }), line({ id: "casse", name: "Cassé", usable: false, problem: "Les fichiers de ce skin sont introuvables" })];
   const html = tab(lines);
   assert.equal(count(html, /data-live-item="skins"/g), 4, "une ligne par skin, une seule fois chacun");
   assert.ok(html.indexOf('data-testid="skin-row-basic"') < html.indexOf('data-testid="skin-row-duo"'), "le skin en cours passe en premier");
   assert.equal(count(html, /data-testid="in-use"/g), 1);
   assert.match(html, /data-testid="in-use"[^>]*>[^<]*<span[^>]*>[^<]*<\/span>En cours</);
-  assert.match(html, /bg-sky-500\/15[^>]*>Catalogue<\/span>/, "l'origine est une pastille colorée ET écrite");
+  assert.match(html, /bg-accent-tint[^>]*>Site<\/span>/, "le type est une pastille colorée ET écrite");
+  assert.match(html, /bg-neutral-soft[^>]*>Catalogue<\/span>/, "l'origine reste une pastille grise écrite, à côté du type");
   assert.match(html, /<span[^>]*>Adresse<\/span>/);
   assert.match(html, /<span[^>]*>Curiosa<\/span>/);
   assert.equal(count(html, /data-testid="skin-primary"/g), 2, "« Utiliser » pour duo et Photo ; rien pour le skin en cours ni pour le skin cassé");
@@ -283,7 +284,7 @@ test("page, avec un skin à deux modes choisi : « Annuler », Personnaliser dan
   assert.match(mine, /data-testid="live-search"/, "la recherche est là même pour deux skins");
   assert.equal(count(mine, /data-live-item="skins"/g), 2);
   assert.match(mine, /data-search="[^"]*catalogue/, "la recherche couvre l'origine");
-  assert.match(mine, /bg-sky-500\/15[^>]*>Catalogue<\/span>/, "l'origine est une pastille colorée ET écrite");
+  assert.match(mine, /bg-accent-tint[^>]*>Site<\/span>/, "le type est une pastille colorée ET écrite"); assert.match(mine, /bg-neutral-soft[^>]*>Catalogue<\/span>/, "l'origine, grise et écrite, à côté");
   assert.equal(count(mine, /data-testid="row-menu"/g), 2);
   assert.doesNotMatch(html, /data-manage=|Mises à jour et retrait|Chercher une mise à jour/);
 

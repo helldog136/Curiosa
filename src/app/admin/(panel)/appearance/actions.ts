@@ -14,7 +14,7 @@ import { loadAppearanceView, definitionOf } from "@/core/skins/appearanceView";
 import { issueText, type SkinIssue } from "@/core/skins/messages";
 import { signPreview, previewUrl } from "@/core/skins/previewToken";
 import * as skins from "@/core/skins/service";
-import { noteSkinUpdated, runSkinsCheck, skinUpdatesCount } from "@/core/skins/updateStatus";
+import { noteSkinUpdated, runSkinsCheck, updateOffers } from "@/core/skins/updateStatus";
 import { eraseCustom } from "@/core/skins/customizeStore";
 import { repoAddress } from "@/core/skins/source";
 import { BASIC_ID } from "@/core/skins/constants";
@@ -26,6 +26,7 @@ import { parseSkinRepoUrl } from "@/core/skins/source";
 import { addStaged, discardStaged, stageUpload, stagedId, uploadRateOk } from "@/core/skins/uploadService";
 import { ZIP_LIMITS } from "@/core/skins/zip";
 import { friendlyIssue, uploadErrorKey } from "@/core/skins/uploadMessages";
+import { offersText } from "./skinsModel";
 
 /**
  * Actions de la page Apparence. Choisir, retoucher, revenir au skin, annuler : « admin » (comme les réglages). Ajouter, mettre à jour, retirer un skin,
@@ -215,31 +216,41 @@ export async function updateSkinStepAction(id: string): Promise<UpdateStep> {
   return { ok: true, id: skin, from: r.from, version: r.version };
 }
 
-/** "Check now": one complete check of the installed skins (catalogue read again, repositories one by one), saved as the report every other part of the admin reads. */
-export async function checkSkinsNowAction(): Promise<ActionState> {
-  const { t } = await adminCtx({ right: "core:modules.install" });
+export type CheckAnswer = { ok?: string; error?: string; /** How many updates the table now shows (the same rows as the bar). */ found?: number };
+
+/**
+ * "Check now": one complete check of the installed skins (site AND overlay; catalogue read again, repositories one by one), saved as the report every other part of the admin
+ * reads. The answer says how many updates there are AND which (name and versions), counted on the installed skins like the bar and the table: never "up to date" next to
+ * "1 found". A skin of the report that has no installed skin is named in a line of its own.
+ */
+export async function checkSkinsNowAction(): Promise<CheckAnswer> {
+  const { t, locale } = await adminCtx({ right: "core:modules.install" });
+  const loc: "fr" | "en" = locale === "fr" ? "fr" : "en";
   const report = await runSkinsCheck();
   done();
   const open = report.skins.filter((l) => l.stale && l.status !== "file").length;
-  const n = skinUpdatesCount(report);
   if (open > 0 && open === report.skins.filter((l) => l.status !== "file").length) return { error: t("appearance.check.unreachable") };
   if (open > 0) return { error: t("appearance.check.partial", { n: open }) };
-  return { ok: n > 0 ? t("appearance.check.found", { n }) : t("appearance.check.none") };
+  const rows = (await skins.installed()).map((r) => ({ id: r.id, kind: r.kind, name: r.name[loc], version: r.version, ...(r.upload ? { upload: r.upload } : {}) }));
+  const { offers, unknown } = updateOffers(report, rows);
+  if (unknown.length > 0) return { error: t("appearance.bar.unknown", { names: unknown.join(", ") }), found: offers.length };
+  if (offers.length === 0) return { ok: t("appearance.check.none"), found: 0 };
+  return { ok: t("appearance.check.found", { n: offers.length, names: offersText(offers) }), found: offers.length };
 }
 
-export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra" }[] } | { ok: false; error: string };
+export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra"; /** An overlay skin with an animated preview. */ previewAnim?: boolean }[] } | { ok: false; error: string };
 
-/** The catalogue for "Add a skin", read when the window opens (the page itself never waits for the network). Without the skins already installed. */
-export async function loadCatalogueAction(): Promise<CatalogueListView> {
+/** The catalogue of one type ("site" by default) for "Add a skin", read when the window opens (the page itself never waits for the network). Without the skins already installed. */
+export async function loadCatalogueAction(kind: "site" | "overlay" = "site"): Promise<CatalogueListView> {
   const { t, locale } = await adminCtx({ right: "core:modules.install" });
   const loc: "fr" | "en" = locale === "fr" ? "fr" : "en";
-  const list = await skins.listCatalogue({ fresh: true });
+  const list = await skins.listCatalogue({ fresh: true, kind: kind === "overlay" ? "overlay" : "site" });
   if (list.unreachable) return { ok: false, error: list.message?.[loc] ?? t("skins.error.catalogue") };
   return {
     ok: true, saved: list.source !== "repository",
     items: list.items.filter((i) => !i.installed).slice(0, 60).map((i) => ({
       id: i.id, name: i.name[loc], description: i.description[loc], ...(i.author ? { author: i.author } : {}), modes: i.modes, ...(i.version ? { version: i.version } : {}),
-      compatible: i.compatible, ...(i.needsNewerCore ? { needsNewerCore: i.needsNewerCore } : {}), origin: i.origin,
+      compatible: i.compatible, ...(i.needsNewerCore ? { needsNewerCore: i.needsNewerCore } : {}), origin: i.origin, ...(i.previewAnim ? { previewAnim: true } : {}),
     })),
   };
 }
@@ -281,12 +292,13 @@ export async function previewLinkAction(id: string, path = "/"): Promise<{ ok: t
   return { ok: true, url: previewUrl(path, signPreview(String(id), getAuthSecret())) };
 }
 
-/** Adresse du dépôt d'un skin du catalogue (pour « Voir les détails » avant d'installer). */
-export async function catalogueAddress(id: string): Promise<string | null> {
-  await adminCtx({ right: "core:modules.install" });
-  const cat = await skins.listCatalogue();
-  const e = cat.items.find((x) => x.id === id);
-  return e ? repoAddress({ url: e.repo, ref: e.ref ?? null, subdir: e.subdir ?? null }) : null;
+/** What a catalogue row shows when it opens (pictures, licence, credits): the repository of a skin of the catalogue is read WITHOUT installing anything. */
+export async function inspectCatalogueAction(id: string, kind: "site" | "overlay" = "site"): Promise<InspectView> {
+  const { t } = await adminCtx({ right: "core:modules.install" });
+  const cat = await skins.listCatalogue({ kind: kind === "overlay" ? "overlay" : "site" });
+  const e = cat.items.find((x) => x.id === String(id));
+  if (!e) return { ok: false, error: t("skins.error.notfound") };
+  return inspectSkinAction(repoAddress({ url: e.repo, ref: e.ref ?? null, subdir: e.subdir ?? null }));
 }
 
 /** Un code d'erreur d'envoi → la phrase qui dit quoi faire (clé `appearance.font.error.*`). */

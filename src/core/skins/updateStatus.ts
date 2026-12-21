@@ -200,6 +200,27 @@ export async function noteSkinUpdated(id: string): Promise<void> {
 /** How many installed skins (site and overlay) have an update ready to install. A skin that needs a newer core is not counted: nothing can be done about it yet. */
 export const skinUpdatesCount = (report: SkinsReport | null): number => report?.skins.filter((l) => l.status === "update").length ?? 0;
 
+export type UpdateOffer = { id: string; kind: "site" | "overlay"; name: string; from: string; to: string; level?: UpdateLevel };
+
+/**
+ * THE ONE SOURCE of "what can be updated now" (T-096 lot 5): the same set of rows for the state bar, the badge of the menu, the answer of "Check now" and the table.
+ * An offer needs a line of the report that says "update" AND an installed skin of that id (site or overlay) that was not added from a file. A line of the report with
+ * no skin in `rows` is returned in `unknown`, so the screen can name it instead of counting it silently.
+ */
+export function updateOffers(report: SkinsReport | null, rows: readonly { id: string; kind: "site" | "overlay"; name: string; version: string; upload?: unknown }[]): { offers: UpdateOffer[]; unknown: string[] } {
+  const byId = new Map(rows.map((r) => [r.id, r] as const));
+  const offers: UpdateOffer[] = [];
+  const unknown: string[] = [];
+  for (const l of report?.skins ?? []) {
+    if (l.status !== "update") continue;
+    const row = byId.get(l.id);
+    if (!row) { unknown.push(l.id); continue; }
+    if (row.upload) continue;
+    offers.push({ id: l.id, kind: row.kind, name: row.name, from: row.version, to: l.target ?? "", ...(l.level ? { level: l.level } : {}) });
+  }
+  return { offers, unknown };
+}
+
 /** The count shown to this person: the same right as the page that installs (`core:modules.install`), else 0. Never touches the network. */
 export async function skinUpdatesBadge(canInstall: boolean): Promise<number> {
   return canInstall ? skinUpdatesCount(await peekSkinsReport().catch(() => null)) : 0;

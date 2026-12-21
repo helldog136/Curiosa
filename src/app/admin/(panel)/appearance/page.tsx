@@ -7,7 +7,8 @@ import { accessState } from "@/core/gitAccess";
 import { loadAppearanceView } from "@/core/skins/appearanceView";
 import { pictureUsage } from "@/core/skins/customizeStore";
 import { readRows } from "@/core/skins/registry";
-import { peekSkinsReport } from "@/core/skins/updateStatus";
+import { installed } from "@/core/skins/service";
+import { peekSkinsReport, updateOffers } from "@/core/skins/updateStatus";
 import { ui } from "@/components/admin/ui";
 import { SETTINGS_HREF } from "@/core/adminLinks";
 import Link from "next/link";
@@ -24,9 +25,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return adminTitle(({ t }) => `${t("nav.appearance")}, ${t("appearance.tab.skins")}`);
 }
 
-/** The Skins tab: the state of the updates and ONE table of the skins of the site (the one in use first). The adjustments and the options have their own tabs. */
+/** The Skins tab: the state of the updates and ONE table of the skins, site and overlay (the site skin in use first). The adjustments and the options have their own tabs. */
 export default async function AppearancePage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = (await searchParams) ?? {};
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const { t, config, user, locale: rawLocale } = await adminCtx("admin");
   const locale: "fr" | "en" = rawLocale === "fr" ? "fr" : "en";
   // « install » : peut installer des modules et des skins (droit `core:modules.install` : propriétaire, coordinateur technique). Sans lui : choisir et voir, rien d'autre.
@@ -48,32 +50,57 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
   const when = (ms: number | null | undefined) => (ms ? fmt.format(ms) : "");
   const whenShort = (ms: number | null | undefined) => (ms ? short.format(ms) : "");
 
-  const lines: SkinLine[] = await Promise.all(view.cards.map(async (c): Promise<SkinLine> => {
+  const updateOf = (id: string, isBasic: boolean): SkinLine["update"] => {
+    const rep = reportOf.get(id);
+    return rep && !isBasic ? { status: rep.status, ...(rep.target ? { target: rep.target } : {}), ...(rep.level ? { level: rep.level } : {}), ...(rep.needsCore ? { needsCore: rep.needsCore } : {}), stale: rep.stale, checkedLabel: whenShort(rep.checkedAt), ...(rep.checkedAt ? { checkedTitle: when(rep.checkedAt) } : {}) } : undefined;
+  };
+  const accessOf = async (id: string, personal: boolean) => {
+    const repo = install ? byId.get(id)?.repo : undefined;
+    const access = repo && personal ? await accessState(repo) : undefined;
+    return repo && access && access.state !== "none" ? { repo, access } : {};
+  };
+  const originOf = (id: string, basic: boolean, personal: boolean): SkinOrigin => (basic ? "core" : byId.get(id)?.upload ? "file" : personal ? "address" : "catalogue");
+
+  // The site skins (the one in use and the others) …
+  const siteLines: SkinLine[] = await Promise.all(view.cards.map(async (c): Promise<SkinLine> => {
     const row = byId.get(c.id);
-    const origin: SkinOrigin = c.source === "basic" ? "core" : row?.upload ? "file" : c.source === "personal" ? "address" : "catalogue";
-    const repo = install && row?.repo ? row.repo : undefined;
-    const access = repo && c.source === "personal" ? await accessState(repo) : undefined;
-    const rep = reportOf.get(c.id);
+    const update = updateOf(c.id, c.source === "basic");
     return {
-      id: c.id, name: c.name[locale], version: c.source === "basic" ? "" : c.version, origin, active: c.active,
+      id: c.id, kind: "site", name: c.name[locale], version: c.source === "basic" ? "" : c.version, origin: originOf(c.id, c.source === "basic", c.source === "personal"), active: c.active,
       usable: c.status === "ok", ...(c.status === "ok" ? {} : { problem: t(`appearance.status.${c.status}`) }),
       bothModes: c.modes.length === 2, ...(c.previousVersion ? { previousVersion: c.previousVersion } : {}),
       ...(c.active && view.snapshot ? { undo: { kind: view.snapshot.kind, name: view.snapshot.fromName?.[locale] ?? t("appearance.undo.unknown") } } : {}),
       ...(c.active && view.customizable ? { customizeHref: `${APPEARANCE_HREF}/customize` } : {}),
       pictures: c.source === "basic" ? 0 : (await pictureUsage(c.id)).files,
-      ...(repo && access && access.state !== "none" ? { repo, access } : {}),
+      ...(await accessOf(c.id, c.source === "personal")),
       ...(install && row?.upload ? { upload: { date: row.installedAt.slice(0, 10), print: row.upload.sha256.slice(0, 12) } } : {}),
-      ...(rep && c.source !== "basic" ? { update: { status: rep.status, ...(rep.target ? { target: rep.target } : {}), ...(rep.level ? { level: rep.level } : {}), ...(rep.needsCore ? { needsCore: rep.needsCore } : {}), stale: rep.stale, checkedLabel: whenShort(rep.checkedAt), ...(rep.checkedAt ? { checkedTitle: when(rep.checkedAt) } : {}) } } : {}),
+      ...(update ? { update } : {}),
     };
   }));
-  const model: SkinsModel = { lines, rights: { install, choose: true }, pages, lastCheck: when(report?.checkedAt) };
+  // … and the overlay skins, in the SAME table (T-096 lot 5, R30): one source of rows for the bar, the badge, the answer of "Check now" and the table.
+  const overlayLines: SkinLine[] = await Promise.all((await installed()).filter((r) => r.kind === "overlay").map(async (r): Promise<SkinLine> => {
+    const row = byId.get(r.id);
+    const update = updateOf(r.id, false);
+    return {
+      id: r.id, kind: "overlay", name: r.name[locale], version: r.version, origin: originOf(r.id, false, r.source === "personal"), active: false,
+      usable: r.status === "ok", ...(r.status === "ok" ? {} : { problem: t(`appearance.status.${r.status}`) }),
+      bothModes: true, ...(r.previous ? { previousVersion: r.previous.version } : {}), pictures: 0,
+      ...(await accessOf(r.id, r.source === "personal")),
+      ...(install && row?.upload ? { upload: { date: row.installedAt.slice(0, 10), print: row.upload.sha256.slice(0, 12) } } : {}),
+      ...(update ? { update } : {}),
+    };
+  }));
+  const lines: SkinLine[] = [...siteLines, ...overlayLines];
+  // A skin of the report that is not in the table is said on a named line, never counted or hidden in silence.
+  const unknown = install ? updateOffers(report, lines).unknown : [];
+  const model: SkinsModel = { lines, rights: { install, choose: true }, pages, lastCheck: when(report?.checkedAt), unknown };
 
   return (
     <AppearanceLabelsProvider labels={labels}>
       <div className="space-y-6">
         <AppearanceHeader t={t} current="skins" />
         {view.activeProblem && <p role="alert" data-testid="active-problem" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">{t("appearance.activeProblem")}</p>}
-        <SkinsTab model={model} locale={locale} />
+        <SkinsTab model={model} locale={locale} addKind={install && first(sp.add) === "overlay" ? "overlay" : install && first(sp.add) === "site" ? "site" : undefined} />
         <p className={ui.help}><Link href={SETTINGS_HREF} className="text-accent hover:underline">{t("appearance.toSettings")}</Link></p>
       </div>
       {/* (0.34.0) Sections that modules add to this core page (docs/PLACES.md). */}

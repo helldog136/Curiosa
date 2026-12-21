@@ -81,5 +81,5 @@ test("aperçus animés : budget partagé (6 au plus, visibles seulement), jamais
   assert.match(c, /const MAX_PLAYING = 6;/); assert.match(c, /IntersectionObserver/); assert.match(c, /prefers-reduced-motion: reduce/); assert.match(c, /document\.hidden/); assert.match(c, /sandbox="allow-scripts"/, "scripts yes, same-origin no");
   assert.doesNotMatch(c, /allow-same-origin/); assert.match(c, /data-testid="animations-toggle"/); assert.match(c, /data-testid="animations-reduced"/, "reduced motion: a play button, the reason in the \"?\" bubble, no visible sentence");
   const page = fs.readFileSync("src/app/admin/(panel)/overlay-pages/[id]/skin/page.tsx", "utf8");
-  assert.match(page, /<AnimationsToggle/); assert.match(page, /<CatalogueThumb/); assert.doesNotMatch(page, /https?:\/\//, "no third-party image address in the page");
+  assert.match(page, /<AnimationsToggle/); assert.match(fs.readFileSync("src/app/admin/(panel)/appearance/CataloguePanel.tsx", "utf8"), /<CatalogueThumb/); assert.doesNotMatch(page, /https?:\/\//, "no third-party image address in the page");
 });

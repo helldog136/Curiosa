@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { ModalWindow } from "@/components/admin/ModalWindow";
 import { PendingButton } from "@/components/admin/PendingButton";
+import { Badge } from "@/components/admin/Badge";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { Spinner } from "@/components/admin/ActionKit";
 import { ui } from "@/components/admin/ui";
@@ -53,6 +54,7 @@ export function UpdateAllDialog({ lines, onClose, initial }: { lines: readonly S
   const row = (i: PlanItem, tail: React.ReactNode) => (
     <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5" data-testid={`update-row-${i.id}`}>
       <span className="min-w-0 basis-full truncate font-medium sm:flex-1 sm:basis-0" title={i.name}>{i.name}</span>
+      <Badge tone={i.kind === "overlay" ? "info" : "accent"}>{al(`appearance.type.${i.kind}`)}</Badge>
       <span className="shrink-0 text-sm text-muted">{i.from} → {i.to}</span>
       <span className="flex min-h-6 shrink-0 items-center text-sm">{tail}</span>
     </li>
