@@ -11,6 +11,7 @@ import { ui } from "@/components/admin/ui";
 import type { AccessState } from "@/core/gitAccess";
 import { accessViewAction } from "@/components/admin/accessActions";
 import { useAL } from "./AppearanceLabels";
+import { HelpTip } from "@/components/admin/HelpTip";
 import { InspectPanel } from "./InspectPanel";
 import { SkinAdded } from "./SkinAdded";
 import { chooseSkinAction, inspectSkinAction, installPersonalAction, type InspectView } from "./actions";
@@ -114,6 +115,7 @@ export function PersonalRepo({ locale, initial }: { locale: "fr" | "en"; /** The
         {summary.installable && (
           <div className="flex flex-wrap items-center gap-3">
             <PendingButton type="button" variant="primary" pending={adding} pendingLabel={al("appearance.installing")} onClick={add} testid="address-add">{al("appearance.personal.add")}</PendingButton>
+            <HelpTip always help={al("appearance.permissions")} name={al("appearance.personal.add")} />
             <p className="min-w-0 flex-1 basis-60 text-sm" data-testid="address-trust">{al("appearance.file.trust")}</p>
           </div>
         )}

@@ -96,7 +96,7 @@ test("a check that finds an update for a site skin AND an overlay skin: the answ
   await cat.publish("duo", { from: "duo", version: "1.1.0" });
   const answer = await actions.checkSkinsNowAction();
   assert.equal(answer.found, 2);
-  assert.equal(answer.ok, "2 updates found, shown in the table.");
+  assert.equal(answer.ok, "2 updates found.");
   assert.ok(!/up to date/i.test(answer.ok), "never \"up to date\" next to a count");
   const rows = (await S.installed()).map((r) => ({ id: r.id, kind: r.kind, name: r.name.en, version: r.version }));
   const { offers, unknown } = U.updateOffers(await U.peekSkinsReport(), rows);

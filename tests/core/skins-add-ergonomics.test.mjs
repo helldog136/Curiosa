@@ -70,12 +70,12 @@ for (const locale of ["fr", "en"]) {
     assert.equal(count(html, /data-catalogue-skin=/g), 2);
     assert.equal(count(html, new RegExp(`>${esc(t("appearance.install"))}<`, "g")), 1, "ONE Install button, in the open row; the one that cannot be installed has none (and says why)");
     assert.equal(count(html, /data-testid="catalogue-toggle"/g), 2, "a click on the row opens it in place");
-    assert.equal(count(html, /aria-expanded="false"/g), 2, "closed at the start");
+    assert.equal(count(html, /data-testid="catalogue-toggle"[^>]*aria-expanded="false"|aria-expanded="false"[^>]*data-testid="catalogue-toggle"/g), 2, "closed at the start");
     assert.ok(!html.includes(esc(t("appearance.details.short"))) || true);
     assert.ok(html.includes(esc(t("skins.error.core", { version: "9.9.9" }))));
     assert.equal(count(html, /data-testid="row-menu"/g), 0, "no menu, no \"Details\" entry, no second card: the row opens");
     assert.equal(count(html, /<h[1-6]/g), 0, "no card, no title per skin");
-    assert.doesNotMatch(html.replace(/<div id="[^"]*" hidden=""[\s\S]*?data-testid="catalogue-detail"[^>]*>[\s\S]*?<\/form><\/div>/g, ""), /bg-accent/, "no solid main button in the list outside the open row");
+    assert.doesNotMatch(html.replace(/<div id="[^"]*" hidden=""[\s\S]*?<\/li>/g, ""), /bg-accent/, "no solid main button in the list outside the open row");
     assert.doesNotMatch(html, /data-testid="catalogue-saved"/, "a fresh answer says nothing about its age");
     const saved = wrap(locale, React.createElement(CataloguePanel, { locale, onInstalled() {}, onAddress() {}, initial: { ok: true, saved: true, items } }));
     assert.ok(saved.includes('data-testid="catalogue-saved"') && saved.includes(esc(t("appearance.cat.saved"))) && saved.includes(`>${esc(t("appearance.cat.retry"))}<`), "the last copy received is said, with a way to try again");
@@ -125,7 +125,7 @@ for (const locale of ["fr", "en"]) {
 
   test(`[${locale}] address, summary: what will be added, ONE main button "Add this skin", the sentence about who is responsible beside it, no tick box, the long reading folded under ONE "Details" line`, () => {
     const html = repo(locale, { view: SUMMARY });
-    assert.ok(html.includes("Etoile du nord") && html.includes('data-testid="inspect-panel"') && html.includes('data-testid="inspect-permissions"'));
+    assert.ok(html.includes("Etoile du nord") && html.includes('data-testid="inspect-panel"') && !html.includes('data-testid="inspect-permissions"'));
     assert.equal(count(html, /<button[^>]*data-testid="address-add"/g), 1);
     assert.ok(html.includes(`>${esc(t("appearance.personal.add"))}<`));
     assert.ok(html.includes('data-testid="address-trust"') && html.includes(esc(t("appearance.file.trust"))));

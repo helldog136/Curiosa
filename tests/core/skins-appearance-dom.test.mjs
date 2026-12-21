@@ -202,7 +202,7 @@ test("détails d'un dépôt : ce que le skin ne peut PAS faire, licences, lisibi
   const data = { ok: true, mode: "summary", url: "https://x/y", origin: "personal", compatible: true, installable: false, name: { fr: "Pâle", en: "Pale" }, description: { fr: "Trop pâle.", en: "Too pale." }, version: "1.0.0", author: "Moi", license: "MIT", modes: ["light"], sizeKb: 12,
     assets: [{ file: "fonts/a.woff2", kind: "font", license: "OFL-1.1", author: "Fonderie" }], readme: "# Titre\n<script>alert(1)</script> **gras**", licenseText: "MIT License", previews: [{ alt: "Accueil", dataUrl: "data:image/webp;base64,AAAA" }], issues: ["Une remarque."], unreadable: ["Le texte serait trop pâle sur le fond (rapport 2,1 ; il faut au moins 4,5)."] };
   const html = render(React.createElement(InspectPanel, { data, locale: "fr" }));
-  assert.match(html, /data-testid="inspect-permissions"[\s\S]*Apparence seulement[\s\S]*Ce skin ne peut changer que l&#x27;apparence : il ne peut ni faire tourner de programme/, "visible: three words and a ✓; the long precision is in the « ? »");
+  assert.doesNotMatch(html, /data-testid="inspect-permissions"|Apparence seulement/, "no reassurance pill on screen (R32)");
   assert.match(html, /role="alert"[^>]*>[\s\S]*Ce skin n&#x27;est pas assez lisible, il ne sera pas installé :[\s\S]*trop pâle/);
   assert.match(html, /fonts\/a\.woff2<\/span> · OFL-1\.1 · Fonderie/);
   assert.match(html, /<pre[^>]*>[^<]*&lt;script&gt;alert\(1\)&lt;\/script&gt;/, "le README est du texte : rien n'est interprété");

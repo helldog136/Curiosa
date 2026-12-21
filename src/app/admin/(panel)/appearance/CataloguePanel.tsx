@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { ActionStatus, useActionStatus } from "@/components/admin/ActionStatus";
 import { isFrameworkSignal, statusFromAnswer } from "@/components/admin/actionStatus";
+import { HelpTip } from "@/components/admin/HelpTip";
 import { LiveSearch } from "@/components/admin/LiveSearch";
 import { PendingButton } from "@/components/admin/PendingButton";
 import { EmptyState } from "@/components/admin/EmptyState";
@@ -118,9 +119,12 @@ export function CatalogueRow({ item, kind, locale, onInstalled, initial }: { ite
         {open && kind === "overlay" && <CatalogueThumb still={overlaySkinPreviewHref(item.id)} animated={overlaySkinPreviewHref(item.id, true)} hasAnimation={!!item.previewAnim} alt={al("appearance.cat.previewOf", { name: item.name })} />}
         {detail && (detail.ok ? <InspectPanel data={detail} locale={locale} compact noPreviews={kind === "overlay"} /> : <p role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">{detail.error}</p>)}
         {installable && !installed && (
-          <ActionForm action={installFromCatalogueAction} submitLabel={al("appearance.install")} pendingLabel={al("appearance.installing")} onSaved={afterInstall} className="space-y-0">
-            <input type="hidden" name="id" value={item.id} />
-          </ActionForm>
+          <div className="flex items-center gap-1">
+            <ActionForm action={installFromCatalogueAction} submitLabel={al("appearance.install")} pendingLabel={al("appearance.installing")} onSaved={afterInstall} className="space-y-0">
+              <input type="hidden" name="id" value={item.id} />
+            </ActionForm>
+            <HelpTip always help={al("appearance.permissions")} name={al("appearance.install")} />
+          </div>
         )}
       </div>
     </li>
