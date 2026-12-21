@@ -145,7 +145,7 @@ export const PEOPLE_TOOLS: ReadonlySet<string> = new Set([
   // the site journal: names and addresses of people (core)
   "log_list",
   // the address book
-  "contacts_list", "contact_get", "contact_get_private", "contact_categories", "contact_create", "contact_update", "contact_note", "contact_add_account", "contact_delete",
+  "contacts_list", "contact_get", "contact_get_private", "contact_categories", "contact_create", "contact_update", "contact_note", "contact_add_account", "contact_ensure_by_account", "contact_delete",
   // the people linked to a partnership file
   "partner_get", "partner_link_contact", "partner_unlink_contact",
   // supporters: who they are, their consent, filing them in the address book
