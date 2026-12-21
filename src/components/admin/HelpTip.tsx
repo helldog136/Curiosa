@@ -16,7 +16,7 @@ export function HelpTipProvider({ label, children }: { label: string; children: 
  * Texte seulement (React l'échappe : jamais de HTML), bulle en position fixe (aucun décalage de la mise en page, jamais rognée par un cadre), bornée à 320 px et
  * ramenée dans l'écran, sans minuteur ni bibliothèque. Sans JavaScript, `HelpBelow` affiche le texte sous le champ et ce bouton est masqué.
  */
-export function HelpTip({ help, name, always = false }: { help?: string | null; name: string; /** (core 0.12.0) Show the "?" even for a SHORT precision (a short help normally stays under the field): used where the text must not take any room on the page (R32). */ always?: boolean }) {
+export function HelpTip({ help, name, always = false, side = "auto" }: { help?: string | null; name: string; /** Where the bubble goes: "above" when the "?" sits right over a button the bubble must not cover. */ side?: "auto" | "above"; /** (core 0.12.0) Show the "?" even for a SHORT precision (a short help normally stays under the field): used where the text must not take any room on the page (R32). */ always?: boolean }) {
   const template = useContext(LabelCtx);
   const id = useId();
   const [state, send] = useReducer(tipReducer, TIP_CLOSED);
@@ -31,7 +31,7 @@ export function HelpTip({ help, name, always = false }: { help?: string | null; 
     if (!b || !p) return;
     const r = b.getBoundingClientRect();
     const size = { width: p.offsetWidth, height: p.offsetHeight };
-    const at = placeBubble({ left: r.left, top: r.top, width: r.width, height: r.height }, size, { width: document.documentElement.clientWidth, height: window.innerHeight });
+    const at = placeBubble({ left: r.left, top: r.top, width: r.width, height: r.height }, size, { width: document.documentElement.clientWidth, height: window.innerHeight }, side);
     p.style.left = `${at.left}px`;
     p.style.top = `${at.top}px`;
   };
