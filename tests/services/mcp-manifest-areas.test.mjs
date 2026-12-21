@@ -113,7 +113,7 @@ test("people: a right marked sensitive does NOT force the area (only the closed 
 
 test("people: the final list of tools forced into people is pinned (reads of private data, and one documented write)", () => {
   assert.deepEqual([...C.PEOPLE_TOOLS].sort(), [
-    "audience_journal", "commissions_list", "contact_add_account", "contact_categories", "contact_create", "contact_delete", "contact_get", "contact_get_private",
+    "audience_journal", "commissions_list", "contact_add_account", "contact_categories", "contact_create", "contact_delete", "contact_ensure_by_account", "contact_get", "contact_get_private",
     "contact_note", "contact_update", "contacts_list", "draw_status", "faq_asked_list", "game_suggestions_list", "guestbook_list", "ha_journal", "idea_box_list",
     "log_list", "partner_get", "partner_link_contact", "partner_unlink_contact", "supporters_file_contacts", "supporters_forget", "supporters_list",
     "testimonials_delete", "testimonials_list", "wall_people",
