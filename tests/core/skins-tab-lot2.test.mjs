@@ -39,7 +39,7 @@ const as = async (role, email = `${role}@example.org`) => {
 };
 async function install(id) { await cat.publish(id, { from: id }); assert.equal((await S.installFromCatalogue(id)).ok, true); }
 const versionOf = async (id) => (await R.readRows()).find((r) => r.id === id)?.version;
-const L = (over) => ({ id: "a", name: "A", version: "1.0.0", origin: "catalogue", active: false, usable: true, bothModes: true, pictures: 0, ...over });
+const L = (over) => ({ id: "a", kind: "site", name: "A", version: "1.0.0", origin: "catalogue", active: false, usable: true, bothModes: true, pictures: 0, ...over });
 const upd = (over) => ({ status: "update", target: "1.1.0", level: "minor", stale: false, checkedLabel: "19 Dec", ...over });
 
 // ── the pure model

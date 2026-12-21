@@ -19,7 +19,7 @@ import { getCoreVersion } from "../modules/compat";
 import { readSkinCatalogue, type SkinCatalogueEntry } from "./catalogue";
 import { readRows, type SkinRow } from "./registry";
 import { classify, versionSignal, type UpdateLevel } from "./semver";
-import { checkUpdate, type UpdateCheck } from "./service";
+import { checkUpdate, installed, type UpdateCheck } from "./service";
 import { sameRepoUrl } from "./source";
 
 /** Most skins asked one by one (git) in a single run: the others wait for the next run, the oldest check first. */
@@ -197,10 +197,39 @@ export async function noteSkinUpdated(id: string): Promise<void> {
   await saveSkinsReport({ ...saved, skins: saved.skins.map((l) => (l.id === id ? next : l)) });
 }
 
-/** How many installed skins (site and overlay) have an update ready to install. A skin that needs a newer core is not counted: nothing can be done about it yet. */
+/** Raw lines of a report that say "update" (an installed skin is NOT checked here: for the number shown to a person use `skinUpdatesNow` or `updateOffers`). */
 export const skinUpdatesCount = (report: SkinsReport | null): number => report?.skins.filter((l) => l.status === "update").length ?? 0;
 
-/** The count shown to this person: the same right as the page that installs (`core:modules.install`), else 0. Never touches the network. */
+export type UpdateOffer = { id: string; kind: "site" | "overlay"; name: string; from: string; to: string; level?: UpdateLevel };
+
+/**
+ * THE ONE SOURCE of "what can be updated now" (T-096 lot 5): the same set of rows for the state bar, the badge of the menu, the answer of "Check now" and the table.
+ * An offer needs a line of the report that says "update" AND an installed skin of that id (site or overlay) that was not added from a file. A line of the report with
+ * no skin in `rows` is returned in `unknown`, so the screen can name it instead of counting it silently.
+ */
+export function updateOffers(report: SkinsReport | null, rows: readonly { id: string; kind: "site" | "overlay"; name: string; version: string; upload?: unknown }[]): { offers: UpdateOffer[]; unknown: string[] } {
+  const byId = new Map(rows.map((r) => [r.id, r] as const));
+  const offers: UpdateOffer[] = [];
+  const unknown: string[] = [];
+  for (const l of report?.skins ?? []) {
+    if (l.status !== "update") continue;
+    const row = byId.get(l.id);
+    if (!row) { unknown.push(l.id); continue; }
+    if (row.upload) continue;
+    offers.push({ id: l.id, kind: row.kind, name: row.name, from: row.version, to: l.target ?? "", ...(l.level ? { level: l.level } : {}) });
+  }
+  return { offers, unknown };
+}
+
+/** How many updates can be applied now: the saved report read through `updateOffers` against the installed skins (site and overlay), the SAME rows as the table. Never touches the network. */
+export async function skinUpdatesNow(): Promise<number> {
+  const report = await peekSkinsReport().catch(() => null);
+  if (!report) return 0;
+  const rows = (await installed().catch(() => [])).map((r) => ({ id: r.id, kind: r.kind, name: r.id, version: r.version, ...(r.upload ? { upload: r.upload } : {}) }));
+  return updateOffers(report, rows).offers.length;
+}
+
+/** The count shown to this person: the same right as the page that installs (`core:modules.install`), else 0. Same rows as the table (`skinUpdatesNow`). */
 export async function skinUpdatesBadge(canInstall: boolean): Promise<number> {
-  return canInstall ? skinUpdatesCount(await peekSkinsReport().catch(() => null)) : 0;
+  return canInstall ? skinUpdatesNow() : 0;
 }

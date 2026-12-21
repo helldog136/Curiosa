@@ -9,11 +9,20 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ## Prochaine version (non publiée)
 
-**En bref.** Sur la page « Apparence », les phrases qui annonçaient ce que fait un bouton ou qui rassuraient disparaissent. Après un changement de skin, « Annuler » est à côté de la ligne concernée ; il n'y a plus de bandeau en haut de la page.
+**En bref.** Sur la page « Apparence », les phrases qui annonçaient ce que fait un bouton ou qui rassuraient disparaissent. Après un changement de skin, « Annuler » est à côté de la ligne concernée ; il n'y a plus de bandeau en haut de la page. Les skins d'overlay sont gérés au même endroit que les skins du site.
 
-**In short.** On the "Appearance" page, the sentences that announced what a button does or that reassured you are gone. After a change of skin, "Undo" sits beside the row concerned; there is no banner at the top of the page any more.
+**In short.** On the "Appearance" page, the sentences that announced what a button does or that reassured you are gone. After a change of skin, "Undo" sits beside the row concerned; there is no banner at the top of the page any more. Overlay skins are managed in the same place as site skins.
 
 ### Améliorations
+
+- **Tous vos skins dans un seul tableau.** Les skins du site et ceux d'overlay sont dans « Mes skins », avec leur type écrit et coloré et des filtres Site et Overlay. La barre, la pastille du menu et le résultat de « Vérifier maintenant » comptent les mêmes lignes : plus de « À jour » à côté de « 1 mise à jour trouvée ».
+- **(English) All your skins in one table.** Site skins and overlay skins are in "My skins", with their type written and coloured and Site and Overlay filters. The bar, the menu badge and the answer of "Check now" count the same rows: no more "Up to date" next to "1 update found".
+- **Mettre à jour un skin d'overlay.** « Mettre à jour », « Tout mettre à jour », la version précédente et le retrait marchent pour les deux types. « Vérifier maintenant » nomme les skins et leurs versions.
+- **(English) Update an overlay skin.** "Update", "Update all", the previous version and removal work for both types. "Check now" names the skins and their versions.
+- **Ajouter un skin : le type d'abord, puis une ligne qui se déplie.** Un clic sur une ligne du catalogue montre les captures et la licence, avec un seul bouton « Installer ». Ensuite la ligne propose « Utiliser » (skin du site) ou affiche « Installé » (skin d'overlay).
+- **(English) Add a skin: the type first, then a row that opens.** A click on a catalogue row shows the pictures and the licence, with a single "Install" button. Then the row offers "Use" (site skin) or shows "Installed" (overlay skin).
+- **Page d'overlay, onglet Skin.** Il ne sert plus qu'à choisir le skin de la page, avec un lien « Gérer les skins → » et le nombre de mises à jour s'il y en a. Ajouter un skin d'overlay se fait désormais depuis la page Apparence, et demande le droit d'installer des modules.
+- **(English) Overlay page, Skin tab.** It now only chooses the skin of the page, with a "Manage the skins →" link and the number of updates if there are any. Adding an overlay skin is now done from the Appearance page and needs the right to install modules.
 
 - **« Annuler » à côté du skin changé.** Il reste quelques secondes à côté de la ligne ; ensuite, « Revenir à… » est dans le menu « ⋯ » du skin en cours, avec ce que ça remet dans une info-bulle.
 - **(English) "Undo" beside the skin you changed.** It stays a few seconds beside the row; afterwards "Go back to…" is in the "⋯" menu of the skin in use, with what it brings back in a tooltip.

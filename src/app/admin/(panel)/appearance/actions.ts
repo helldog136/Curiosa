@@ -14,7 +14,7 @@ import { loadAppearanceView, definitionOf } from "@/core/skins/appearanceView";
 import { issueText, type SkinIssue } from "@/core/skins/messages";
 import { signPreview, previewUrl } from "@/core/skins/previewToken";
 import * as skins from "@/core/skins/service";
-import { noteSkinUpdated, runSkinsCheck, skinUpdatesCount } from "@/core/skins/updateStatus";
+import { noteSkinUpdated, runSkinsCheck, updateOffers } from "@/core/skins/updateStatus";
 import { eraseCustom } from "@/core/skins/customizeStore";
 import { repoAddress } from "@/core/skins/source";
 import { BASIC_ID } from "@/core/skins/constants";
@@ -125,6 +125,8 @@ export type InspectView = {
   ok: true; mode: "summary" | "candidates";
   url: string; origin: "official" | "extra" | "personal"; compatible: boolean; needsCore?: string; alreadyInstalled?: string; installable: boolean;
   /** The skin's own id (the `id` of its skin.json), to put it in place once it is added. */ skinId?: string;
+  /** Site skin or overlay skin: an overlay skin is chosen on the overlay pages, not here. */
+  kind?: "site" | "overlay";
   name?: { fr: string; en: string }; description?: { fr: string; en: string }; version?: string; author?: string; license?: string; modes?: string[]; sizeKb?: number;
   assets?: { file: string; kind: string; license?: string; author?: string }[];
   readme?: string | null; licenseText?: string | null;
@@ -155,7 +157,7 @@ export async function inspectSkinAction(url: string, code?: string): Promise<Ins
   const s = r.summary;
   return {
     ok: true, mode: "summary", url, origin: r.origin, compatible: r.compatible, needsCore: r.needsCore, alreadyInstalled: r.alreadyInstalled?.version, installable: r.installable,
-    skinId: s.id, name: s.name, description: s.description, version: s.version, author: s.author?.name, license: s.license, modes: s.modes, sizeKb: Math.ceil(s.sizeBytes / 1024),
+    skinId: s.id, kind: s.kind, name: s.name, description: s.description, version: s.version, author: s.author?.name, license: s.license, modes: s.modes, sizeKb: Math.ceil(s.sizeBytes / 1024),
     assets: s.assets.map((a) => ({ file: a.file, kind: a.kind, license: a.license, author: a.author })),
     readme: s.readme, licenseText: s.licenseText,
     previews: s.previews.map((p) => ({ alt: text(p.alt), dataUrl: p.dataUrl, mode: p.mode })),
@@ -215,31 +217,41 @@ export async function updateSkinStepAction(id: string): Promise<UpdateStep> {
   return { ok: true, id: skin, from: r.from, version: r.version };
 }
 
-/** "Check now": one complete check of the installed skins (catalogue read again, repositories one by one), saved as the report every other part of the admin reads. */
-export async function checkSkinsNowAction(): Promise<ActionState> {
-  const { t } = await adminCtx({ right: "core:modules.install" });
+export type CheckAnswer = { ok?: string; error?: string; /** How many updates the table now shows (the same rows as the bar). */ found?: number };
+
+/**
+ * "Check now": one complete check of the installed skins (site AND overlay; catalogue read again, repositories one by one), saved as the report every other part of the admin
+ * reads. The answer says how many updates there are AND where (the table is filtered on them; the bar names the skins and versions, once), counted on the installed skins like the bar and
+ * the table: never "up to date" next to "1 found". A skin of the report that has no installed skin is named in a line of its own.
+ */
+export async function checkSkinsNowAction(): Promise<CheckAnswer> {
+  const { t, locale } = await adminCtx({ right: "core:modules.install" });
+  const loc: "fr" | "en" = locale === "fr" ? "fr" : "en";
   const report = await runSkinsCheck();
   done();
   const open = report.skins.filter((l) => l.stale && l.status !== "file").length;
-  const n = skinUpdatesCount(report);
   if (open > 0 && open === report.skins.filter((l) => l.status !== "file").length) return { error: t("appearance.check.unreachable") };
   if (open > 0) return { error: t("appearance.check.partial", { n: open }) };
-  return { ok: n > 0 ? t("appearance.check.found", { n }) : t("appearance.check.none") };
+  const rows = (await skins.installed()).map((r) => ({ id: r.id, kind: r.kind, name: r.name[loc], version: r.version, ...(r.upload ? { upload: r.upload } : {}) }));
+  const { offers, unknown } = updateOffers(report, rows);
+  if (unknown.length > 0) return { error: t("appearance.bar.unknown", { names: unknown.join(", ") }), found: offers.length };
+  if (offers.length === 0) return { ok: t("appearance.check.none"), found: 0 };
+  return { ok: t("appearance.check.found", { n: offers.length }), found: offers.length };
 }
 
-export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra" }[] } | { ok: false; error: string };
+export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra"; /** An overlay skin with an animated preview. */ previewAnim?: boolean }[] } | { ok: false; error: string };
 
-/** The catalogue for "Add a skin", read when the window opens (the page itself never waits for the network). Without the skins already installed. */
-export async function loadCatalogueAction(): Promise<CatalogueListView> {
+/** The catalogue of one type ("site" by default) for "Add a skin", read when the window opens (the page itself never waits for the network). Without the skins already installed. */
+export async function loadCatalogueAction(kind: "site" | "overlay" = "site"): Promise<CatalogueListView> {
   const { t, locale } = await adminCtx({ right: "core:modules.install" });
   const loc: "fr" | "en" = locale === "fr" ? "fr" : "en";
-  const list = await skins.listCatalogue({ fresh: true });
+  const list = await skins.listCatalogue({ fresh: true, kind: kind === "overlay" ? "overlay" : "site" });
   if (list.unreachable) return { ok: false, error: list.message?.[loc] ?? t("skins.error.catalogue") };
   return {
     ok: true, saved: list.source !== "repository",
     items: list.items.filter((i) => !i.installed).slice(0, 60).map((i) => ({
       id: i.id, name: i.name[loc], description: i.description[loc], ...(i.author ? { author: i.author } : {}), modes: i.modes, ...(i.version ? { version: i.version } : {}),
-      compatible: i.compatible, ...(i.needsNewerCore ? { needsNewerCore: i.needsNewerCore } : {}), origin: i.origin,
+      compatible: i.compatible, ...(i.needsNewerCore ? { needsNewerCore: i.needsNewerCore } : {}), origin: i.origin, ...(i.previewAnim ? { previewAnim: true } : {}),
     })),
   };
 }
@@ -281,12 +293,13 @@ export async function previewLinkAction(id: string, path = "/"): Promise<{ ok: t
   return { ok: true, url: previewUrl(path, signPreview(String(id), getAuthSecret())) };
 }
 
-/** Adresse du dépôt d'un skin du catalogue (pour « Voir les détails » avant d'installer). */
-export async function catalogueAddress(id: string): Promise<string | null> {
-  await adminCtx({ right: "core:modules.install" });
-  const cat = await skins.listCatalogue();
-  const e = cat.items.find((x) => x.id === id);
-  return e ? repoAddress({ url: e.repo, ref: e.ref ?? null, subdir: e.subdir ?? null }) : null;
+/** What a catalogue row shows when it opens (pictures, licence, credits): the repository of a skin of the catalogue is read WITHOUT installing anything. */
+export async function inspectCatalogueAction(id: string, kind: "site" | "overlay" = "site"): Promise<InspectView> {
+  const { t } = await adminCtx({ right: "core:modules.install" });
+  const cat = await skins.listCatalogue({ kind: kind === "overlay" ? "overlay" : "site" });
+  const e = cat.items.find((x) => x.id === String(id));
+  if (!e) return { ok: false, error: t("skins.error.notfound") };
+  return inspectSkinAction(repoAddress({ url: e.repo, ref: e.ref ?? null, subdir: e.subdir ?? null }));
 }
 
 /** Un code d'erreur d'envoi → la phrase qui dit quoi faire (clé `appearance.font.error.*`). */
@@ -323,7 +336,7 @@ export async function deleteFontAction(_prev: ActionState, fd: FormData): Promis
 // ── (0.46.1) a skin from a file: drop the .zip, see it, add it
 
 export type UploadView =
-  | { ok: true; token: string; id: string; name: string; description: string; version: string; author?: string; modes: string[]; kb: number; files: number; replaces?: string; previewable: boolean; previews: { alt: string; dataUrl: string; mode?: string }[]; notes: string[] }
+  | { ok: true; token: string; id: string; kind: "site" | "overlay"; name: string; description: string; version: string; author?: string; modes: string[]; kb: number; files: number; replaces?: string; previewable: boolean; previews: { alt: string; dataUrl: string; mode?: string }[]; notes: string[] }
   | { ok: false; error: string };
 
 /** One sentence for a refusal of a file: what is wrong, what to do, an example (the sentence itself), then the file concerned, then up to three precise problems. */
@@ -350,7 +363,7 @@ export async function checkSkinFileAction(fd: FormData): Promise<UploadView> {
   if (!r.ok) return { ok: false, error: await uploadFailureText(r, t, locale) };
   const s = r.summary;
   return {
-    ok: true, token: r.token, id: r.id, name: text(s.name), description: text(s.description), version: r.version, author: s.author?.name, modes: s.modes, kb: Math.ceil(s.sizeBytes / 1024), files: s.files,
+    ok: true, token: r.token, id: r.id, kind: r.previewable ? "site" : "overlay", name: text(s.name), description: text(s.description), version: r.version, author: s.author?.name, modes: s.modes, kb: Math.ceil(s.sizeBytes / 1024), files: s.files,
     ...(r.replaces ? { replaces: r.replaces } : {}), previewable: r.previewable,
     previews: s.previews.map((p) => ({ alt: text(p.alt), dataUrl: p.dataUrl, mode: p.mode })),
     notes: r.issues.slice(0, 5).map((i) => issueText(i, locale)),

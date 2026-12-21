@@ -11,6 +11,7 @@ import { EditForm, RemoveForm } from "@/components/admin/PrivateAccess";
 import { ACCESS_LABEL_KEYS } from "@/components/admin/accessLabelKeys";
 import { RowMenu } from "@/components/admin/RowMenu";
 import { RowDialog as SharedRowDialog } from "@/components/admin/RowDialog";
+import { overlaySkinSampleHref } from "@/core/adminLinks";
 import { useAL } from "./AppearanceLabels";
 import { BigCheckbox } from "./Controls";
 import { PreviewWindow, type PreviewPage } from "./PreviewDialog";
@@ -101,8 +102,8 @@ export function SkinRowActions({ line, rights, pages, onRemoved, initial }: { li
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap" data-actions={line.id}>
-      <ActionStatus status={status.status} small className="min-w-24 max-w-56 text-right" testid="row-status" />
+    <div className="flex flex-wrap items-center justify-end gap-2" data-actions={line.id}>
+      <ActionStatus status={status.status} small className="order-last basis-full text-left" testid="row-status" />
       {undoable && status.status?.tone === "ok" && <button type="button" onClick={undo} disabled={pending} data-testid="undo-now" className="inline-flex min-h-11 items-center px-1 text-sm text-muted underline underline-offset-2 hover:text-fg">{al("appearance.undo.button")}</button>}
       {kind === "update" && (
         <PendingButton type="button" variant="btn" pending={pending} pendingLabel={al("appearance.update.doing")} onClick={isMajor(line) ? () => setOpen("major") : update} className="whitespace-nowrap" testid="skin-primary" aria-label={`${al("appearance.update.do")} — ${line.name}`}>{al("appearance.update.do")}</PendingButton>
@@ -111,9 +112,10 @@ export function SkinRowActions({ line, rights, pages, onRemoved, initial }: { li
         <PendingButton type="button" variant="btn" pending={pending} pendingLabel={al("appearance.using.short")} onClick={use} className="whitespace-nowrap" testid="skin-primary" aria-label={`${al("appearance.use")} — ${line.name}`}>{al("appearance.use.short")}</PendingButton>
       )}
       <RowMenu label={al("appearance.manage.menu", { name: line.name })}>
-        {line.usable && <button type="button" className={MENU} onClick={choose("preview")}>{al("appearance.preview.open")}</button>}
+        {line.usable && line.kind === "site" && <button type="button" className={MENU} onClick={choose("preview")}>{al("appearance.preview.open")}</button>}
+        {line.usable && line.kind === "overlay" && <a href={overlaySkinSampleHref(line.id)} target="_blank" rel="noopener" className={MENU} data-testid="overlay-preview">{al("appearance.preview.open")}</a>}
         {line.customizeHref && <Link href={line.customizeHref} className={MENU} data-testid="customize-link">{al("appearance.cz.open")}</Link>}
-        {kind === "update" && rights.choose && !line.active && line.usable && <button type="button" className={MENU} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); use(); }}>{al("appearance.use")}</button>}
+        {kind === "update" && line.kind === "site" && rights.choose && !line.active && line.usable && <button type="button" className={MENU} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); use(); }}>{al("appearance.use")}</button>}
         {rights.choose && line.active && line.undo && (<>
           <button type="button" className={MENU} data-testid="undo-menu" title={tip(line.undo)} aria-describedby={`undo-tip-${line.id}`} onClick={(e) => { e.currentTarget.closest("details")?.removeAttribute("open"); undo(); }}>
             {line.undo.kind === "choose" ? al("appearance.undo.menu", { name: line.undo.name }) : al("appearance.undo.menuReset")}
@@ -126,7 +128,7 @@ export function SkinRowActions({ line, rights, pages, onRemoved, initial }: { li
         {rights.install && line.origin !== "core" && <button type="button" className={MENU_DANGER} onClick={choose("remove")}>{al("appearance.remove.do")}</button>}
       </RowMenu>
 
-      <PreviewWindow open={open === "preview"} onClose={close} skinId={line.id} skinName={line.name} bothModes={line.bothModes} pages={pages} canChoose={rights.choose} active={line.active} onChosen={() => { show({ tone: "ok", text: al("appearance.row.chosen") }); offerUndo(); }} />
+      {line.kind === "site" && <PreviewWindow open={open === "preview"} onClose={close} skinId={line.id} skinName={line.name} bothModes={line.bothModes} pages={pages} canChoose={rights.choose} active={line.active} onChosen={() => { show({ tone: "ok", text: al("appearance.row.chosen") }); offerUndo(); }} />}
       {rights.install && (
         <RowDialog open={open === "major"} title={al("appearance.update.dialog", { name: line.name })} onClose={close}>
           <ActionForm action={majorDone} submitLabel={al("appearance.update.do")} pendingLabel={al("appearance.update.doing")} className="space-y-3">

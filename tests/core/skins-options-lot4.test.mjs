@@ -153,7 +153,7 @@ for (const locale of ["fr", "en"]) {
         assert.deepEqual(K.toneProblems(text, locale), [], `tone of ${where}`);
       }
     }
-    for (const k of ["appearance.motion.label", "appearance.motion.save", "appearance.visitors.title", "appearance.visitors.fixColors", "appearance.permissions.short", "appearance.toSettings"]) assert.deepEqual(K.labelProblems(t(k)), [], k);
+    for (const k of ["appearance.motion.label", "appearance.motion.save", "appearance.visitors.title", "appearance.visitors.fixColors", "appearance.toSettings"]) assert.deepEqual(K.labelProblems(t(k)), [], k);
   });
   test(`[${locale}] the page clean-up: the sentences that only reassured or described are gone; each undo and reset text says what comes back (R32, R33)`, () => {
     const d = locale === "fr" ? fr : en;
@@ -175,7 +175,8 @@ test("the three tabs, the preview window and the add window: no reassurance sent
     const src = read(`${DIR}/${f}`);
     for (const k of ["appearance.preview.note", "appearance.personal.help", "appearance.visitors.on"]) assert.ok(!src.includes(`"${k}"`), `${f}: ${k}`);
   }
-  assert.match(read(`${DIR}/InspectPanel.tsx`), /<HelpTip always help=\{al\("appearance\.permissions"\)\}/, "what the skin cannot do is in a bubble, three words stay visible");
+  assert.doesNotMatch(read(`${DIR}/InspectPanel.tsx`), /permissions/, "no reassurance pill in the panel (R32)");
+  for (const f of ["CataloguePanel.tsx", "PersonalRepo.tsx"]) assert.match(read(`${DIR}/${f}`), /<HelpTip always help=\{al\("appearance\.permissions"\)\}/, "what the skin cannot do is only in the bubble beside the add button");
   assert.doesNotMatch(read("src/core/modules/coreSections.ts"), /appearance\.visitors\.title", href: `\$\{APPEARANCE_HREF\}`/, "the place section points at the Options tab");
   assert.match(read("src/core/modules/coreSections.ts"), /appearance\.visitors\.title", href: `\$\{APPEARANCE_HREF\}\/options`/);
 });
@@ -193,7 +194,7 @@ test("texts: every key the Options tab and its parts use exists in French and En
   }
   const keys = (d) => Object.keys(d).filter((k) => k.startsWith("appearance.")).sort();
   assert.deepEqual(keys(fr), keys(en), "same keys in both languages");
-  for (const k of ["appearance.visitors.offOneMode", "appearance.visitors.fixColors", "appearance.visitors.offSkin", "appearance.permissions.short", "appearance.motion.noneTip", "appearance.motion.softTip", "appearance.motion.fullTip"]) assert.ok(en[k] && fr[k], k);
+  for (const k of ["appearance.visitors.offOneMode", "appearance.visitors.fixColors", "appearance.visitors.offSkin", "appearance.permissions", "appearance.motion.noneTip", "appearance.motion.softTip", "appearance.motion.fullTip"]) assert.ok(en[k] && fr[k], k);
 });
 
 // ── R36: one tab title, one h1

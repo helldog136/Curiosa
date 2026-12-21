@@ -1,30 +1,33 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { adminCtx } from "@/core/admin";
-import { OVERLAY_PAGES_HREF, overlayPageHref, overlayPageSkinHref, overlaySkinPreviewHref, overlaySkinSampleHref } from "@/core/adminLinks";
+import { APPEARANCE_HREF, OVERLAY_PAGES_HREF, overlayPageHref, overlayPageSkinHref, overlaySkinSampleHref } from "@/core/adminLinks";
 import { OVERLAY_NEED } from "@/core/overlays/access";
 import { listContexts, type AvailableContext } from "@/core/overlays/context";
 import { searchText } from "@/core/adminkit/search";
+import { can } from "@/core/permissions";
+import { installed } from "@/core/skins/service";
+import { peekSkinsReport, updateOffers } from "@/core/skins/updateStatus";
 import { listOverlaySkins } from "@/core/overlays/skinLoad";
 import { twinBadge } from "@/core/overlays/twin";
 import { siteSkinsForTwins } from "@/core/overlays/twinState";
 import { getPage } from "@/core/overlays/store";
-import { listCatalogue } from "@/core/skins/service";
 import { Badge } from "@/components/admin/Badge";
 import { DialogLink } from "@/components/admin/EditDialog";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { LinkTabs } from "@/components/admin/LinkTabs";
 import { LiveSearch } from "@/components/admin/LiveSearch";
-import { AnimationsToggle, CatalogueThumb, RuleDialog, ScaledFrame, TweakColour } from "@/components/admin/OverlaySkin";
+import { AnimationsToggle, RuleDialog, ScaledFrame, TweakColour } from "@/components/admin/OverlaySkin";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { MoreOptions } from "@/components/admin/MoreOptions";
 import { TWEAK_FONTS } from "@/core/overlays/skinSheet";
 import { Callout, EmptyState, PageHeader, Panel } from "@/components/admin/Page";
 import { PendingButton } from "@/components/admin/PendingButton";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Switch } from "@/components/admin/Switch";
 import { ui } from "@/components/admin/ui";
-import { chooseContextAction, installOverlaySkinAction, refreshSkinCatalogueAction, removeRuleAction, resetTweaksAction, saveRuleAction, saveTweaksAction, searchValuesAction, setPageSkinAction, toggleByContextAction } from "./actions";
+import { chooseContextAction, removeRuleAction, resetTweaksAction, saveRuleAction, saveTweaksAction, searchValuesAction, setPageSkinAction, toggleByContextAction } from "./actions";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
 
@@ -38,7 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function OverlayPageSkin({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { t, locale, config } = await adminCtx(OVERLAY_NEED);
+  const { t, locale, config, user } = await adminCtx(OVERLAY_NEED);
   const { id } = await params;
   const q = await searchParams;
   const page = await getPage(id);
@@ -50,9 +53,11 @@ export default async function OverlayPageSkin({ params, searchParams }: { params
   const look = page.look;
   const chosen: AvailableContext | undefined = contexts.find((c) => c.instance === look.byContext.instance && c.context === look.byContext.context) ?? (contexts.length === 1 ? contexts[0] : undefined);
   const known = new Map(usable.map((s) => [s.id, name(s)]));
-  const catalogue = await listCatalogue({ kind: "overlay" }).catch(() => null);
-  const toGet = (catalogue?.items ?? []).filter((c) => !c.installed && c.compatible && !c.needsNewerCore);
-  const installedCount = (catalogue?.items ?? []).filter((c) => c.installed).length;
+  // The state of the skins next to the link that manages them (R25): only for a person who may install (R35), only when there is something to say.
+  const install = can(user, "core:modules.install");
+  const overlayUpdates = install
+    ? updateOffers(await peekSkinsReport().catch(() => null), (await installed().catch(() => [])).map((r) => ({ id: r.id, kind: r.kind, name: r.name[locale === "fr" ? "fr" : "en"], version: r.version, ...(r.upload ? { upload: r.upload } : {}) }))).offers.filter((o) => o.kind === "overlay").length
+    : 0;
   const editing = first(q.edit);
   const rule = editing && editing !== "new" ? look.byContext.rules.find((r) => r.value === editing) ?? null : null;
   const back = overlayPageSkinHref(id);
@@ -70,8 +75,8 @@ export default async function OverlayPageSkin({ params, searchParams }: { params
           <Link href={OVERLAY_PAGES_HREF} className={ui.btn}>{t("ovp.back")}</Link>
         </PageHeader>
         <LinkTabs tabs={tabs} current="skin" label={t("ovp.tab.label")} />
-        {ok && <Callout tone="info" role="status">{ok === "removed" ? t("ovp.skin.ok.removed") : ok === "installed" ? t("ovp.skin.ok.installed") : ok === "refreshed" ? t("ovp.skin.ok.refreshed") : t("ovp.skin.ok.skin")}</Callout>}
-        {err && <Callout tone="warn" role="alert">{t(err === "install" ? "ovp.skin.err.install" : "ovp.skin.err.generic")}</Callout>}
+        {ok && <Callout tone="info" role="status">{ok === "removed" ? t("ovp.skin.ok.removed") : t("ovp.skin.ok.skin")}</Callout>}
+        {err && <Callout tone="warn" role="alert">{t("ovp.skin.err.generic")}</Callout>}
       </div>
 
       <Panel title={t("ovp.skin.gallery")} help={t("ovp.skin.galleryHelp")} testid="skin-gallery">
@@ -85,8 +90,8 @@ export default async function OverlayPageSkin({ params, searchParams }: { params
                 <ScaledFrame src={`${overlaySkinSampleHref(s.id || "common")}?lang=${locale}`} title={t("ovp.skin.sampleOf", { name: s.label })} />
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium">{s.label}{on && <Badge tone="ok">{t("ovp.skin.inUse")}</Badge>}{twin?.kind === "match" && <Badge tone="ok">{t("ovp.skin.twinMatch")}</Badge>}</p>
-                  {twin?.kind === "twin" && <p className="truncate text-xs text-muted" title={t("ovp.skin.twinOf", { name: twin.name })}>{t("ovp.skin.twinOf", { name: twin.name })}</p>}
-                  <p className="truncate text-sm text-muted" title={s.text}>{s.text}</p>
+                  {twin?.kind === "twin" && <p className="line-clamp-2 text-xs text-muted" title={t("ovp.skin.twinOf", { name: twin.name })}>{t("ovp.skin.twinOf", { name: twin.name })}</p>}
+                  <p className="line-clamp-3 text-sm text-muted" title={s.text}>{s.text}</p>
                 </div>
                 {!on && <form action={setPageSkinAction.bind(null, id, s.id)}><PendingButton variant="btn">{s.id ? t("ovp.skin.use") : t("ovp.skin.useCommon")}</PendingButton></form>}
               </li>
@@ -94,33 +99,10 @@ export default async function OverlayPageSkin({ params, searchParams }: { params
           })}
         </ul>
         {usable.length === 0 && <p className={`${ui.help} mt-3`}>{t("ovp.skin.none")}</p>}
-        <section className="mt-6 space-y-3" aria-labelledby="skin-get-title" data-testid="skin-get">
-          <h3 id="skin-get-title" className="text-base font-semibold">{t("ovp.skin.get")}</h3>
-          {catalogue?.unreachable && <p role="status" className={ui.help}>{t("skins.error.catalogue")}</p>}
-          <div className="flex items-center gap-1"><form action={refreshSkinCatalogueAction.bind(null, id)}><PendingButton variant="btn" className="min-h-11" pendingLabel={t("progress.checking")}>{t("ovp.skin.refresh")}</PendingButton></form><HelpTip help={t("ovp.skin.refreshHelp")} name={t("ovp.skin.refresh")} /></div>
-          {!catalogue?.unreachable && toGet.length === 0 && <p className={ui.help}>{t("ovp.skin.getNone")}</p>}
-          {toGet.length > 0 && (
-            <>
-              <LiveSearch scope="skin-get" placeholder={t("ovp.skin.getSearch")} noneLabel={t("search.none")} clearLabel={t("search.clear")} />
-              {installedCount > 0 && <p className={ui.help}>{t("ovp.skin.getInstalled", { n: installedCount })}</p>}
-              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {toGet.map((c) => {
-                  const cname = locale === "fr" ? c.name.fr : c.name.en, cdesc = locale === "fr" ? c.description.fr : c.description.en;
-                  return (
-                    <li key={c.id} data-live-item="skin-get" data-search={searchText([cname, cdesc, c.tags.join(" ")])} data-testid="skin-get-card" className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line p-3">
-                      <CatalogueThumb still={overlaySkinPreviewHref(c.id)} animated={overlaySkinPreviewHref(c.id, true)} hasAnimation={!!c.previewAnim} alt={t("ovp.skin.previewOf", { name: cname })} />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium" title={cname}>{cname}</p>
-                        <p className="truncate text-sm text-muted" title={cdesc}>{cdesc}</p>
-                      </div>
-                      <form className="mt-auto" action={installOverlaySkinAction.bind(null, id, c.id)}><PendingButton variant="btn" className="min-h-11">{t("ovp.skin.install")}</PendingButton></form>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </section>
+        <p className="mt-4 flex flex-wrap items-center gap-3" data-testid="skin-manage">
+          <Link href={install && usable.length === 0 ? `${APPEARANCE_HREF}?add=overlay` : APPEARANCE_HREF} className="inline-flex min-h-11 items-center text-accent hover:underline" data-testid="skin-manage-link">{usable.length === 0 && install ? t("ovp.skin.addSkin") : t("ovp.skin.manage")}</Link>
+          {overlayUpdates > 0 && <StatusPill tone="warn" testid="skin-manage-updates">{t("ovp.skin.manageUpdates", { n: overlayUpdates })}</StatusPill>}
+        </p>
       </Panel>
 
       {(look.skin || look.byContext.enabled) && (() => {

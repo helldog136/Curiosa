@@ -24,7 +24,7 @@ const keysOf = (body) => [...body.matchAll(/t\("([^"]+)"/g)].map((m) => m[1]);
 const ALLOWED_INFO = new Map([
   // Feedback of an action just made (R23): shown once, next to what was clicked.
   ["remove.noticeKept", "feedback after removing a module"], ["remove.noticeErased", "feedback after erasing a module"], ["kept.noticeRestored", "feedback after bringing data back"],
-  ["ovp.skin.ok.removed", "feedback after a skin action"], ["ovp.skin.ok.installed", "feedback after a skin action"], ["ovp.skin.ok.refreshed", "feedback after a skin action"], ["ovp.skin.ok.skin", "feedback after a skin action"],
+  ["ovp.skin.ok.removed", "feedback after a skin action"], ["ovp.skin.ok.skin", "feedback after a skin action"],
   ["domain.cmd.applied", "feedback after the address command ran"], ["domain.cmd.pending", "the command is still running"],
   // A state the person has to read to decide something, with no better place for it.
   ["content.verdict.look", "the check found things to look at: the list follows"],

@@ -166,17 +166,18 @@ test("sur basic (site existant), le même conseil s'affiche sous le champ", () =
 
 // ── cartes, détails
 
-const line = (over) => ({ id: "duo", name: "Duo de test", version: "1.0.0", origin: "catalogue", active: false, usable: true, bothModes: true, pictures: 0, ...over });
+const line = (over) => ({ id: "duo", kind: "site", name: "Duo de test", version: "1.0.0", origin: "catalogue", active: false, usable: true, bothModes: true, pictures: 0, ...over });
 const tab = (lines, locale = "fr", rights = { install: true, choose: true }, lastCheck = "") => render(React.createElement(SkinsTab, { locale, model: { lines, rights, pages: [{ label: "Accueil", path: "/" }], lastCheck } }), locale);
 
-test("tableau « Mes skins » : UN tableau, le skin en cours en premier avec sa pastille, l'origine en pastille colorée ET écrite, un seul bouton par ligne, rien pour le skin en cours, aperçu et reste dans « ⋯ »", () => {
+test("tableau « Mes skins » : UN tableau, le skin en cours en premier avec sa pastille, le type en pastille colorée ET écrite avec l'origine, un seul bouton par ligne, rien pour le skin en cours, aperçu et reste dans « ⋯ »", () => {
   const lines = [line({ id: "duo" }), line({ id: "basic", name: "Skin de base", version: "", origin: "core", active: true }), line({ id: "p", name: "Photo", origin: "address" }), line({ id: "casse", name: "Cassé", usable: false, problem: "Les fichiers de ce skin sont introuvables" })];
   const html = tab(lines);
   assert.equal(count(html, /data-live-item="skins"/g), 4, "une ligne par skin, une seule fois chacun");
   assert.ok(html.indexOf('data-testid="skin-row-basic"') < html.indexOf('data-testid="skin-row-duo"'), "le skin en cours passe en premier");
   assert.equal(count(html, /data-testid="in-use"/g), 1);
   assert.match(html, /data-testid="in-use"[^>]*>[^<]*<span[^>]*>[^<]*<\/span>En cours</);
-  assert.match(html, /bg-sky-500\/15[^>]*>Catalogue<\/span>/, "l'origine est une pastille colorée ET écrite");
+  assert.match(html, /bg-accent-tint[^>]*>Site<\/span>/, "le type est une pastille colorée ET écrite");
+  assert.match(html, /bg-neutral-soft[^>]*>Catalogue<\/span>/, "l'origine reste une pastille grise écrite, à côté du type");
   assert.match(html, /<span[^>]*>Adresse<\/span>/);
   assert.match(html, /<span[^>]*>Curiosa<\/span>/);
   assert.equal(count(html, /data-testid="skin-primary"/g), 2, "« Utiliser » pour duo et Photo ; rien pour le skin en cours ni pour le skin cassé");
@@ -201,7 +202,7 @@ test("détails d'un dépôt : ce que le skin ne peut PAS faire, licences, lisibi
   const data = { ok: true, mode: "summary", url: "https://x/y", origin: "personal", compatible: true, installable: false, name: { fr: "Pâle", en: "Pale" }, description: { fr: "Trop pâle.", en: "Too pale." }, version: "1.0.0", author: "Moi", license: "MIT", modes: ["light"], sizeKb: 12,
     assets: [{ file: "fonts/a.woff2", kind: "font", license: "OFL-1.1", author: "Fonderie" }], readme: "# Titre\n<script>alert(1)</script> **gras**", licenseText: "MIT License", previews: [{ alt: "Accueil", dataUrl: "data:image/webp;base64,AAAA" }], issues: ["Une remarque."], unreadable: ["Le texte serait trop pâle sur le fond (rapport 2,1 ; il faut au moins 4,5)."] };
   const html = render(React.createElement(InspectPanel, { data, locale: "fr" }));
-  assert.match(html, /data-testid="inspect-permissions"[\s\S]*Apparence seulement[\s\S]*Ce skin ne peut changer que l&#x27;apparence : il ne peut ni faire tourner de programme/, "visible: three words and a ✓; the long precision is in the « ? »");
+  assert.doesNotMatch(html, /data-testid="inspect-permissions"|Apparence seulement/, "no reassurance pill on screen (R32)");
   assert.match(html, /role="alert"[^>]*>[\s\S]*Ce skin n&#x27;est pas assez lisible, il ne sera pas installé :[\s\S]*trop pâle/);
   assert.match(html, /fonts\/a\.woff2<\/span> · OFL-1\.1 · Fonderie/);
   assert.match(html, /<pre[^>]*>[^<]*&lt;script&gt;alert\(1\)&lt;\/script&gt;/, "le README est du texte : rien n'est interprété");
@@ -283,7 +284,7 @@ test("page, avec un skin à deux modes choisi : « Annuler », Personnaliser dan
   assert.match(mine, /data-testid="live-search"/, "la recherche est là même pour deux skins");
   assert.equal(count(mine, /data-live-item="skins"/g), 2);
   assert.match(mine, /data-search="[^"]*catalogue/, "la recherche couvre l'origine");
-  assert.match(mine, /bg-sky-500\/15[^>]*>Catalogue<\/span>/, "l'origine est une pastille colorée ET écrite");
+  assert.match(mine, /bg-accent-tint[^>]*>Site<\/span>/, "le type est une pastille colorée ET écrite"); assert.match(mine, /bg-neutral-soft[^>]*>Catalogue<\/span>/, "l'origine, grise et écrite, à côté");
   assert.equal(count(mine, /data-testid="row-menu"/g), 2);
   assert.doesNotMatch(html, /data-manage=|Mises à jour et retrait|Chercher une mise à jour/);
 
