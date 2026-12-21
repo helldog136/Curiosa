@@ -84,3 +84,15 @@ test("R33e (0.38.0): « pour l'instant », « pour le moment », « for now », 
   const all = Object.values(locales).flatMap((l) => Object.values(l)).filter((x) => typeof x === "string");
   assert.deepEqual(all.filter((x) => /pour l['’]instant|pour le moment|for now|for the moment/i.test(x)), []);
 });
+
+test("R33g (R32): the announcing and reassuring forms are refused in a new text, FR and EN; the ones on the Appearance page are gone from the locales", () => {
+  // Negative test: each made-up text MUST be refused.
+  for (const t of ["Ne change que l'apparence", "Vous pouvez annuler en haut de la page.", "You can undo at the top of the page.", "Tout est comme avant.", "Everything is as before.", "Contenu inchangé.", "Votre contenu ne change pas.", "Your content does not change.", "Content unchanged.",
+    "Cet onglet montre vos skins.", "Cette section sert à choisir.", "This tab shows your skins.", "This section is for the colors.", "N'oubliez pas d'enregistrer.", "Don't forget to save.", "Ne vous inquiétez pas.", "Don't worry.", "Sans risque.", "No risk.", "Risk-free.", "Rien n'est perdu.", "Nothing is lost."]) {
+    assert.ok(fillerPhrases(t).length >= 1, t);
+  }
+  // True facts and errors that share a word with them stay allowed (the patterns are narrow on purpose).
+  for (const t of ["Cette section n'a pas pu s'afficher.", "This section could not be displayed.", "Rien n'est choisi.", "Nothing is chosen.", "Skin changé", "Annulé."]) assert.deepEqual(fillerPhrases(t), [], t);
+  // The sentences removed from the Appearance page do not come back in a locale.
+  for (const lang of ["fr", "en"]) for (const k of ["appearance.undo.tip", "appearance.chosen", "appearance.resetDone", "appearance.undone", "appearance.removedOk", "appearance.remove.confirm", "appearance.reset.confirm", "aim.req.skin_remove", "aim.req.skin_activate"]) assert.deepEqual(fillerPhrases(locales[lang][k]), [], `${lang} ${k}`);
+});

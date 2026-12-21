@@ -121,7 +121,7 @@ test("couleurs, un seul mode : les champs gardent EXACTEMENT leurs noms d'avant 
   assert.match(duoSingle, /name="palette" checked="" value="single"/);
   assert.doesNotMatch(duoSingle, /data-testid="switch-note"/, "un seul mode sans changer de fond : les deux modes du skin restent, rien à dire (R33)");
   const changed = render(colorSection({ palette: "single", single: { ...LIGHT, background: "#101018" } }));
-  assert.match(changed, /data-switch="off"[^>]*>Avec ce fond, votre site n&#x27;a plus qu&#x27;un seul mode/);
+  assert.match(changed, /data-switch="off"[\s\S]*Un seul mode[\s\S]*Avec ce fond, votre site n&#x27;a plus qu&#x27;un seul mode/);
   const oneModeSkin = render(colorSection({ modes: ["light"], palette: "single", single: LIGHT, both: {}, skinColors: { light: LIGHT }, skinBackgrounds: { light: LIGHT.background } }));
   assert.doesNotMatch(oneModeSkin, /data-testid="switch-note"/, "a skin with one mode: the fact is said on the Options tab, not repeated here (R33.7)");
 });
@@ -201,7 +201,7 @@ test("détails d'un dépôt : ce que le skin ne peut PAS faire, licences, lisibi
   const data = { ok: true, mode: "summary", url: "https://x/y", origin: "personal", compatible: true, installable: false, name: { fr: "Pâle", en: "Pale" }, description: { fr: "Trop pâle.", en: "Too pale." }, version: "1.0.0", author: "Moi", license: "MIT", modes: ["light"], sizeKb: 12,
     assets: [{ file: "fonts/a.woff2", kind: "font", license: "OFL-1.1", author: "Fonderie" }], readme: "# Titre\n<script>alert(1)</script> **gras**", licenseText: "MIT License", previews: [{ alt: "Accueil", dataUrl: "data:image/webp;base64,AAAA" }], issues: ["Une remarque."], unreadable: ["Le texte serait trop pâle sur le fond (rapport 2,1 ; il faut au moins 4,5)."] };
   const html = render(React.createElement(InspectPanel, { data, locale: "fr" }));
-  assert.match(html, /data-testid="inspect-permissions"[^>]*><span aria-hidden="true">✓<\/span> Ne change que l&#x27;apparence[\s\S]*Ce skin ne peut changer que l&#x27;apparence : il ne peut ni faire tourner de programme/, "visible: three words and a ✓; the long precision is in the « ? »");
+  assert.match(html, /data-testid="inspect-permissions"[\s\S]*Apparence seulement[\s\S]*Ce skin ne peut changer que l&#x27;apparence : il ne peut ni faire tourner de programme/, "visible: three words and a ✓; the long precision is in the « ? »");
   assert.match(html, /role="alert"[^>]*>[\s\S]*Ce skin n&#x27;est pas assez lisible, il ne sera pas installé :[\s\S]*trop pâle/);
   assert.match(html, /fonts\/a\.woff2<\/span> · OFL-1\.1 · Fonderie/);
   assert.match(html, /<pre[^>]*>[^<]*&lt;script&gt;alert\(1\)&lt;\/script&gt;/, "le README est du texte : rien n'est interprété");
@@ -266,7 +266,11 @@ test("page, avec un skin à deux modes choisi : « Annuler », Personnaliser dan
   await setSetting("theme.dark.accent", "#aaccff");
   await setSetting("theme.palette", "both");
   const html = await page("fr");
-  assert.match(html, /data-testid="undo-banner"[^>]*>[\s\S]*Skin changé\. Annuler remet « Skin de base » et vos retouches/);
+  // (R32) no banner at the top of the page: the way back is in the menu of the skin in use, the consequence in its tooltip
+  assert.doesNotMatch(html, /data-testid="undo-banner"/);
+  assert.doesNotMatch(html, /Annuler remet/);
+  assert.match(html, /data-testid="skin-row-duo"[\s\S]*data-testid="undo-menu"[^>]*>Revenir à « Skin de base »<\/button><span[^>]*>Remet « Skin de base » et vos retouches\.<\/span>/);
+  assert.doesNotMatch(await page("fr", "owner", "touches/page"), /data-testid="undo-banner"/);
   assert.ok(html.indexOf('data-testid="skin-row-duo"') < html.indexOf('data-testid="skin-row-basic"'), "le skin en cours est la première ligne");
   assert.match(html, /data-testid="skin-row-duo"[\s\S]*data-testid="in-use"/);
   // (0.44.0) the skin's own options moved to the customization page: the menu of the skin in use links to it
@@ -408,7 +412,7 @@ test("actions « Revenir au skin » et « Annuler » : réservées aux administr
   assert.ok((await actions.resetSkinAction(null, f({}))).error, "sans le marqueur du formulaire : refusé");
   assert.equal((await db.prisma.setting.findUnique({ where: { key_locale: { key: "theme.accent", locale: "" } } })) !== null, true);
   const r = await actions.resetSkinAction(null, f({ what: "reset" }));
-  assert.match(r.ok, /valeurs du skin|skin's values/i);
+  assert.match(r.ok, /valeurs du skin|skin values/i);
   assert.equal((await db.prisma.setting.findUnique({ where: { key_locale: { key: "theme.accent", locale: "" } } })), null);
   assert.match((await actions.resetSkinAction(null, f({ what: "reset" }))).ok, /Aucune retouche à remettre|No adjustment to put back/);
   assert.ok((await actions.undoSkinAction(null, f({ what: "undo" }))).ok);

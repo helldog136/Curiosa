@@ -7,6 +7,19 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+**En bref.** Sur la page « Apparence », les phrases qui annonçaient ce que fait un bouton ou qui rassuraient disparaissent. Après un changement de skin, « Annuler » est à côté de la ligne concernée ; il n'y a plus de bandeau en haut de la page.
+
+**In short.** On the "Appearance" page, the sentences that announced what a button does or that reassured you are gone. After a change of skin, "Undo" sits beside the row concerned; there is no banner at the top of the page any more.
+
+### Améliorations
+
+- **« Annuler » à côté du skin changé.** Il reste quelques secondes à côté de la ligne ; ensuite, « Revenir à… » est dans le menu « ⋯ » du skin en cours, avec ce que ça remet dans une info-bulle.
+- **(English) "Undo" beside the skin you changed.** It stays a few seconds beside the row; afterwards "Go back to…" is in the "⋯" menu of the skin in use, with what it brings back in a tooltip.
+- **Moins de texte, plus de clarté.** Les messages « Skin mis en place », « Skin retiré » ou « Annulé » disent seulement ce qui s'est passé ; les précisions sont dans des info-bulles « ? ».
+- **(English) Less text, more clarity.** Messages such as "Skin in place", "Skin removed" or "Undone" only say what happened; details are in "?" tooltips.
+
 ## 0.64.0 — 2026-12-19
 
 **En bref.** La page « Apparence » est refaite en trois onglets : un seul tableau pour vos skins, deux réglages à l'écran pour les retouches, une pastille sur le menu quand un skin a une mise à jour.

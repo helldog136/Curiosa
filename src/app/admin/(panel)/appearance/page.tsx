@@ -15,7 +15,6 @@ import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
 import { AppearanceHeader } from "./AppearanceHeader";
 import { AppearanceLabelsProvider } from "./AppearanceLabels";
-import { UndoBanner } from "./Banners";
 import type { PreviewPage } from "./PreviewDialog";
 import { SkinsTab, type SkinsModel } from "./SkinsTab";
 import { appearanceLabels } from "./labels";
@@ -59,6 +58,7 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
       id: c.id, name: c.name[locale], version: c.source === "basic" ? "" : c.version, origin, active: c.active,
       usable: c.status === "ok", ...(c.status === "ok" ? {} : { problem: t(`appearance.status.${c.status}`) }),
       bothModes: c.modes.length === 2, ...(c.previousVersion ? { previousVersion: c.previousVersion } : {}),
+      ...(c.active && view.snapshot ? { undo: { kind: view.snapshot.kind, name: view.snapshot.fromName?.[locale] ?? t("appearance.undo.unknown") } } : {}),
       ...(c.active && view.customizable ? { customizeHref: `${APPEARANCE_HREF}/customize` } : {}),
       pictures: c.source === "basic" ? 0 : (await pictureUsage(c.id)).files,
       ...(repo && access && access.state !== "none" ? { repo, access } : {}),
@@ -73,7 +73,6 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
       <div className="space-y-6">
         <AppearanceHeader t={t} current="skins" />
         {view.activeProblem && <p role="alert" data-testid="active-problem" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">{t("appearance.activeProblem")}</p>}
-        <UndoBanner view={view} t={t} locale={locale} />
         <SkinsTab model={model} locale={locale} />
         <p className={ui.help}><Link href={SETTINGS_HREF} className="text-accent hover:underline">{t("appearance.toSettings")}</Link></p>
       </div>

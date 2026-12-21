@@ -27,7 +27,7 @@ for (const locale of ["fr", "en"]) {
   const t = makeTranslator(locale);
   test(`[${locale}] start: one sentence for the page, one big drop zone, one real file button, no field to fill, no Check button`, () => {
     const html = render(locale);
-    assert.ok(html.includes(esc(t("appearance.file.intro"))), "R1");
+    assert.doesNotMatch(html, /Déposez le fichier \.zip de votre skin|Drop the \.zip file of your skin/, "the drop zone says it once (R33.7)");
     assert.ok(html.includes('data-testid="upload-drop"') && html.includes(esc(t("appearance.file.drop"))));
     assert.equal(count(html, /<input[^>]*type="file"/g), 1, "the keyboard and touch way (R28)");
     assert.match(html, /<input[^>]*type="file"[^>]*accept="[^"]*\.zip/);

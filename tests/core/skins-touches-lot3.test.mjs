@@ -179,7 +179,8 @@ for (const locale of ["fr", "en"]) {
     const retouched = await touches({ locale });
     const card = retouched.match(/<section[^>]*data-testid="reset-card"[\s\S]*?<\/section>/)?.[0] ?? "";
     assert.ok(card, "the zone appears once something is retouched");
-    assert.ok(card.includes(esc(t("appearance.reset.help", { name: "Duo de test" }))) || card.includes(esc(t("appearance.reset.help", { name: "Duo test" }))) || /<p[^>]*>[^<]{20,}</.test(card), "it says what is put back");
+    assert.ok(card.includes(esc(t("appearance.reset.help", { name: "Duo de test" }))) || card.includes(esc(t("appearance.reset.help", { name: "Duo test" }))) || /role="tooltip"[^>]*>[^<]{20,}</.test(card), "it says what is put back, in the « ? » tip (R32), not in a paragraph");
+    assert.doesNotMatch(card, /<p[^>]*class="[^"]*help[^"]*"/, "no paragraph under the title");
     assert.match(card, /border-red-500\/40[\s\S]*<button[^>]*text-red-600/, "danger edge, danger button (never the main one)");
     assert.ok(card.includes(`>${esc(t("appearance.reset.button"))}<`));
     assert.ok(retouched.indexOf('data-testid="reset-card"') > retouched.indexOf('id="retouches-form"'), "after the form, apart");
