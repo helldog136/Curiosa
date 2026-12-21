@@ -173,7 +173,7 @@ export function SkinsTab({ model, locale, addKind, initial }: { model: SkinsMode
         <LiveSearch scope="skins" placeholder={al("appearance.manage.search")} noneLabel={al("search.none")} clearLabel={al("search.clear")} countLabel={al("search.count")}
           filters={filters} request={request} watch={model.lines.map((l) => `${l.id}:${l.version}:${l.update?.status}`).join("|")} />
         <RowTable scope="skins" actionsLabel={al("appearance.manage.actions")} testid="skins-table"
-          columns={[{ key: "skin", label: al("appearance.manage.col.skin"), width: "w-[32%]" }, { key: "type", label: al("appearance.manage.col.type"), width: "w-[20%]" }, ...(showState ? [{ key: "state", label: al("appearance.col.state"), width: "w-[22%]", optional: true }] : [])]}
+          columns={[{ key: "skin", label: al("appearance.manage.col.skin"), width: "w-[28%]" }, { key: "type", label: al("appearance.manage.col.type"), width: "w-[24%]" }, ...(showState ? [{ key: "state", label: al("appearance.col.state"), width: "w-[24%]", optional: true }] : [])]}
           rows={rows} />
       </section>
       {all && <UpdateAllDialog lines={model.lines} onClose={(updated) => { setAll(false); if (updated > 0) pulseElement(document.querySelector<HTMLElement>("[data-pulse-bar]")); }} />}

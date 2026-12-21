@@ -102,8 +102,8 @@ export function SkinRowActions({ line, rights, pages, onRemoved, initial }: { li
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap" data-actions={line.id}>
-      <ActionStatus status={status.status} small className="min-w-24 max-w-56 text-right" testid="row-status" />
+    <div className="flex flex-wrap items-center justify-end gap-2" data-actions={line.id}>
+      <ActionStatus status={status.status} small className="order-last basis-full text-left" testid="row-status" />
       {undoable && status.status?.tone === "ok" && <button type="button" onClick={undo} disabled={pending} data-testid="undo-now" className="inline-flex min-h-11 items-center px-1 text-sm text-muted underline underline-offset-2 hover:text-fg">{al("appearance.undo.button")}</button>}
       {kind === "update" && (
         <PendingButton type="button" variant="btn" pending={pending} pendingLabel={al("appearance.update.doing")} onClick={isMajor(line) ? () => setOpen("major") : update} className="whitespace-nowrap" testid="skin-primary" aria-label={`${al("appearance.update.do")} — ${line.name}`}>{al("appearance.update.do")}</PendingButton>

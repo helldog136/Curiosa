@@ -142,6 +142,36 @@ test("a report line without an installed skin is named, never counted or hidden 
   assert.match(html, /data-testid="bar-unknown"[^>]*>[^<]*ghost/);
 });
 
+test("the menu badge and the dashboard task count the same rows as the table: a report line without an installed skin (ghost) is counted by none of them", async () => {
+  await as("owner");
+  await twoKinds();
+  const line = (id, kind) => ({ id, kind, status: "update", target: "1.1.0", level: "minor", checkedAt: 1, stale: false, at: { version: "1.0.0", ref: null } });
+  const { prisma } = db;
+  const save = (skins) => prisma.setting.upsert({ where: { key_locale: { key: "updates.skinsReport", locale: "" } }, create: { key: "updates.skinsReport", locale: "", value: JSON.stringify({ checkedAt: 1, skins }) }, update: { value: JSON.stringify({ checkedAt: 1, skins }) } });
+  const rows = (await R.readRows()).map((r) => ({ id: r.id, version: r.version, ref: r.ref }));
+  const at = (id) => { const r = rows.find((x) => x.id === id); return { version: r.version, ref: r.ref }; };
+  await save([{ ...line("plain-light", "site"), at: at("plain-light") }, { ...line("ghost", "overlay") }]);
+  assert.equal(await U.skinUpdatesBadge(true), 1, "the badge counts the installed skin only");
+  assert.equal(await U.skinUpdatesNow(), 1);
+  assert.equal(await U.skinUpdatesBadge(false), 0);
+  const html = await appearance();
+  assert.match(html, /data-testid="bar-count"[^>]*>[\s\S]*?Updates: 1</);
+  const todo = fs.readFileSync("src/core/dashboard/todo.ts", "utf8");
+  assert.match(todo, /skinUpdatesNow/);
+  assert.ok(!/skinUpdatesCount/.test(todo), "the dashboard task reads the same source as the table");
+  const layout = fs.readFileSync("src/app/admin/(panel)/layout.tsx", "utf8");
+  assert.match(layout, /skinUpdatesBadge/);
+});
+
+test("the sample of an overlay skin is drawn from ITS tokens: two skins with different tokens never give the same preview", async () => {
+  const { renderSample } = await import("@/core/overlays/sample");
+  const tr = makeTranslator("en");
+  const a = renderSample({ id: "a", version: "1.0.0", css: `html[data-ov-skin="a"]{--ov-surface:#112233}` }, tr, "en", "n");
+  const b = renderSample({ id: "b", version: "1.0.0", css: `html[data-ov-skin="b"]{--ov-surface:#ffeedd}` }, tr, "en", "n");
+  assert.notEqual(a, b);
+  assert.notEqual(a, renderSample(null, tr, "en", "n"), "and neither is the common style");
+});
+
 // ── the same actions for both kinds
 
 test("update, previous version and removal work on an overlay skin by its id; the saved report follows", async () => {

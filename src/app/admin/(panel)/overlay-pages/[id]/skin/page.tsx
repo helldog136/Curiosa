@@ -90,8 +90,8 @@ export default async function OverlayPageSkin({ params, searchParams }: { params
                 <ScaledFrame src={`${overlaySkinSampleHref(s.id || "common")}?lang=${locale}`} title={t("ovp.skin.sampleOf", { name: s.label })} />
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium">{s.label}{on && <Badge tone="ok">{t("ovp.skin.inUse")}</Badge>}{twin?.kind === "match" && <Badge tone="ok">{t("ovp.skin.twinMatch")}</Badge>}</p>
-                  {twin?.kind === "twin" && <p className="truncate text-xs text-muted" title={t("ovp.skin.twinOf", { name: twin.name })}>{t("ovp.skin.twinOf", { name: twin.name })}</p>}
-                  <p className="truncate text-sm text-muted" title={s.text}>{s.text}</p>
+                  {twin?.kind === "twin" && <p className="line-clamp-2 text-xs text-muted" title={t("ovp.skin.twinOf", { name: twin.name })}>{t("ovp.skin.twinOf", { name: twin.name })}</p>}
+                  <p className="line-clamp-3 text-sm text-muted" title={s.text}>{s.text}</p>
                 </div>
                 {!on && <form action={setPageSkinAction.bind(null, id, s.id)}><PendingButton variant="btn">{s.id ? t("ovp.skin.use") : t("ovp.skin.useCommon")}</PendingButton></form>}
               </li>
