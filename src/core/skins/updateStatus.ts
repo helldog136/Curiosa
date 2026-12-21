@@ -19,7 +19,7 @@ import { getCoreVersion } from "../modules/compat";
 import { readSkinCatalogue, type SkinCatalogueEntry } from "./catalogue";
 import { readRows, type SkinRow } from "./registry";
 import { classify, versionSignal, type UpdateLevel } from "./semver";
-import { checkUpdate, installed, type UpdateCheck } from "./service";
+import { checkUpdate, type UpdateCheck } from "./service";
 import { sameRepoUrl } from "./source";
 
 /** Most skins asked one by one (git) in a single run: the others wait for the next run, the oldest check first. */
@@ -225,7 +225,7 @@ export function updateOffers(report: SkinsReport | null, rows: readonly { id: st
 export async function skinUpdatesNow(): Promise<number> {
   const report = await peekSkinsReport().catch(() => null);
   if (!report) return 0;
-  const rows = (await installed().catch(() => [])).map((r) => ({ id: r.id, kind: r.kind, name: r.id, version: r.version, ...(r.upload ? { upload: r.upload } : {}) }));
+  const rows = (await readRows().catch(() => [])).map((r) => ({ id: r.id, kind: r.kind ?? ("site" as const), name: r.id, version: r.version, ...(r.upload ? { upload: r.upload } : {}) })); // the saved rows only: no skin folder is read on every page of the panel
   return updateOffers(report, rows).offers.length;
 }
 
