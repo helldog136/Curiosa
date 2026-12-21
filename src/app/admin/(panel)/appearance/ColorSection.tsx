@@ -113,7 +113,7 @@ export function ColorSection({ locale, modes, palette: initialPalette, legacy, a
         </div>
       </div>
       {two && !switchOn && (
-        <p className="flex items-center gap-1 text-sm" data-testid="switch-note" data-switch="off">
+        <p className="flex items-center gap-3 text-sm" data-testid="switch-note" data-switch="off">
           <StatusPill tone="warn">{al("appearance.visitors.oneMode")}</StatusPill><HelpTip always help={al("appearance.switch.offOneMode")} name={al("appearance.visitors.oneMode")} />
         </p>
       )}

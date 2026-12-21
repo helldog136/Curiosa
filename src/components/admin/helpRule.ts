@@ -53,7 +53,7 @@ export type Box = { left: number; top: number; width: number; height: number };
  * Où poser la bulle (position fixe, en px de la fenêtre) : sous le bouton, alignée sur son bord gauche, ramenée dans l'écran ; au-dessus s'il n'y a pas la place en bas.
  * La largeur est bornée (320 px, et jamais plus que l'écran moins les marges).
  */
-export function placeBubble(anchor: Box, bubble: { width: number; height: number }, viewport: { width: number; height: number }): { left: number; top: number; maxWidth: number } {
+export function placeBubble(anchor: Box, bubble: { width: number; height: number }, viewport: { width: number; height: number }, side: "auto" | "above" = "auto"): { left: number; top: number; maxWidth: number } {
   const m = HELP_BUBBLE_MARGIN;
   const maxWidth = Math.max(0, Math.min(HELP_BUBBLE_MAX_WIDTH, viewport.width - 2 * m));
   const width = Math.min(bubble.width, maxWidth);
@@ -61,6 +61,7 @@ export function placeBubble(anchor: Box, bubble: { width: number; height: number
   const below = anchor.top + anchor.height;
   const fitsBelow = below + bubble.height + m <= viewport.height;
   const above = anchor.top - bubble.height;
-  const top = fitsBelow || above < m ? below : above;
+  // "above": for a "?" that sits right over a button (the bubble must never cover it); falls back below only when there is no room above.
+  const top = side === "above" ? (above >= m ? above : below) : fitsBelow || above < m ? below : above;
   return { left, top, maxWidth };
 }

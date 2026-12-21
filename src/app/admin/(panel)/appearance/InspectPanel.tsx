@@ -36,7 +36,7 @@ export function InspectPanel({ data, locale }: { data: Summary; locale: "fr" | "
           ))}
         </ul>
       )}
-      <p className="flex items-center gap-1 text-sm" data-testid="inspect-permissions"><StatusPill tone="ok">{al("appearance.permissions.short")}</StatusPill><HelpTip always help={al("appearance.permissions")} name={al("appearance.permissions.short")} /></p>
+      <p className="flex items-center gap-3 text-sm" data-testid="inspect-permissions"><StatusPill tone="ok">{al("appearance.permissions.short")}</StatusPill><HelpTip always help={al("appearance.permissions")} name={al("appearance.permissions.short")} /></p>
       {data.unreadable && data.unreadable.length > 0 && (
         <div role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-700">
           <p className="font-medium">{al("appearance.unreadable")}</p>

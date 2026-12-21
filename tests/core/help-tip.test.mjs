@@ -217,3 +217,11 @@ test("pas de changement d'API : le champ `help` des manifestes et des formulaire
   assert.match(read("src/core/modules/types.ts"), /help\?: LocalizedString;/);
   assert.match(read("src/core/blocks.ts"), /help\?: string/);
 });
+
+test("bulle « au-dessus » : posée sur le bouton « ? » vers le haut quand il y a la place (jamais sur un bouton placé dessous), sous lui sinon", () => {
+  const phone = { width: 390, height: 800 };
+  const anchor = (left, top) => ({ left, top, width: 44, height: 44 });
+  assert.equal(H.placeBubble(anchor(10, 400), { width: 300, height: 60 }, phone, "above").top, 340, "au-dessus même quand il y a la place en bas");
+  assert.equal(H.placeBubble(anchor(10, 20), { width: 300, height: 60 }, phone, "above").top, 64, "pas la place en haut : en dessous");
+  assert.equal(H.placeBubble(anchor(10, 400), { width: 300, height: 60 }, phone).top, 444, "sans consigne : comme avant, en dessous");
+});
