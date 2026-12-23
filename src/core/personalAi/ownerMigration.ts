@@ -3,7 +3,7 @@ import { assignOwner, neverOwnedAccesses } from "./owners";
 import { resolvePersonalOwner } from "./owner";
 
 /**
- * 0.49.0 MIGRATION, at every start-up, before any request is served (src/instrumentation.ts). Every live AI access that has no owner is attributed, once, to the site owner
+ * 0.49.0 MIGRATION, at every start-up, before any request is served (src/core/startupSteps.ts). Every live AI access that has no owner is attributed, once, to the site owner
  * (the oldest account of level "owner"). Additive and idempotent: an access that has an owner is never touched, nothing else about the access changes (no scope, no grant,
  * no ceiling kind), a second run finds nothing. A site with no owner account yet, or whose owner may not own an access (policy), is skipped and retried at the next start:
  * the accesses keep working as before. Each attribution writes one journal line, "attributed to the owner by the 0.49 migration" (never a code).

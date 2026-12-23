@@ -37,6 +37,82 @@
         "file": "src/core/backup/conversion/coreConversions.ts",
         "symbol": "freezeMenu"
       }
+    },
+    {
+      "id": "first-instances",
+      "what": "Modules installed without any copy get a first instance (default settings), once, for the safe class only; start-up step `first-instances`.",
+      "introducedIn": "0.16.0",
+      "removableAtFloor": null,
+      "why": "Not scheduled: the support floor is a product decision. Guarded by the marker core.firstInstances.v1, so it does nothing on a site that already ran it.",
+      "present": {
+        "files": [
+          "src/core/modules/firstInstances.ts"
+        ],
+        "symbols": [
+          "runFirstInstances"
+        ]
+      },
+      "backup": {
+        "kind": "automatic",
+        "why": "A backup carries the instances it had; the pass runs again at the next start of the restored site, guarded by its marker, and only creates a copy for a module that has none."
+      }
+    },
+    {
+      "id": "instance-features",
+      "what": "Content features newly declared by an installed module (0.45.1: skin) reach its existing instances, once per module and instance; start-up step `feature-adoption`.",
+      "introducedIn": "0.45.1",
+      "removableAtFloor": null,
+      "why": "Not scheduled: the support floor is a product decision. The same adoption also runs when a module is installed or updated; the start-up pass is idempotent.",
+      "present": {
+        "files": [
+          "src/core/modules/instanceFeatures.ts"
+        ],
+        "symbols": [
+          "adoptAllInstanceFeatures"
+        ]
+      },
+      "backup": {
+        "kind": "automatic",
+        "why": "A backup carries the features each instance had and the features it has seen; the pass runs again at the next start of the restored site and only adds what a module declares and the instance never saw."
+      }
+    },
+    {
+      "id": "ai-rights-record",
+      "what": "Baseline of the assistant rights declared by the installed modules, then the areas of older entries, then the content engine's tools, each written once (T-095); start-up step `right-state`, also run before every module install and update.",
+      "introducedIn": "0.63.0",
+      "removableAtFloor": null,
+      "why": "Permanent for the baseline (a new site records its own at the first run); the two completions of older entries could go with a floor raise, which is a product decision.",
+      "present": {
+        "files": [
+          "src/core/modules/mcpRightAck.ts"
+        ],
+        "symbols": [
+          "recordRightStateOnce"
+        ]
+      },
+      "backup": {
+        "kind": "automatic",
+        "why": "The baseline and the owner's agreement are never carried by a backup (volatile settings): a restore keeps the baseline of the site itself, and nothing new is agreed by a restore."
+      }
+    },
+    {
+      "id": "ai-owner-attribution",
+      "what": "Every AI access without an owner goes to the site owner, once (0.49.0 migration); start-up step `owner-attribution`, retried at each start while there is no owner account.",
+      "introducedIn": "0.49.0",
+      "removableAtFloor": null,
+      "why": "Not scheduled: the support floor is a product decision. Idempotent: an access that has an owner is never touched.",
+      "present": {
+        "files": [
+          "src/core/personalAi/ownerMigration.ts"
+        ],
+        "symbols": [
+          "attributeOwnerlessAccesses"
+        ]
+      },
+      "backup": {
+        "kind": "automatic",
+        "why": "The restored accesses are attributed at the next start of the site, by the same idempotent pass; an access that has an owner is left alone."
+      }
     }
   ],
   "removed": [
@@ -63,7 +139,8 @@
         "ensureMenuMigrated"
       ],
       "absentIn": [
-        "src/instrumentation.ts"
+        "src/instrumentation.ts",
+        "src/core/startupSteps.ts"
       ],
       "backup": {
         "kind": "converted",

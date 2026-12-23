@@ -278,8 +278,8 @@ test("sweep safety: one failing revoke does not stop the others, stays retryable
   assert.equal((await RQ.listRequests()).filter((r) => r.status === "pending").length, 0);
 });
 
-test("the start-up sweep is wired in instrumentation.ts, before the 0.49 migration", () => {
-  const src = fs.readFileSync("src/instrumentation.ts", "utf8");
+test("the start-up sweep is wired in the start-up table (startupSteps.ts), before the 0.49 migration", () => {
+  const src = fs.readFileSync("src/core/startupSteps.ts", "utf8");
   const sweep = src.indexOf("sweepOrphanedAccesses()");
   assert.ok(sweep > 0, "sweepOrphanedAccesses is called at start-up");
   assert.ok(src.indexOf("personalAi/lifecycle") > 0 && sweep < src.indexOf("attributeOwnerlessAccesses()"));
