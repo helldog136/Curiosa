@@ -470,7 +470,7 @@ Soit 45 sites [à vérifier : recompter après fusion, grep `\.role\b`].
 
 - **Retour à 0.1.28** : `Role` et `UserRole` sont inertes. Un compte `none` est refusé partout (`RANK["none"] ?? 0`, `access.ts:29`) : bloqué, jamais élevé. À documenter dans `docs/SECURITE.md`.
 - Module ancien : aucun `rights`, actions fonction : comportement identique.
-- Un module nouveau sur cœur ancien voit `rights` ignoré et `ctx.can` absent. Il doit traiter l'absence comme un refus, et exiger `minCore 0.2.0`.
+- Un module nouveau sur cœur ancien voit `rights` ignoré et `ctx.can` absent. Il exige `minCore 0.2.0` et appelle `ctx.can` sans garde.
 
 ### e. Fichiers
 
