@@ -460,7 +460,7 @@ test("démarrage : rôles prédéfinis créés une fois (idempotent), affectatio
     const rows = await prisma.userRole.findMany({ where: { userId: T[key].id }, include: { role: true } });
     assert.deepEqual(rows.map((r) => r.role.key), [key]);
   }
-  assert.match(read("src/instrumentation.ts"), /initRoles\(\)/);
+  assert.match(read("src/core/startupSteps.ts"), /initRoles\(\)/);
   // Retour par un ancien cœur qui a rétrogradé quelqu'un (User.role = editor) alors que l'affectation dit encore « admin » : User.role gagne, jamais d'élévation.
   await prisma.user.update({ where: { id: T.admin.id }, data: { role: "editor" } });
   const u = await load(T.admin);

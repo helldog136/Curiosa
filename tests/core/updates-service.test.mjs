@@ -184,7 +184,7 @@ test("état et journal : lisibles, vides par défaut, journal tronqué à la fin
 });
 
 test("fichiers : le planificateur et l'enregistrement de démarrage existent, et la vérification toutes les 6 h ne fait que vérifier", () => {
-  assert.match(fs.readFileSync("src/instrumentation.ts", "utf8"), /startUpdateScheduler/);
+  assert.match(fs.readFileSync("src/core/startupSteps.ts", "utf8"), /startUpdateScheduler/);
   const sched = fs.readFileSync("src/core/updates/scheduler.ts", "utf8");
   assert.match(sched, /6 \* 60 \* 60_000/);
   assert.ok(sched.includes("runScheduledCheck") && sched.includes("unref"));

@@ -111,7 +111,7 @@ test("0.49 migration: an access whose owner row does not exist is not adopted (a
 });
 
 test("0.49 migration is wired at start-up, after the owner sweep", () => {
-  const src = fs.readFileSync("src/instrumentation.ts", "utf8");
+  const src = fs.readFileSync("src/core/startupSteps.ts", "utf8");
   assert.ok(src.indexOf("sweepOrphanedAccesses()") > 0 && src.indexOf("sweepOrphanedAccesses()") < src.indexOf("attributeOwnerlessAccesses()"));
 });
 
@@ -290,7 +290,7 @@ test("the owner of a deleted account no longer exists: the access is REVOKED (jo
 
 test("the single-account step and its page are gone (0.49.0); the permanent code stays", () => {
   for (const f of ["src/core/personalAi/legacyOwners.ts", "src/app/admin/(panel)/assistants/assign-owners", "src/app/admin/(panel)/assistants/OwnerSelect.tsx"]) assert.ok(!fs.existsSync(f), `${f} must not exist (docs/PERSONAL-AI.md, "Choosing owners")`);
-  const boot = fs.readFileSync("src/instrumentation.ts", "utf8");
+  const boot = fs.readFileSync("src/core/startupSteps.ts", "utf8");
   assert.ok(!boot.includes("legacyOwners") && boot.includes("attributeOwnerlessAccesses"));
   const sourceOfPermanent = fs.readFileSync("src/app/admin/(panel)/assistants/OwnersTab.tsx", "utf8");
   assert.ok(!/OwnerSelect|assignOwner|AssignOwners/.test(sourceOfPermanent), "the By person table has no control that changes an owner");
