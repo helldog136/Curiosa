@@ -7,6 +7,19 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+**En bref.** Aucun changement visible : le démarrage du site est rangé en interne, et les conversions « une fois » qui manquaient au registre y sont maintenant listées.
+
+**In short.** No visible change: the site's start-up is tidied up internally, and the "one-time" conversions that were missing from the registry are now listed there.
+
+### Pour les développeurs
+
+- Le démarrage (`src/instrumentation.ts`) parcourt une table d'étapes (`src/core/startupSteps.ts`) ; un échec d'étape est journalisé et n'arrête jamais le démarrage. Les quatre conversions « une fois » absentes du registre y sont ajoutées.
+- **(English)** Start-up (`src/instrumentation.ts`) walks a table of steps (`src/core/startupSteps.ts`); a failing step is journaled and never stops the start. The four "one-time" conversions missing from the registry are added.
+- `recordRightStateOnce()` (`mcpRightAck.ts`) remplace les trois copies de la suite baseline, zones, outils du moteur ; `tests/core/startup-steps.test.mjs` garde le tout.
+- **(English)** `recordRightStateOnce()` (`mcpRightAck.ts`) replaces the three copies of the baseline, areas, engine tools sequence; `tests/core/startup-steps.test.mjs` guards it all.
+
 ## 0.65.0 — 2026-12-21
 
 **En bref.** Tous vos skins, ceux du site et ceux d'overlay, sont dans un seul tableau de la page « Apparence », avec leurs mises à jour. Les phrases qui annonçaient ce que fait un bouton ou qui rassuraient ont disparu.
