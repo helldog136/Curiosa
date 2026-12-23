@@ -10,6 +10,7 @@ import { prisma } from "../db";
 import { MODULES_DIR } from "../config";
 import { parseManifest, type ParsedManifest } from "./manifest";
 import { forgetModule, getModule, moduleDir, readGitManifest, verifyModuleLoad } from "./registry";
+import { emitModuleChanged } from "./moduleChanged";
 import { LoadCheckFailed, preflightModule } from "./loadCheck";
 import { clearBlockedUpdate, noteBlockedUpdate as noteBlocked } from "./blockedUpdate";
 import { staticImportsWarning } from "./staticImports";
@@ -495,6 +496,7 @@ export async function installModule(input: string, opts: {
     // Et dans le processus du site, depuis une copie neuve : c'est ce que le site exécutera. Échec : rien n'est laissé (ni module, ni fournisseurs).
     const verdict = await verifyModuleLoad({ id: m.id, version: m.version, commit });
     if (!verdict.ok) { await purgeModule(m.id); throw new LoadCheckFailed(verdict.reason); }
+    emitModuleChanged(m.id);   // a new module: the state derived from the installed modules (the "outdated modules" report) is out of date
     if (deps) await commitJournal(deps);
     opStep("data");
     const kept = opts.restoreKept === false ? null : await restoreModuleInstances(m.id);

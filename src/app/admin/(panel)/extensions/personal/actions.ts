@@ -7,7 +7,6 @@ import { verifyAccessCode } from "@/core/gitAccessAdmin";
 import { EXTENSIONS_ADD_HREF } from "@/core/modules/extensionsLinks";
 import { PERSONAL_HREF } from "@/core/adminLinks";
 import { addCatalogue, catalogueLabel, checkCatalogue, listCatalogues, refreshCatalogues, removeCatalogue, type Offer, type RefusalReason } from "@/core/modules/personalCatalogues";
-import { forgetModulesReport } from "@/core/modules/updateStatus";
 import { audit } from "@/core/permissions";
 
 /**
@@ -22,7 +21,7 @@ export type CheckView =
   | { ok: true; address: string; name: string; offers: OfferView[]; refused: RefusedView[]; access: AccessState; alreadyAdded: boolean }
   | { ok: false; error: string; field?: "code"; needsCode?: boolean };
 
-const refresh = () => { revalidatePath(PERSONAL_HREF); revalidatePath(EXTENSIONS_ADD_HREF); forgetModulesReport(); };
+const refresh = () => { revalidatePath(PERSONAL_HREF); revalidatePath(EXTENSIONS_ADD_HREF); };
 const offerView = (o: Offer): OfferView => ({ id: o.id, name: o.name, ...(o.version ? { version: o.version } : {}), ...(o.icon ? { icon: o.icon } : {}), ready: !o.needsCore, ...(o.needsCore ? { needsCore: o.needsCore } : {}) });
 
 /** Looks at the address (with a code the owner has just pasted, tried first): how many extensions it offers, which are refused and why. Registers nothing. */
