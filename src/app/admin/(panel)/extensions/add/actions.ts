@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 import { clearRecognizedCache } from "@/core/modules/recognized";
 import { clearPreviewCache } from "@/core/modules/readme";
 import { installFromCatalogue, installModule } from "@/core/modules/installer";
-import { forgetModulesReport } from "@/core/modules/updateStatus";
 import { addSource, clearSourcesCache, removeSource } from "@/core/modules/sources";
 import { audit } from "@/core/permissions";
 import { auditInstall } from "@/core/modules/installAudit";
@@ -34,7 +33,6 @@ async function afterInstall(id: string, restored: string[] | undefined, locale: 
 export async function installFromCatalogueAction(id: string): Promise<void> {
   const { user, locale, config } = await adminCtx({ right: "core:modules.install" });
   const result = await installFromCatalogue(id);
-  forgetModulesReport();
   if (!result.ok) redirect(`${EXTENSIONS_ADD_HREF}?error=${encodeURIComponent(result.error)}`);
   await auditInstall(user.email, id, result);
   redirect(await afterInstall(id, result.restored, locale, config.defaultLocale, user.email));
@@ -47,7 +45,6 @@ export async function installModuleAction(id: string, opId?: string): Promise<{ 
   const run = await trackOperation(user, { kind: "install", key: `install:${String(id).slice(0, 60)}`, opId: opIdOf(opId) }, () => installFromCatalogue(id), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
   if (run.busy) return { ok: false, error: t("progress.busy") };
   const result = run.result;
-  forgetModulesReport();
   if (!result.ok) {
     // Un fournisseur qui n'a pas pu être mis en place : on dit lequel et pourquoi (le bouton affiche ce message).
     if (result.missing?.length) {
@@ -73,7 +70,6 @@ export async function installExtraAction(_prev: ActionState, formData: FormData)
   const run = await trackOperation(user, { kind: "install", key: `install:${id.slice(0, 60)}`, opId: opIdOf(formData.get("_op")) }, () => installFromCatalogue(id, { confirmExtra: true }), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
   if (run.busy) return { error: t("progress.busy") };
   const result = run.result;
-  forgetModulesReport();
   if (!result.ok) return { error: result.missing?.length ? describeMissingList(result.missing, t, await buildNames(locale, config.defaultLocale)).join(" ") : t(result.error, { services: result.detail ?? "", modules: result.detail ?? "" }) };
   await auditInstall(user.email, id, result);
   redirect(await afterInstall(id, result.restored, locale, config.defaultLocale, user.email));
@@ -92,7 +88,6 @@ export async function installBetaAction(_prev: ActionState, formData: FormData):
   const run = await trackOperation(user, { kind: "install", key: `install:${id.slice(0, 60)}`, opId: opIdOf(formData.get("_op")) }, () => installFromCatalogue(id, { confirmBeta: true, confirmExtra: trust }), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
   if (run.busy) return { error: t("progress.busy") };
   const result = run.result;
-  forgetModulesReport();
   if (!result.ok) return { error: result.missing?.length ? describeMissingList(result.missing, t, await buildNames(locale, config.defaultLocale)).join(" ") : t(result.error, { services: result.detail ?? "", modules: result.detail ?? "" }) };
   await auditInstall(user.email, id, result);
   redirect(await afterInstall(id, result.restored, locale, config.defaultLocale, user.email));
@@ -106,7 +101,6 @@ export async function installCustomAction(_prev: ActionState, formData: FormData
   const run = await trackOperation(user, { kind: "install", key: `install-custom:${repo.slice(0, 200)}`, opId: opIdOf(formData.get("_op")) }, () => installModule(repo), (r) => ({ ok: r.ok, error: r.ok ? undefined : r.error }));
   if (run.busy) return { error: t("progress.busy") };
   const result = run.result;
-  forgetModulesReport();
   if (!result.ok) return { error: result.missing?.length ? describeMissingList(result.missing, t, await buildNames(locale, config.defaultLocale)).join(" ") : t(result.error) };
   await auditInstall(user.email, result.id, result, "module.install.custom");
   redirect(await afterInstall(result.id, result.restored, locale, config.defaultLocale, user.email));

@@ -7,6 +7,7 @@ import { clearRecognizedCache } from "./recognized";
 import { collectReport, createReportCache, orderForUpdate, updateSequentially, type ModulesReport, type Summary, type UpdateLinks } from "./bulkUpdate";
 import { getCatalogue, type CatalogueEntry } from "./catalogue";
 import { getModule } from "./registry";
+import { onModuleChanged } from "./moduleChanged";
 import { normalizeNeeds, normalizeOffers } from "./serviceVersions";
 import { opUnit } from "../operations/tracker";
 
@@ -55,8 +56,14 @@ export async function getModulesReport(force = false): Promise<ModulesReport> {
 /** Sans attendre le réseau (menu d'admin) : le dernier rapport connu, et une vérification en arrière-plan s'il est périmé. */
 export const peekModulesReport = () => cache.peek();
 
-/** Oublie le rapport gardé : à appeler quand un module vient d'être installé, mis à jour ou retiré HORS de « Tout mettre à jour » (sinon la page Mises à jour et la pastille du menu montrent un état périmé jusqu'à 5 minutes). */
-export const forgetModulesReport = (): void => cache.clear();
+/**
+ * The kept report is forgotten as soon as the installer announces "module changed" (installation, update, removal, reinstallation: see moduleChanged.ts), whoever started it:
+ * no caller has to remember it (otherwise the Updates page and the menu badge showed an out-of-date state for up to 5 minutes).
+ * The cache and its subscription are born together, when this file is imported: with this file not loaded there is no report to go stale.
+ * Exception: the modules "Update all" is handling right now (`bulkIds`): it removes them from the report itself (`markUpdated`), without a new network check.
+ */
+const bulkIds = new Map<string, number>();
+onModuleChanged((id) => { if (!bulkIds.has(id)) cache.clear(); });
 
 /** Offres et besoins de la version visée : l'entrée du catalogue (version proposée), à défaut le manifeste installé. */
 async function updateLinks(ids: string[]): Promise<UpdateLinks[]> {
@@ -73,7 +80,10 @@ async function updateLinks(ids: string[]): Promise<UpdateLinks[]> {
 /** Met à jour ces modules un par un, fournisseurs avant consommateurs (voir orderForUpdate, updateSequentially), puis retire du rapport ceux qui ont réussi. */
 export async function updateModules(ids: string[], onEach?: (id: string, ok: boolean, result: Awaited<ReturnType<typeof updateModule>>) => Promise<void>, nameOf: (id: string) => string = (id) => id): Promise<Summary> {
   // One pass: the modules of the same repository share one download of it.
-  return withSharedSources(() => updateModulesIn(ids, onEach, nameOf));
+  // The modules of this batch do not clear the report one by one (see `bulkIds`); the ones a cascade updates on top of them do.
+  for (const id of ids) bulkIds.set(id, (bulkIds.get(id) ?? 0) + 1);
+  try { return await withSharedSources(() => updateModulesIn(ids, onEach, nameOf)); }
+  finally { for (const id of ids) { const n = (bulkIds.get(id) ?? 1) - 1; if (n > 0) bulkIds.set(id, n); else bulkIds.delete(id); } }
 }
 
 async function updateModulesIn(ids: string[], onEach: ((id: string, ok: boolean, result: Awaited<ReturnType<typeof updateModule>>) => Promise<void>) | undefined, nameOf: (id: string) => string): Promise<Summary> {

@@ -17,6 +17,7 @@ import { pageIsOn, pageSettingStorageKey } from "./publicPage";
 import { discardSnapshot, pruneSnapshots, snapshotModule } from "./snapshot";
 import { cleanReason, describeShape, shapeProblems } from "./loadCheck";
 import { applyTranslations } from "../i18n/audit.mjs";
+import { emitModuleChanged } from "./moduleChanged";
 
 export type LoadedModule = {
   row: Module;
@@ -158,12 +159,16 @@ export async function verifyModuleLoad(row: Pick<Module, "id" | "version" | "com
   }
 }
 
-/** Oublie le module chargé. `keep` : le module qu'on vient de vérifier et de basculer, à garder en mémoire. */
+/**
+ * Forgets the loaded module. `keep`: the module just verified and switched to, to keep in memory.
+ * Also announces "module changed" (moduleChanged.ts): installation, update, removal and reinstallation all pass here.
+ */
 export function forgetModule(id: string, keep?: Pick<Module, "id" | "version" | "commit">): void {
   const kept = keep ? cacheKeyOf(keep) : null;
   for (const key of loadedCache.keys()) if (key.startsWith(`${id}@`) && key !== kept) loadedCache.delete(key);
   invalidatePermissionsPolicy(); // installé, mis à jour, réinstallé ou désinstallé : l'en-tête Permissions-Policy est recalculé (core/permissionsPolicy.ts)
   invalidateModuleSkinLayer(); // et les pièces de skin que les modules déclarent (core/skins/moduleParts.ts)
+  emitModuleChanged(id); // whoever keeps a state derived from the installed modules subscribes to it (the "outdated modules" report: updateStatus.ts)
 }
 
 export async function listModuleRows(): Promise<Module[]> {
