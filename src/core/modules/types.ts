@@ -716,9 +716,9 @@ export type ModuleContext = {
   /**
    * (0.2.0) La personne qui regarde l'administration a-t-elle ce droit du module (identifiant LOCAL : « email.view », préfixé « <module>: » par le cœur) ?
    * Vrai seulement dans un contexte d'administration d'un humain (`adminPanel`, `adminActions`, `entryPanels`) ; toujours faux ailleurs (page publique,
-   * route, overlay OBS, tâche, service, MCP). Absent sur un cœur plus ancien : traitez l'absence comme un refus.
+   * route, overlay OBS, tâche, service, MCP). Toujours présent depuis la 0.2.0 : un module à `minCore` ≥ 0.2.0 l'appelle directement, sans garde.
    */
-  can?(rightId: string): boolean;
+  can(rightId: string): boolean;
   /**
    * (0.2.0) Résout un réglage `choice` de cette instance (voir `ChoiceResolution`). Ne lève jamais ; borné (3 s). Pour un `choice` de source `providers` :
    * `ctx.api.services.call(service, méthode, args, { provider: r.id })` quand le statut est `chosen` ou `only` (ou `missing` avec un `id`).
