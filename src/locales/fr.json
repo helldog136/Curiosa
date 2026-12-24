@@ -232,6 +232,7 @@
   "site.expiresOn": "Valable jusqu'au {date}",
   "site.fallbackNotice": "Ce contenu n'est pas encore disponible dans votre langue — affiché en {lang}.",
   "site.notFound": "Cette page n'existe pas.",
+  "site.notFound.popular": "Pages populaires",
   "site.backHome": "Retour à l'accueil",
   "setup.title": "Configurez votre site",
   "setup.next": "Suivant",
