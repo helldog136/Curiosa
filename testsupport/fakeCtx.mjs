@@ -339,6 +339,7 @@ export function fakeCtx(opts = {}) {
   return {
     ...migrationApi,
     ...legacyApi,
+    can: () => false,   // `ctx.can` exists in every context since core 0.2.0, false outside an administration context: a test that needs a right overrides it
     moduleId,
     instance: { id: `id-${key}`, key, basePath, name },
     locale, defaultLocale, locales,

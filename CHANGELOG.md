@@ -7,6 +7,23 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## Prochaine version (non publiée)
+
+**En bref.** Presque aucun changement visible : le démarrage du site est rangé en interne, et les conversions « une fois » qui manquaient au registre y sont maintenant listées. La liste des modules en retard et la pastille du menu se mettent à jour après toute installation, mise à jour ou retrait de module.
+
+**In short.** Almost no visible change: the site's start-up is tidied up internally, and the "one-time" conversions that were missing from the registry are now listed there. The list of outdated modules and the menu badge update after any module installation, update or removal.
+
+### Pour les développeurs
+
+- Le démarrage (`src/instrumentation.ts`) parcourt une table d'étapes (`src/core/startupSteps.ts`) ; un échec d'étape est journalisé et n'arrête jamais le démarrage. Les quatre conversions « une fois » absentes du registre y sont ajoutées.
+- **(English)** Start-up (`src/instrumentation.ts`) walks a table of steps (`src/core/startupSteps.ts`); a failing step is journaled and never stops the start. The four "one-time" conversions missing from the registry are added.
+- `recordRightStateOnce()` (`mcpRightAck.ts`) remplace les trois copies de la suite baseline, zones, outils du moteur ; `tests/core/startup-steps.test.mjs` garde le tout.
+- **(English)** `recordRightStateOnce()` (`mcpRightAck.ts`) replaces the three copies of the baseline, areas, engine tools sequence; `tests/core/startup-steps.test.mjs` guards it all.
+- L'installateur annonce « module changé » (`onModuleChanged`, `src/core/modules/moduleChanged.ts`, sans import) à chaque installation, mise à jour, retrait et réinstallation ; le cache du rapport « modules en retard » s'y abonne. `forgetModulesReport()` et ses neuf appels manuels disparaissent.
+- **(English)** The installer announces "module changed" (`onModuleChanged`, `src/core/modules/moduleChanged.ts`, no import) on every installation, update, removal and reinstallation; the cache of the "outdated modules" report subscribes to it. `forgetModulesReport()` and its nine manual calls are gone.
+- Les chemins qui oubliaient le rapport (jeu de départ, suggestion, Entretien, réseaux sociaux, restauration) sont couverts ; les actions d'installation de `extensions/add` partagent un seul déroulé. `tests/modules-mgmt/module-changed.test.mjs` garde le tout.
+- **(English)** The paths that forgot the report (starter set, suggestion, maintenance, social, restore) are covered; the installation actions of `extensions/add` share one flow. `tests/modules-mgmt/module-changed.test.mjs` guards it all.
+
 ## 0.65.0 — 2026-12-21
 
 **En bref.** Tous vos skins, ceux du site et ceux d'overlay, sont dans un seul tableau de la page « Apparence », avec leurs mises à jour. Les phrases qui annonçaient ce que fait un bouton ou qui rassuraient ont disparu.

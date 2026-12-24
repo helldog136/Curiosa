@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+const React = (await import("react")).default;
+const { renderToStaticMarkup } = await import("react-dom/server");
+const h = React.createElement;
 const G = await import("@/core/glow");
+const { ShowWhen } = await import("@/components/admin/ShowWhen");
+const { ThemePicker } = await import("@/components/admin/ThemePicker");
+const { TextField } = await import("@/components/admin/Field");
+const { ui } = await import("@/components/admin/ui");
 
 const spots = (css) => [...css.matchAll(/radial-gradient\((\d+)rem (\d+)rem at (\d+)% (\d+)%,hsla\((\d+),(\d+)%,(\d+)%,([\d.]+)\)/g)].map((m) => ({ w: +m[1], h: +m[2], x: +m[3], y: +m[4], hue: +m[5], alpha: +m[8] }));
 const ACCENT = "#e8a23b";
@@ -106,14 +113,31 @@ test("admin : un bloc de réglages n'apparaît que lorsque son choix est sélect
   const page = fs.readFileSync("src/app/admin/(panel)/appearance/touches/page.tsx", "utf8");
   assert.match(page, /<ShowWhen field="glow" equals="custom" initial=\{glowLevel\}>/);
   assert.match(page, /<ShowWhen field="bgPreset" equals="custom" initial=\{bgPreset\}>/);
-  const comp = fs.readFileSync("src/components/admin/ShowWhen.tsx", "utf8");
-  assert.match(comp, /hidden=\{value !== equals\}/, "masqué par `hidden` : les champs restent dans le formulaire et sont envoyés");
-  assert.match(comp, /RadioNodeList/);
+  // The real component, rendered: hidden unless the initial choice is the one it waits for; the fields are always in the markup, so they are always sent.
+  const fields = h("input", { name: "glow_count", defaultValue: "3" });
+  const soft = renderToStaticMarkup(h(ShowWhen, { field: "glow", equals: "custom", initial: "soft" }, fields));
+  const custom = renderToStaticMarkup(h(ShowWhen, { field: "glow", equals: "custom", initial: "custom" }, fields));
+  assert.match(soft, /^<div hidden="">/, "another choice: the block is hidden");
+  assert.ok(!/hidden/.test(custom), "the awaited choice: the block is shown");
+  for (const html of [soft, custom]) assert.ok(html.includes('name="glow_count"') && html.includes('value="3"'), "masqué par `hidden` : les champs restent dans le formulaire et sont envoyés");
+  assert.match(renderToStaticMarkup(h(ShowWhen, { field: "bgPreset", equals: "custom", initial: "" }, fields)), /^<div hidden="">/, "no choice yet: hidden");
+  // This one stays text: reading a radio group (RadioNodeList) happens in an effect, which only runs in a browser DOM.
+  assert.match(fs.readFileSync("src/components/admin/ShowWhen.tsx", "utf8"), /RadioNodeList/);
 });
 
 test("admin : les sélecteurs de couleur sont de vraies pastilles visibles (pas aplaties par le remplissage des champs texte)", () => {
-  const ui = fs.readFileSync("src/components/admin/ui.ts", "utf8");
-  assert.match(ui, /colorInput: "block h-11 w-full cursor-pointer[^"]*p-1/);
-  assert.equal((fs.readFileSync("src/components/admin/ThemePicker.tsx", "utf8").match(/type="color"[^\n]*className=\{ui\.colorInput\}/g) ?? []).length, 2, "fond et accent");
-  assert.match(fs.readFileSync("src/components/admin/Field.tsx", "utf8"), /type === "color" \? ui\.colorInput : ui\.input/);
+  assert.match(ui.colorInput, /^block h-11 w-full cursor-pointer[^"]*p-1/);
+  // The theme picker: the background and accent pickers use that class (and only them: the optional colours have their own narrower variant).
+  const names = { custom: "Custom" };
+  const labels = { background: "Background", accent: "Accent", accent2: "Second", surface: "Cards", text: "Text", addSecond: "Add", removeSecond: "Remove", optionalHint: "Empty: automatic", invalid: "Use #rrggbb",
+    advice: { tryOne: "a", keep: "b", use: "c", proposal: "d {color}", kept: "e", review: "f" } };
+  const picker = renderToStaticMarkup(h(ThemePicker, { background: "#123456", accent: "#e8a23b", accent2: "", surface: "", text: "", advanced: false, names, labels }));
+  const esc = (v) => v.replace(/&/g, "&amp;"); // the markup escapes "&" in attribute values
+  const colors = [...picker.matchAll(/<input [^>]*type="color"[^>]*>/g)].map((m) => m[0]);
+  assert.equal(colors.length, 2, "fond et accent");
+  for (const c of colors) assert.ok(c.includes(`class="${esc(ui.colorInput)}"`), "the picker is the colour swatch, not a text field");
+  // A colour field of the shared form components too: not the text-field class.
+  const field = renderToStaticMarkup(h(TextField, { label: "Colour", name: "tint", type: "color", defaultValue: "#e8a23b" }));
+  assert.ok(field.includes(`class="${esc(ui.colorInput)}"`) && !field.includes(esc(ui.input)), "type=color uses ui.colorInput, never ui.input");
+  assert.ok(renderToStaticMarkup(h(TextField, { label: "Name", name: "nm" })).includes(`class="${esc(ui.input)}"`), "a text field still uses ui.input");
 });

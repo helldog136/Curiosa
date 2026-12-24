@@ -10,6 +10,7 @@ import { prisma } from "../db";
 import { MODULES_DIR } from "../config";
 import { parseManifest, type ParsedManifest } from "./manifest";
 import { forgetModule, getModule, moduleDir, readGitManifest, verifyModuleLoad } from "./registry";
+import { emitModuleChanged } from "./moduleChanged";
 import { LoadCheckFailed, preflightModule } from "./loadCheck";
 import { clearBlockedUpdate, noteBlockedUpdate as noteBlocked } from "./blockedUpdate";
 import { staticImportsWarning } from "./staticImports";
@@ -432,12 +433,8 @@ export async function installModule(input: string, opts: {
   firstInstance?: boolean;
   /** Clé de la première instance (sinon celle du module, ou la première libre). */ instanceKey?: string;
 } = {}): Promise<InstallResult> {
-  // (T-095) The baseline of declared assistant rights is written before the first module change if start-up could not write it (mcpRightAck.ts). Never throws.
-  await (await import("./mcpRightAck")).recordRightBaselineOnce();
-  // (T-095 part 5) And the areas of the entries written before areas were recorded, so that a tool this change moves to another area waits for the owner. Never throws.
-  await (await import("./mcpRightAck")).recordAreasOnce();
-  // (T-095 part 6) And the content engine's tools with their area and level now, so that a content module this change moves waits for the owner. Never throws.
-  await (await import("./mcpRightAck")).recordEngineToolsOnce();
+  // (T-095) The right state (baseline, areas, content engine tools) is recorded before the first module change if start-up could not write it, so that a tool this change adds or moves waits for the owner (mcpRightAck.ts). Never throws.
+  await (await import("./mcpRightAck")).recordRightStateOnce();
   const parsed = parseRepoUrl(input);
   if (!parsed.ok) return parsed;
   const { url, ref, subdir } = parsed.repo;
@@ -499,6 +496,7 @@ export async function installModule(input: string, opts: {
     // Et dans le processus du site, depuis une copie neuve : c'est ce que le site exécutera. Échec : rien n'est laissé (ni module, ni fournisseurs).
     const verdict = await verifyModuleLoad({ id: m.id, version: m.version, commit });
     if (!verdict.ok) { await purgeModule(m.id); throw new LoadCheckFailed(verdict.reason); }
+    emitModuleChanged(m.id);   // a new module: the state derived from the installed modules (the "outdated modules" report) is out of date
     if (deps) await commitJournal(deps);
     opStep("data");
     const kept = opts.restoreKept === false ? null : await restoreModuleInstances(m.id);
@@ -834,12 +832,8 @@ export async function updateModuleToRef(id: string, toRef: string): Promise<Inst
 
 /** `chain` : chaîne des modules en cours de mise à jour ou d'installation (un fournisseur mis à jour par la cascade ne peut pas redemander l'un d'eux). */
 async function updateModuleWithin(id: string, chain: string[]): Promise<InstallResult> {
-  // (T-095) The baseline of declared assistant rights is written before the first module change if start-up could not write it (mcpRightAck.ts). Never throws.
-  await (await import("./mcpRightAck")).recordRightBaselineOnce();
-  // (T-095 part 5) And the areas of the entries written before areas were recorded, so that a tool this change moves to another area waits for the owner. Never throws.
-  await (await import("./mcpRightAck")).recordAreasOnce();
-  // (T-095 part 6) And the content engine's tools with their area and level now, so that a content module this change moves waits for the owner. Never throws.
-  await (await import("./mcpRightAck")).recordEngineToolsOnce();
+  // (T-095) The right state (baseline, areas, content engine tools) is recorded before the first module change if start-up could not write it, so that a tool this change adds or moves waits for the owner (mcpRightAck.ts). Never throws.
+  await (await import("./mcpRightAck")).recordRightStateOnce();
   const row = await prisma.module.findUnique({ where: { id } });
   if (row?.source === "bundled") return { ok: false, error: "modules.error.unknownSource" };   // très ancienne version : pas de source (page Entretien)
   if (!row || row.source !== "git" || !row.repoUrl) return { ok: false, error: "modules.error.notfound" };

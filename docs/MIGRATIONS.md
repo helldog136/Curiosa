@@ -38,10 +38,18 @@ The CHANGELOG of a release that raises the floor says so in plain words: **"Olde
 |---|---|---|---|
 | `startup-sweep` | 0.2.0 | permanent (module `dataVersion` contract) | runs once per state (`core.legacySweepState`), no longer on every start |
 | `menu-freeze` | 0.2.6 | not removable by a floor raise (fallback of brand-new sites) | the start-up call is gone; the fallback remains for new sites; a restored backup made before the stored menu is frozen by the restore itself (`freezeMenu`) |
+| `first-instances` | 0.16.0 | not scheduled (product decision on the floor) | start-up step `first-instances`: a first instance for the installed modules that have none, once (marker `core.firstInstances.v1`), safe class only |
+| `instance-features` | 0.45.1 | not scheduled (product decision on the floor) | start-up step `feature-adoption`: content features newly declared by a module reach its existing instances, once per instance (also after a module install or update) |
+| `ai-rights-record` | 0.63.0 | not scheduled (the baseline itself is permanent) | start-up step `right-state` and the call before every module install and update (`recordRightStateOnce`): baseline, then areas, then content engine tools, each written once |
+| `ai-owner-attribution` | 0.49.0 | not scheduled (product decision on the floor) | start-up step `owner-attribution`: every AI access without an owner goes to the site owner; retried at each start while there is no owner account |
 | `rawg-handover` | 0.3.0 | removed with the floor 0.6.18 | deleted; a restored backup from before 0.3.0 is handled by `rawgCarryOver` + `applyRawgHandover` (start-up hook, hook after install/update/restore, relay wait; `ctx.api.rawg` relay, the old-address redirect and the MCP short names stay) |
 | `legacy-off` | 0.1.20 | removed in 0.32.0 | deleted with the columns `Module.enabled` and `ModuleInstance.enabled` (migration `20261118090000_drop_enabled_columns` sets aside any switched-off row, data kept); a pre-0.1.20 backup listing switched-off items is converted the same way by `convertSwitchedOff` (0.39.0) |
 | `placement-freeze` | 0.2.6 | removed with the floor 0.6.10 | deleted; a restored backup without the marker gets `freezePlacements` |
 | `startup-menu-freeze` | 0.2.6 | removed with the floor 0.6.10 | deleted |
+
+## Start-up steps
+
+`src/instrumentation.ts` only walks the table in `src/core/startupSteps.ts`: one row per step, `{ name, run, registryId }`. A step that is a one-time conversion carries the id of its registry entry; every other step (recovery, sweeps that are right at every start, schedulers) has `registryId: null` and says why. A step that fails is journaled and never stops the start. A new one-time conversion at start-up is a new row WITH its registry entry: `tests/core/startup-steps.test.mjs` fails otherwise.
 
 ## Modules in a restored old backup
 

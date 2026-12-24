@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+const React = (await import("react")).default;
+const { renderToStaticMarkup } = await import("react-dom/server");
+const { ThemePicker } = await import("@/components/admin/ThemePicker");
 const { matchPalette, THEME_PRESETS, CUSTOM_PALETTE, PALETTE_ALIASES, resolvePaletteId } = await import("@/core/palettes");
 
 const ORIGINAL = ["night", "ocean", "forest", "rose", "violet", "daylight", "paper"];
@@ -87,22 +90,67 @@ test("valeurs invalides => personnalisé, sans erreur", () => {
 });
 
 test("composant : tuile Personnalisé, états accessibles, noms de champs, couleur secondaire, avertissement, i18n", () => {
+  // The real component, rendered on the server (react-dom/server): what a visitor of the page gets, not the source text.
+  const names = Object.fromEntries([...THEME_PRESETS.map((p) => [p.id, `Name ${p.id}`]), [CUSTOM_PALETTE, "Custom"]]);
+  const labels = { background: "Background", accent: "Accent", accent2: "Second colour", surface: "Cards", text: "Text", addSecond: "Add a second colour", removeSecond: "Remove the second colour", optionalHint: "Empty: automatic", invalid: "Use #rrggbb",
+    advice: { tryOne: "Try a more readable colour", keep: "Keep my colour", use: "Use this colour", proposal: "Proposal: {color}", kept: "Kept.", review: "Review" } };
+  const night = byId("night");
+  const render = (over = {}) => renderToStaticMarkup(React.createElement(ThemePicker, { background: night.background, accent: night.accent, accent2: night.accent2, surface: night.surface, text: night.text, advanced: false, names, labels, ...over }));
+  const pressed = (html, selector) => html.match(new RegExp(`<button[^>]*${selector}[^>]*>`))[0].match(/aria-pressed="(true|false)"/)[1];
+  const inputs = (html, type) => [...html.matchAll(/<input [^>]*>/g)].map((m) => m[0]).filter((i) => i.includes(`type="${type}"`));
+  const attr = (tag, name) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
+
+  // The "Custom" tile and the palette tiles say which one is chosen (aria-pressed), from the five colours (matchPalette).
+  let html = render();
+  assert.match(html, /data-testid="theme-custom"/);
+  assert.equal(pressed(html, 'data-palette="night"'), "true");
+  assert.equal(pressed(html, 'data-testid="theme-custom"'), "false");
+  assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1, "exactly one tile is pressed");
+  html = render({ background: "#123456" });
+  assert.equal(pressed(html, 'data-testid="theme-custom"'), "true", "colours of no palette: Custom");
+  assert.ok(THEME_PRESETS.every((p) => pressed(html, `data-palette="${p.id}"`) === "false"));
+  html = render({ surface: "#1d1d22" });
+  assert.equal(pressed(html, 'data-testid="theme-custom"'), "true", "the five colours count, not only background and accent");
+  assert.equal(pressed(html, 'data-palette="night"'), "false");
+  assert.equal(pressed(render({ accent2: "" }), 'data-testid="theme-custom"'), "true", "a complete palette without its second colour is custom");
+
+  // Simple version, a palette chosen: no field is shown, the colours travel in hidden fields (with the prefix of a two-mode skin).
+  html = render();
+  assert.equal(inputs(html, "color").length, 0);
+  assert.deepEqual(inputs(html, "hidden").map((i) => [attr(i, "name"), attr(i, "value")]), [["background", night.background], ["accent", night.accent], ["accent2", night.accent2], ["surface", night.surface], ["text", night.text]]);
+  assert.deepEqual(inputs(render({ prefix: "dark_" }), "hidden").map((i) => attr(i, "name")), ["dark_background", "dark_accent", "dark_accent2", "dark_surface", "dark_text"]);
+
+  // Custom colours: the background and accent fields appear (named with the prefix), the three others stay hidden fields; surface and text are for the advanced version only.
+  html = render({ background: "#123456", accent2: "", surface: "", text: "", prefix: "light_" });
+  assert.deepEqual(inputs(html, "color").map((i) => attr(i, "name")), ["light_background", "light_accent"]);
+  for (const n of ["accent2", "surface", "text"]) assert.equal(inputs(html, "hidden").filter((i) => attr(i, "name") === `light_${n}`).length, 1, n);
+  assert.ok(!html.includes('data-testid="theme-surface"') && !html.includes('data-testid="theme-text"'), "surface et texte : version avancée seulement");
+  html = render({ background: "#123456", accent2: "", surface: "", text: "", advanced: true });
+  assert.ok(html.includes('data-testid="theme-surface"') && html.includes('data-testid="theme-text"'));
+  assert.ok(render({ advanced: true }).includes('name="background"'), "the advanced version shows the fields even for a palette");
+  assert.equal(inputs(render({ background: "#123456", accentElsewhere: true }), "color").map((i) => attr(i, "name")).filter(Boolean).join(), "background", "no accent field when it is asked elsewhere");
+
+  // The second colour is optional: "add" when empty, "remove" when set.
+  html = render({ background: "#123456", accent2: "" });
+  assert.ok(html.includes('data-testid="theme-add-second"') && !html.includes('data-testid="theme-remove-second"'));
+  html = render({ background: "#123456", accent2: "#7aa2ff" });
+  assert.ok(html.includes('data-testid="theme-remove-second"') && !html.includes('data-testid="theme-add-second"'));
+  assert.match(html, /data-testid="theme-accent2"[^>]*value="#7aa2ff"/);
+
+  // Readability advice: shown under the field, never blocks anything (no disabled control, the colours are still sent).
+  html = render({ background: "#ffffff", accent: "#fafafa", accent2: "", surface: "", text: "" });
+  assert.match(html, /data-testid="warn-accent"/, "advice under the field concerned");
+  assert.ok(!/ disabled(?=[=\s>/])/.test(html), "un conseil ne bloque rien");
+  assert.equal(attr(inputs(html, "color").find((i) => attr(i, "name") === "accent"), "value"), "#fafafa", "the chosen colour is kept as is");
+  // The same advice, as a plain list, when the field is not on screen (a palette chosen, simple version).
+  const hidden = render({ background: "#ffffff", accent: "#fafafa", accent2: "#fafafa", surface: "#ffffff", text: "#ffffff" });
+  assert.match(hidden, /data-testid="theme-contrast-warning"/);
+  assert.ok(!render().includes('data-testid="theme-contrast-warning"'), "no warning for a readable palette");
+
+  // These two stay text: a click ("Personnalisé" chosen with the colours of a palette; fields revealed in the simple version) needs a browser DOM, which the tests do not have.
   const src = fs.readFileSync("src/components/admin/ThemePicker.tsx", "utf8");
-  assert.match(src, /data-testid="theme-custom"/);
-  assert.match(src, /aria-pressed=\{custom\}/);
-  assert.match(src, /aria-pressed=\{on\}/);
-  assert.match(src, /matchPalette\(bg, ac, a2, sf, tx\)/);
   assert.match(src, /forced \? CUSTOM_PALETTE/);
-  // les noms des champs portent un préfixe (vide : background, accent… comme toujours ; `light_` / `dark_` pour un skin à deux modes)
-  assert.match(src, /name=\{`\$\{prefix\}background`\}/);
-  assert.match(src, /name=\{`\$\{prefix\}accent`\}/);
-  for (const n of ["accent2", "surface", "text"]) assert.match(src, new RegExp("<input type=\"hidden\" name=\\{`\\$\\{prefix\\}" + n + "`\\}"), n);
   assert.match(src, /showFields = advanced \|\| custom \|\| wantCustom/);
-  assert.match(src, /\{advanced && \(/, "surface et texte : version avancée seulement");
-  assert.match(src, /probableIllegibility\(/);
-  assert.doesNotMatch(src, /disabled=/, "un conseil ne bloque rien");
-  assert.match(src, /data-testid="theme-add-second"/);
-  assert.match(src, /data-testid="theme-remove-second"/);
   const page = fs.readFileSync("src/app/admin/(panel)/appearance/touches/page.tsx", "utf8");
   assert.match(page, /THEME_PRESETS\.map\(\(p\) => p\.id\)/);
   assert.match(page, /text: config\.textColor/);

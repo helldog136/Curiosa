@@ -86,6 +86,6 @@ test("the Updates page: Docker shows the command (copyable) instead of the Insta
 });
 
 test("the server records its version in the data folder once the module conversions are done (and only then)", () => {
-  const src = fs.readFileSync("src/instrumentation.ts", "utf8");
-  assert.ok(/converted = \(await runLegacySweep\(\{ startup: true \}\)\)\?\.done === true/.test(src) && /if \(converted\)[\s\S]{0,200}recordStartedVersion\(\)/.test(src));
+  const src = fs.readFileSync("src/core/startupSteps.ts", "utf8");
+  assert.ok(/ctx\.converted = \(await runLegacySweep\(\{ startup: true \}\)\)\?\.done === true/.test(src) && /if \(ctx\.converted\)[\s\S]{0,200}recordStartedVersion\(\)/.test(src));
 });
