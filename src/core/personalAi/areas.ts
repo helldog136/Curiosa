@@ -75,22 +75,27 @@ async function writable(userId: string, tokenId: string) {
   return { own, actor: user.email };
 }
 
+/** A write of the person on their own access: the "raise" refusal (raise.ts) cannot happen there, the person being the owner. */
+type OwnWrite<T> = Exclude<T, { ok: false; reason: "raise" }>;
+
 /** The person saves the levels by area of their own access (see `writeAreaLevels`): clipped to what they hold, journal `mcp.areas.set` in their name. */
-export async function setOwnAreaLevels(userId: string, tokenId: string, fingerprint: string, form: FormData): Promise<Own<LevelsWrite>> {
+export async function setOwnAreaLevels(userId: string, tokenId: string, fingerprint: string, form: FormData): Promise<Own<OwnWrite<LevelsWrite>>> {
   const w = await writable(userId, tokenId);
   if ("fail" in w) return { ok: false, reason: w.fail! };
   const { row, token } = w.own;
   if (row.categoryLevels === null || token.categoryLevels === undefined) return { ok: false, reason: "missing" };
-  return writeAreaLevels({ id: row.id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue: await listMcpToolCatalogue(), fingerprint, form, actor: w.actor });
+  const r = await writeAreaLevels({ id: row.id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue: await listMcpToolCatalogue(), fingerprint, form, actor: w.actor, actorId: userId });
+  return r.ok === false && r.reason === "raise" ? { ok: false, reason: "missing" } : (r as Own<OwnWrite<LevelsWrite>>); // the person owns this access: a raise is theirs, never refused
 }
 
 /** The person makes one choice of the advanced editor on their own access (see `writeToolException`): « Always » only for an action they hold, never a reserved one. */
-export async function setOwnToolException(userId: string, tokenId: string, tool: string, fingerprint: string, state: unknown): Promise<Own<ExceptionWrite>> {
+export async function setOwnToolException(userId: string, tokenId: string, tool: string, fingerprint: string, state: unknown): Promise<Own<OwnWrite<ExceptionWrite>>> {
   const w = await writable(userId, tokenId);
   if ("fail" in w) return { ok: false, reason: w.fail! };
   const { row, token } = w.own;
   if (row.categoryLevels === null || token.categoryLevels === undefined) return { ok: false, reason: "missing" };
-  return writeToolException({ id: row.id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue: await listMcpToolCatalogue(), tool, fingerprint, state, actor: w.actor });
+  const r = await writeToolException({ id: row.id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue: await listMcpToolCatalogue(), tool, fingerprint, state, actor: w.actor, actorId: userId });
+  return r.ok === false && r.reason === "raise" ? { ok: false, reason: "missing" } : (r as Own<OwnWrite<ExceptionWrite>>);
 }
 
 /** The person converts their own access to rights by area, with the same rights (the rule at the top of this file). */

@@ -1,6 +1,7 @@
 import { prisma } from "@/core/db";
 import { can, effectiveLevel, loadAdminUserById } from "@/core/auth/access";
 import { RANK } from "@/core/auth/rights";
+import { isSiteOwner } from "@/core/personalAi/raise";
 import { getPersonalPolicy, PERSONAL_AI_RIGHT, personalAiAllowed } from "./policy";
 import { sweepOrphanedAccesses } from "./lifecycle";
 import { record } from "../auditRecord";
@@ -37,6 +38,11 @@ export async function actorMayGiveTo(actorId: string, targetId: string): Promise
 
 /** The people who may own an access, for a select (name and e-mail only). With `forActor`: only those this person may give an access to (never above their own level). */
 export async function eligibleOwners(forActor?: string): Promise<{ id: string; name: string; email: string }[]> {
+  // (T-132 PR 1b) An access is created for oneself: only the owner of the site may choose someone else (raise.ts), so nobody else is offered a choice.
+  if (forActor !== undefined && !(await isSiteOwner(forActor))) {
+    const self = (await mayOwnAccess(forActor)) ? await prisma.user.findUnique({ where: { id: forActor }, select: { id: true, name: true, email: true } }) : null;
+    return self ? [self] : [];
+  }
   const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { id: true } });
   const out: { id: string; name: string; email: string }[] = [];
   for (const u of users) {

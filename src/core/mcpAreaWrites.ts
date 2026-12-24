@@ -1,4 +1,5 @@
 import { audit } from "@/core/permissions";
+import { mayRaise, raisesRights } from "@/core/personalAi/raise";
 import { allowedCount, proposeAreas, type AreaProposal, type ConversionAccess, type ConversionRefusal, type ConversionTool } from "@/core/services/mcp/areaConversion";
 import { areaRows, levelsToWrite, newlyManaged, screenFingerprint, type ScreenAccess, type ScreenTool } from "@/core/services/mcp/areaScreen";
 import { isMcpLevel, levelRank, type McpCategory, type McpLevel } from "@/core/services/mcp/categories";
@@ -18,13 +19,13 @@ import { exceptionToolOf, grantsWithChoice, isExceptionState, type ChoiceBlock, 
 /** The row as stored: the write happens only if it is still exactly this. */
 export type AreaRowText = { name: string; scope: string; grants: string; categoryLevels: string };
 
-export type LevelsWrite = { ok: true; after: number; changed: boolean } | { ok: false; reason: "changed" } | { ok: false; reason: "confirm"; area: McpCategory };
+export type LevelsWrite = { ok: true; after: number; changed: boolean } | { ok: false; reason: "changed" } | { ok: false; reason: "raise" } | { ok: false; reason: "confirm"; area: McpCategory };
 
 /**
  * Saves the levels by area that a form sent (`level.<area>` and `confirmManage`), for an access already in the new model. Journal `mcp.areas.set`: the actions allowed
  * before and after, and each area that changed. Nothing changed: no line, said saved.
  */
-export async function writeAreaLevels(input: { id: string; row: AreaRowText; access: ScreenAccess; catalogue: readonly ScreenTool[]; fingerprint: string; form: FormData; actor: string }): Promise<LevelsWrite> {
+export async function writeAreaLevels(input: { id: string; row: AreaRowText; access: ScreenAccess; catalogue: readonly ScreenTool[]; fingerprint: string; form: FormData; actor: string; /** The person who writes: only the owner of the access, or the site owner, may raise it (raise.ts). */ actorId: string }): Promise<LevelsWrite> {
   const { id, row, access, catalogue, actor } = input;
   const rows = areaRows(access, catalogue);
   if (screenFingerprint(access, rows) !== String(input.fingerprint ?? "")) return { ok: false, reason: "changed" };
@@ -36,6 +37,7 @@ export async function writeAreaLevels(input: { id: string; row: AreaRowText; acc
     if (next[r.area] === "manage" && levelRank(r.level) < levelRank("manage") && newlyManaged(r).length > 0 && !confirmed.has(r.area)) return { ok: false, reason: "confirm", area: r.area };
   }
   const changed = rows.filter((r) => (next[r.area] ?? "none") !== r.level);
+  if (changed.length && !(await mayRaise(input.actorId, id)) && raisesRights(access, { ...access, categoryLevels: next }, catalogue)) return { ok: false, reason: "raise" };
   const before = allowedCount(access, catalogue);
   if (!changed.length) return { ok: true, after: before, changed: false };
   if (!(await saveAreaLevelsIfUnchanged(id, row, next))) return { ok: false, reason: "changed" };
@@ -45,10 +47,10 @@ export async function writeAreaLevels(input: { id: string; row: AreaRowText; acc
   return { ok: true, after, changed: true };
 }
 
-export type ExceptionWrite = { ok: true; state: ExceptionState; title: string } | { ok: false; reason: "unknown" | "changed" } | { ok: false; reason: "blocked"; block: ChoiceBlock };
+export type ExceptionWrite = { ok: true; state: ExceptionState; title: string } | { ok: false; reason: "unknown" | "changed" } | { ok: false; reason: "raise" } | { ok: false; reason: "blocked"; block: ChoiceBlock };
 
 /** ONE choice of the advanced editor (« Follows the area », « Always », « Never »). Only `grants[tool]` changes. Journal `mcp.areas.exception`. */
-export async function writeToolException(input: { id: string; row: AreaRowText; access: ScreenAccess; catalogue: readonly ScreenTool[]; tool: string; fingerprint: string; state: unknown; actor: string }): Promise<ExceptionWrite> {
+export async function writeToolException(input: { id: string; row: AreaRowText; access: ScreenAccess; catalogue: readonly ScreenTool[]; tool: string; fingerprint: string; state: unknown; actor: string; actorId: string }): Promise<ExceptionWrite> {
   const { id, row, access, catalogue, actor } = input;
   const name = String(input.tool ?? "");
   if (!isExceptionState(input.state)) return { ok: false, reason: "unknown" };
@@ -59,7 +61,9 @@ export async function writeToolException(input: { id: string; row: AreaRowText; 
   if (tool.state === state) return { ok: true, state, title: tool.title };
   const block = tool.blocked[state];
   if (block) return { ok: false, reason: "blocked", block };
-  if (!(await saveGrantsIfUnchanged(id, row, grantsWithChoice(access.grants, name, state)))) return { ok: false, reason: "changed" };
+  const grants = grantsWithChoice(access.grants, name, state);
+  if (!(await mayRaise(input.actorId, id)) && raisesRights(access, { ...access, grants }, catalogue)) return { ok: false, reason: "raise" };
+  if (!(await saveGrantsIfUnchanged(id, row, grants))) return { ok: false, reason: "changed" };
   await audit(actor, "mcp.areas.exception", `${row.name}: ${name} ${tool.state}>${state}`.slice(0, 1000));
   return { ok: true, state, title: tool.title };
 }

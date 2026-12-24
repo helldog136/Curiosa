@@ -5,6 +5,7 @@ import { applyProfile, type AccessProfile } from "@/core/services/mcp/profiles";
 import { MAINTENANCE_PROFILE } from "@/core/services/mcp/access";
 import { canUse, isGranted, parseGrants, withinCeiling, type AccessToken, type Grants } from "@/core/services/mcp/access";
 import { ownerCeilingAllows } from "@/core/services/mcp/ownerCeiling";
+import { freeAccessName } from "@/core/services/mcp/accessNames";
 import { createToken, findTokenId, getTokenGrants, KEY_KIND, saveTokenGrants, saveTokenLevel, saveTokenPreset } from "@/core/services/mcp/tokens";
 import { buildPreset, presetLevels } from "@/core/services/mcp/presets";
 import type { AreaLevels, AreaPreset } from "@/core/services/mcp/categories";
@@ -145,16 +146,6 @@ export async function checkPersonalPassword(userId: string, password: unknown): 
   return user ? checkPassword(user, password) : "missing";
 }
 
-const NAME_MAX = 80;
-async function freeName(base: string, ignoreId?: string): Promise<string> {
-  const clean = base.replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
-  // The journal and the history attribute what an access did BY ITS NAME: a name is never reused, whether the access using it is live, removed, or was renamed since.
-  const taken = new Set((await prisma.apiToken.findMany({ where: ignoreId ? { id: { not: ignoreId } } : {}, select: { name: true } })).map((r) => r.name));
-  for (const line of await prisma.auditLog.findMany({ where: { action: "mcp.personal.rename" }, select: { target: true } })) taken.add(line.target.split(" -> ")[0] ?? "");
-  let name = clean;
-  for (let n = 2; taken.has(name); n++) name = `${clean.slice(0, NAME_MAX - 5)} (${n})`;
-  return name;
-}
 
 /**
  * Creates an access OWNED by this person (the signed-in one, read from the session by the caller). Several are allowed. Returns the access code, shown ONCE (only its hash is stored).
@@ -171,7 +162,7 @@ export async function createPersonalAccess(userId: string, input: { password: un
   if (!(await levelsFor(user.id)).includes(level)) return { ok: false, reason: "not_allowed" };
   const { scope, grants, categoryLevels } = await rightsForLevel(user.id, level, { profileOverride: input.profile === "full" ? "full" : undefined });
   const asked = typeof input.name === "string" ? input.name.trim() : "";
-  const name = await freeName(asked || `${user.name}, assistant`);
+  const name = await freeAccessName(asked || `${user.name}, assistant`);
   const code = await createToken(name, scope, user.email, { grants, ownerId: user.id, ...(categoryLevels ? { categoryLevels } : {}) });
   await journal(user.email, "mcp.personal.create", `${name} (level ${level}${categoryLevels ? ", by area" : ""})`);
   return { ok: true, code, id: await findTokenId(code), name };
@@ -194,7 +185,7 @@ export async function renameOwnPersonalAccess(userId: string, tokenId: string, n
   if (!user || !row) return { ok: false, reason: "missing" };
   const asked = typeof name === "string" ? name.trim() : "";
   if (!asked) return { ok: false, reason: "missing" };
-  const next = await freeName(asked, row.id);
+  const next = await freeAccessName(asked, row.id);
   await prisma.apiToken.update({ where: { id: row.id }, data: { name: next } });
   await journal(user.email, "mcp.personal.rename", `${row.name} -> ${next}`);
   return { ok: true, name: next };

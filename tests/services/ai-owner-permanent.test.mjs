@@ -120,7 +120,7 @@ test("owner deleted: every access is revoked, its pending requests expire, the j
   const a = await PA.createPersonalAccess(camille.id, { password: PASSWORD, name: "A", level: "maintenance" });
   const b = await PA.createPersonalAccess(camille.id, { password: PASSWORD, name: "B" });
   const c = await PA.createPersonalAccess(boss.id, { password: PASSWORD, name: "C", level: "maintenance" });
-  const { token: tokenOfInvited } = await createAccess({ name: "Invited AI", scope: "read", actorEmail: boss.email, ownerId: invited.id });
+  const { token: tokenOfInvited } = await createAccess({ name: "Invited AI", scope: "read", actorEmail: boss.email, actorId: boss.id, ownerId: invited.id });
   const invitedId = await T.findTokenId(tokenOfInvited);
   await db.prisma.user.update({ where: { id: invited.id }, data: { mustChangePassword: true } }); // a person who has not signed in yet (temporary password): a user row all the same
   for (const [x, who] of [[a, camille], [c, boss]]) await RQ.createRequest({ action: "module_update", plan, tokenId: x.id, tokenName: x.name, ownerId: who.id });

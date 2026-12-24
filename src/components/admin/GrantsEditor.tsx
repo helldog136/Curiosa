@@ -17,7 +17,7 @@ export type GrantsLabels = {
   savedTitle: string; savedReconnect: string; close: string; rejected: string; failed: string; unsavedNone: string;
 };
 
-type SaveResult = { ok: boolean; applied: string[]; rejected: { name: string; reason: "unknown" | "ceiling" }[] };
+type SaveResult = { ok: boolean; applied: string[]; rejected: { name: string; reason: "unknown" | "ceiling" }[]; error?: string };
 
 /**
  * THE RIGHTS PAGE OF AN AI ACCESS. Everything you change here is a DRAFT until you review the summary and save: profile buttons preset the boxes, each section has
@@ -92,7 +92,8 @@ export function GrantsEditor({ sections, labels, save, riskyApproval, profiles =
       const back = { ...draft };
       for (const name of Object.keys(sent)) back[name] = nextSaved[name] ?? false;
       setDraft(back);
-      if (res.rejected.length) setProblem(fill(labels.rejected, { n: res.rejected.length, list: res.rejected.map((r) => byName.get(r.name)?.tool.label ?? r.name).join(", ") }));
+      if (res.error) setProblem(res.error);
+      else if (res.rejected.length) setProblem(fill(labels.rejected, { n: res.rejected.length, list: res.rejected.map((r) => byName.get(r.name)?.tool.label ?? r.name).join(", ") }));
       else if (!res.applied.length) setProblem(labels.failed);
       else setProblem("");
       setDone(res.applied.length > 0);

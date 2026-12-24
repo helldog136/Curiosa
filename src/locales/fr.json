@@ -3135,6 +3135,8 @@
   "team.ai.where.open": "Ouvrir l'équipe →",
   "assistants.tab.owners": "Par personne",
   "assistants.error.owner": "Cette personne ne peut pas avoir d'accès IA.",
+  "assistants.error.raise": "Réservé à la personne propriétaire du site ou de cet accès. Demandez à l'une d'elles. Retirer des droits reste possible.",
+  "assistants.error.forSelf": "Un accès IA ne se crée que pour soi. Pour une autre personne, demandez à la personne propriétaire du site.",
   "myai.title": "Mes accès IA",
   "myai.help": "Chaque accès est vérifié à chaque demande. Il s'arrête si vous vous déconnectez partout ou changez de mot de passe.",
   "myai.level.read": "Lecture seule",

@@ -23,8 +23,8 @@ test("a restore revokes the accesses whose owner is not in the backup, with a jo
   await setSetting("setup.completed", true);
   const made = await B.createBackup(PW, { iterations: FAST }); // the backup knows only the owner
   const camille = await db.prisma.user.create({ data: { email: "camille@example.org", name: "Camille", role: "admin", passwordHash: "$2a$12$hash", locale: "en" } });
-  const mine = await createAccess({ name: "Mine", scope: "read", actorEmail: boss.email, ownerId: boss.id });
-  const hers = await createAccess({ name: "Hers", scope: "read", actorEmail: boss.email, ownerId: camille.id });
+  const mine = await createAccess({ name: "Mine", scope: "read", actorEmail: boss.email, actorId: boss.id, ownerId: boss.id });
+  const hers = await createAccess({ name: "Hers", scope: "read", actorEmail: boss.email, actorId: boss.id, ownerId: camille.id });
   const legacy = await createToken("Legacy", "read", "o"); // never had an owner
   const [mineId, hersId, legacyId] = await Promise.all([findTokenId(mine.token), findTokenId(hers.token), findTokenId(legacy)]);
   await RQ.createRequest({ action: "module_update", plan: { module: "m1", from: "1.0.0", to: "1.0.1" }, tokenId: hersId, tokenName: "Hers", ownerId: camille.id });

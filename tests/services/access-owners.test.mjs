@@ -179,18 +179,18 @@ test("a secret address keeps working for a migrated access and is never given to
 test("creation invariant: no code path creates an access without an owner who may own one", async () => {
   const owner = await mk("etoile_nord", "owner");
   const editor = await mk("nuage_clair", "editor");
-  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email }), /must belong to a person/);
-  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email, ownerId: "" }), /must belong to a person/);
-  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email, ownerId: "nobody" }), /may not own/);
-  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email, ownerId: editor.id }), /may not own/, "an editor holds no right and no override");
-  await assert.rejects(() => createProfileAccess({ name: "x", profile: "read", actorEmail: owner.email, catalogue: [] }), /must belong to a person/);
+  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email, actorId: owner.id }), /must belong to a person/);
+  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email, actorId: owner.id, ownerId: "" }), /must belong to a person/);
+  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email, actorId: owner.id, ownerId: "nobody" }), /may not own/);
+  await assert.rejects(() => createAccess({ name: "x", scope: "read", actorEmail: owner.email, actorId: owner.id, ownerId: editor.id }), /may not own/, "an editor holds no right and no override");
+  await assert.rejects(() => createProfileAccess({ name: "x", profile: "read", actorEmail: owner.email, actorId: owner.id, catalogue: [] }), /must belong to a person/);
   assert.equal(await db.prisma.apiToken.count(), 0);
-  const ok = await createAccess({ name: "Claude", scope: "read", actorEmail: owner.email, ownerId: owner.id });
+  const ok = await createAccess({ name: "Claude", scope: "read", actorEmail: owner.email, actorId: owner.id, ownerId: owner.id });
   assert.equal((await db.prisma.apiToken.findFirst()).ownerId, owner.id);
   assert.ok(ok.token.startsWith("vit_"));
   assert.equal((await audits("mcp.personal.assign")).length, 1);
   assert.ok(!JSON.stringify(await db.prisma.auditLog.findMany()).includes(ok.token));
-  const viaProfile = await createProfileAccess({ name: "Upkeep", profile: "assistant", actorEmail: owner.email, ownerId: owner.id, catalogue: await P.listMcpToolCatalogue() });
+  const viaProfile = await createProfileAccess({ name: "Upkeep", profile: "assistant", actorEmail: owner.email, actorId: owner.id, ownerId: owner.id, catalogue: await P.listMcpToolCatalogue() });
   assert.equal((await db.prisma.apiToken.findFirst({ where: { name: "Upkeep" } })).ownerId, owner.id);
   assert.ok(viaProfile.token);
 });
@@ -425,7 +425,9 @@ test("I1: nobody gives an access to a person above their own level, on creation 
   assert.equal(await OW.actorMayGiveTo(coord.id, admin.id), true);
   assert.equal(await OW.actorMayGiveTo(admin.id, coord.id), false);
   assert.equal(await OW.actorMayGiveTo(admin.id, admin.id), true);
-  assert.deepEqual((await OW.eligibleOwners(coord.id)).map((o) => o.email).sort(), ["camille@example.org", "lune_douce@example.org"]);
+  // (T-132 PR 1b) An access is created for oneself: only the owner of the site is offered other people.
+  assert.deepEqual((await OW.eligibleOwners(coord.id)).map((o) => o.email), ["lune_douce@example.org"]);
+  assert.deepEqual((await OW.eligibleOwners(owner.id)).map((o) => o.email).sort(), ["camille@example.org", "etoile_nord@example.org", "lune_douce@example.org"]);
   const code = await T.createToken("Claude", "read", "o");
   const id = await T.findTokenId(code);
   assert.deepEqual(await OW.assignOwner(id, owner.id, coord.email, coord.id), { ok: false, reason: "owner_not_allowed" });
@@ -536,7 +538,7 @@ test("N1, N5, N6, N7: unique field ids per person; the owner is journalled by e-
   // N5
   const u = await mk("etoile_nord", "owner");
   const { createAccess } = await import("@/core/mcpAccess");
-  await createAccess({ name: "Journal", scope: "read", actorEmail: u.email, ownerId: u.id });
+  await createAccess({ name: "Journal", scope: "read", actorEmail: u.email, actorId: u.id, ownerId: u.id });
   assert.equal((await audits("mcp.personal.assign"))[0].target, "Journal -> etoile_nord@example.org");
   // N6: a name used by a removed access, or by an access before a rename, is not given again
   const first = await PA.createPersonalAccess(u.id, { password: PASSWORD, name: "Claude" });
