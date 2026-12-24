@@ -167,9 +167,10 @@ test("a refusal says what is refused and what stays possible: one key FR+EN, on 
   for (const key of ["assistants.error.raise", "assistants.error.forSelf"]) {
     assert.ok(en[key] && fr[key], `${key} in both languages`);
     assert.notEqual(en[key], en["assistants.error.owner"]);
+    for (const l of [en, fr]) assert.ok(l[key].trim().split(/\s+/).length <= 20, `${key}: 20 words at most`);
   }
-  assert.match(en["assistants.error.raise"], /remove/i, "says what stays possible");
-  assert.match(fr["assistants.error.raise"], /retirer/i);
+  assert.match(en["assistants.error.raise"], /^Reserved to .*Ask .*remove/i, "R35: reserved to, ask, and what stays possible");
+  assert.match(fr["assistants.error.raise"], /^Réservé à .*Demandez .*[Rr]etirer/);
   const src = fs.readFileSync("src/app/admin/(panel)/assistants/actions.ts", "utf8");
   assert.ok((src.match(/assistants\.error\.raise/g) ?? []).length >= 5, "setGrant, applyGrants, resetGrants, area levels, tool exception");
   assert.doesNotMatch(src, /raise" \? t?\(?"assistants\.error\.owner"/, "a refused raise never reuses the owner text");
