@@ -53,11 +53,12 @@ test("markup: the preview shows under the files, one button per file when there 
   assert.doesNotMatch(one, /data-testid="rpv-files"/, "one file: no chooser");
   assert.doesNotMatch(one, /data-testid="rpv-phrase"/, "a placed text: the sentence is in the frame");
   assert.doesNotMatch(one, /data-testid="rpv-sound"/, "a picture has no sound button");
-  // several files: a chooser with a name for each button; a file without text: the sentence under the frame
+  // several files: a chooser with a name for each button; a file without a placed text shows NO sentence (the overlay never shows one under a file)
   const many = render(block(JSON.stringify([{ src: GIF }, { src: VID }, { src: SRC }])));
   assert.equal((many.match(/data-rpv-file=/g) ?? []).length, 3);
   assert.match(many, /aria-label="Montrer [^"]+"/);
-  assert.match(many, /data-testid="rpv-phrase"[^>]*>etoile_nord vous suit</);
+  assert.doesNotMatch(many, /data-testid="rpv-phrase"/, "a file without a placed text: the preview does not write a sentence the overlay would not show");
+  assert.ok(!many.includes("etoile_nord vous suit"), "the sample sentence is nowhere in the markup of a file without a placed text");
   // the files a gallery has are what the preview offers: a sound is not shown
   const sound = render({ ...block(JSON.stringify([{ src: SND }])), fields: [{ name: "variants", kind: "gallery", accept: ["image", "video", "audio"], label: "Fichiers", value: JSON.stringify([{ src: SND }]), compose: option }] });
   assert.doesNotMatch(sound, /data-reaction-preview/);
