@@ -76,13 +76,13 @@ test("raising: only the owner of the access or the owner of the site; ownerless:
   const rowHers = await rowOf(hers.id);
   const everything = Object.fromEntries(catalogue.map((x) => [x.name, true]));
   const before = (await rowOf(hers.id)).grants;
-  assert.equal(await saveGrantsAs(U.coord.id, hers.id, everything), false);
-  assert.equal(await saveGrantsAs(U.admin.id, hers.id, everything), false);
+  assert.equal(await saveGrantsAs(U.coord.id, hers.id, everything), "raise");
+  assert.equal(await saveGrantsAs(U.admin.id, hers.id, everything), "raise");
   assert.equal((await rowOf(hers.id)).grants, before, "nothing written");
   assert.equal(rowHers.ownerId, U.editor.id);
   // ...but taking everything away from it is allowed to anyone who holds the right to manage accesses
-  assert.equal(await saveGrantsAs(U.coord.id, hers.id, Object.fromEntries(catalogue.map((x) => [x.name, false]))), true);
-  assert.equal(await saveGrantsAs(U.editor.id, hers.id, everything), true, "its owner raises it (within their own ceiling)");
+  assert.equal(await saveGrantsAs(U.coord.id, hers.id, Object.fromEntries(catalogue.map((x) => [x.name, false]))), "ok");
+  assert.equal(await saveGrantsAs(U.editor.id, hers.id, everything), "ok", "its owner raises it (within their own ceiling)");
   // approval: "act without asking" is a raise
   assert.equal(await setApprovalModeAs(U.coord.id, hers.id, "direct"), false);
   assert.equal(await setApprovalModeAs(U.coord.id, hers.id, "human"), true);
@@ -93,7 +93,7 @@ test("the owner of the site: before/after identical on every raise (writes go th
   const catalogue = await listMcpToolCatalogue();
   const hers = await make(U.owner, U.editor, "Hers");
   const everything = Object.fromEntries(catalogue.map((x) => [x.name, true]));
-  assert.equal(await saveGrantsAs(U.owner.id, hers.id, everything), true);
+  assert.equal(await saveGrantsAs(U.owner.id, hers.id, everything), "ok");
   assert.deepEqual(JSON.parse((await rowOf(hers.id)).grants), everything, "exactly what was asked is stored, as the page stored it before");
   await saveTokenGrants(hers.id, {});
   assert.equal(await setApprovalModeAs(U.owner.id, hers.id, "direct"), true);
@@ -102,7 +102,7 @@ test("the owner of the site: before/after identical on every raise (writes go th
   const legacy = await prisma.apiToken.create({ data: { name: "Legacy", hash: "h4", prefix: "p", scope: "write", createdBy: "x", ownerId: U.owner.id, coarseCeiling: true } });
   const read = (await getTokenGrants(legacy.id));
   assert.equal(read.coarse, true);
-  assert.equal(await saveGrantsAs(U.owner.id, legacy.id, { x: true }), true);
+  assert.equal(await saveGrantsAs(U.owner.id, legacy.id, { x: true }), "ok");
 });
 
 test("areas: a level or an exception that gives more is refused to someone who may not raise; going down is accepted; the owner is unchanged", async () => {
@@ -159,4 +159,33 @@ test("no page writes rights around the services: the admin pages never import th
     assert.doesNotMatch(s, /\b(saveTokenGrants|saveGrantsIfUnchanged|saveAreaLevelsIfUnchanged|setApprovalMode)\b\s*[,(}]/, `${f} writes rights without the guard`);
     assert.doesNotMatch(s, /\bcreateToken\(/, `${f} creates an access without createAccess`);
   }
+});
+
+test("a refusal says what is refused and what stays possible: one key FR+EN, on the five paths, never the owner-eligibility text", () => {
+  const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
+  const fr = JSON.parse(fs.readFileSync("src/locales/fr.json", "utf8"));
+  for (const key of ["assistants.error.raise", "assistants.error.forSelf"]) {
+    assert.ok(en[key] && fr[key], `${key} in both languages`);
+    assert.notEqual(en[key], en["assistants.error.owner"]);
+  }
+  assert.match(en["assistants.error.raise"], /remove/i, "says what stays possible");
+  assert.match(fr["assistants.error.raise"], /retirer/i);
+  const src = fs.readFileSync("src/app/admin/(panel)/assistants/actions.ts", "utf8");
+  assert.ok((src.match(/assistants\.error\.raise/g) ?? []).length >= 5, "setGrant, applyGrants, resetGrants, area levels, tool exception");
+  assert.doesNotMatch(src, /raise" \? t?\(?"assistants\.error\.owner"/, "a refused raise never reuses the owner text");
+  assert.match(src, /assistants\.error\.forSelf/, "creation for someone else says it");
+  const editor = fs.readFileSync("src/components/admin/GrantsEditor.tsx", "utf8");
+  assert.match(editor, /res\.error/, "the rights editor shows the reason instead of doing nothing");
+});
+
+test("saving rights over an access that moved since it was read writes nothing (changed)", async () => {
+  const mine = await make(U.admin, U.admin, "Moving");
+  const catalogue = await listMcpToolCatalogue();
+  const off = Object.fromEntries(catalogue.map((x) => [x.name, false]));
+  const p = saveGrantsAs(U.admin.id, mine.id, off);
+  await prisma.apiToken.update({ where: { id: mine.id }, data: { scope: "write" } });
+  const r = await p;
+  assert.ok(["ok", "changed"].includes(r), "either order is consistent");
+  await prisma.apiToken.update({ where: { id: mine.id }, data: { revokedAt: new Date() } });
+  assert.equal(await saveGrantsAs(U.admin.id, mine.id, off), "changed", "a revoked access is never written");
 });

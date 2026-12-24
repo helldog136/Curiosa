@@ -146,7 +146,6 @@ export async function checkPersonalPassword(userId: string, password: unknown): 
   return user ? checkPassword(user, password) : "missing";
 }
 
-const freeName = (base: string, ignoreId?: string) => freeAccessName(base, ignoreId);
 
 /**
  * Creates an access OWNED by this person (the signed-in one, read from the session by the caller). Several are allowed. Returns the access code, shown ONCE (only its hash is stored).
@@ -163,7 +162,7 @@ export async function createPersonalAccess(userId: string, input: { password: un
   if (!(await levelsFor(user.id)).includes(level)) return { ok: false, reason: "not_allowed" };
   const { scope, grants, categoryLevels } = await rightsForLevel(user.id, level, { profileOverride: input.profile === "full" ? "full" : undefined });
   const asked = typeof input.name === "string" ? input.name.trim() : "";
-  const name = await freeName(asked || `${user.name}, assistant`);
+  const name = await freeAccessName(asked || `${user.name}, assistant`);
   const code = await createToken(name, scope, user.email, { grants, ownerId: user.id, ...(categoryLevels ? { categoryLevels } : {}) });
   await journal(user.email, "mcp.personal.create", `${name} (level ${level}${categoryLevels ? ", by area" : ""})`);
   return { ok: true, code, id: await findTokenId(code), name };
@@ -186,7 +185,7 @@ export async function renameOwnPersonalAccess(userId: string, tokenId: string, n
   if (!user || !row) return { ok: false, reason: "missing" };
   const asked = typeof name === "string" ? name.trim() : "";
   if (!asked) return { ok: false, reason: "missing" };
-  const next = await freeName(asked, row.id);
+  const next = await freeAccessName(asked, row.id);
   await prisma.apiToken.update({ where: { id: row.id }, data: { name: next } });
   await journal(user.email, "mcp.personal.rename", `${row.name} -> ${next}`);
   return { ok: true, name: next };
