@@ -74,6 +74,8 @@ export async function buildContext(mod: LoadedModule, instance: InstanceView, lo
     legacy: makeLegacy(mod.manifest, instance.id),
     // Refus par défaut : seul un contexte d'administration d'un humain (voir `forViewer`) répond autre chose que « non ».
     can: () => false,
+    // (core 0.66.0) Nobody by default: `forViewer` names the person in an administration context of a human, and nowhere else.
+    viewer: null,
     // Réglage « choix parmi » (0.2.0) : résolu à la demande, borné, jamais écrit ici (voir choice.ts).
     async resolveChoice(key: string) {
       const field = mod.manifest.settings.find((f) => f.key === key);
@@ -107,6 +109,8 @@ export function forViewer<T extends ModuleContext>(ctx: T, viewer: AdminUser | n
   // Les appels `ctx.api.services.call(…, { asCaller: true })` de cette action portent alors ses droits jusqu'au fournisseur (voir dependencies.ts).
   if (opts.carryRights === true) { const c = CALLERS.get(ctx); if (c) c.person = viewer; }
   const prefix = `${ctx.moduleId}:`;
+  // (core 0.66.0) Who looks: `id` and `name` only (never the e-mail, the level or the rights: `ctx.can` answers for those).
+  ctx.viewer = viewer ? Object.freeze({ id: viewer.id, name: viewer.name }) : null;
   ctx.can = (rightId: string) => typeof rightId === "string" && rightId !== "" && !rightId.includes(":") && can(viewer, prefix + rightId);
   return ctx;
 }

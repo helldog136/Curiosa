@@ -342,6 +342,7 @@ export function fakeCtx(opts = {}) {
   return {
     ...migrationApi,
     ...legacyApi,
+    viewer: null,   // (core 0.66.0) `{ id, name }` in an administration context, null elsewhere: a test that needs a person overrides it, e.g. `Object.assign(ctx, { viewer: { id: "u-camille", name: "Camille" } })`
     can: () => false,   // `ctx.can` exists in every context since core 0.2.0, false outside an administration context: a test that needs a right overrides it
     moduleId,
     instance: { id: `id-${key}`, key, basePath, name },
