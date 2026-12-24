@@ -278,6 +278,7 @@ function manifestTexts(man) {
   for (const g of man.optionalGroups ?? []) { add(`group:${g.id}.label`, "label", g.label); add(`group:${g.id}.addLabel`, "label", g.addLabel); add(`group:${g.id}.removeLabel`, "label", g.removeLabel); }
   for (const r of man.rights ?? []) { add(`right:${r.id}.label`, "label", r.label); add(`right:${r.id}.help`, "text", r.help); }
   for (const p of man.entryPanels ?? []) { add(`entryPanel:${p.id}.title`, "label", p.title); add(`entryPanel:${p.id}.help`, "text", p.help); }
+  for (const s of man.entrySwitches ?? []) { add(`entrySwitch:${s.id}.label`, "label", s.label); add(`entrySwitch:${s.id}.help`, "text", s.help); }
   for (const e of man.overlayElements ?? []) { add(`overlayElement:${e.id}.label`, "label", e.label); add(`overlayElement:${e.id}.description`, "text", e.description); }
   return out;
 }

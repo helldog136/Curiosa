@@ -293,8 +293,8 @@ test("no tool of the assistant (MCP) can read or set an access code: none of its
 test("only the single git() helper reads a code: no other file starts git with a credential", () => {
   const walk = (d, out = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p, out); else if (/\.(ts|tsx)$/.test(p)) out.push(p); } return out; };
   const users = walk("src").filter((f) => /accessCodeFor|accessEnv\(/.test(fs.readFileSync(f, "utf8"))).map((f) => f.replaceAll("\\", "/")).sort();
-  assert.deepEqual(users, ["src/core/gitAccess.ts", "src/core/modules/installer.ts"]);
-  const installer = fs.readFileSync("src/core/modules/installer.ts", "utf8");
+  assert.deepEqual(users, ["src/core/gitAccess.ts", "src/core/gitSource.ts"]);   // the helper moved from the module installer to gitSource.ts, shared with the skin installer
+  const installer = fs.readFileSync("src/core/gitSource.ts", "utf8") + fs.readFileSync("src/core/modules/installer.ts", "utf8");
   assert.ok(!/extraheader|Authorization|x-access-token/.test(installer.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")), "the installer builds no header itself");
   assert.ok(!/https:\/\/[^"'`\s]*@/.test(installer), "no credential in an address");
 });

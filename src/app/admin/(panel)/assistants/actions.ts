@@ -8,7 +8,7 @@ import { applyGrantChanges, setGrantInModel, type GrantRejection } from "@/core/
 import { writeAreaLevels, writeConversion, writeToolException } from "@/core/mcpAreaWrites";
 import { BLOCK_TEXT, CHOICE_TEXT, KEPT_TEXT } from "./areaLabels";
 import { createAccess, maintenanceAccessRights } from "@/core/mcpAccess";
-import { getTokenGrants, saveTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
+import { getTokenGrants, setUrlAccess, type TokenScope } from "@/core/services/mcp/tokens";
 import { isExceptionState } from "@/core/services/mcp/toolExceptions";
 import { audit } from "@/core/permissions";
 import { setNotifyMode } from "@/core/maintenance/settings";
@@ -19,6 +19,8 @@ import { setPersonOverride, isOverride } from "@/core/personalAi/policy";
 import { revokeAccess } from "@/core/personalAi/revoke";
 import { pausePersonalAccessById, revokePersonalAccessById } from "@/core/personalAi/service";
 import { actorMayGiveTo, mayOwnAccess } from "@/core/personalAi/owners";
+import { mayCreateFor } from "@/core/personalAi/raise";
+import { saveGrantsAs } from "@/core/mcpGrantWrites";
 import { accessHref, ASSISTANTS_HREF, TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
 import { addTrustedSource, MAX_SOURCES, parseSource, PRESET_SOURCE, removeTrustedSource, sourceLabel } from "@/core/trustedImageSources";
 import type { ActionState } from "@/components/admin/ActionForm";
@@ -48,10 +50,11 @@ export async function createTokenAction(_prev: CreateTokenState, formData: FormD
   const askedOwner = String(formData.get("owner") ?? "").trim();
   const ownerId = askedOwner || user.id;
   if (!(await mayOwnAccess(ownerId)) || !(await actorMayGiveTo(user.id, ownerId))) return { error: t("assistants.error.owner") };
+  if (!(await mayCreateFor(user.id, ownerId))) return { error: t("assistants.error.forSelf") };
   // (T-095 part 7) « Maintenance » is born by area (its preset, never wider than the marker it had); « Standard » stays in the old model: it starts from the modules'
   // defaults, which no preset reproduces without widening. Its page offers « Régler par domaine » (same rights) afterwards.
   const rights = maintenance ? await maintenanceAccessRights(ownerId, await listMcpToolCatalogue()) : null;
-  const { token } = await createAccess({ name, scope, actorEmail: user.email, ownerId, ...(rights ? { grants: rights.grants, ...(rights.categoryLevels ? { categoryLevels: rights.categoryLevels } : {}) } : {}), note: maintenance ? (rights?.categoryLevels ? "maintenance, by area" : "maintenance") : undefined });
+  const { token, name: finalName } = await createAccess({ name, scope, actorEmail: user.email, actorId: user.id, ownerId, ...(rights ? { grants: rights.grants, ...(rights.categoryLevels ? { categoryLevels: rights.categoryLevels } : {}) } : {}), note: maintenance ? (rights?.categoryLevels ? "maintenance, by area" : "maintenance") : undefined });
   if (maintenance) {
     // Validation humaine par défaut. (T-038 review) A new access is always a strict personal one: "act without asking" is never stored at creation, whatever the form says;
     // the person it belongs to chooses it afterwards on their own screen (setOwnPersonalApproval), with its confirmation.
@@ -61,7 +64,7 @@ export async function createTokenAction(_prev: CreateTokenState, formData: FormD
   }
   revalidatePath(ASSISTANTS_HREF);
   revalidatePath(TEAM_HREF);
-  return { created: { name, token, byUrl } };
+  return { created: { name: finalName, token, byUrl } };
 }
 
 /** Autorise ou retire la connexion par adresse secrète d'un jeton existant (propriétaire seulement). Le journal ne garde jamais l'adresse ni le jeton. */
@@ -92,15 +95,16 @@ export async function revokeTokenAction(id: string): Promise<void> {
  * Accorde ou retire UNE action à UN jeton. Effet immédiat : le serveur relit les accès à chaque
  * requête, le jeton n'a pas à être regénéré ni le site redéployé.
  */
-export async function setGrantAction(tokenId: string, toolName: string, enabled: boolean): Promise<{ ok: boolean }> {
-  const { user } = await adminCtx({ right: "core:mcp.tokens" });
+export async function setGrantAction(tokenId: string, toolName: string, enabled: boolean): Promise<{ ok: boolean; error?: string }> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const [token, catalogue] = await Promise.all([getTokenGrants(tokenId), listMcpToolCatalogue()]);
   const tool = catalogue.find((t) => t.name === toolName);
   // An access without an owner can only lose rights until someone owns it (0.47.0); an owned one is bounded by its owner at every request.
   if (!token || !tool || (enabled && !token.ownerId)) return { ok: false };
   // Plafond : on n'accorde pas une action qui écrit à un jeton « lecture seule ».
   if (enabled && !withinCeiling(tool, token.scope)) return { ok: false };
-  await saveTokenGrants(tokenId, setGrantInModel(token.grants, tool, enabled, token.categoryLevels !== undefined));
+  const saved = await saveGrantsAs(user.id, tokenId, setGrantInModel(token.grants, tool, enabled, token.categoryLevels !== undefined));
+  if (saved !== "ok") return { ok: false, error: saved === "raise" ? t("assistants.error.raise") : t("assistants.areas.screen.changed") };
   await audit(user.email, `mcp.grant.${enabled ? "on" : "off"}`, `${tokenId}:${toolName}`);
   revalidatePath(accessHref(tokenId));
   revalidatePath(TEAM_HREF);
@@ -111,15 +115,16 @@ export async function setGrantAction(tokenId: string, toolName: string, enabled:
  * Applies the changes made on the rights page in one go (after the owner reviewed the summary). Same rules as one single change; refused changes
  * come back with their reason. The journal gets one line with the counts and the names of the tools, never a value.
  */
-export async function applyGrantsAction(tokenId: string, changes: Record<string, boolean>): Promise<{ ok: boolean; applied: string[]; rejected: GrantRejection[] }> {
-  const { user } = await adminCtx({ right: "core:mcp.tokens" });
+export async function applyGrantsAction(tokenId: string, changes: Record<string, boolean>): Promise<{ ok: boolean; applied: string[]; rejected: GrantRejection[]; error?: string }> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const [token, catalogue] = await Promise.all([getTokenGrants(tokenId), listMcpToolCatalogue()]);
   if (!token) return { ok: false, applied: [], rejected: [] };
   // No owner: turning rights OFF only (0.47.0).
   const clean = Object.fromEntries(Object.entries(changes ?? {}).slice(0, 500).filter(([, v]) => typeof v === "boolean" && (token.ownerId || v === false)));
   const result = applyGrantChanges(token.grants, token.scope, catalogue, clean, token.categoryLevels !== undefined);
   if (result.applied.length) {
-    await saveTokenGrants(tokenId, result.grants);
+    const saved = await saveGrantsAs(user.id, tokenId, result.grants);
+    if (saved !== "ok") return { ok: false, applied: [], rejected: [], error: saved === "raise" ? t("assistants.error.raise") : t("assistants.areas.screen.changed") };
     const on = result.applied.filter((n) => clean[n]);
     const off = result.applied.filter((n) => !clean[n]);
     await audit(user.email, "mcp.grants.apply", `${tokenId}: +${on.length} -${off.length} (${result.applied.slice(0, 20).join(", ")})`);
@@ -141,7 +146,8 @@ export async function resetGrantsAction(tokenId: string, instanceKey: string | n
   // (T-095 part 8) By area, « Never » on a tool listed whatever the rights (`ALWAYS_LISTED`) now refuses it: « turn everything off » leaves them as they are, so that an
   // assistant can still say what it lacks (in the old model a `false` there never did anything).
   for (const tool of catalogue.filter((t) => (instanceKey === null || t.source === instanceKey) && !(byArea && mode === "none" && ALWAYS_LISTED.has(t.name)))) grants = setGrantInModel(grants, tool, mode === "defaults" ? defaultFor(tool, grants) : false, byArea);
-  await saveTokenGrants(tokenId, grants);
+  const saved = await saveGrantsAs(user.id, tokenId, grants);
+  if (saved !== "ok") return { error: saved === "raise" ? t("assistants.error.raise") : t("assistants.areas.screen.changed") };
   await audit(user.email, `mcp.grants.${mode}`, `${tokenId}:${instanceKey ?? "all"}`);
   revalidatePath(accessHref(tokenId));
   revalidatePath(TEAM_HREF);
@@ -259,8 +265,8 @@ export async function setAreaLevelsAction(tokenId: string, fingerprint: string, 
   if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
   const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
   if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
-  const r = await writeAreaLevels({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, fingerprint, form: formData, actor: user.email });
-  if (!r.ok) return { error: r.reason === "confirm" ? t("assistants.areas.screen.confirmNeeded", { area: t(`aim.area.${r.area}`) }) : t("assistants.areas.screen.changed") };
+  const r = await writeAreaLevels({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, fingerprint, form: formData, actor: user.email, actorId: user.id });
+  if (!r.ok) return { error: r.reason === "confirm" ? t("assistants.areas.screen.confirmNeeded", { area: t(`aim.area.${r.area}`) }) : r.reason === "raise" ? t("assistants.error.raise") : t("assistants.areas.screen.changed") };
   if (r.changed) { revalidatePath(accessHref(id)); revalidatePath(TEAM_HREF); }
   return { ok: t("assistants.areas.screen.saved", { n: r.after }) };
 }
@@ -283,8 +289,8 @@ export async function setToolExceptionAction(tokenId: string, toolName: string, 
   if (!row || row.revokedAt || row.categoryLevels === null) return { error: t("myai.error.missing") };
   const [token, catalogue] = await Promise.all([getTokenGrants(id), listMcpToolCatalogue()]);
   if (!token || token.categoryLevels === undefined) return { error: t("myai.error.missing") };
-  const r = await writeToolException({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, tool: toolName, fingerprint, state, actor: user.email });
-  if (!r.ok) return { error: t(r.reason === "blocked" ? BLOCK_TEXT[r.block] : r.reason === "changed" ? "assistants.areas.screen.changed" : "assistants.areas.tools.unknown") };
+  const r = await writeToolException({ id, row: { name: row.name, scope: row.scope, grants: row.grants, categoryLevels: row.categoryLevels }, access: { ...token, categoryLevels: token.categoryLevels }, catalogue, tool: toolName, fingerprint, state, actor: user.email, actorId: user.id });
+  if (!r.ok) return { error: t(r.reason === "blocked" ? BLOCK_TEXT[r.block] : r.reason === "changed" ? "assistants.areas.screen.changed" : r.reason === "raise" ? "assistants.error.raise" : "assistants.areas.tools.unknown") };
   revalidatePath(accessHref(id));
   revalidatePath(TEAM_HREF);
   return { ok: t(CHOICE_TEXT[r.state].done, { action: r.title }) };

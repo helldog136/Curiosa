@@ -165,7 +165,7 @@ export async function saveAreaLevelsIfUnchanged(id: string, from: { scope: strin
  * (T-095 part 6) Writes the exceptions per tool (`grants`) of an access ALREADY in the new model, in ONE statement, only if the row is still exactly the one the editor
  * was computed from (not revoked, same stored levels, same exceptions, same scope). The levels by area are never touched. Returns false when nothing was written.
  */
-export async function saveGrantsIfUnchanged(id: string, from: { scope: string; grants: string; categoryLevels: string }, grants: Grants): Promise<boolean> {
+export async function saveGrantsIfUnchanged(id: string, from: { scope: string; grants: string; categoryLevels: string | null }, grants: Grants): Promise<boolean> {
   const done = await prisma.apiToken.updateMany({ where: { id, revokedAt: null, scope: from.scope, grants: from.grants, categoryLevels: from.categoryLevels }, data: { grants: JSON.stringify(grants) } });
   return done.count === 1;
 }
@@ -320,6 +320,20 @@ export async function getTokenGrants(id: string): Promise<{ scope: TokenScope; g
   const scope: TokenScope = row.scope === "write" ? "write" : "read";
   if (row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: row.coarseCeiling, personal: await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt }), ...(row.kind === OAUTH_KIND ? { oauth: true } : {}), ...(row.kind === KEY_KIND && !row.coarseCeiling && scope === "write" && (await personalKeyPowerIds()).has(id) ? { keyPowers: true } : {}), ...areasOf(row) };
   return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(id), ...areasOf(row) };
+}
+
+/**
+ * (T-132 lot 1) The access of a row exactly as the SERVER sees it on a request (same fields as `authenticateValue` and `authenticateOAuth`): the owner as seen now, the
+ * legacy flag, OAuth, personal-key powers, full powers. For the admin screens that SHOW what an access can do: they must read the same ceiling as the real calls, never a
+ * bare access without its owner (which skips the ceiling). It reads, never writes; it does not check that the access is live (the callers list live rows).
+ */
+export type AccessRow = { id: string; scope: string; grants: string | null; kind: string; ownerId: string | null; coarseCeiling: boolean; pausedAt: Date | null; categoryLevels?: string | null };
+export async function accessOfRow(row: AccessRow): Promise<Omit<AuthedToken, "id" | "name">> {
+  const scope: TokenScope = row.scope === "write" ? "write" : "read";
+  if (!row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(row.id), ...areasOf(row) };
+  const personal = await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt });
+  if (row.kind !== KEY_KIND) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: false, oauth: true, personal, ...areasOf(row) };
+  return { scope, grants: parseGrants(row.grants), fullPowers: row.coarseCeiling && scope === "write" && (await fullPowersIds()).includes(row.id), ownerId: row.ownerId, coarse: row.coarseCeiling, personal, ...(!row.coarseCeiling && scope === "write" && (await personalKeyPowerIds()).has(row.id) ? { keyPowers: true } : {}), ...areasOf(row) };
 }
 
 /** (T-022) An OAuth access row is usable only when: it is kind "oauth" with an owner and a grant, OAuth is on, and that grant is not revoked nor past its absolute end. */

@@ -214,6 +214,7 @@ Validé à l'installation et au chargement (zod, `src/core/modules/manifest.ts`)
 | `offers` / `requires` | **Dépendances** : services que le module offre aux autres / dont il a besoin (voir « dépendances entre modules »). 10 au plus chacun. `requires[].optional: true` (cœur 0.2.0) : besoin **facultatif**, le module fonctionne sans. |
 | `consumes` / `provides` | Sujets que le module digère / expose (voir « sujets »). 10 au plus chacun. |
 | `entryPanels` | **Sections ajoutées à l'éditeur d'entrée d'un autre module** (voir « Ajouter une section à l'éditeur d'un autre module »). 5 au plus : `{ "id", "for": { "topic" } ou { "module" }, "title", "help"? }`. |
+| `entrySwitches` | (cœur 0.66.0) **Colonnes à interrupteur ajoutées à la liste des entrées d'un autre module** (voir « Ajouter un interrupteur à la liste des entrées d'un autre module »). 5 au plus : `{ "id", "for": { "topic" } ou { "module" }, "label", "help"?, "right" }` ; `right` est un droit de CE module (`rights`, `open` ou `history`). Un cœur plus ancien ignore la clé. |
 | `mcp` | Actions proposées à l'API MCP (voir « API MCP »). 60 au plus. |
 | `content` | Module à contenu : le cœur fournit l'éditeur d'entrées et les pages (voir ci-dessous). |
 | `onboarding` | Comment le module participe à la première installation (voir ci-dessous). |
@@ -260,7 +261,7 @@ fidèlement (le test de l'exemple vérifie qu'elles correspondent au code), elle
 | `topics` | le module fournit (`exports`) ou consomme (`ctx.api.topics.collect`) des sujets |
 | `overlay` | le code définit `overlay` (source navigateur OBS) |
 | `mcp` | le module déclare des actions `mcp` |
-| `admin` | le code définit `adminPanel` / `adminActions` / `entryPanels` |
+| `admin` | le code définit `adminPanel` / `adminActions` / `entryPanels` / `entrySwitches` |
 | `mail` | le module appelle `ctx.api.mail.send` |
 | `rawg` | **dépréciée depuis la 0.3.0** (toujours acceptée) : le module appelle `ctx.api.rawg.cover`, simple relais vers le service `game.cover` ; préférez ce service (voir « Jaquettes de jeux (RAWG) ») |
 | `privacy` | (cœur 0.2.6) le module appelle `ctx.api.privacy.declarations()` (lire ce que les autres modules déclarent récolter) |
@@ -292,7 +293,8 @@ ce que chacun permet ; un module dit ici quels droits il propose :
 - `default` : ce que reçoivent les rôles prédéfinis. Administration : oui, sauf `"admin": false`. Rédaction : non, sauf `"editor": true`.
 - Lire un droit : `ctx.can("email.view")` (voir « Le contexte `ctx` »), ou protéger une action : `adminActions: { save: { right: "phone.edit", run } }`
   (le cœur vérifie `<module>:open` ET `<module>:phone.edit` **avant** d'appeler `run`).
-- Un cœur plus ancien ignore cette clé et n'a pas `ctx.can` : traitez son absence comme un refus.
+- Un cœur plus ancien ignore cette clé et n'a pas `ctx.can` : un module qui s'en sert exige `minCore` ≥ 0.2.0 et appelle `ctx.can` sans garde.
+- Savoir QUI regarde (pour dire qu'une chose appartient à une personne) : `ctx.viewer` (`{ id, name }`, cœur 0.66.0) ; jamais son e-mail.
 
 ### Réglages (`settings`)
 
@@ -842,6 +844,7 @@ export default {
   adminPanel:   async (ctx, { query }) => [{ type: "heading", text: "…" }],
   adminActions: { save: async (ctx, values) => ({ ok: "Enregistré." }) },
   entryPanels:  { "ma-section": { render: async (ctx, entry) => [/* blocs */], actions: { save: async (ctx, entry, values) => ({ ok: "Enregistré." }) } } },
+  entrySwitches: { "mon-interrupteur": { read: async (ctx, entries) => ({ /* [entry.id]: true | false */ }), toggle: async (ctx, entry, on) => ({ ok: "Enregistré." }) } },
   mcp:      { my_action: async (ctx, args, actor) => ({ done: true }) },
   migrations: { 2: async (ctx) => { /* données v1 → v2 */ } },
   backup:   { readable: async (ctx) => [{ path: "data.csv", content: "…" }] },
@@ -869,6 +872,8 @@ un slot en échec disparaît, une section en échec donne `[]`, une page en éch
 | `adminActions.<nom>` | un bloc `adminForm` ou un bouton de ligne | `ctx`, `values` (texte) | `{ ok?, error?, redirect? }` (`grid?` pour une `generateAction` de `gridEditor`) |
 | `entryPanels.<id>.render` | on ouvre l'éditeur d'une entrée d'un module visé (déclaré dans `entryPanels` du manifeste) | `ctx` (de CETTE instance), `entry` (`EntryPanelTarget`), `{ advanced, role }` (mode avancé de la personne ; son rôle `owner`, `admin` ou `editor`) | blocs ; `[]` masque la section |
 | `entryPanels.<id>.actions.<nom>` | un bloc `adminForm` ou un bouton de ligne de la section | `ctx`, `entry`, `values` (texte) | `{ ok?, error? }` (`redirect` est ignoré) |
+| `entrySwitches.<id>.read` | on ouvre la liste des entrées d'un module visé (déclaré dans `entrySwitches` du manifeste), pour une personne qui a le droit `right` | `ctx` (de CETTE instance, `ctx.can` vaut pour la personne), `entries` (les `EntryPanelTarget` des lignes affichées : une page, 50 au plus) | `{ [entry.id]: true \| false }` ; appelé UNE fois par page |
+| `entrySwitches.<id>.toggle` | la personne bascule l'interrupteur d'une ligne | `ctx`, `entry` (relue en base par le cœur), `on` (l'état VOULU, jamais « inverser ») | `{ ok?, error? }` ; `error` (texte du module, montré tel quel et non traduit par le cœur) fait revenir l'interrupteur en arrière |
 | `mcp.<action>` | un assistant appelle l'action | `ctx`, `args` validés, `actor` | une valeur JSON |
 | `migrations.<N>` | après une mise à jour du module ou une restauration, pour chaque instance dont les données sont en retard | `ctx` | rien (lever une erreur annule tout) |
 | `backup.readable` | on exporte une sauvegarde | `ctx` | liste de `{ path, content }` |
@@ -1502,9 +1507,10 @@ Chaque fonction du module reçoit un `ctx` (`ModuleContext`) ; les slots reçoiv
 | `ctx.overlay` | (core 0.19.0) compositions of alerts (text placed on a picture; (0.21.0) on a video: `features: ["video"]`, `alertSeconds(c)`, `isVideoSrc(src)`; (0.25.0) for assistants: `preview`, `renderKit`, `explainErrors`, `mcpImage`): `composeScript()` and `composeCss()` (the core's engine for an overlay page), `checkComposition(raw, { src, variables, maxBoxes, formats })` (codes by path, every problem at once), `resolveComposition(c, { phrase, values })` (texts filled, what the page receives), `copyPlacement(c, src)`, `defaultComposition(src)`. Pure functions, nothing read or written. Absent on an older core: test `typeof ctx.overlay?.composeScript === "function"` and keep showing the media alone. See "Compositions". (core 0.25.0) Also `tokens(query, selector?)` (the common-style tokens of an overlay element as one rule), `tvFactor(query)` and `tvTokens(query)` (the TV type scale): see docs/OVERLAY-ELEMENTS.md, section 3. |
 | `ctx.search` | (core 0.38.0, no permission) the matching rule of the live search for a list the module paginates itself: `fold(text)`, `query(raw)` (the `q` of the address, trimmed, 80 characters at most) and `matches(parts, raw)` (accents and case ignored, every word found, empty search = everything). See « Server search ». Absent on an older core. In tests, `fakeCtx()` has it (`fakeCtx({ search: null })` = an older core). |
 | `ctx.legacy` | (cœur 0.2.0) réglages hérités de **cette** instance déclarés dans `legacySettings` : `keys()`, `get(clé)`, `clear(clé)` (voir « Réglages hérités et plancher »). Absent sur un cœur plus ancien. |
-| `ctx.can("droit")` | (cœur 0.2.0) la personne qui regarde l'administration a-t-elle ce droit du module (identifiant **local**, voir « Droits (`rights`) ») ? Vrai seulement dans `adminPanel`, `adminActions` et `entryPanels` ; **toujours faux** ailleurs (page publique, route, overlay, tâche, service, MCP). Absent sur un cœur plus ancien : traitez l'absence comme un refus. |
+| `ctx.can("droit")` | (cœur 0.2.0) la personne qui regarde l'administration a-t-elle ce droit du module (identifiant **local**, voir « Droits (`rights`) ») ? Vrai seulement dans `adminPanel`, `adminActions` et `entryPanels` ; **toujours faux** ailleurs (page publique, route, overlay, tâche, service, MCP). Toujours présent depuis la 0.2.0 : un module à `minCore` ≥ 0.2.0 l'appelle directement, sans garde. |
+| `ctx.viewer` | (cœur 0.66.0, `minCore: "0.66.0"`) la personne qui regarde l'administration : `{ id, name }` dans un contexte d'administration d'un humain (`adminPanel`, `adminActions`, `entryPanels`, `entrySwitches`), `null` partout ailleurs (page publique, route, overlay, tâche, assistant IA et fournisseur d'un service appelé avec `asCaller` : il apprend ce que la personne peut faire, jamais qui elle est). Jamais l'e-mail, le niveau ni les droits (`ctx.can` répond pour les droits). `id` est stable (celui du sujet `core.user`) : c'est ce qu'un module garde pour dire qu'une chose appartient à une personne. Un cœur plus ancien n'a pas la clé. |
 
-| `ctx.can("droit")` | (cœur 0.2.0) la personne qui regarde l'administration a-t-elle ce droit du module (identifiant **local**, voir « Droits (`rights`) ») ? Vrai seulement dans `adminPanel`, `adminActions`, `entryPanels`, le `create` d'un réglage `choice` (appelé pour la personne connectée) et une méthode de service listée dans `offers[].callerRights` appelée avec `{ asCaller: true }` depuis une `adminAction` (cœur 0.2.4) ; **toujours faux** ailleurs (page publique, route, overlay, tâche, service, MCP). Absent sur un cœur plus ancien : traitez l'absence comme un refus. |
+| `ctx.can("droit")` | (cœur 0.2.0) la personne qui regarde l'administration a-t-elle ce droit du module (identifiant **local**, voir « Droits (`rights`) ») ? Vrai seulement dans `adminPanel`, `adminActions`, `entryPanels`, le `create` d'un réglage `choice` (appelé pour la personne connectée) et une méthode de service listée dans `offers[].callerRights` appelée avec `{ asCaller: true }` depuis une `adminAction` (cœur 0.2.4) ; **toujours faux** ailleurs (page publique, route, overlay, tâche, service, MCP). Toujours présent depuis la 0.2.0 : un module à `minCore` ≥ 0.2.0 l'appelle directement, sans garde. |
 | `ctx.resolveChoice("clé")` | (cœur 0.2.0) résout un réglage `choice` : `{ status: "chosen" \| "only", id, label }`, `{ status: "missing", id?, label? }`, ou `none` / `ambiguous` / `unverified`. Borné à 3 s, ne lève jamais, n'écrit rien. Voir « Réglage `choice` ». |
 
 ### `ctx.api`
@@ -1576,6 +1582,7 @@ async function increment(ctx, name) {
 | `ctx.api.entries.list({ instance?, locale?, limit? })` | lecture | entrées publiées (`EntrySummary`) ; par défaut celles de l'instance courante ; **200 au plus** (sans `limit`, ou au-delà : 200), dans l'ordre de la liste publique (non expirées d'abord, puis expirées) ; pour tout lire, passez par `ctx.api.topics.collectPage` |
 | `ctx.api.siteUrl` | lecture | adresse publique du site, sans `/` final |
 | `ctx.api.links.measured(url, opts?)` | service | (cœur après 0.5.0, aucune permission) l'adresse à mettre dans un **bouton qui mène hors du site** : si la personne qui gère le site a activé « Compter les clics sur mes liens » et possède un lien court **actif** (ni coupé, ni terminé) vers cette destination, vous recevez le chemin de ce lien court (`/ig`), sinon `url` telle quelle. `{ absolute: true }` donne l'adresse complète (e-mail, flux). Seules les adresses `http(s)` vers un autre site sont concernées. Ne lève jamais et ne lit rien de la personne qui visite : `<a href={await ctx.api.links.measured(url)}>`. Le cœur applique déjà la même règle au menu, à l'en-tête (dont les boutons de réseaux fournis par le sujet `social.link`) et aux listes de contenus ; ce service sert aux boutons que votre module écrit lui-même. Déclarez `minCore` avec la version qui le contient. |
+| `ctx.api.social.profile(value)` | service | (core after 0.65.0, no permission, declare `"minCore"` with that version) `{ url, handle, tag }` for a pasted profile address read with the `social` block of YOUR manifest, or `null` (empty, malformed, another site, no valid block). The same function the core uses for the `social.link` button of a network without code (see "A network without code" above). Pure; never throws. |
 | `ctx.api.rateLimit.check(scope, key?)` / `fail` / `succeed` | service | (core 0.62.0, no permission; declare `"minCore": "0.62.0"`) a limiter for FAILED attempts, so that a module never writes its own. See [Rate-limiting failed attempts](#rate-limiting-failed-attempts-ctxapiratelimit). |
 | `ctx.api.visitor.fingerprint(request, scope?)` | service | (cœur 0.2.6, aucune permission) une **empreinte** de 22 caractères de la personne à l'origine de la requête (celle d'une `route`, ou ses `Headers`), pour une limite de débit : `const who = ctx.api.visitor.fingerprint(request, "envoi")`. **À utiliser à la place de la lecture de `X-Forwarded-For`**, dont le début est écrit par la personne qui visite (un robot change d'adresse inventée à chaque envoi et passe sous la limite). Le cœur prend l'entrée ajoutée par SON proxy (règle de [SECURITE.md](SECURITE.md#derrière-un-reverse-proxy) ; IPv6 par réseau /64) et rend un HMAC avec un sel au hasard, gardé en mémoire, renouvelé chaque jour, propre à votre module et à `scope` : non réversible, jamais l'adresse. Le cœur ne garde rien par personne ; bornez vos propres compteurs (par exemple 5 000 empreintes, les plus anciennes oubliées) et ne gardez que l'empreinte. Sans proxy devant le site, toutes les personnes qui visitent ont la même empreinte. Le kit signale (conseil `routes.visitorIp`) la lecture directe de ces en-têtes. |
 | `ctx.api.log.write({ action, target?, level?, data? })` | écriture | (cœur 0.6.0, aucune permission) écrit une ligne au journal du cœur : renvoie `true`/`false`, ne lève jamais. Voir `logEvents` : champs non déclarés écartés, acteur déduit par le cœur, bornes à l'écriture. |
@@ -2105,6 +2112,56 @@ export default {
 - **Orphelins** : si l'entrée est supprimée, votre donnée ne l'est pas ; nettoyez-la vous-même (une tâche `tasks` qui compare avec `ctx.api.entries.list`).
 - **Test** : la vérification de conformité (`npm run module:check`) appelle `render` et les actions avec une fausse fiche (`{ id: "e0", title, slug: "demo-0", path, instance, published: true }`), y compris avec des données piégées, et contrôle que chaque bouton vise une action de la section.
 
+## Ajouter un interrupteur à la liste des entrées d'un autre module
+
+(Cœur 0.66.0.) Un module peut ajouter **une colonne à la liste des entrées d'un autre module** (la page Contenu du cœur) : **un interrupteur par ligne**, par exemple « Premium » sur les fiches de sponsors, sans ouvrir chaque fiche.
+Même principe que `entryPanels` : la donnée reste chez le module qui ajoute la colonne, le module hôte **ne sait rien** de la colonne, et sans le module fournisseur (installé et actif) la liste reste exactement ce qu'elle était.
+
+Dans `module.json` (permission `admin`, et un droit dans `rights`) :
+
+```json
+"rights": [{ "id": "premium.edit", "label": { "en": "Change premium partners", "fr": "Changer les partenaires premium" } }],
+"entrySwitches": [
+  { "id": "premium",
+    "for": { "topic": "sponsor.card" },
+    "label": { "en": "Premium", "fr": "Premium" },
+    "help": { "en": "Shown in the premium overlay.", "fr": "Affiché dans l'overlay premium." },
+    "right": "premium.edit" }
+]
+```
+
+`for` désigne les entrées comme pour `entryPanels` (un sujet fourni par le module hôte, ou à défaut un module ; exactement l'un des deux). `label` est le titre de la colonne : il est écrit **une fois**, au-dessus de la liste, jamais sur chaque ligne (R14).
+`help` (facultatif) va dans une bulle « ? ». `right` est **obligatoire** : un droit de CE module (déclaré dans `rights`, ou `open` / `history` ; jamais celui d'un autre module ni un droit du cœur). 5 colonnes au plus, un `id` une seule fois.
+
+Dans le code :
+
+```js
+export default {
+  entrySwitches: {
+    premium: {
+      // Appelé UNE fois par page de la liste, avec les lignes affichées (`entry` : { id, title, slug, path, instance, published }).
+      async read(ctx, entries) {
+        const on = new Set((await ctx.api.store.list("premium")).map((r) => r.data.entryId));
+        return Object.fromEntries(entries.map((e) => [e.id, on.has(e.id)]));   // une ligne absente vaut « désactivé »
+      },
+      // `on` est l'état VOULU. Validez ce qui doit l'être (le titre est modifiable par la Rédaction) ; `{ error }` fait revenir l'interrupteur en arrière.
+      async toggle(ctx, entry, on) {
+        if (on && !entry.published) return { error: ctx.t("premium.draft") };
+        // … enregistrer ou retirer, sous la clé entry.id …
+        return { ok: ctx.t("saved") };
+      },
+    },
+  },
+};
+```
+
+- **Qui voit la colonne** : seulement une personne qui détient le droit `right` (la personne propriétaire et l'Administration par défaut ; la Rédaction seulement si le droit lui est donné, `default.editor: true` ; un rôle personnalisé qui a ce seul droit en plus de la modification des contenus). Le droit `<module>:open` n'est pas exigé. Sans le droit, rien n'est dessiné et `read` n'est pas appelé (R35).
+- **Qui peut agir** : le cœur refuse l'action sans ce droit, **relu en base à chaque requête**, avant d'appeler votre `toggle`. Il relit aussi l'entrée et vérifie que la colonne la vise : le navigateur n'envoie que des identifiants et l'état voulu. Masquer n'est jamais la protection.
+- **Ce que la personne voit** : un interrupteur par ligne (R17, R37), qui montre l'état par sa position, sa couleur et sa forme, sans mot d'état écrit. Son nom accessible garde l'entrée, la colonne et l'état (« Fiche d'exemple : Premium, activé »). Le retour s'écrit à côté de l'interrupteur, qui revient en arrière si `toggle` répond `error`, plante ou ne répond pas.
+- **Journal d'audit** : `module.<clé de l'instance>.entry.<id>.on` ou `.off`, sans contenu ; rien n'est consigné quand `toggle` échoue.
+- **Une erreur dans `read`** (exception) masque cette seule colonne et s'inscrit dans le journal du serveur ; la liste s'affiche toujours. Une exception dans `toggle` donne « Enregistrement impossible » sans détail à l'écran.
+- **Test** : la vérification de conformité (`npm run module:check`) appelle `read` avec une fausse ligne (`{ id: "e0", title, slug: "demo-0", … }`), exige un objet `{ identifiant: vrai ou faux }`, appelle `toggle` à l'état voulu `true` puis `false`, y compris avec des données piégées, et contrôle que module.json annonce ce que le code fournit (et inversement).
+
 ## API MCP : exposer des actions aux assistants
 
 Le cœur héberge un serveur MCP (`/api/mcp`, désactivable depuis l'admin → *Assistants IA*, qui s'intitule aussi « API & MCP » en mode avancé) **sans aucun outil codé
@@ -2477,9 +2534,16 @@ Le cœur ne connaît aucun réseau : il demande à **tous** les modules actifs q
 
 Un `rel` déclaré **remplace** le défaut (ne demandez pas `noreferrer` si vous voulez que la destination voie d'où vient la personne qui visite). Une `referrerPolicy` choisie **sans** `rel` remplace `noreferrer` par `noopener` seul, car `noreferrer` annulerait la politique. Une adresse `javascript:` (ou toute adresse qui n'est pas http(s)/mailto) reste écartée quels que soient ces champs. Un bouton qui ne déclare rien est rendu exactement comme avant (`rel="noopener noreferrer" target="_blank"`, sans `referrerpolicy`).
 
-**`social` block (core 0.6.1).** A network declares in its `module.json` how to recognise the address of its profile; the catalogue (`catalogue/index.json`) copies it, so the core recognises the address **before** the module is installed. Keys: `name` (button text), `icon` (a simple-icons name, a short text, or `curiosa`: the "C" of the mark, drawn by the core), `hosts` (accepted sites, subdomains included; `null`: any server, for a federated network such as Mastodon, which then requires a profile shape), `template` (address of an account, `{h}` = its name; `null`: the full address is required), `example` (a text, or one text per language), and optionally `handle` (shape of a bare name), `tag` (text before the name in the button), `aliases` (`[short address, real site]`), `forms` (`[short form, full address with {1}]`), `shapes` (ways an address designates an account: `re` on the path, `host`, `fromHost`, `handle`, `prefix`, `withHost`, `template`), `fediverse` (accepts `@name@server`) and `detect` (`false`: the network is **never recognised from a pasted address**, it is only added by hand from its module; use it when the address of the network is any site, such as another Curiosa site, because a shape that matches every bare address would otherwise claim every link pasted in the paste box). Regular expressions are 200 characters at most and are refused if they contain a nested quantifier or a back reference; an invalid block is ignored (the module stays valid). The reading logic is `src/core/socialRecognize.ts`: the `profile()` of your module must give the same result (the modules repository writes it once, in `scripts/social-networks.mjs`, and tests it).
+**`social` block (core 0.6.1).** A network declares in its `module.json` how to recognise the address of its profile; the catalogue (`catalogue/index.json`) copies it, so the core recognises the address **before** the module is installed. Keys: `name` (button text), `icon` (a simple-icons name, a short text, or `curiosa`: the "C" of the mark, drawn by the core), `hosts` (accepted sites, subdomains included; `null`: any server, for a federated network such as Mastodon, which then requires a profile shape), `template` (address of an account, `{h}` = its name; `null`: the full address is required), `example` (a text, or one text per language), and optionally `handle` (shape of a bare name), `tag` (text before the name in the button), `aliases` (`[short address, real site]`), `forms` (`[short form, full address with {1}]`), `shapes` (ways an address designates an account: `re` on the path, `host`, `fromHost`, `handle`, `prefix`, `withHost`, `template`), `fediverse` (accepts `@name@server`) and `detect` (`false`: the network is **never recognised from a pasted address**, it is only added by hand from its module; use it when the address of the network is any site, such as another Curiosa site, because a shape that matches every bare address would otherwise claim every link pasted in the paste box). Regular expressions are 200 characters at most and are refused if they contain a nested quantifier or a back reference; an invalid block is ignored (the module stays valid), except for a module with no `main` file that provides `social.link`: its manifest is then refused (see "A network without code" below). The reading logic is `src/core/socialRecognize.ts` (`recognizeOne`), the only copy: the core calls it for the button of a network without code and for `ctx.api.social.profile(value)`.
 
-**Adresse du profil (cœur 0.6.1, par convention).** Si votre réseau a un réglage texte de clé `profile`, le cœur l'essaie **avant** de l'enregistrer : il appelle votre `exports["social.link"]` avec la valeur proposée à la place de la valeur enregistrée. Une liste vide veut dire « adresse non reconnue » : la personne lit, sous le champ, « Cette adresse n'est pas celle de X. Par exemple : … » (l'`example` de votre réglage) et sa saisie est gardée. Sinon l'enregistrement répond « Le bouton affichera : <label> ». Donnez donc toujours le **même** `label` et la **même** `url` pour un même compte, quelle que soit la façon dont l'adresse a été collée. Aucune clé de manifeste nouvelle.
+**Profile address (core 0.6.1, by convention).** If your network has a text setting with the key `profile`, the core tries it **before** saving it: it calls your `exports["social.link"]` with the proposed value instead of the saved one. An empty list means "address not recognised": the person reads, under the field, "This address is not X's. For example: …" (the `example` of your setting) and their input is kept. Otherwise the save answers "The button will show: <label>". So always give the **same** `label` and the **same** `url` for the same account, however the address was pasted. No new manifest key.
+
+**A network without code (core after 0.65.0, `minCore` with that version).** A network module that only shows its button needs no code. Declare in `module.json`: `"type": "social"`, `"provides": [{ "topic": "social.link" }]`, the setting `profile` (with its `example`), the `social` block and **no `main`**. At load time the core sets `exports["social.link"]` itself: it reads the `profile` setting with `recognizeOne` (the function behind the `social` block) and answers one button `{ label, url, icon }` (`icon` = `social.icon`, else the module id), or none when the setting is empty or not an address of that network. The module stays a normal installable module (same id, catalogue entry, settings, instances, removal). Rules:
+- **The module's own export wins.** If your code exports `social.link`, the core adds nothing: modules written before this version, and third-party modules, behave exactly as before.
+- **A missing or damaged `social` block is refused**, for a module that provides `social.link` and has no `main`: the manifest is rejected at installation with a message that names the way out (add the block, or add a `main` that exports `social.link`). Without this rule the block, read as optional, would vanish silently and the module would show nothing.
+- A module that keeps code for something else (for example statistics, `social.stat`) and has no `social.link` export of its own also gets the button from the core.
+- `ctx.api.social.profile(value)` (no permission) gives such a module the same reading for its own purposes (for instance to find the account to query): `{ url, handle, tag }`, or `null`. Pure, never throws; `fakeCtx({ social: <your social block> })` runs the core's own function in tests.
+- A site whose core is older than the version you declare in `minCore` refuses the installation or the update (the check is made then, never at run time): declare it, because on an older core a module without code would show nothing.
 
 **Masquer, ordonner (cœur 0.6.1).** La page « Réseaux sociaux » du cœur permet de masquer un bouton et de changer leur ordre (réglages du cœur `social.hidden` et `social.order`, listes de clés d'instances). Un module n'a rien à faire. L'en-tête garde 10 boutons au plus ; au-delà, ou pour une adresse déjà affichée, la page le dit.
 

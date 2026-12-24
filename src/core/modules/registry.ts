@@ -17,6 +17,8 @@ import { pageIsOn, pageSettingStorageKey } from "./publicPage";
 import { discardSnapshot, pruneSnapshots, snapshotModule } from "./snapshot";
 import { cleanReason, describeShape, shapeProblems } from "./loadCheck";
 import { applyTranslations } from "../i18n/audit.mjs";
+import { emitModuleChanged } from "./moduleChanged";
+import { withSocialLink } from "./socialLink";
 
 export type LoadedModule = {
   row: Module;
@@ -100,6 +102,8 @@ async function importModule(row: Module): Promise<LoadedModule & { hasDefault: b
       throw error;
     }
   }
+  // A network module without code (or without its own `social.link` export) gets its button from the core (socialLink.ts); the module's own export always wins.
+  def = withSocialLink(manifest, def);
   const locales = readLocales(moduleDir(row.id));
   // Languages other than English and French come from the module's language files (`manifest.<path>` keys): no code, no change to module.json.
   return { row, manifest: applyTranslations(manifest, locales), def, locales, hasDefault };
@@ -158,12 +162,16 @@ export async function verifyModuleLoad(row: Pick<Module, "id" | "version" | "com
   }
 }
 
-/** Oublie le module chargé. `keep` : le module qu'on vient de vérifier et de basculer, à garder en mémoire. */
+/**
+ * Forgets the loaded module. `keep`: the module just verified and switched to, to keep in memory.
+ * Also announces "module changed" (moduleChanged.ts): installation, update, removal and reinstallation all pass here.
+ */
 export function forgetModule(id: string, keep?: Pick<Module, "id" | "version" | "commit">): void {
   const kept = keep ? cacheKeyOf(keep) : null;
   for (const key of loadedCache.keys()) if (key.startsWith(`${id}@`) && key !== kept) loadedCache.delete(key);
   invalidatePermissionsPolicy(); // installé, mis à jour, réinstallé ou désinstallé : l'en-tête Permissions-Policy est recalculé (core/permissionsPolicy.ts)
   invalidateModuleSkinLayer(); // et les pièces de skin que les modules déclarent (core/skins/moduleParts.ts)
+  emitModuleChanged(id); // whoever keeps a state derived from the installed modules subscribes to it (the "outdated modules" report: updateStatus.ts)
 }
 
 export async function listModuleRows(): Promise<Module[]> {

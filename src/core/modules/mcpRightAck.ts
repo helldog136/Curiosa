@@ -13,7 +13,7 @@ import { ACK_KEY, BASELINE_KEY, EMPTY_ACK, declaredKey, engineOpenOf, parseAck, 
 /**
  * Storage of the baseline of declared module rights and of the owner's agreement to new ones (T-095, services/mcp/rightAck.ts holds the rule). Read by the module tool
  * providers on every list. The agreement is written ONLY by `agreeToPendingAction` (assistants page, right `core:mcp.tokens`); the baseline ONLY by
- * `recordRightBaselineOnce` (start-up, module install and update); the one-time completion of their areas ONLY by `recordAreasOnce`, the one-time record of the content
+ * `recordRightBaselineOnce` (start-up, module install and update: `recordRightStateOnce`); the one-time completion of their areas ONLY by `recordAreasOnce`, the one-time record of the content
  * engine's tools ONLY by `recordEngineToolsOnce` (same moments). No MCP tool and
  * no module reaches any of these writers.
  */
@@ -84,7 +84,7 @@ export async function declaredCoreTools(): Promise<DeclaredTool[]> {
 
 /**
  * THE BASELINE, written once per site: what the installed modules declare at the first run of the guard (the rights that were already in force). Called at start-up
- * (instrumentation.ts) and before a module is installed or updated, so that a site where start-up could not write it still records it before any NEW declaration
+ * (src/core/startupSteps.ts) and before a module is installed or updated, so that a site where start-up could not write it still records it before any NEW declaration
  * arrives. Once a row exists (even an unreadable one: it then covers nothing, fail closed) it is never rewritten. Returns true when it wrote the row. Never throws.
  */
 export async function recordRightBaselineOnce(): Promise<boolean> {
@@ -103,7 +103,7 @@ export async function recordRightBaselineOnce(): Promise<boolean> {
 /**
  * (T-095 part 5) THE ONE-TIME COMPLETION OF AREAS (rightAck.ts, AREAS): the baseline and the agreement written before areas were recorded get, for each entry
  * without area or level in the areas, the ones its tool has NOW (every installed module, with or without an instance), and are marked. Nothing that is open closes by this: each entry
- * records the area and level its tool already has. Called at start-up (instrumentation.ts) right after the baseline, and before every module install or update, so that a
+ * records the area and level its tool already has. Called at start-up (src/core/startupSteps.ts) right after the baseline, and before every module install or update, so that a
  * module change comes after it. Each row is written only if it did not change since it was read (an agreement given meanwhile is never overwritten); a row already
  * marked, absent or unreadable is left alone. Returns the number of rows written. Never throws.
  */
@@ -136,7 +136,7 @@ async function installedToolAreas(): Promise<Map<string, { area: string; areaLev
 /**
  * (T-095 part 6) THE ONE-TIME RECORD OF ENGINE TOOLS (rightAck.ts, ENGINE TOOLS): a baseline written before engine tools were recorded gets, for each engine tool of
  * every installed content module, the area and the level in the areas it has NOW, and is marked `content: true`. Nothing that is open closes by this. Called at
- * start-up (instrumentation.ts) after `recordAreasOnce`, and before every module install or update, so that a module change comes after it. Written only if the row
+ * start-up (src/core/startupSteps.ts) after `recordAreasOnce`, and before every module install or update, so that a module change comes after it. Written only if the row
  * did not change since it was read; an absent, unreadable or already marked baseline is left alone (absent: `recordRightBaselineOnce` writes it marked). Returns
  * true when it wrote the row. Never throws.
  */
@@ -150,6 +150,18 @@ export async function recordEngineToolsOnce(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * THE THREE ONE-TIME RECORDS OF THE RIGHT STATE, in their only valid order: the baseline (`recordRightBaselineOnce`), then the areas (`recordAreasOnce`), then the content
+ * engine's tools (`recordEngineToolsOnce`). THE one place that chains them: start-up (src/core/startupSteps.ts) and the module installer (before an install and before an
+ * update, so that a module change comes after the records) call this and nothing else. Never throws; says what it did, so that start-up can log it.
+ */
+export async function recordRightStateOnce(): Promise<{ baseline: boolean; areas: number; engineTools: boolean }> {
+  const baseline = await recordRightBaselineOnce();
+  const areas = await recordAreasOnce();
+  const engineTools = await recordEngineToolsOnce();
+  return { baseline, areas, engineTools };
 }
 
 /**

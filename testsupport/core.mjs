@@ -49,3 +49,10 @@ export async function loadSharesKit() {
   try { return (await import("@/core/shares")).normalizeShares; } catch { /* the alias hooks are not registered yet */ }
   try { register("./alias-hooks.mjs", here); return (await import("@/core/shares")).normalizeShares; } catch { return null; }
 }
+
+/** (core after 0.65.0) `socialProfile` (reads a pasted profile address with a `social` block) and `parseSocialSpec` (validates that block), for `fakeCtx().api.social`. Null when they cannot be loaded (an older core). */
+export async function loadSocialKit() {
+  const load = async () => ({ socialProfile: (await import("@/core/modules/socialLink")).socialProfile, parseSocialSpec: (await import("@/core/socialSpec")).parseSocialSpec });
+  try { return await load(); } catch { /* the alias hooks are not registered yet */ }
+  try { register("./alias-hooks.mjs", here); return await load(); } catch { return null; }
+}

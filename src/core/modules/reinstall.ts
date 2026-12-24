@@ -8,7 +8,8 @@ import { readUpdateState } from "../updates/service";
 import { opStep } from "../operations/tracker";
 import { incompatWithThisCore, requirementOf } from "./compat";
 import { migrateModuleInstances, type MigrationOutcome } from "./dataMigrations";
-import { CoreTooOld, dirSize, git, isCommitRef, isInside, copyModuleFiles, subdirTarget } from "./installer";
+import { CoreTooOld, dirSize, copyModuleFiles, subdirTarget } from "./installer";
+import { git, isInside, shallowCheckout } from "../gitSource";
 import { parseManifest, type ParsedManifest } from "./manifest";
 import { bumpImportStamp, forgetModule, moduleDir, readGitManifest, verifyModuleLoad } from "./registry";
 import { LoadCheckFailed, preflightModule } from "./loadCheck";
@@ -67,13 +68,7 @@ async function fetchGitSource(row: Module): Promise<Source> {
   const cleanup = () => fs.rmSync(tmp, { recursive: true, force: true });
   try {
     const checkout = path.join(tmp, "repo");
-    await git(["init", "-q", checkout]);
-    await git(["remote", "add", "origin", row.repoUrl!], checkout);
-    await git(["fetch", "-q", "--depth", "1", "--", "origin", ref || "HEAD"], checkout).catch((e) => {
-      if (ref && isCommitRef(ref)) return git(["fetch", "-q", "origin"], checkout);
-      throw e;
-    });
-    await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", isCommitRef(ref) ? ref! : "FETCH_HEAD"], checkout);
+    await shallowCheckout(row.repoUrl!, ref, checkout);
     const root = row.subdir ? path.join(checkout, row.subdir) : checkout;
     if (row.subdir && !isInside(checkout, root)) throw Object.assign(new Error("subdir"), { code: "modules.error.nosubdir" });
     const commit = await git(["rev-parse", "HEAD"], checkout);

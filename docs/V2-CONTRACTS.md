@@ -416,7 +416,7 @@ adminActions?: Record<string, AdminActionHandler | { right: string; run: AdminAc
   - Délégables : `core:entries.edit`, `core:entries.publish`.
   - Réservés (jamais proposés dans un rôle personnalisé ; détenus par la personne propriétaire et, selon `LEVEL_RESERVED`, le coordination technique) : `core:team`, `core:roles`, `core:backup`, `core:updates`, `core:modules.install`, `core:mcp.tokens`, `core:security`.
 - **Droits de modules** : préfixés `<moduleId>:` par le cœur (un module ne peut déclarer un droit pour un autre). Le droit implicite `<moduleId>:open` ouvre la page d'admin du module.
-- **`ctx.can(id)`** n'existe que dans les contextes d'admin d'un humain : `adminPanel`, `adminActions`, `entryPanels`, le `create` d'un `choice` (contrat 1) et, depuis 0.2.4, une méthode listée dans `offers[].callerRights` appelée avec `{ asCaller: true }` depuis une `adminAction`. Il vaut `false` (refus par défaut) dans une page publique, une route, une tâche, un service hors admin ou le MCP. Le cœur relit le compte en base à chaque requête (`access.ts:15-26`).
+- **`ctx.can(id)`** n'existe que dans les contextes d'admin d'un humain : `adminPanel`, `adminActions`, `entryPanels`, `entrySwitches` (0.66.0), le `create` d'un `choice` (contrat 1) et, depuis 0.2.4, une méthode listée dans `offers[].callerRights` appelée avec `{ asCaller: true }` depuis une `adminAction`. Il vaut `false` (refus par défaut) dans une page publique, une route, une tâche, un service hors admin ou le MCP. Le cœur relit le compte en base à chaque requête (`access.ts:15-26`).
 - **`adminActions`** :
   - forme fonction : exigence actuelle inchangée (`adminCtx("admin")`, `module-actions.ts:17,48`) ;
   - forme objet : `<module>:open` + `right`, vérifiés par le cœur **avant** d'appeler `run`.
@@ -470,7 +470,7 @@ Soit 45 sites [à vérifier : recompter après fusion, grep `\.role\b`].
 
 - **Retour à 0.1.28** : `Role` et `UserRole` sont inertes. Un compte `none` est refusé partout (`RANK["none"] ?? 0`, `access.ts:29`) : bloqué, jamais élevé. À documenter dans `docs/SECURITE.md`.
 - Module ancien : aucun `rights`, actions fonction : comportement identique.
-- Un module nouveau sur cœur ancien voit `rights` ignoré et `ctx.can` absent. Il doit traiter l'absence comme un refus, et exiger `minCore 0.2.0`.
+- Un module nouveau sur cœur ancien voit `rights` ignoré et `ctx.can` absent. Il exige `minCore 0.2.0` et appelle `ctx.can` sans garde.
 
 ### e. Fichiers
 

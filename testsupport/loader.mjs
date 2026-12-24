@@ -101,6 +101,11 @@ export async function loadModuleDir(dir, { siblings = [] } = {}) {
       }
     }
   }
+  // (core 0.66.0) A social network without code (or without its own `social.link` export): the core sets that export from the `social` block (modules/socialLink.ts, called by registry.importModule),
+  // so the definition the suite checks is the one the core serves.
+  if (m.parsed?.ok) {
+    try { m.definition = (await import("@/core/modules/socialLink")).withSocialLink(m.parsed.manifest, m.definition); } catch { /* core before 0.66.0: no such function */ }
+  }
   return m;
 }
 

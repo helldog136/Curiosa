@@ -99,7 +99,7 @@ async function ownerLevelPerson() {
 // ── The access is created once, the code is shown once ──────────────────────────────────────────────────────────────────────
 
 test("création : « Read only » = plafond lecture ; le code n'existe que dans le résultat (seul son condensé est en base) et ne figure dans aucune ligne de journal", async () => {
-  const { token, id } = await V.createProfileAccess({ name: "Aide à l'écriture", profile: "read", ownerId: await ownerLevelPerson(), actorEmail: "camille@example.org", catalogue });
+  const { token, id } = await V.createProfileAccess({ name: "Aide à l'écriture", profile: "read", ownerId: await ownerLevelPerson(), actorId: await ownerLevelPerson(), actorEmail: "camille@example.org", catalogue });
   assert.match(token, /^vit_[A-Za-z0-9_-]{20,}$/);
   const row = await prisma.apiToken.findUnique({ where: { id } });
   assert.equal(row.scope, "read");
@@ -116,7 +116,7 @@ test("création : « Read only » = plafond lecture ; le code n'existe que dans 
 });
 
 test("création : « Full setup » = plafond écriture, demandes d'installation accordées, désinstallation non", async () => {
-  const { token } = await V.createProfileAccess({ name: "Complet", profile: "full", ownerId: await ownerLevelPerson(), actorEmail: "camille@example.org", catalogue });
+  const { token } = await V.createProfileAccess({ name: "Complet", profile: "full", ownerId: await ownerLevelPerson(), actorId: await ownerLevelPerson(), actorEmail: "camille@example.org", catalogue });
   const auth = await T.authenticate(`Bearer ${token}`);
   assert.equal(auth.scope, "write");
   assert.ok(A.canUse(byName.get("maintenance_module_install"), auth));
@@ -133,7 +133,7 @@ test("l'étape ne journalise ni n'envoie le code : pas de console.*, pas de fetc
   }
   const action = read(files[0]);
   assert.doesNotMatch(action, /audit\(/, "l'action n'écrit rien elle-même dans le journal avec le code");
-  assert.match(read("src/core/mcpAccess.ts"), /audit\(input\.actorEmail, "mcp\.token\.create", input\.note \? `\$\{input\.name\} \(\$\{input\.note\}\)` : input\.name\)/);
+  assert.match(read("src/core/mcpAccess.ts"), /audit\(input\.actorEmail, "mcp\.token\.create", `\$\{name\}\$\{input\.note \? ` \(\$\{input\.note\}\)` : ""\} \[\$\{id \?\? "\?"\}\]`\)/);
 });
 
 test("une seule logique de création : le formulaire de l'Équipe et l'étape passent par createAccess (pas de copie)", () => {
@@ -260,7 +260,7 @@ test("approbation des actions à risque : deux choix côte à côte, l'état cou
   const page = read("src/app/admin/(panel)/assistants/[id]/page.tsx");
   assert.match(page, /<ApprovalChoice current=\{approval\}/);
   assert.doesNotMatch(page, /aim\.approval\.direct"\)\}<\/ConfirmButton>|aim\.approval\.human"\)\}<\/PendingButton>/, "plus de bouton-verbe");
-  assert.match(read("src/app/admin/(panel)/assistants/requestsActions.ts"), /setApprovalMode\(row\.id, next\)/, "même réglage, même valeur stockée");
+  assert.match(read("src/app/admin/(panel)/assistants/requestsActions.ts"), /setApprovalModeAs\(user\.id, row\.id, next\)/, "même réglage, même valeur stockée");
   assert.match(en["aim.approval.installNote"], /Installing a module or adding another copy always asks for your approval, whatever you choose\./);
   assert.match(en["aim.approval.ask"], /recommended/);
 });

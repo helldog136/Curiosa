@@ -236,8 +236,8 @@ test("setup step: « Read only » and « Assistant » are born by area, « Full 
   assert.ok(made.read.categoryLevels && made.assistant.categoryLevels);
   assert.equal(made.full.categoryLevels, null);
   assert.deepEqual(JSON.parse(made.full.grants), Pr.applyProfile("full", await P.listMcpToolCatalogue(), {}, "write").grants, "« Full setup »: the same boxes as before");
-  assert.ok(await prisma.auditLog.findFirst({ where: { action: "mcp.token.create", target: "S-assistant (profile assistant, by area)" } }));
-  assert.ok(await prisma.auditLog.findFirst({ where: { action: "mcp.token.create", target: "S-full (profile full)" } }));
+  assert.ok(await prisma.auditLog.findFirst({ where: { action: "mcp.token.create", target: { startsWith: "S-assistant (profile assistant, by area)" } } }));
+  assert.ok(await prisma.auditLog.findFirst({ where: { action: "mcp.token.create", target: { startsWith: "S-full (profile full)" } } }));
   const team = async (name, extra) => { const f = new FormData(); f.set("accessLabel", name); for (const [k, v] of Object.entries(extra)) f.set(k, v); const r = await Team.createTokenAction(null, f); assert.ok(r.created, JSON.stringify(r)); return prisma.apiToken.findFirst({ where: { name } }); };
   const upkeep = await team("Upkeep", { profile: "maintenance" });
   assert.deepEqual(C.parseCategoryLevels(upkeep.categoryLevels), { upkeep: "read" });

@@ -75,6 +75,11 @@ export function shapeProblems(shape: Shape | undefined): string[] {
     if (!isMap(panels)) out.push('"entryPanels" must be an object');
     else for (const [k, v] of Object.entries(panels)) if (!isMap(v) || !FN(v.render)) out.push(`editor section "${k}" needs a "render" function`);
   }
+  const switches = shape.entrySwitches;
+  if (switches !== undefined) {
+    if (!isMap(switches)) out.push('"entrySwitches" must be an object');
+    else for (const [k, v] of Object.entries(switches)) if (!isMap(v) || !FN(v.read) || !FN(v.toggle)) out.push(`list switch "${k}" needs a "read" and a "toggle" function`);
+  }
   return out;
 }
 

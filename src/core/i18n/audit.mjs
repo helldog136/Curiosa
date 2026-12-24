@@ -79,6 +79,7 @@ export function manifestTextEntries(man) {
   for (const g of man?.optionalGroups ?? []) for (const k of ["label", "addLabel", "removeLabel"]) add(`group:${g?.id}.${k}`, g, k);
   for (const r of man?.rights ?? []) { add(`right:${r?.id}.label`, r, "label"); add(`right:${r?.id}.help`, r, "help"); }
   for (const p of man?.entryPanels ?? []) { add(`entryPanel:${p?.id}.title`, p, "title"); add(`entryPanel:${p?.id}.help`, p, "help"); }
+  for (const s of man?.entrySwitches ?? []) { add(`entrySwitch:${s?.id}.label`, s, "label"); add(`entrySwitch:${s?.id}.help`, s, "help"); }
   for (const e of man?.overlayElements ?? []) { add(`overlayElement:${e?.id}.label`, e, "label"); add(`overlayElement:${e?.id}.description`, e, "description"); }
   for (const c of man?.consumes ?? []) add(`consumes:${c?.topic}.label`, c, "label");
   for (const c of man?.provides ?? []) add(`provides:${c?.topic}.label`, c, "label");

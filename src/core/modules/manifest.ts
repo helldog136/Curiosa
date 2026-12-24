@@ -245,6 +245,7 @@ export const manifestSchema = z.object({
   /**
    * (cœur 0.6.1) Réseau social : comment reconnaître l'adresse de son profil (sites acceptés, modèle d'adresse, exemple, formes courtes). Le catalogue le recopie : le cœur reconnaît
    * « instagram.com/monpseudo » AVANT d'installer le module. Un bloc abîmé est ignoré (jamais une erreur de manifeste) ; un ancien cœur ignore le champ. Voir socialRecognize.ts.
+   * (core after 0.65.0) EXCEPT for a module without `main` that provides `social.link`: the core builds its button from this block (socialLink.ts), so a missing or damaged block is refused (see the end of the superRefine).
    */
   social: socialSpecSchema.optional().catch(undefined),
   /**
@@ -278,6 +279,17 @@ export const manifestSchema = z.object({
     for: z.object({ topic: topicId.optional(), module: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).optional() }).refine((f) => Number(!!f.topic) + Number(!!f.module) === 1, "for needs exactly one of topic or module"),
     title: localized,
     help: localized.optional(),
+  })).max(5).optional(),
+  /**
+   * (cœur 0.66.0) COLONNES À INTERRUPTEUR AJOUTÉES À LA LISTE DES ENTRÉES D'UN AUTRE MODULE (voir entrySwitches.ts) : un interrupteur par ligne (« Premium »). `for` désigne les entrées comme
+   * `entryPanels` (un sujet fourni, ou un module). `right` : un droit LOCAL de ce module (`rights`, ou `open` / `history`) ; sans lui, la colonne n'est pas dessinée. Un cœur plus ancien ignore la clé.
+   */
+  entrySwitches: z.array(z.object({
+    id: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/),
+    for: z.object({ topic: topicId.optional(), module: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).optional() }).refine((f) => Number(!!f.topic) + Number(!!f.module) === 1, "for needs exactly one of topic or module"),
+    label: localized,
+    help: localized.optional(),
+    right: z.string().max(80),
   })).max(5).optional(),
   mcp: z.array(z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), description: z.string().max(1000), readOnly: z.boolean().optional(), default: z.boolean().optional(), destructive: z.boolean().optional(), uploads: z.boolean().optional(), right: z.string().max(80).optional(), input: jsonSchemaLite.optional(), /** (T-095 part 2) The tool's own area, when it differs from the module's `mcpCategory`. An older core ignores the key. */ category: mcpArea.optional(), /** (T-095 part 2) Makes the tool STRICTER than its computed level, never looser (checked below). An older core ignores the key. */ level: z.enum(TOOL_LEVELS, { message: `level must be one of ${TOOL_LEVELS.join(", ")}` }).optional(), /** (C-459-1) The short label of the action for the person (see `mcpLabel`). An older core ignores the key. */ label: mcpLabel.optional() }).refine((a) => !a.destructive || a.default !== true, "a destructive action cannot be enabled by default").refine((a) => !a.uploads || (!a.readOnly && a.default !== true), "an action that receives uploads (uploads: true) writes: it cannot be read-only nor enabled by default").refine((a) => !(a.readOnly && a.destructive), "a read-only action cannot be destructive").refine((a) => a.label === undefined || (typeof a.label === "string" ? [a.label] : Object.values(a.label)).every((v) => v.trim().toLowerCase() !== a.name.toLowerCase()), { message: "a label cannot be the action name itself: write it in plain words", path: ["label"] })).max(60).optional(),
   /**
@@ -500,13 +512,23 @@ export const manifestSchema = z.object({
   for (const [lang, table] of Object.entries(m.i18n ?? {})) for (const key of Object.keys(table)) if (!tools.has(key.slice(4))) ctx.addIssue({ code: "custom", path: ["i18n", lang, key], message: `"${key}" does not match any tool of "mcp"` });
   if (m.sitemapFromPage && !hasPage(m)) ctx.addIssue({ code: "custom", path: ["sitemapFromPage"], message: "sitemapFromPage needs a module with a public page (page: true)" });
   for (const issue of previewIssues(m.previews)) ctx.addIssue({ code: "custom", path: ["previews", ...issue.path], message: issue.message });
+  // A module that gives the `social.link` topic WITHOUT code gets its button from the core, which reads the `social` block (socialLink.ts). A block that is missing or damaged (it is read
+  // with `.catch(undefined)`, so it would vanish silently) would leave a module that shows nothing: refuse the manifest instead, with the way out.
+  if (!m.main && m.provides.some((p) => p.topic === "social.link") && !m.social) ctx.addIssue({ code: "custom", path: ["social"], message: "a module that provides \"social.link\" without a \"main\" file needs a valid \"social\" block (the core builds the button from it): add the block, or add a \"main\" file that exports \"social.link\"" });
   for (const message of shortLinkIssues(m.shortLink, m.settings, { provides: m.provides.map((p) => p.topic) })) ctx.addIssue({ code: "custom", path: ["shortLink"], message });
   for (const message of returnAddressIssues(m.returnAddresses)) ctx.addIssue({ code: "custom", path: ["returnAddresses"], message });
   for (const message of dashboardIssues(m.dashboard, (m.rights ?? []).map((r) => r.id))) ctx.addIssue({ code: "custom", path: ["dashboard"], message });
   for (const message of logEventIssues(m.logEvents)) ctx.addIssue({ code: "custom", path: ["logEvents"], message });
   if (new Set((m.rights ?? []).map((r) => r.id)).size < (m.rights ?? []).length) ctx.addIssue({ code: "custom", path: ["rights"], message: "duplicate right id" });
-  // (core 0.46.0) `mcp[].right`: the right a personal AI's owner must hold. A LOCAL id (or `<this module>:<id>`) of this module: its own `rights`, or the implicit `open` / `history`. Never another module's.
+  // The local rights of this module that `mcp[].right`, `assistantActions[].right` and `entrySwitches[].right` may name.
   const declaredRights = new Set([OPEN, HISTORY, ...(m.rights ?? []).map((r) => r.id)]);
+  // (core 0.66.0) `entrySwitches[].right`: a right of THIS module (declared in `rights`, or `open` / `history`), never another module's; ids are unique.
+  for (const [i, sw] of (m.entrySwitches ?? []).entries()) {
+    const full = actionRight(m.id, sw.right);
+    if (!full || !declaredRights.has(full.slice(m.id.length + 1))) ctx.addIssue({ code: "custom", path: ["entrySwitches", i, "right"], message: `"${sw.right}" must be a right of this module: one declared in "rights", or "open" / "history" (never a right of another module)` });
+    if ((m.entrySwitches ?? []).findIndex((o) => o.id === sw.id) !== i) ctx.addIssue({ code: "custom", path: ["entrySwitches", i, "id"], message: `"${sw.id}" is listed twice` });
+  }
+  // (core 0.46.0) `mcp[].right`: the right a personal AI's owner must hold. A LOCAL id (or `<this module>:<id>`) of this module: its own `rights`, or the implicit `open` / `history`. Never another module's.
   for (const [i, tool] of (m.mcp ?? []).entries()) {
     if (tool.right === undefined) continue;
     const full = actionRight(m.id, tool.right);
@@ -577,11 +599,13 @@ export function effectiveType(m: Pick<ParsedManifest, "type" | "content">): NonN
 
 /**
  * Les clés de réglages que le CŒUR lit lui-même d'après le manifeste : le code du module ne les cite jamais.
- * `pageSetting` (page allumée par une case), `shortLink.enabled` / `shortLink.name` / `shortLink.target.setting` (adresse courte demandée). Le test « chaque réglage est
+ * `pageSetting` (page allumée par une case), `shortLink.enabled` / `shortLink.name` / `shortLink.target.setting` (adresse courte demandée), `profile` (core 0.66.0 : l'adresse du compte d'un
+ * réseau social, lue par le cœur pour le bouton `social.link` d'un module qui porte un bloc `social`, modules/socialLink.ts). Le test « chaque réglage est
  * lu par le code du module » (tests/core/legacy-labels.test.mjs) s'en sert : un réglage consommé par le cœur n'est pas un champ mort.
  */
-export function settingKeysReadByCore(m: Pick<ParsedManifest, "pageSetting" | "shortLink">): string[] {
+export function settingKeysReadByCore(m: Pick<ParsedManifest, "pageSetting" | "shortLink"> & Partial<Pick<ParsedManifest, "provides" | "social">>): string[] {
   const out: string[] = [];
+  if (m.social && (m.provides ?? []).some((p) => p.topic === "social.link")) out.push("profile");
   if (m.pageSetting !== undefined) out.push(m.pageSetting);
   if (m.shortLink) {
     out.push(m.shortLink.enabled);

@@ -113,7 +113,7 @@ export function ReactionPreview({ items, option, labels, phrase, paused }: { ite
         </div>
       )}
       <div ref={host} data-rpv-bg={bg} data-testid="rpv-frame" aria-hidden="true" className="relative w-full overflow-hidden rounded-xl bg-bg/60" style={{ height: "clamp(11rem, 32vh, 20rem)" }} />
-      {!item.compose && phrase && <p className="mt-1.5 truncate text-[13px] text-muted" title={phrase} data-testid="rpv-phrase">{phrase}</p>}
+      {/* No sentence under a file that has no placed text: on the overlay such a reaction never shows its sentence, only a placed text is shown (in its frame). */}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" className={`${small} ${playing ? "!border-accent !text-accent" : ""}`} onClick={play} data-testid="rpv-play" aria-label={L(playing ? "compose.stop" : played ? "compose.pv.replay" : "compose.play")}>
           <span aria-hidden="true">{playing ? "■" : played ? "↻" : "▶"}</span>{L(playing ? "compose.stop" : played ? "compose.pv.replay" : "compose.play")}

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { getSetting, setSetting } from "../settings";
 import { MODULE_API_VERSION } from "../config";
-import { git, isCommitRef, isSubdir, parseRepoUrl, type ParsedRepo } from "./installer";
+import { isSubdir, parseRepoUrl, shallowCheckout, type ParsedRepo } from "../gitSource";
 import { parseManifest } from "./manifest";
 import type { LocalizedString } from "./types";
 
@@ -69,13 +69,7 @@ export async function discoverModules(repo: ParsedRepo, opts: { fresh?: boolean;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "curiosa-source-"));
   try {
     const checkout = path.join(tmp, "repo");
-    await git(["init", "-q", checkout]);
-    await git(["remote", "add", "origin", repo.url], checkout);
-    await git(["fetch", "-q", "--depth", "1", "--", "origin", repo.ref || "HEAD"], checkout).catch((e) => {
-      if (repo.ref && isCommitRef(repo.ref)) return git(["fetch", "-q", "origin"], checkout);
-      throw e;
-    });
-    await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", isCommitRef(repo.ref) ? repo.ref! : "FETCH_HEAD"], checkout);
+    await shallowCheckout(repo.url, repo.ref, checkout);
     const modules: SourceModule[] = [];
     const state = { truncated: false };
     for (const rel of findModuleDirs(checkout, "", 0, state)) {

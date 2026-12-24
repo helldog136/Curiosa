@@ -49,6 +49,10 @@ const requirements = [
           else for (const [a, f] of Object.entries(v.actions ?? {})) if (!FN(f)) out.push(`entryPanels.${k}.actions.${a} doit être une fonction`);
         }
       }
+      if (d.entrySwitches !== undefined) {
+        if (!d.entrySwitches || typeof d.entrySwitches !== "object" || Array.isArray(d.entrySwitches)) out.push("« entrySwitches » doit être un objet");
+        else for (const [k, v] of Object.entries(d.entrySwitches)) if (!v || typeof v !== "object" || !FN(v.read) || !FN(v.toggle)) out.push(`l'interrupteur de liste « ${k} » doit avoir une fonction « read » et une fonction « toggle »`);
+      }
       return out;
     },
   },
@@ -74,6 +78,10 @@ const requirements = [
       const panelDecl = new Set((man.entryPanels ?? []).map((p) => p.id));
       for (const id of panelDecl) if (!FN(d.entryPanels?.[id]?.render)) out.push(`la section d'éditeur « ${id} » est annoncée dans module.json (entryPanels) mais le code n'a pas de « entryPanels["${id}"].render »`);
       for (const id of Object.keys(d.entryPanels ?? {})) if (!panelDecl.has(id)) out.push(`le code définit la section d'éditeur « ${id} » (entryPanels) mais module.json ne l'annonce pas (entryPanels)`);
+      // interrupteurs ajoutés à la liste des entrées d'un autre module : ce que module.json annonce = ce que le code fournit (read et toggle)
+      const switchDecl = new Set((man.entrySwitches ?? []).map((s) => s.id));
+      for (const id of switchDecl) if (!FN(d.entrySwitches?.[id]?.read) || !FN(d.entrySwitches?.[id]?.toggle)) out.push(`l'interrupteur de liste « ${id} » est annoncé dans module.json (entrySwitches) mais le code n'a pas de « entrySwitches["${id}"].read » et « .toggle »`);
+      for (const id of Object.keys(d.entrySwitches ?? {})) if (!switchDecl.has(id)) out.push(`le code définit l'interrupteur de liste « ${id} » (entrySwitches) mais module.json ne l'annonce pas (entrySwitches)`);
       const offers = new Map((man.offers ?? []).map((o) => [o.service, o]));
       for (const service of offers.keys()) if (!d.services?.[service]) out.push(`le service « ${service} » est offert dans module.json mais n'existe pas dans le code (services)`);
       for (const service of Object.keys(d.services ?? {})) if (!offers.has(service)) out.push(`le service « ${service} » existe dans le code mais n'est pas déclaré dans module.json (offers)`);
