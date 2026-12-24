@@ -9,9 +9,9 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ## Prochaine version (non publiée)
 
-**En bref.** Presque aucun changement visible : le démarrage du site est rangé en interne, et les conversions « une fois » qui manquaient au registre y sont maintenant listées. La liste des modules en retard et la pastille du menu se mettent à jour après toute installation, mise à jour ou retrait de module.
+**En bref.** Presque aucun changement visible : le démarrage du site est rangé en interne, et les conversions « une fois » qui manquaient au registre y sont maintenant listées. La liste des modules en retard et la pastille du menu se mettent à jour après toute installation, mise à jour ou retrait de module. Un module pourra aussi proposer un interrupteur directement dans la liste des contenus d'un autre module, pour les personnes qui en ont le droit.
 
-**In short.** Almost no visible change: the site's start-up is tidied up internally, and the "one-time" conversions that were missing from the registry are now listed there. The list of outdated modules and the menu badge update after any module installation, update or removal.
+**In short.** Almost no visible change: the site's start-up is tidied up internally, and the "one-time" conversions that were missing from the registry are now listed there. The list of outdated modules and the menu badge update after any module installation, update or removal. A module will also be able to offer a switch right in the content list of another module, for the people who hold the right to it.
 
 ### Pour les développeurs
 
@@ -25,6 +25,12 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** The paths that forgot the report (starter set, suggestion, maintenance, social, restore) are covered; the installation actions of `extensions/add` share one flow. `tests/modules-mgmt/module-changed.test.mjs` guards it all.
 - La plomberie git commune aux installateurs de modules et de skins vit dans `src/core/gitSource.ts` ; `installer.ts` en ré-exporte les noms. `tests/core/git-source-plumbing.test.mjs` garde les arguments git, les délais et les refus.
 - **(English)** The git plumbing shared by the module and skin installers lives in `src/core/gitSource.ts`; `installer.ts` re-exports its names. `tests/core/git-source-plumbing.test.mjs` guards the git arguments, the delays and the refusals.
+- Nouveau point d'extension `entrySwitches` (`minCore` 0.66.0) : un module ajoute à la liste Contenu d'un autre module une colonne à interrupteur, sans que l'hôte le sache. Manifeste : `entrySwitches: [{ id, for, label, help?, right }]` (5 au plus). Code : `read(ctx, entries)`, une fois par page, et `toggle(ctx, entry, on)`.
+- **(English)** New extension point `entrySwitches` (`minCore` 0.66.0): a module adds a switch column to the Content list of another module, without the host knowing. Manifest: `entrySwitches: [{ id, for, label, help?, right }]` (5 at most). Code: `read(ctx, entries)`, once per page, and `toggle(ctx, entry, on)`.
+- `right` est un droit de ce module, obligatoire : sans lui, la colonne n'est pas dessinée et `read` n'est pas appelé. L'action serveur (`switch-actions.ts`) relit l'entrée et la personne, refuse avant d'appeler `toggle`, consigne `module.<clé>.entry.<id>.on|off` sans contenu et ramène l'interrupteur en arrière si ça échoue.
+- **(English)** `right` is a right of this module, required: without it the column is not drawn and `read` is not called. The server action (`switch-actions.ts`) re-reads the entry and the person, refuses before calling `toggle`, journals `module.<key>.entry.<id>.on|off` without content, and puts the switch back if it fails.
+- Le kit de test (`module:check`) appelle `read` avec une fausse ligne, exige `{ id: boolean }`, appelle `toggle` à `true` puis `false`, et contrôle que module.json et le code s'accordent. `tests/core/entry-switches.test.mjs` et `tests/core/entry-switches-list.test.mjs` gardent le tout ; `entryTargetOf` / `resolveEntry` (`entryPanelsLoad.ts`) sont partagés avec les sections d'éditeur.
+- **(English)** The test kit (`module:check`) calls `read` with a fake row, requires `{ id: boolean }`, calls `toggle` with `true` then `false`, and checks that module.json and the code agree. `tests/core/entry-switches.test.mjs` and `tests/core/entry-switches-list.test.mjs` guard it all; `entryTargetOf` / `resolveEntry` (`entryPanelsLoad.ts`) are shared with the editor sections.
 
 ## 0.65.0 — 2026-12-21
 

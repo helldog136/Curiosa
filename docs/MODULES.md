@@ -214,6 +214,7 @@ Validé à l'installation et au chargement (zod, `src/core/modules/manifest.ts`)
 | `offers` / `requires` | **Dépendances** : services que le module offre aux autres / dont il a besoin (voir « dépendances entre modules »). 10 au plus chacun. `requires[].optional: true` (cœur 0.2.0) : besoin **facultatif**, le module fonctionne sans. |
 | `consumes` / `provides` | Sujets que le module digère / expose (voir « sujets »). 10 au plus chacun. |
 | `entryPanels` | **Sections ajoutées à l'éditeur d'entrée d'un autre module** (voir « Ajouter une section à l'éditeur d'un autre module »). 5 au plus : `{ "id", "for": { "topic" } ou { "module" }, "title", "help"? }`. |
+| `entrySwitches` | (cœur 0.66.0) **Colonnes à interrupteur ajoutées à la liste des entrées d'un autre module** (voir « Ajouter un interrupteur à la liste des entrées d'un autre module »). 5 au plus : `{ "id", "for": { "topic" } ou { "module" }, "label", "help"?, "right" }` ; `right` est un droit de CE module (`rights`, `open` ou `history`). Un cœur plus ancien ignore la clé. |
 | `mcp` | Actions proposées à l'API MCP (voir « API MCP »). 60 au plus. |
 | `content` | Module à contenu : le cœur fournit l'éditeur d'entrées et les pages (voir ci-dessous). |
 | `onboarding` | Comment le module participe à la première installation (voir ci-dessous). |
@@ -260,7 +261,7 @@ fidèlement (le test de l'exemple vérifie qu'elles correspondent au code), elle
 | `topics` | le module fournit (`exports`) ou consomme (`ctx.api.topics.collect`) des sujets |
 | `overlay` | le code définit `overlay` (source navigateur OBS) |
 | `mcp` | le module déclare des actions `mcp` |
-| `admin` | le code définit `adminPanel` / `adminActions` / `entryPanels` |
+| `admin` | le code définit `adminPanel` / `adminActions` / `entryPanels` / `entrySwitches` |
 | `mail` | le module appelle `ctx.api.mail.send` |
 | `rawg` | **dépréciée depuis la 0.3.0** (toujours acceptée) : le module appelle `ctx.api.rawg.cover`, simple relais vers le service `game.cover` ; préférez ce service (voir « Jaquettes de jeux (RAWG) ») |
 | `privacy` | (cœur 0.2.6) le module appelle `ctx.api.privacy.declarations()` (lire ce que les autres modules déclarent récolter) |
@@ -842,6 +843,7 @@ export default {
   adminPanel:   async (ctx, { query }) => [{ type: "heading", text: "…" }],
   adminActions: { save: async (ctx, values) => ({ ok: "Enregistré." }) },
   entryPanels:  { "ma-section": { render: async (ctx, entry) => [/* blocs */], actions: { save: async (ctx, entry, values) => ({ ok: "Enregistré." }) } } },
+  entrySwitches: { "mon-interrupteur": { read: async (ctx, entries) => ({ /* [entry.id]: true | false */ }), toggle: async (ctx, entry, on) => ({ ok: "Enregistré." }) } },
   mcp:      { my_action: async (ctx, args, actor) => ({ done: true }) },
   migrations: { 2: async (ctx) => { /* données v1 → v2 */ } },
   backup:   { readable: async (ctx) => [{ path: "data.csv", content: "…" }] },
@@ -869,6 +871,8 @@ un slot en échec disparaît, une section en échec donne `[]`, une page en éch
 | `adminActions.<nom>` | un bloc `adminForm` ou un bouton de ligne | `ctx`, `values` (texte) | `{ ok?, error?, redirect? }` (`grid?` pour une `generateAction` de `gridEditor`) |
 | `entryPanels.<id>.render` | on ouvre l'éditeur d'une entrée d'un module visé (déclaré dans `entryPanels` du manifeste) | `ctx` (de CETTE instance), `entry` (`EntryPanelTarget`), `{ advanced, role }` (mode avancé de la personne ; son rôle `owner`, `admin` ou `editor`) | blocs ; `[]` masque la section |
 | `entryPanels.<id>.actions.<nom>` | un bloc `adminForm` ou un bouton de ligne de la section | `ctx`, `entry`, `values` (texte) | `{ ok?, error? }` (`redirect` est ignoré) |
+| `entrySwitches.<id>.read` | on ouvre la liste des entrées d'un module visé (déclaré dans `entrySwitches` du manifeste), pour une personne qui a le droit `right` | `ctx` (de CETTE instance, `ctx.can` vaut pour la personne), `entries` (les `EntryPanelTarget` des lignes affichées : une page, 50 au plus) | `{ [entry.id]: true \| false }` ; appelé UNE fois par page |
+| `entrySwitches.<id>.toggle` | la personne bascule l'interrupteur d'une ligne | `ctx`, `entry` (relue en base par le cœur), `on` (l'état VOULU, jamais « inverser ») | `{ ok?, error? }` ; `error` fait revenir l'interrupteur en arrière |
 | `mcp.<action>` | un assistant appelle l'action | `ctx`, `args` validés, `actor` | une valeur JSON |
 | `migrations.<N>` | après une mise à jour du module ou une restauration, pour chaque instance dont les données sont en retard | `ctx` | rien (lever une erreur annule tout) |
 | `backup.readable` | on exporte une sauvegarde | `ctx` | liste de `{ path, content }` |
@@ -2104,6 +2108,56 @@ export default {
 - **Rien à montrer, pas de section** : si `render` renvoie `[]` (l'entrée n'est pas concernée finalement, une condition manque…), la section n'apparaît pas. **Pas de fiche, pas de section** : elle n'apparaît que sur une entrée existante (pas pendant la création). Une exception dans `render` n'affiche qu'un message d'erreur à la place de la section.
 - **Orphelins** : si l'entrée est supprimée, votre donnée ne l'est pas ; nettoyez-la vous-même (une tâche `tasks` qui compare avec `ctx.api.entries.list`).
 - **Test** : la vérification de conformité (`npm run module:check`) appelle `render` et les actions avec une fausse fiche (`{ id: "e0", title, slug: "demo-0", path, instance, published: true }`), y compris avec des données piégées, et contrôle que chaque bouton vise une action de la section.
+
+## Ajouter un interrupteur à la liste des entrées d'un autre module
+
+(Cœur 0.66.0.) Un module peut ajouter **une colonne à la liste des entrées d'un autre module** (la page Contenu du cœur) : **un interrupteur par ligne**, par exemple « Premium » sur les fiches de sponsors, sans ouvrir chaque fiche.
+Même principe que `entryPanels` : la donnée reste chez le module qui ajoute la colonne, le module hôte **ne sait rien** de la colonne, et sans le module fournisseur (installé et actif) la liste reste exactement ce qu'elle était.
+
+Dans `module.json` (permission `admin`, et un droit dans `rights`) :
+
+```json
+"rights": [{ "id": "premium.edit", "label": { "en": "Change premium partners", "fr": "Changer les partenaires premium" } }],
+"entrySwitches": [
+  { "id": "premium",
+    "for": { "topic": "sponsor.card" },
+    "label": { "en": "Premium", "fr": "Premium" },
+    "help": { "en": "Shown in the premium overlay.", "fr": "Affiché dans l'overlay premium." },
+    "right": "premium.edit" }
+]
+```
+
+`for` désigne les entrées comme pour `entryPanels` (un sujet fourni par le module hôte, ou à défaut un module ; exactement l'un des deux). `label` est le titre de la colonne : il est écrit **une fois**, au-dessus de la liste, jamais sur chaque ligne (R14).
+`help` (facultatif) va dans une bulle « ? ». `right` est **obligatoire** : un droit de CE module (déclaré dans `rights`, ou `open` / `history` ; jamais celui d'un autre module ni un droit du cœur). 5 colonnes au plus, un `id` une seule fois.
+
+Dans le code :
+
+```js
+export default {
+  entrySwitches: {
+    premium: {
+      // Appelé UNE fois par page de la liste, avec les lignes affichées (`entry` : { id, title, slug, path, instance, published }).
+      async read(ctx, entries) {
+        const on = new Set((await ctx.api.store.list("premium")).map((r) => r.data.entryId));
+        return Object.fromEntries(entries.map((e) => [e.id, on.has(e.id)]));   // une ligne absente vaut « désactivé »
+      },
+      // `on` est l'état VOULU. Validez ce qui doit l'être (le titre est modifiable par la Rédaction) ; `{ error }` fait revenir l'interrupteur en arrière.
+      async toggle(ctx, entry, on) {
+        if (on && !entry.published) return { error: ctx.t("premium.draft") };
+        // … enregistrer ou retirer, sous la clé entry.id …
+        return { ok: ctx.t("saved") };
+      },
+    },
+  },
+};
+```
+
+- **Qui voit la colonne** : seulement une personne qui détient le droit `right` (la personne propriétaire et l'Administration par défaut ; la Rédaction seulement si le droit lui est donné, `default.editor: true` ; un rôle personnalisé qui a ce seul droit en plus de la modification des contenus). Le droit `<module>:open` n'est pas exigé. Sans le droit, rien n'est dessiné et `read` n'est pas appelé (R35).
+- **Qui peut agir** : le cœur refuse l'action sans ce droit, **relu en base à chaque requête**, avant d'appeler votre `toggle`. Il relit aussi l'entrée et vérifie que la colonne la vise : le navigateur n'envoie que des identifiants et l'état voulu. Masquer n'est jamais la protection.
+- **Ce que la personne voit** : un interrupteur par ligne (R17, R37), qui montre l'état par sa position, sa couleur et sa forme, sans mot d'état écrit. Son nom accessible garde l'entrée, la colonne et l'état (« Fiche d'exemple : Premium, activé »). Le retour s'écrit à côté de l'interrupteur, qui revient en arrière si `toggle` répond `error`, plante ou ne répond pas.
+- **Journal d'audit** : `module.<clé de l'instance>.entry.<id>.on` ou `.off`, sans contenu ; rien n'est consigné quand `toggle` échoue.
+- **Une erreur dans `read`** (exception) masque cette seule colonne et s'inscrit dans le journal du serveur ; la liste s'affiche toujours. Une exception dans `toggle` donne « Enregistrement impossible » sans détail à l'écran.
+- **Test** : la vérification de conformité (`npm run module:check`) appelle `read` avec une fausse ligne (`{ id: "e0", title, slug: "demo-0", … }`), exige un objet `{ identifiant: vrai ou faux }`, appelle `toggle` à l'état voulu `true` puis `false`, y compris avec des données piégées, et contrôle que module.json annonce ce que le code fournit (et inversement).
 
 ## API MCP : exposer des actions aux assistants
 

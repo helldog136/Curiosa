@@ -413,6 +413,23 @@ export default {
 La donnée reste chez vous ; la section n'apparaît que si votre module est installé et actif et que l'entrée correspond ; elle s'enregistre sans quitter la page (aucune redirection). Droits : ceux d'un éditeur d'entrée.
 Permission : `admin`. Le détail est dans [MODULES.md](MODULES.md) (« Ajouter une section à l'éditeur d'un autre module »).
 
+### Ajouter un interrupteur à la liste des entrées d'un autre module (`entrySwitches`)
+
+Votre module peut ajouter **une colonne à la liste Contenu d'un autre module** : un interrupteur par ligne (« Premium » sur les fiches de sponsors), sans que ce module le sache. Dans `module.json` : `"entrySwitches": [{ "id": "premium", "for": { "topic": "un.sujet" }, "label": { "en": "…", "fr": "…" }, "right": "premium.edit" }]` — `right` est un droit de VOTRE module (voir `rights`), obligatoire : la colonne n'est dessinée que pour qui le détient. Dans le code :
+
+```js
+export default {
+  entrySwitches: {
+    premium: {
+      read: async (ctx, entries) => Object.fromEntries(entries.map((e) => [e.id, false])),   // appelé UNE fois par page : { [entry.id]: vrai ou faux }
+      toggle: async (ctx, entry, on) => ({ ok: "Saved." }),                                 // `on` : l'état voulu ; { error } ramène l'interrupteur en arrière
+    },
+  },
+};
+```
+
+Permission : `admin`. Le détail est dans [MODULES.md](MODULES.md) (« Ajouter un interrupteur à la liste des entrées d'un autre module »).
+
 ### Place your settings where people look for them (`place`, `places`, `placeSections`, core 0.31.0)
 
 Instead of a page of its own, your module can say **where** its settings and lists go: a place `group.page[.tab]` such as `"live.alerts.look"`.
