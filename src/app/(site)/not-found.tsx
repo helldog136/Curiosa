@@ -11,8 +11,8 @@ export default async function NotFound() {
       <p data-skin-part="lead" className="text-muted">{t("site.notFound")}</p>
       <a href="/" data-skin-part="link" className="text-link hover:underline">{t("site.backHome")}</a>
       {popular.length > 0 && (
-        <nav aria-labelledby="not-found-popular" className="space-y-2 pt-8" data-testid="not-found-popular">
-          <h2 id="not-found-popular" data-skin-part="heading" data-level="2" className="text-xl font-semibold">{t("site.notFound.popular")}</h2>
+        <nav aria-label={t("site.notFound.popular")} className="space-y-2 pt-8" data-testid="not-found-popular">
+          <h2 data-skin-part="heading" data-level="2" className="text-xl font-semibold">{t("site.notFound.popular")}</h2>
           <ul className="space-y-1">
             {popular.map((p) => <li key={p.href}><a href={p.href} data-skin-part="link" className="text-link hover:underline">{p.title}</a></li>)}
           </ul>
