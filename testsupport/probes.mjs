@@ -227,6 +227,11 @@ export async function runScenario(m, scenario) {
       const blocks = await record("entryPanel", decl.id, () => panel.render(ctx, entryTarget, { advanced: mode === "filled", role: mode === "filled" ? "admin" : "editor" }));
       if (blocks) entryForms.push(...collectForms(blocks).map((f) => ({ ...f, panel: decl.id })));
     }
+    // (core 0.66.0) Switch columns added to the entry list of another module: `read` gets the rows shown (here one fake entry), exactly once.
+    for (const decl of manifest.entrySwitches ?? []) {
+      const code = def.entrySwitches?.[decl.id];
+      if (code && typeof code.read === "function") await record("entrySwitchRead", decl.id, () => code.read(ctx, [entryTarget]));
+    }
     if (def.backup && typeof def.backup.readable === "function") await record("backup", "readable", () => def.backup.readable(ctx));
     if (!scenario.skipActions) {
       for (const [name, fn] of Object.entries(def.mcp ?? {})) {
@@ -255,6 +260,11 @@ export async function runScenario(m, scenario) {
           if (typeof fn !== "function") continue;
           await record("entryPanelAction", `${id}.${name}`, () => fn(ctx, entryTarget, Object.fromEntries((names.length ? names : ["id", "name"]).map((n) => [n, hostile ? HOSTILE : n === "id" ? "r1" : "demo"]))));
         }
+      }
+    }
+    if (!scenario.skipActions) {
+      for (const [id, code] of Object.entries(def.entrySwitches ?? {})) {
+        if (code && typeof code.toggle === "function") for (const on of [true, false]) await record("entrySwitchToggle", `${id}.${on ? "on" : "off"}`, () => code.toggle(ctx, entryTarget, on));
       }
     }
     if (!scenario.skipRoutes) await runRoutes();
