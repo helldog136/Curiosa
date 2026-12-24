@@ -10,8 +10,18 @@ import { getActiveInstances, getModule, type ActiveInstance } from "./registry";
 import { panelsFor, type HostModule } from "./entryPanels";
 import { localized, type Block, type EntryPanel, type EntryPanelTarget, type EntryPanelView } from "./types";
 
+/** The entry as a module sees it (`EntryPanelTarget`): built from the database row, never from the browser. Shared by the editor sections and the list switches (entrySwitchesLoad.ts). */
+export function entryTargetOf(entry: { id: string; status: string; publishedAt: Date | null; expiresAt: Date | null; translations: { locale: string; title: string; slug: string }[] }, host: Pick<InstanceView, "key" | "basePath">, defaultLocale: string): EntryPanelTarget {
+  const tr = entry.translations.find((x) => x.locale === defaultLocale) ?? entry.translations[0];
+  return {
+    id: entry.id, title: tr?.title ?? "", slug: tr?.slug ?? "", instance: host.key,
+    path: tr ? entryPath({ basePath: host.basePath ?? "", slug: tr.slug, locale: tr.locale }, defaultLocale) : "",
+    published: entryState(entry) === "published",
+  };
+}
+
 /** Tout ce qu'il faut pour afficher ou exécuter une section d'une entrée, relu en base à chaque fois (rien ne vient du navigateur sauf des identifiants). */
-async function resolveEntry(entryId: string): Promise<{ host: InstanceView; hostModule: HostModule; target: EntryPanelTarget } | null> {
+export async function resolveEntry(entryId: string): Promise<{ host: InstanceView; hostModule: HostModule; target: EntryPanelTarget } | null> {
   const entry = await prisma.entry.findUnique({ where: { id: entryId }, include: { translations: true } });
   if (!entry) return null;
   const host = await getInstanceById(entry.instanceId);
@@ -19,13 +29,7 @@ async function resolveEntry(entryId: string): Promise<{ host: InstanceView; host
   const mod = await getModule(host.moduleId);
   if (!mod) return null;
   const { defaultLocale } = await getSiteConfig();
-  const tr = entry.translations.find((x) => x.locale === defaultLocale) ?? entry.translations[0];
-  const target: EntryPanelTarget = {
-    id: entry.id, title: tr?.title ?? "", slug: tr?.slug ?? "", instance: host.key,
-    path: tr ? entryPath({ basePath: host.basePath ?? "", slug: tr.slug, locale: tr.locale }, defaultLocale) : "",
-    published: entryState(entry) === "published",
-  };
-  return { host, hostModule: { id: mod.manifest.id, provides: (mod.manifest.provides ?? []).map((p) => p.topic) }, target };
+  return { host, hostModule: { id: mod.manifest.id, provides: (mod.manifest.provides ?? []).map((p) => p.topic) }, target: entryTargetOf(entry, host, defaultLocale) };
 }
 
 const providersOf = (actives: ActiveInstance[]) => actives.flatMap((a) => (a.mod.def.entryPanels && a.mod.manifest.entryPanels?.length ? [{ instance: a, decls: a.mod.manifest.entryPanels, panels: a.mod.def.entryPanels }] : []));

@@ -280,6 +280,17 @@ export const manifestSchema = z.object({
     title: localized,
     help: localized.optional(),
   })).max(5).optional(),
+  /**
+   * (cœur 0.66.0) COLONNES À INTERRUPTEUR AJOUTÉES À LA LISTE DES ENTRÉES D'UN AUTRE MODULE (voir entrySwitches.ts) : un interrupteur par ligne (« Premium »). `for` désigne les entrées comme
+   * `entryPanels` (un sujet fourni, ou un module). `right` : un droit LOCAL de ce module (`rights`, ou `open` / `history`) ; sans lui, la colonne n'est pas dessinée. Un cœur plus ancien ignore la clé.
+   */
+  entrySwitches: z.array(z.object({
+    id: z.string().regex(/^[a-z][a-z0-9-]{0,30}$/),
+    for: z.object({ topic: topicId.optional(), module: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).optional() }).refine((f) => Number(!!f.topic) + Number(!!f.module) === 1, "for needs exactly one of topic or module"),
+    label: localized,
+    help: localized.optional(),
+    right: z.string().max(80),
+  })).max(5).optional(),
   mcp: z.array(z.object({ name: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), description: z.string().max(1000), readOnly: z.boolean().optional(), default: z.boolean().optional(), destructive: z.boolean().optional(), uploads: z.boolean().optional(), right: z.string().max(80).optional(), input: jsonSchemaLite.optional(), /** (T-095 part 2) The tool's own area, when it differs from the module's `mcpCategory`. An older core ignores the key. */ category: mcpArea.optional(), /** (T-095 part 2) Makes the tool STRICTER than its computed level, never looser (checked below). An older core ignores the key. */ level: z.enum(TOOL_LEVELS, { message: `level must be one of ${TOOL_LEVELS.join(", ")}` }).optional(), /** (C-459-1) The short label of the action for the person (see `mcpLabel`). An older core ignores the key. */ label: mcpLabel.optional() }).refine((a) => !a.destructive || a.default !== true, "a destructive action cannot be enabled by default").refine((a) => !a.uploads || (!a.readOnly && a.default !== true), "an action that receives uploads (uploads: true) writes: it cannot be read-only nor enabled by default").refine((a) => !(a.readOnly && a.destructive), "a read-only action cannot be destructive").refine((a) => a.label === undefined || (typeof a.label === "string" ? [a.label] : Object.values(a.label)).every((v) => v.trim().toLowerCase() !== a.name.toLowerCase()), { message: "a label cannot be the action name itself: write it in plain words", path: ["label"] })).max(60).optional(),
   /**
    * (T-095, the bridge) Admin actions offered to assistants, ONE BY ONE: nothing in `adminActions` is ever offered without its entry here (assistantActions.ts).
@@ -509,8 +520,15 @@ export const manifestSchema = z.object({
   for (const message of dashboardIssues(m.dashboard, (m.rights ?? []).map((r) => r.id))) ctx.addIssue({ code: "custom", path: ["dashboard"], message });
   for (const message of logEventIssues(m.logEvents)) ctx.addIssue({ code: "custom", path: ["logEvents"], message });
   if (new Set((m.rights ?? []).map((r) => r.id)).size < (m.rights ?? []).length) ctx.addIssue({ code: "custom", path: ["rights"], message: "duplicate right id" });
-  // (core 0.46.0) `mcp[].right`: the right a personal AI's owner must hold. A LOCAL id (or `<this module>:<id>`) of this module: its own `rights`, or the implicit `open` / `history`. Never another module's.
+  // The local rights of this module that `mcp[].right`, `assistantActions[].right` and `entrySwitches[].right` may name.
   const declaredRights = new Set([OPEN, HISTORY, ...(m.rights ?? []).map((r) => r.id)]);
+  // (core 0.66.0) `entrySwitches[].right`: a right of THIS module (declared in `rights`, or `open` / `history`), never another module's; ids are unique.
+  for (const [i, sw] of (m.entrySwitches ?? []).entries()) {
+    const full = actionRight(m.id, sw.right);
+    if (!full || !declaredRights.has(full.slice(m.id.length + 1))) ctx.addIssue({ code: "custom", path: ["entrySwitches", i, "right"], message: `"${sw.right}" must be a right of this module: one declared in "rights", or "open" / "history" (never a right of another module)` });
+    if ((m.entrySwitches ?? []).findIndex((o) => o.id === sw.id) !== i) ctx.addIssue({ code: "custom", path: ["entrySwitches", i, "id"], message: `"${sw.id}" is listed twice` });
+  }
+  // (core 0.46.0) `mcp[].right`: the right a personal AI's owner must hold. A LOCAL id (or `<this module>:<id>`) of this module: its own `rights`, or the implicit `open` / `history`. Never another module's.
   for (const [i, tool] of (m.mcp ?? []).entries()) {
     if (tool.right === undefined) continue;
     const full = actionRight(m.id, tool.right);

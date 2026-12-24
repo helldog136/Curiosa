@@ -412,7 +412,8 @@ test("ctx.can est faux hors administration : route publique, MCP, tâche planifi
   walk("src");
   // dependencies.ts : le `create` d'un réglage `choice` (contrats 1 et 6), appelé pour la personne connectée ; seul choice.ts lui passe `viewer`.
   // (T-095) adminActionRun.ts: THE runner of an adminAction, for the person who pressed the button or the owner of the assistant's access (the bridge).
-  assert.deepEqual(users.sort(), [`${PANEL}/entries/panel-actions.ts`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`, "src/core/modules/adminActionRun.ts", "src/core/modules/adminTransferDeps.ts", "src/core/modules/dependencies.ts", "src/core/modules/entryPanelsLoad.ts", "src/core/modules/placesLoad.ts"]);
+  assert.deepEqual(users.sort(), [`${PANEL}/entries/panel-actions.ts`, `${PANEL}/entries/switch-actions.ts`, `${PANEL}/instances/[id]/InstanceView.tsx`, `${PANEL}/instances/module-actions.ts`, "src/core/modules/adminActionRun.ts", "src/core/modules/adminTransferDeps.ts", "src/core/modules/dependencies.ts", "src/core/modules/entryPanelsLoad.ts", "src/core/modules/entrySwitchesLoad.ts", "src/core/modules/placesLoad.ts"]);
+  // (0.66.0) switch-actions.ts and entrySwitchesLoad.ts: the switch columns of the entry list, for the person who looks (same rule as the entry sections).
   // (0.31.0) placesLoad.ts: the sections of a place page, rendered for the person who opens it (same rule as entryPanelsLoad.ts).
   const viewers = [];
   const walk2 = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = `${d}/${e.name}`; if (e.isDirectory()) walk2(p); else if (/\.(ts|tsx)$/.test(e.name) && /callService\([^;]*\{\s*viewer\b/.test(read(p))) viewers.push(p); } };

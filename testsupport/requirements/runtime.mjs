@@ -186,6 +186,7 @@ const requirements = [
         else if (o.kind === "export") { if (!Array.isArray(v) || v.some((x) => !x || typeof x !== "object")) out.push(`${whereOf(o)} doit renvoyer une liste d'objets`); }
         else if (o.kind === "adminBadge") { if (typeof v !== "number" || !Number.isFinite(v)) out.push(`${whereOf(o)} doit renvoyer un nombre`); }
         else if (o.kind === "news") { if (typeof v !== "boolean") out.push(`${whereOf(o)} doit renvoyer vrai ou faux`); }
+        else if (o.kind === "entrySwitchRead") { if (!v || typeof v !== "object" || Array.isArray(v) || Object.values(v).some((x) => typeof x !== "boolean")) out.push(`${whereOf(o)} doit renvoyer un objet { identifiant de l'entrée: vrai ou faux }`); }
         else if (o.kind === "route") { if (v?.notResponse) out.push(`${whereOf(o)} doit renvoyer un objet Response`); }
       }
       return [...new Set(out)];
@@ -203,7 +204,7 @@ const requirements = [
       const out = [];
       for (const [name, run] of Object.entries(obs.runs)) {
         if (name === "protection") continue;
-        for (const o of run.outputs) if (!o.ok && o.kind !== "mcp" && o.kind !== "adminAction" && o.kind !== "entryPanelAction") out.push(`${whereOf(o)}${o.label ? ` (${o.label})` : ""} a échoué (${name === "hostile" || name === "hostileUrl" ? "données piégées" : name === "defaults" ? "réglages par défaut" : "réglages remplis"}) : ${o.error.slice(0, 140)}`);
+        for (const o of run.outputs) if (!o.ok && o.kind !== "mcp" && o.kind !== "adminAction" && o.kind !== "entryPanelAction" && o.kind !== "entrySwitchToggle") out.push(`${whereOf(o)}${o.label ? ` (${o.label})` : ""} a échoué (${name === "hostile" || name === "hostileUrl" ? "données piégées" : name === "defaults" ? "réglages par défaut" : "réglages remplis"}) : ${o.error.slice(0, 140)}`);
         if (run.fatal) out.push(`la sonde s'est arrêtée : ${run.fatal}`);
       }
       return [...new Set(out)].slice(0, 12);

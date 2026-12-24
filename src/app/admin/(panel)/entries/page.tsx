@@ -14,6 +14,9 @@ import { ui } from "@/components/admin/ui";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { StatusPill } from "@/components/admin/StatusPill";
+import { EntrySwitchCell } from "@/components/admin/EntrySwitchCell";
+import { loadEntrySwitches } from "@/core/modules/entrySwitchesLoad";
+import { switchName } from "@/core/modules/entrySwitches";
 import type { BadgeTone } from "@/core/blocks";
 import { LiveSearch, NoResults } from "@/components/admin/LiveSearch";
 import { Pagination } from "@/components/site/Pagination";
@@ -57,6 +60,8 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
   // Modèles déclarés par le module (`content.templates`) : un lien « Partir d'un modèle », jamais une obligation.
   const templatesHref = (active?.mod.manifest.content?.templates ?? []).length ? entryTemplatesHref(collection.key) : null;
   const name = (await getInstanceLabeler(locale, config.defaultLocale)).label(collection);
+  // (0.66.0) Switch columns other modules add to this list (one `read` per column for the rows shown; only for a person who holds the right the module declares).
+  const switches = await loadEntrySwitches(collection, list.rows, locale, config.defaultLocale, user);
 
   return (
     <div className="space-y-6">
@@ -90,6 +95,14 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
           <LiveSearch mode="server" scope="entries" action={ENTRIES_HREF} keep={{ c: collection.key, ...(state !== "all" ? { state } : {}) }} initialQuery={q}
             serverCount={filtered ? t("search.count", { shown: list.total, total: counts.all }) : undefined} placeholder={t("entries.searchPlaceholder")} noneLabel={t("search.none")} clearLabel={t("search.clear")} busyLabel={t("search.busy")} />
           {entries.length === 0 && <NoResults message={t("entries.noMatch")} clearLabel={t("search.clear")} href={entriesHref(collection.key, state !== "all" ? { state } : {})} />}
+          {entries.length > 0 && switches.length > 0 && (
+            // One heading per switch column, written once (R14), above the switches: same fixed widths and same right edge as the rows (from 640 px; below, each row
+            // names its switches itself because the headings cannot sit above them).
+            <div className="hidden justify-end gap-x-4 px-[calc(1.5rem+1px)] text-xs text-muted sm:flex" data-testid="entry-switch-heads">
+              {switches.map((s) => <span key={`${s.instanceId}-${s.switchId}`} className="inline-flex w-28 items-center justify-center gap-1">{s.label}<HelpTip help={s.help} name={s.label} always /></span>)}
+              <span className="w-24" aria-hidden="true" />
+            </div>
+          )}
           {entries.length > 0 && <ul className={`${ui.card} divide-y divide-line !p-0`}>
             {entries.map(({ e, main }) => {
               const state = entryState(e);
@@ -118,7 +131,19 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
                       ))}
                     </div>
                   )}
-                  <a href={entryHref(e.id)} className={ui.btn}>{t("entries.edit")}</a>
+                  {switches.length > 0 ? (
+                    // The same group on every row (own line below 640 px, fixed columns above): equal rows, and each switch sits under its heading.
+                    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto sm:w-auto sm:flex-nowrap" data-testid="entry-switch-group">
+                      {switches.map((s) => (
+                        <div key={`${s.instanceId}-${s.switchId}`} className="flex items-center gap-2 sm:w-28 sm:justify-center">
+                          <span className="text-xs text-muted sm:hidden" title={s.label}>{s.label}</span>
+                          <EntrySwitchCell instanceId={s.instanceId} switchId={s.switchId} entryId={e.id} on={s.states[e.id] === true}
+                            name={switchName(t("entries.switch.name"), main?.title ?? "", s.label)} onText={t("entries.switch.on")} offText={t("entries.switch.off")} failedText={t("entries.switch.failed")} />
+                        </div>
+                      ))}
+                      <a href={entryHref(e.id)} className={`${ui.btn} ml-auto sm:ml-0 sm:w-24 sm:justify-center`}>{t("entries.edit")}</a>
+                    </div>
+                  ) : <a href={entryHref(e.id)} className={ui.btn}>{t("entries.edit")}</a>}
                 </li>
               );
             })}
