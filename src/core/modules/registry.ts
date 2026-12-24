@@ -18,6 +18,7 @@ import { discardSnapshot, pruneSnapshots, snapshotModule } from "./snapshot";
 import { cleanReason, describeShape, shapeProblems } from "./loadCheck";
 import { applyTranslations } from "../i18n/audit.mjs";
 import { emitModuleChanged } from "./moduleChanged";
+import { withSocialLink } from "./socialLink";
 
 export type LoadedModule = {
   row: Module;
@@ -101,6 +102,8 @@ async function importModule(row: Module): Promise<LoadedModule & { hasDefault: b
       throw error;
     }
   }
+  // A network module without code (or without its own `social.link` export) gets its button from the core (socialLink.ts); the module's own export always wins.
+  def = withSocialLink(manifest, def);
   const locales = readLocales(moduleDir(row.id));
   // Languages other than English and French come from the module's language files (`manifest.<path>` keys): no code, no change to module.json.
   return { row, manifest: applyTranslations(manifest, locales), def, locales, hasDefault };
