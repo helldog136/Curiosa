@@ -35,28 +35,35 @@ export function rankPages(rows: readonly { key: string; views: number }[], local
     .map(([path, views]) => ({ path, segments: path.split("/").filter(Boolean), views }));
 }
 
-const g = globalThis as unknown as { curiosaPopularPages?: Map<string, { at: number; list: PopularPage[] }> };
+type Candidate = { path: string; segments: string[]; views: number };
+const g = globalThis as unknown as { curiosaPopularRanking?: { at: number; list: Candidate[] } };
 
-/**
- * The pages to offer on a 404, for this visitor's language: [] when the statistics are off or nothing qualifies (the 404 is then exactly the usual one).
- * Every candidate is checked as it is NOW: it must resolve to a page that answers (a list, a PUBLISHED entry, a module page that exists); short links, /go addresses,
- * missing or unpublished entries and anything the visit counters recorded for a page that never existed are dropped. Reads only; the 10-minute memory cache is per language.
- */
-export async function popularPages(locale: string, now = new Date()): Promise<PopularPage[]> {
-  if (!(await statsEnabled())) return [];
-  const cache = (g.curiosaPopularPages ??= new Map());
-  const hit = cache.get(locale);
+/** The ranking (paths only, from the counters) is kept 10 minutes; what is shown is never kept: every page is checked again on each display. */
+async function ranking(now: Date): Promise<Candidate[]> {
+  const hit = g.curiosaPopularRanking;
   if (hit && now.getTime() - hit.at < CACHE_MS) return hit.list;
   const config = await getSiteConfig();
   const from = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (WINDOW_DAYS - 1)));
   const rows = await prisma.visitDaily.findMany({ where: { kind: "page", day: { gte: from } }, select: { key: true, views: true } });
+  const list = rankPages(rows, config.locales, config.defaultLocale).slice(0, MAX_CANDIDATES);
+  g.curiosaPopularRanking = { at: now.getTime(), list };
+  return list;
+}
+
+/**
+ * The pages to offer on a 404, for this visitor's language: [] when the statistics are off or nothing qualifies (the 404 is then exactly the usual one).
+ * Every candidate is checked as it is NOW, on every display: it must resolve to a page that answers (a list, a PUBLISHED entry, a module page that exists); short links,
+ * /go addresses, missing or unpublished entries and anything the visit counters recorded for a page that never existed are dropped. Reads only.
+ */
+export async function popularPages(locale: string, now = new Date()): Promise<PopularPage[]> {
+  if (!(await statsEnabled())) return [];
+  const config = await getSiteConfig();
   const list: PopularPage[] = [];
-  for (const c of rankPages(rows, config.locales, config.defaultLocale).slice(0, MAX_CANDIDATES)) {
+  for (const c of await ranking(now)) {
     if (list.length >= POPULAR_LIMIT) break;
     const title = await titleOf(c.segments, locale, config.defaultLocale);
     if (title) list.push({ href: withLocale(c.path, locale, config.defaultLocale), title });
   }
-  cache.set(locale, { at: now.getTime(), list });
   return list;
 }
 

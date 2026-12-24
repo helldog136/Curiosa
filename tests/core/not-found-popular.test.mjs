@@ -23,7 +23,7 @@ const fresh = () => { n += 1; return new Date(NOW.getTime() + n * 11 * 60_000); 
 
 beforeEach(async () => {
   await db.reset();
-  globalThis.curiosaPopularPages = undefined;
+  globalThis.curiosaPopularRanking = undefined;
   resetModuleRegistry();
   await setSetting("i18n.default", "fr");
   await setSetting("i18n.enabled", ["fr", "en"]);
@@ -90,4 +90,14 @@ test("reads only; the 404 page draws a titled list only when there is something,
   assert.ok(fr["site.notFound.popular"] && en["site.notFound.popular"]);
   const src = fs.readFileSync("src/app/(site)/not-found.tsx", "utf8");
   assert.match(src, /popular\.length > 0/, "nothing drawn without pages");
+});
+
+test("an entry unpublished after the ranking was computed is not offered on the next display (only the ranking is kept)", async () => {
+  await site();
+  await views("/sponsoring/etoile-nord", 20); await views("/sponsoring/lune-douce", 10);
+  const at = fresh();
+  assert.equal((await popularPages("fr", at)).length, 2);
+  const gone = (await db.prisma.entryTranslation.findFirst({ where: { slug: "etoile-nord" } })).entryId;
+  await db.prisma.entry.update({ where: { id: gone }, data: { status: "draft" } });
+  assert.deepEqual((await popularPages("fr", new Date(at.getTime() + 60_000))).map((p) => p.href), ["/sponsoring/lune-douce"], "a minute later, still the cached ranking, but the page is checked again");
 });
