@@ -101,7 +101,7 @@ export function asAssistant<T extends ModuleContext>(ctx: T, tokenName: string, 
  * Le même contexte, pour une personne qui regarde l'administration (`adminPanel`, `adminActions`, `entryPanels`) : `ctx.can("email.view")` vérifie
  * « <ce module>:email.view » pour elle (relue en base à cette requête). Le préfixe est imposé : un module ne teste jamais le droit d'un autre.
  */
-export function forViewer<T extends ModuleContext>(ctx: T, viewer: AdminUser | null, opts: { carryRights?: boolean; carryUploads?: boolean } = {}): T {
+export function forViewer<T extends ModuleContext>(ctx: T, viewer: AdminUser | null, opts: { carryRights?: boolean; carryUploads?: boolean; identify?: boolean } = {}): T {
   // `carryUploads` (core 0.14.0): ONLY dependencies.ts passes it, on the provider side of a service call that carried the caller's rights (`asCaller` + `callerRights`).
   // `ctx.api.files.claim` of that provider may then keep a file the SAME person just uploaded (the uploader is still checked by services/files.ts). Nothing else is carried.
   if (opts.carryUploads === true && viewer) { const c = CALLERS.get(ctx); if (c) c.uploader = viewer; }
@@ -110,7 +110,8 @@ export function forViewer<T extends ModuleContext>(ctx: T, viewer: AdminUser | n
   if (opts.carryRights === true) { const c = CALLERS.get(ctx); if (c) c.person = viewer; }
   const prefix = `${ctx.moduleId}:`;
   // (core 0.66.0) Who looks: `id` and `name` only (never the e-mail, the level or the rights: `ctx.can` answers for those).
-  ctx.viewer = viewer ? Object.freeze({ id: viewer.id, name: viewer.name }) : null;
+  // `identify: false` (dependencies.ts, the PROVIDER of a service called `asCaller`): the provider learns what the person may do (`ctx.can`), never who they are.
+  ctx.viewer = viewer && opts.identify !== false ? Object.freeze({ id: viewer.id, name: viewer.name }) : null;
   ctx.can = (rightId: string) => typeof rightId === "string" && rightId !== "" && !rightId.includes(":") && can(viewer, prefix + rightId);
   return ctx;
 }

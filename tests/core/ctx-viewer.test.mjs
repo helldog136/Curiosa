@@ -72,3 +72,9 @@ test("the test kit's fake context has `viewer: null` and a test can name a perso
   assert.equal(ctx.viewer, null);
   assert.equal(Object.assign(ctx, { viewer: { id: "u-camille", name: "Camille" } }).viewer.name, "Camille");
 });
+
+test("an account without a name: `name` is whatever the account holds, never the e-mail or its local part", async () => {
+  const ctx = forViewer(await ctxOf(), { ...person(), name: "" });
+  assert.deepEqual(ctx.viewer, { id: "u-camille", name: "" });
+  assert.ok(!JSON.stringify(ctx.viewer).includes("camille@") && !JSON.stringify(ctx.viewer).includes("example.org"));
+});

@@ -738,7 +738,7 @@ export type ModuleContext = {
   can(rightId: string): boolean;
   /**
    * (core 0.66.0, `minCore: "0.66.0"`) The person who looks at the administration: `{ id, name }` in an administration context of a human (`adminPanel`, `adminActions`, `entryPanels`,
-   * `entrySwitches`), `null` everywhere else (public page, route, overlay, task, service, assistant). Only these two fields: never the e-mail, the role or the rights (use
+   * `entrySwitches`), `null` everywhere else (public page, route, overlay, task, assistant, and the provider of a service called `asCaller`, which learns what the person may do, never who they are). Only these two fields: never the e-mail, the role or the rights (use
    * `ctx.can` for rights). `id` is stable (it is the `id` of the `core.user` topic) and is what a module keeps to say that a thing belongs to a person.
    */
   viewer: { readonly id: string; readonly name: string } | null;
