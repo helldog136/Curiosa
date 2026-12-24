@@ -1,4 +1,5 @@
 "use server";
+import { setApprovalModeAs } from "@/core/mcpGrantWrites";
 import { ADMIN_HREF } from "@/core/adminLinks";
 
 import { revalidatePath } from "next/cache";
@@ -6,7 +7,7 @@ import { redirect } from "next/navigation";
 import { adminCtx } from "@/core/admin";
 import { can } from "@/core/auth/access";
 import { approveRequest, denyRequestBy } from "@/core/maintenance/actions";
-import { setApprovalMode, setNotifyMode, type ApprovalMode } from "@/core/maintenance/settings";
+import { setNotifyMode, type ApprovalMode } from "@/core/maintenance/settings";
 import { audit } from "@/core/permissions";
 import { prisma } from "@/core/db";
 import { isStrictPersonalToken } from "@/core/services/mcp/tokens";
@@ -45,7 +46,7 @@ export async function setApprovalAction(tokenId: string, mode: ApprovalMode): Pr
   // Asking for "act without asking" here for such an access is refused in words (the screens do not offer it; this is for a forged call): never a silent "ask first".
   if (mode === "direct" && strict) throw new Error("Only the person this access belongs to can let it act without asking, from their own account.");
   const next: ApprovalMode = mode === "direct" ? "direct" : "human";
-  await setApprovalMode(row.id, next);
+  if (!(await setApprovalModeAs(user.id, row.id, next))) throw new Error("Only the owner of this access, or the owner of the site, can let it act without asking.");
   await audit(user.email, "mcp.maintenance.mode", `${row.name}: ${next}`);
   revalidatePath(ASSISTANTS_HREF);
   revalidatePath(accessHref(row.id));
