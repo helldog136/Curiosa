@@ -1,17 +1,16 @@
 /**
- * RÉCUPÉRATION D'UN SKIN DEPUIS UN DÉPÔT GIT (docs/SKINS.md §5.6, §10) : mêmes garde-fous que les modules (`modules/installer.ts`), réutilisés tels quels.
- *   - adresse `https://hôte/propriétaire/dépôt[.git][#étiquette-ou-commit[:dossier]]`, hôtes de MODULES_ALLOWED_HOSTS (le même réglage : c'est la liste des
- *     hébergeurs git de confiance de l'installation, pas un réglage propre aux modules), jamais d'identifiant ni de requête dans l'adresse ;
- *   - dépôts locaux (file://) seulement si CURIOSA_ALLOW_LOCAL_MODULES=1 (développement et tests) ;
- *   - récupération superficielle (`--depth 1`), aucun crochet git, protocole `ext` fermé, délai de 90 s ;
- *   - un dossier d'un dépôt qui en regroupe plusieurs : jamais en dehors du dépôt (liens symboliques résolus).
- * Rien n'est exécuté : on ne lit que des fichiers.
+ * FETCHING A SKIN FROM A GIT REPOSITORY (docs/SKINS.md §5.6, §10): the same safeguards as modules, taken as they are from `gitSource.ts` (shared with `modules/installer.ts`).
+ *   - address `https://host/owner/repo[.git][#tag-or-commit[:folder]]`, hosts of MODULES_ALLOWED_HOSTS (the same setting: it is the list of trusted git hosts of the
+ *     installation, not a setting of modules), never a user name or a query in the address;
+ *   - local repositories (file://) only when CURIOSA_ALLOW_LOCAL_MODULES=1 (development and tests);
+ *   - shallow fetch (`--depth 1`), no git hook, `ext` protocol closed, 90 s delay;
+ *   - a folder of a repository that holds several: never outside the repository (symbolic links resolved).
+ * Nothing is run: only files are read.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { SKINS_DIR } from "../config";
-import { git, isCommitRef, isInside, parseRepoUrl, type ParsedRepo } from "../modules/installer";
-import { pickLatestTag } from "../updates/versions";
+import { git, isCommitRef, isInside, latestRemoteTag, parseRepoUrl, remoteHead, sameRepo, shallowCheckout, type ParsedRepo } from "../gitSource";
 
 export type SkinRepo = ParsedRepo;
 
@@ -23,33 +22,30 @@ const ERROR_MAP: Record<string, string> = {
   "modules.error.host": "skins.error.host",
 };
 
-/** Comme `parseRepoUrl` des modules (même contrôle d'hôte), avec des messages de skins. */
+/** Same as `parseRepoUrl` (the one address check, host included), with the reasons worded for skins. */
 export function parseSkinRepoUrl(input: string): { ok: true; repo: SkinRepo } | { ok: false; error: string } {
   const r = parseRepoUrl(input);
   return r.ok ? r : { ok: false, error: ERROR_MAP[r.error] ?? "skins.error.url" };
 }
 
-/** Adresse complète (`dépôt#ref:dossier`) d'un dépôt de skin. */
+/** Full address (`repository#ref:folder`) of a skin repository. */
 export const repoAddress = (r: { url: string; ref?: string | null; subdir?: string | null }): string =>
   `${r.url}${r.ref || r.subdir ? `#${r.ref ?? ""}${r.subdir ? `:${r.subdir}` : ""}` : ""}`;
 
-export const sameRepoUrl = (a: string | null | undefined, b: string | null | undefined): boolean => {
-  const norm = (u: string | null | undefined) => (u ?? "").replace(/\.git$/, "").replace(/\/$/, "").toLowerCase();
-  return norm(a) === norm(b);
-};
+export const sameRepoUrl = sameRepo;
 
 export type Fetched = {
-  /** Dossier du skin, dans un dossier temporaire (supprimé par `cleanup`). */
+  /** The skin's folder, inside a temporary folder (removed by `cleanup`). */
   root: string;
   commit: string;
-  /** Empreinte git du CONTENU du dossier du skin (change seulement si ce skin change). */
+  /** Git fingerprint of the CONTENT of the skin's folder (changes only when this skin changes). */
   tree: string;
   cleanup: () => void;
 };
 
 /**
- * Récupère (superficiellement) le dépôt à une étiquette, une branche ou un commit, et pose le dossier du skin dans un dossier temporaire de `data/skins`
- * (même disque que l'installation : l'échange final est un simple renommage). Lève si le dépôt est injoignable ou si le dossier n'y est pas.
+ * Fetches (shallowly) the repository at a tag, a branch or a commit, and puts the skin's folder in a temporary folder of `data/skins`
+ * (same disk as the installation: the final swap is a plain rename). Throws when the repository is unreachable or the folder is not in it.
  */
 export async function fetchSkinSource(url: string, ref: string | null | undefined, subdir: string | null | undefined): Promise<Fetched> {
   fs.mkdirSync(SKINS_DIR, { recursive: true });
@@ -57,13 +53,7 @@ export async function fetchSkinSource(url: string, ref: string | null | undefine
   const cleanup = () => fs.rmSync(tmp, { recursive: true, force: true });
   try {
     const checkout = path.join(tmp, "repo");
-    await git(["init", "-q", checkout]);
-    await git(["remote", "add", "origin", url], checkout);
-    await git(["fetch", "-q", "--depth", "1", "--", "origin", ref || "HEAD"], checkout).catch((e) => {
-      if (ref && isCommitRef(ref)) return git(["fetch", "-q", "origin"], checkout);   // certains serveurs refusent de livrer un commit seul
-      throw e;
-    });
-    await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", isCommitRef(ref) ? ref! : "FETCH_HEAD"], checkout);
+    await shallowCheckout(url, ref, checkout);
     const root = subdir ? path.join(checkout, subdir) : checkout;
     if (subdir && !isInside(checkout, root)) throw Object.assign(new Error("subdir"), { code: "skins.error.nosubdir" });
     const commit = await git(["rev-parse", "HEAD"], checkout);
@@ -75,15 +65,7 @@ export async function fetchSkinSource(url: string, ref: string | null | undefine
   }
 }
 
-/** Plus haute étiquette stable du dépôt, ou null : `vX.Y.Z`, ou `<id>/vX.Y.Z` quand `prefix` vaut `<id>/` (dépôt qui regroupe plusieurs skins). */
-export async function latestStableTag(url: string, prefix = ""): Promise<string | null> {
-  return pickLatestTag(await git(["ls-remote", "--tags", "--refs", "--", url]), prefix);
-}
+/** Highest stable tag of the repository, or null: `vX.Y.Z`, or `<id>/vX.Y.Z` when `prefix` is `<id>/` (a repository that holds several skins). */
+export const latestStableTag = latestRemoteTag;
 
-/** Tête (commit) d'une branche, ou de la branche par défaut. */
-export async function remoteHead(url: string, branch?: string | null): Promise<string | null> {
-  const out = await git(["ls-remote", "--", url, branch ? `refs/heads/${branch}` : "HEAD"]);
-  return out.split(/\s+/)[0] || null;
-}
-
-export { isCommitRef };
+export { isCommitRef, remoteHead };

@@ -23,6 +23,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** The installer announces "module changed" (`onModuleChanged`, `src/core/modules/moduleChanged.ts`, no import) on every installation, update, removal and reinstallation; the cache of the "outdated modules" report subscribes to it. `forgetModulesReport()` and its nine manual calls are gone.
 - Les chemins qui oubliaient le rapport (jeu de départ, suggestion, Entretien, réseaux sociaux, restauration) sont couverts ; les actions d'installation de `extensions/add` partagent un seul déroulé. `tests/modules-mgmt/module-changed.test.mjs` garde le tout.
 - **(English)** The paths that forgot the report (starter set, suggestion, maintenance, social, restore) are covered; the installation actions of `extensions/add` share one flow. `tests/modules-mgmt/module-changed.test.mjs` guards it all.
+- La plomberie git commune aux installateurs de modules et de skins vit dans `src/core/gitSource.ts` ; `installer.ts` en ré-exporte les noms. `tests/core/git-source-plumbing.test.mjs` garde les arguments git, les délais et les refus.
+- **(English)** The git plumbing shared by the module and skin installers lives in `src/core/gitSource.ts`; `installer.ts` re-exports its names. `tests/core/git-source-plumbing.test.mjs` guards the git arguments, the delays and the refusals.
 
 ## 0.65.0 — 2026-12-21
 
