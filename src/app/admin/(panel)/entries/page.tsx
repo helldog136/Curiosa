@@ -14,6 +14,9 @@ import { ui } from "@/components/admin/ui";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { StatusPill } from "@/components/admin/StatusPill";
+import { EntrySwitchCell } from "@/components/admin/EntrySwitchCell";
+import { loadEntrySwitches } from "@/core/modules/entrySwitchesLoad";
+import { switchName } from "@/core/modules/entrySwitches";
 import type { BadgeTone } from "@/core/blocks";
 import { LiveSearch, NoResults } from "@/components/admin/LiveSearch";
 import { Pagination } from "@/components/site/Pagination";
@@ -57,6 +60,8 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
   // Modèles déclarés par le module (`content.templates`) : un lien « Partir d'un modèle », jamais une obligation.
   const templatesHref = (active?.mod.manifest.content?.templates ?? []).length ? entryTemplatesHref(collection.key) : null;
   const name = (await getInstanceLabeler(locale, config.defaultLocale)).label(collection);
+  // (0.66.0) Switch columns other modules add to this list (one `read` per column for the rows shown; only for a person who holds the right the module declares).
+  const switches = await loadEntrySwitches(collection, list.rows, locale, config.defaultLocale, user);
 
   return (
     <div className="space-y-6">
@@ -90,6 +95,12 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
           <LiveSearch mode="server" scope="entries" action={ENTRIES_HREF} keep={{ c: collection.key, ...(state !== "all" ? { state } : {}) }} initialQuery={q}
             serverCount={filtered ? t("search.count", { shown: list.total, total: counts.all }) : undefined} placeholder={t("entries.searchPlaceholder")} noneLabel={t("search.none")} clearLabel={t("search.clear")} busyLabel={t("search.busy")} />
           {entries.length === 0 && <NoResults message={t("entries.noMatch")} clearLabel={t("search.clear")} href={entriesHref(collection.key, state !== "all" ? { state } : {})} />}
+          {entries.length > 0 && switches.length > 0 && (
+            // One heading per switch column, written once (R14): the rows carry only the switch itself.
+            <div className="flex flex-wrap justify-end gap-x-4 px-2 text-xs text-muted" data-testid="entry-switch-heads">
+              {switches.map((s) => <span key={`${s.instanceId}-${s.switchId}`} className="inline-flex items-center gap-1">{s.label}<HelpTip help={s.help} name={s.label} always /></span>)}
+            </div>
+          )}
           {entries.length > 0 && <ul className={`${ui.card} divide-y divide-line !p-0`}>
             {entries.map(({ e, main }) => {
               const state = entryState(e);
@@ -118,6 +129,10 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
                       ))}
                     </div>
                   )}
+                  {switches.map((s) => (
+                    <EntrySwitchCell key={`${s.instanceId}-${s.switchId}`} instanceId={s.instanceId} switchId={s.switchId} entryId={e.id} on={s.states[e.id] === true}
+                      name={switchName(t("entries.switch.name"), main?.title ?? "", s.label)} onText={t("entries.switch.on")} offText={t("entries.switch.off")} failedText={t("entries.switch.failed")} />
+                  ))}
                   <a href={entryHref(e.id)} className={ui.btn}>{t("entries.edit")}</a>
                 </li>
               );

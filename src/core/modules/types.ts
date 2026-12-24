@@ -196,6 +196,13 @@ export type ProvideDecl = { topic: string; label?: LocalizedString };
  */
 export type EntryPanelDecl = { id: string; for: { topic?: string; module?: string }; title: LocalizedString; help?: LocalizedString };
 
+/**
+ * (core 0.66.0) A column this module adds to the LIST of entries of ANOTHER module (the Content page): one switch per row. `for` picks the entries like `entryPanels` does
+ * (a provided topic, or a module). `right`: a LOCAL right of this module (declared in `rights`, or `open` / `history`); the column is drawn only for a person who holds it.
+ * The host module knows nothing about it; it appears only while this module is installed and active.
+ */
+export type EntrySwitchDecl = { id: string; for: { topic?: string; module?: string }; label: LocalizedString; help?: LocalizedString; right: string };
+
 export type ModuleManifest = {
   apiVersion: number;
   id: string;
@@ -269,6 +276,8 @@ export type ModuleManifest = {
   tabs?: TabDecl[];
   /** Sections ajoutées à l'éditeur d'entrée d'un autre module (`entryPanels` dans le code). */
   entryPanels?: EntryPanelDecl[];
+  /** (core 0.66.0) Switch columns added to the entry list of another module (`entrySwitches` in the code). */
+  entrySwitches?: EntrySwitchDecl[];
   /** Actions proposées à l'API MCP du cœur (désactivable). */
   mcp?: McpDecl[];
   /** (cœur 0.6.0) Types d'événements que le module écrit au journal du cœur (`ctx.api.log.write`) : clé, libellé fr/en, champs autorisés. Voir core/journal/events.ts. */
@@ -870,6 +879,12 @@ export type ModuleDefinition = {
    */
   entryPanels?: Record<string, EntryPanel>;
   /**
+   * (core 0.66.0) Code of the switch columns declared in `entrySwitches` of the manifest, by `id`. `read(ctx, entries)` is called ONCE per page of the list, with the entries shown,
+   * and answers `{ [entry.id]: boolean }`; `toggle(ctx, entry, on)` is called for one entry, with the state wanted (never "invert"), after the core re-read the entry and checked
+   * the right declared in the manifest. Both run for the person who looks at the list (`ctx.can` works). The data stays with this module; the host module knows nothing.
+   */
+  entrySwitches?: Record<string, EntrySwitch>;
+  /**
    * (core 0.31.0) Code of the place sections declared with `places[].blocks: true`, by section id. `render` returns the blocks of the section (the core adds the
    * declared settings itself); their forms and row buttons run the module's `adminActions`, as on its own page. Rendering `[]` hides the section when it has no setting.
    */
@@ -924,6 +939,11 @@ export type EntryPanelView = { advanced: boolean; role: "owner" | "admin" | "edi
 export type PlaceSectionView = { advanced: boolean; query: Record<string, string> };
 export type PlaceSectionCode = { render(ctx: ModuleContext, view: PlaceSectionView): Block[] | Promise<Block[]> };
 export type EntryPanelActionHandler = (ctx: ModuleContext, entry: EntryPanelTarget, values: Record<string, string>) => AdminActionResult | Promise<AdminActionResult>;
+/** (core 0.66.0) The code of one switch column (see `entrySwitches`). */
+export type EntrySwitch = {
+  read(ctx: ModuleContext, entries: EntryPanelTarget[]): Record<string, boolean> | Promise<Record<string, boolean>>;
+  toggle(ctx: ModuleContext, entry: EntryPanelTarget, on: boolean): AdminActionResult | Promise<AdminActionResult>;
+};
 export type EntryPanel = {
   /**
    * `view.advanced` : la personne a choisi le mode avancé (options de technicien seulement dans ce cas). `view.role` : son rôle (un éditeur n'ouvre pas les pages d'administration
