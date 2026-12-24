@@ -24,6 +24,6 @@ export async function setEntrySwitch(instanceId: string, switchId: string, entry
     return { error: t("entries.switch.failed") };
   }
   if (result?.error) return { error: String(result.error) };
-  await audit(user.email, `module.${found.active.instance.key}.entry.${switchId}.${on ? "on" : "off"}`);
+  await audit(user.email, `module.${found.active.instance.key}.entry.${switchId}.${on ? "on" : "off"}`, entryId);
   return { ok: typeof result?.ok === "string" && result.ok ? result.ok : t("entries.switch.saved") };
 }

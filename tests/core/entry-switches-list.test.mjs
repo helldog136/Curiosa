@@ -154,6 +154,8 @@ test("the action: the Administration sets the state WANTED (twice the same is th
   assert.deepEqual((await audit()).sort(), [`module.${provider.key}.entry.featured.off`, `module.${provider.key}.entry.featured.on`, `module.${provider.key}.entry.featured.on`].sort());
   const log = JSON.stringify(await prisma.auditLog.findMany());
   assert.ok(!log.includes("Alpha"), "the title is not in the journal");
+  const targets = (await prisma.auditLog.findMany({ where: { action: { startsWith: "module." } } })).map((a) => a.target);
+  assert.deepEqual(targets, [e.id, e.id, e.id], "the journal names the entry (its id, never its title)");
 });
 
 test("the action: refused without the right (the Editorial role, a role without it), and the module is NOT called", async () => {
@@ -237,6 +239,8 @@ test("the Content page: the Administration gets a heading and one switch per row
   const html = await page(T.admin);
   assert.equal((html.match(/data-testid="entry-switch-heads"/g) ?? []).length, 1);
   assert.match(html, /data-testid="entry-switch-heads"[^>]*>[^<]*<span[^>]*>Featured/);
+  assert.equal((html.match(/data-testid="entry-switch-group"/g) ?? []).length, 2, "the same group on every row");
+  assert.equal((html.match(/w-28/g) ?? []).length, 3, "the heading and each row share the one fixed column width");
   assert.equal((html.match(/role="switch"/g) ?? []).length, 2, "one switch per row");
   assert.match(html, /aria-label="Alpha: Featured, off"/);
   assert.match(html, /aria-label="Beta: Featured, on"/);

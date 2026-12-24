@@ -96,9 +96,11 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
             serverCount={filtered ? t("search.count", { shown: list.total, total: counts.all }) : undefined} placeholder={t("entries.searchPlaceholder")} noneLabel={t("search.none")} clearLabel={t("search.clear")} busyLabel={t("search.busy")} />
           {entries.length === 0 && <NoResults message={t("entries.noMatch")} clearLabel={t("search.clear")} href={entriesHref(collection.key, state !== "all" ? { state } : {})} />}
           {entries.length > 0 && switches.length > 0 && (
-            // One heading per switch column, written once (R14): the rows carry only the switch itself.
-            <div className="flex flex-wrap justify-end gap-x-4 px-2 text-xs text-muted" data-testid="entry-switch-heads">
-              {switches.map((s) => <span key={`${s.instanceId}-${s.switchId}`} className="inline-flex items-center gap-1">{s.label}<HelpTip help={s.help} name={s.label} always /></span>)}
+            // One heading per switch column, written once (R14), above the switches: same fixed widths and same right edge as the rows (from 640 px; below, each row
+            // names its switches itself because the headings cannot sit above them).
+            <div className="hidden justify-end gap-x-4 px-[calc(1.5rem+1px)] text-xs text-muted sm:flex" data-testid="entry-switch-heads">
+              {switches.map((s) => <span key={`${s.instanceId}-${s.switchId}`} className="inline-flex w-28 items-center justify-center gap-1">{s.label}<HelpTip help={s.help} name={s.label} always /></span>)}
+              <span className="w-24" aria-hidden="true" />
             </div>
           )}
           {entries.length > 0 && <ul className={`${ui.card} divide-y divide-line !p-0`}>
@@ -129,11 +131,19 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
                       ))}
                     </div>
                   )}
-                  {switches.map((s) => (
-                    <EntrySwitchCell key={`${s.instanceId}-${s.switchId}`} instanceId={s.instanceId} switchId={s.switchId} entryId={e.id} on={s.states[e.id] === true}
-                      name={switchName(t("entries.switch.name"), main?.title ?? "", s.label)} onText={t("entries.switch.on")} offText={t("entries.switch.off")} failedText={t("entries.switch.failed")} />
-                  ))}
-                  <a href={entryHref(e.id)} className={ui.btn}>{t("entries.edit")}</a>
+                  {switches.length > 0 ? (
+                    // The same group on every row (own line below 640 px, fixed columns above): equal rows, and each switch sits under its heading.
+                    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto sm:w-auto sm:flex-nowrap" data-testid="entry-switch-group">
+                      {switches.map((s) => (
+                        <div key={`${s.instanceId}-${s.switchId}`} className="flex items-center gap-2 sm:w-28 sm:justify-center">
+                          <span className="text-xs text-muted sm:hidden" title={s.label}>{s.label}</span>
+                          <EntrySwitchCell instanceId={s.instanceId} switchId={s.switchId} entryId={e.id} on={s.states[e.id] === true}
+                            name={switchName(t("entries.switch.name"), main?.title ?? "", s.label)} onText={t("entries.switch.on")} offText={t("entries.switch.off")} failedText={t("entries.switch.failed")} />
+                        </div>
+                      ))}
+                      <a href={entryHref(e.id)} className={`${ui.btn} ml-auto sm:ml-0 sm:w-24 sm:justify-center`}>{t("entries.edit")}</a>
+                    </div>
+                  ) : <a href={entryHref(e.id)} className={ui.btn}>{t("entries.edit")}</a>}
                 </li>
               );
             })}
