@@ -15,6 +15,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Pour les développeurs
 
+- Le kit de test des modules (`testsupport/loader.mjs`) sert un module de réseau social sans code comme le cœur : l'export `social.link` vient de son bloc `social`, donc le contrôle « le sujet annoncé a un export » (`def.matches`) passe. `settingKeysReadByCore` compte aussi le réglage `profile` d'un tel module comme lu par le cœur.
+- **(English)** The module test kit (`testsupport/loader.mjs`) serves a social network module without code the way the core does: its `social.link` export comes from its `social` block, so the "announced topic has an export" check (`def.matches`) passes. `settingKeysReadByCore` also counts the `profile` setting of such a module as read by the core.
 - Le démarrage (`src/instrumentation.ts`) parcourt une table d'étapes (`src/core/startupSteps.ts`) ; un échec d'étape est journalisé et n'arrête jamais le démarrage. Les quatre conversions « une fois » absentes du registre y sont ajoutées.
 - **(English)** Start-up (`src/instrumentation.ts`) walks a table of steps (`src/core/startupSteps.ts`); a failing step is journaled and never stops the start. The four "one-time" conversions missing from the registry are added.
 - `recordRightStateOnce()` (`mcpRightAck.ts`) remplace les trois copies de la suite baseline, zones, outils du moteur ; `tests/core/startup-steps.test.mjs` garde le tout.

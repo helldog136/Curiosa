@@ -79,6 +79,10 @@ test("réglages lus par le cœur d'après le manifeste : pageSetting et shortLin
   assert.deepEqual(settingKeysReadByCore({ pageSetting: "publicPage" }), ["publicPage"]);
   assert.deepEqual(settingKeysReadByCore({ shortLink: { enabled: "createShortLink", name: "shortLinkName", default: "discord", target: "social.link" } }), ["createShortLink", "shortLinkName"]);
   assert.deepEqual(settingKeysReadByCore({ shortLink: { enabled: "on", default: "x", target: { setting: "url" } } }), ["on", "url"]);
+  const network = { provides: [{ topic: "social.link" }], social: { hosts: ["example.org"] } };
+  assert.deepEqual(settingKeysReadByCore(network), ["profile"], "a network module's profile address is read by the core (its social.link button)");
+  assert.deepEqual(settingKeysReadByCore({ provides: network.provides }), [], "without a social block the core reads nothing");
+  assert.deepEqual(settingKeysReadByCore({ social: network.social }), [], "without the topic the core reads nothing");
 });
 
 const modules = root ? fs.readdirSync(path.join(root, "modules")).filter((id) => fs.existsSync(path.join(root, "modules", id, "module.json"))).sort() : [];

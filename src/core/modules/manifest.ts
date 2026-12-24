@@ -581,11 +581,13 @@ export function effectiveType(m: Pick<ParsedManifest, "type" | "content">): NonN
 
 /**
  * Les clés de réglages que le CŒUR lit lui-même d'après le manifeste : le code du module ne les cite jamais.
- * `pageSetting` (page allumée par une case), `shortLink.enabled` / `shortLink.name` / `shortLink.target.setting` (adresse courte demandée). Le test « chaque réglage est
+ * `pageSetting` (page allumée par une case), `shortLink.enabled` / `shortLink.name` / `shortLink.target.setting` (adresse courte demandée), `profile` (core 0.66.0 : l'adresse du compte d'un
+ * réseau social, lue par le cœur pour le bouton `social.link` d'un module qui porte un bloc `social`, modules/socialLink.ts). Le test « chaque réglage est
  * lu par le code du module » (tests/core/legacy-labels.test.mjs) s'en sert : un réglage consommé par le cœur n'est pas un champ mort.
  */
-export function settingKeysReadByCore(m: Pick<ParsedManifest, "pageSetting" | "shortLink">): string[] {
+export function settingKeysReadByCore(m: Pick<ParsedManifest, "pageSetting" | "shortLink"> & Partial<Pick<ParsedManifest, "provides" | "social">>): string[] {
   const out: string[] = [];
+  if (m.social && (m.provides ?? []).some((p) => p.topic === "social.link")) out.push("profile");
   if (m.pageSetting !== undefined) out.push(m.pageSetting);
   if (m.shortLink) {
     out.push(m.shortLink.enabled);
