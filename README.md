@@ -29,7 +29,7 @@ Curiosa est un **site vitrine clé en main que vous possédez** : votre contenu,
 
 ## Pourquoi Curiosa
 
-- **Un site vraiment à vous.** Vos textes, vos images et la liste des personnes qui visitent votre site restent chez vous. Pas d'abonnement, pas de commission : juste le prix d'un petit serveur. Seule l'utilisation du module boutique pour mettre en relation une boutique et un atelier comporte une participation, qui soutient le développement de la plateforme.
+- **Un site vraiment à vous.** Vos textes, vos images et la liste des personnes qui visitent votre site restent chez vous. Pas d'abonnement, pas de commission : juste le prix d'un petit serveur. Seul l'usage lucratif du module boutique pour mettre en relation une boutique et un atelier comporte une participation, qui soutient le développement de la plateforme.
 - **Un public accueilli sans fenêtre à fermer.** Curiosa ne suit pas les personnes qui passent : pas de bandeau à faire accepter, rien à régler pour ça. Vous savez pourtant combien de monde vient et ce qui se lit le plus.
 - **Rien à surveiller.** Les mises à jour se font en un clic, avec retour automatique à la version d'avant si quelque chose se passe mal. Vos sauvegardes sont chiffrées et restent lisibles même sans Curiosa ; elles peuvent aussi vous être envoyées par e-mail à intervalle régulier, toujours chiffrées.
 - **Pensé pour qui crée du contenu.** Habillage de stream, bouton « en direct », planning, codes promo, sponsors, kit presse, réseaux sociaux dans l'en-tête : tout est prévu, vous n'activez que ce qui vous sert.
