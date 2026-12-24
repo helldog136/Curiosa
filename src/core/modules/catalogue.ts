@@ -1,4 +1,5 @@
 import { MODULE_API_VERSION } from "../config";
+import { sameRepo } from "../gitSource";
 import { entryText, getRecognizedDetailed, readRecognizedCacheOffline, type RecognizedItem, type RecognizedResult } from "./recognized";
 import { incompatWithThisCore, type CoreRequirement } from "./compat";
 import type { LocalizedString } from "./types";
@@ -116,8 +117,7 @@ export function moduleOrigin(row: { id: string; source: string; repoUrl: string 
   const entry = market.find((e) => e.id === row.id);
   if (!entry || entry.personal) return "custom";   // a personal catalogue is not "the catalogue": a backup says "custom", so a restore asks and reinstalls from the address (with the access code of the new server)
   if (row.source === "bundled") return "catalogue";   // ligne `bundled` restée d'une très ancienne version, module que le catalogue liste : la sauvegarde la dit « du catalogue », la restauration le réinstalle
-  const norm = (u: string | null | undefined) => (u ?? "").replace(/\.git$/, "").replace(/\/$/, "").toLowerCase();
-  return norm(entry.repo) === norm(row.repoUrl) && (entry.subdir ?? null) === (row.subdir ?? null) ? "catalogue" : "custom";
+  return sameRepo(entry.repo, row.repoUrl) && (entry.subdir ?? null) === (row.subdir ?? null) ? "catalogue" : "custom";
 }
 
 /** D'où vient la liste des dépôts reconnus affichée (dépôt à jour, dernière copie reçue, ou injoignable) ? */

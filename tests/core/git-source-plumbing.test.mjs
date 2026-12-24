@@ -18,6 +18,7 @@ const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" 
 fs.writeFileSync(path.join(shim, "git"), `#!/bin/sh\n{ printf '%s' "$PWD"; for a in "$@"; do printf '\\t%s' "$a"; done; printf '\\n'; } >> "${log}"\nexec "${realGit}" "$@"\n`, { mode: 0o755 });
 process.env.PATH = `${shim}${path.delimiter}${process.env.PATH}`;
 
+// eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
 const db = await useTestDb();
 const I = await import("@/core/modules/installer");
 const SS = await import("@/core/skins/source");
@@ -320,4 +321,16 @@ test("remoteCommitOf: the commit of a reference without downloading; an annotate
   fs.rmSync(log);
   await I.withSharedSources(async () => { await I.remoteCommitOf(repo.url, "main"); await I.remoteCommitOf(repo.url, "main"); });
   assert.equal(shape(repo.url).length, 1);
+});
+
+test("the delays of the git calls: 90 s by default, 30 s to read a remote commit, a file of a checkout or an access code", () => {
+  // The delays cannot be waited for in a test: they are read from the sources that hold the plumbing (the installer before it moved to gitSource.ts, then both).
+  const root = path.resolve(import.meta.dirname, "../../src/core");
+  const code = ["modules/installer.ts", "gitSource.ts"].filter((f) => fs.existsSync(path.join(root, f))).map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
+  const count = (re) => (code.match(re) ?? []).length;
+  assert.equal(count(/async function git\(args: string\[\], cwd\?: string, env\?: Record<string, string>, timeoutMs = 90_000\)/g), 1, "git(): 90 s");
+  assert.equal(count(/\["ls-remote", "--", url, ref \|\| "HEAD", \.\.\.\(ref \? \[`\$\{ref\}\^\{\}`\] : \[\]\)\], undefined, undefined, 30_000\)/g), 1, "the commit of a reference: 30 s");
+  assert.equal(count(/runRaw\(a1, cwd, 30_000, 1024\)/g) + count(/runRaw\(a2, cwd, 30_000, maxBytes \+ 1024\)/g), 2, "the size and the content of a file of a checkout: 30 s each");
+  assert.equal(count(/runGit\(\["ls-remote", "--", url, "HEAD"\], undefined, undefined, 30_000, \{ url, code \}\)/g), 1, "the check of an access code: 30 s");
+  assert.equal(count(/timeout: 10_000/g), 2, "the probe of the git version and the read of an origin: 10 s each");
 });
