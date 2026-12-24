@@ -737,6 +737,12 @@ export type ModuleContext = {
    */
   can(rightId: string): boolean;
   /**
+   * (core 0.66.0, `minCore: "0.66.0"`) The person who looks at the administration: `{ id, name }` in an administration context of a human (`adminPanel`, `adminActions`, `entryPanels`,
+   * `entrySwitches`), `null` everywhere else (public page, route, overlay, task, assistant, and the provider of a service called `asCaller`, which learns what the person may do, never who they are). Only these two fields: never the e-mail, the role or the rights (use
+   * `ctx.can` for rights). `id` is stable (it is the `id` of the `core.user` topic) and is what a module keeps to say that a thing belongs to a person.
+   */
+  viewer: { readonly id: string; readonly name: string } | null;
+  /**
    * (0.2.0) Résout un réglage `choice` de cette instance (voir `ChoiceResolution`). Ne lève jamais ; borné (3 s). Pour un `choice` de source `providers` :
    * `ctx.api.services.call(service, méthode, args, { provider: r.id })` quand le statut est `chosen` ou `only` (ou `missing` avec un `id`).
    * Absent sur un cœur plus ancien (qui refuse d'ailleurs un manifeste avec `choice` : `minCore: "0.2.0"`).

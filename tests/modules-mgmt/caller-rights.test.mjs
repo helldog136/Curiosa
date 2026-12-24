@@ -21,7 +21,7 @@ after(() => db.close());
 const BOOK = "demo.book";
 const BOOK_CODE = `
 const seen = () => (globalThis.__book ??= []);
-const answer = (name) => async (ctx, a) => { seen().push({ name, can: ctx.can("categories.create") }); return ctx.can("categories.create") ? { ok: true, id: "c1" } : { ok: false, error: "denied" }; };
+const answer = (name) => async (ctx, a) => { seen().push({ name, can: ctx.can("categories.create"), viewer: ctx.viewer }); return ctx.can("categories.create") ? { ok: true, id: "c1" } : { ok: false, error: "denied" }; };
 export default { services: { "${BOOK}": { createCategory: answer("createCategory"), wipe: answer("wipe"), list: answer("list") } } };`;
 const viewer = (rights = [], level = "admin") => ({ id: "u1", email: "ada@example.org", name: "Ada", level, roles: [level], rights: new Set(rights), locale: null, advanced: false, totp: false, passkeys: 0, twoFactor: false, needsTwoFactor: false, mustChangePassword: false });
 const install = async (files) => assert.equal((await installModule(makeRepo(files).url, { dependencies: false })).ok, true);
@@ -58,6 +58,17 @@ test("action d'administration + asCaller + méthode listée + droit de la person
   assert.ok(log, "l'appel qui porte des droits est consigné");
   assert.equal(log.actor, "ada@example.org");
   assert.equal(log.target, `${BOOK}.createCategory`);
+});
+
+test("ctx.viewer : le fournisseur appelé en asCaller apprend ce que la personne PEUT faire (ctx.can), jamais QUI elle est (viewer null) ; le module de la personne la voit", async () => {
+  await setup();
+  const ctx = forViewer(await ctxFor(), viewer(["book:categories.create"]), { carryRights: true });
+  assert.deepEqual(ctx.viewer, { id: "u1", name: "Ada" }, "the module of the administration page knows the person");
+  assert.equal((await call(ctx, { asCaller: true })).value.ok, true);
+  assert.equal(last().can, true);
+  assert.equal(last().viewer, null, "the provider of a service gets no identity");
+  const log = JSON.stringify(await prisma.auditLog.findMany());
+  assert.ok(!log.includes('"viewer"'), "nothing about the identity is written by the call");
 });
 
 test("sans le droit : le fournisseur refuse (denied) ; le droit d'un AUTRE module ne vaut rien ; le propriétaire du site a tous les droits", async () => {

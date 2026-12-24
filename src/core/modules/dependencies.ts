@@ -202,7 +202,7 @@ const runOn = async (p: ActiveInstance, service: string, method: string, args: u
   if (!fn) return undefined;
   // `viewer` : appel fait pour une personne de l'administration (création à la volée d'un `choice`) : `ctx.can` du fournisseur vérifie SES droits à elle.
   const base = await buildContext(p.mod, p.instance, locale);
-  const ctx = viewer !== undefined ? forViewer(base, viewer, { carryUploads }) : base;
+  const ctx = viewer !== undefined ? forViewer(base, viewer, { carryUploads, identify: false }) : base;
   // `ctx.caller`: read-only and not configurable, so the provider's own code (or a helper it hands `ctx` to) cannot swap it for another identity.
   Object.defineProperty(ctx, "caller", { value: by, enumerable: true, writable: false, configurable: false });
   const unit = { kind: "service" as const, moduleId: p.mod.manifest.id, instanceKey: p.instance.key, name: `${service}.${method}` };
