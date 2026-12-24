@@ -9,22 +9,22 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ## 0.66.0 — 2026-12-24
 
-**En bref.** Les assistants IA montrent ce qu'ils peuvent vraiment faire, et on ne peut plus leur accorder plus de droits que ce qui est permis. La page « introuvable » propose les pages les plus lues, et une adresse qui n'existe pas n'est plus comptée comme une visite. Le reste est de l'entretien interne, utile aux personnes qui écrivent des modules.
+**En bref.** Les assistants IA montrent ce qu'ils peuvent vraiment faire, et seuls la personne qui possède un assistant et le propriétaire du site peuvent encore augmenter ses droits. La page « introuvable » propose les pages les plus lues, et une adresse qui n'existe pas n'est plus comptée comme une visite. Le reste est de l'entretien interne, utile aux personnes qui écrivent des modules.
 
-**In short.** AI assistants show what they can really do, and you can no longer give them more rights than allowed. The "not found" page offers the most read pages, and an address that does not exist is no longer counted as a visit. The rest is internal upkeep, useful to people who write modules.
+**In short.** AI assistants show what they can really do, and only the person who owns an assistant and the site owner can still raise its rights. The "not found" page offers the most read pages, and an address that does not exist is no longer counted as a visit. The rest is internal upkeep, useful to people who write modules.
 
 ### Nouveautés
 
 - **Les droits d'un assistant IA sont ceux qu'il a vraiment.** La liste de l'équipe et la fiche d'accès affichaient ce qu'un assistant peut faire sans tenir compte du plafond de la personne qui le possède : l'écran pouvait annoncer plus que la réalité. Ils affichent maintenant ce que le serveur applique.
 - **(English) An AI assistant's rights are the ones it really has.** The Team list and the access sheet showed what an assistant can do without the ceiling of the person who owns it: the screen could announce more than the truth. They now show what the server applies.
-- **Un assistant IA se crée pour soi.** Seuls la personne qui le possède et la personne propriétaire du site peuvent augmenter ses droits ; les réduire, le mettre en pause ou le retirer reste possible comme avant. Les noms d'assistants sont uniques, et le choix « Propriétaire » n'est proposé qu'à la personne propriétaire du site.
-- **(English) An AI assistant is created for oneself.** Only the person who owns it and the site owner can raise its rights; reducing, pausing or removing it works as before. Assistant names are unique, and the "Owner" choice is offered only to the site owner.
+- **Un assistant IA se crée pour soi.** Seuls la personne qui le possède et la personne propriétaire du site peuvent augmenter ses droits ; les réduire, le mettre en pause ou le retirer reste possible comme avant. Un nouveau nom d'assistant doit être unique, et le choix « Propriétaire » n'est proposé qu'à la personne propriétaire du site.
+- **(English) An AI assistant is created for oneself.** Only the person who owns it and the site owner can raise its rights; reducing, pausing or removing it works as before. A new assistant name must be unique, and the "Owner" choice is offered only to the site owner.
 - **La page « introuvable » propose les pages les plus lues.** Jusqu'à trois pages publiées, d'après les statistiques anonymes des trente derniers jours. Sans statistiques ou sans page assez lue, la page reste telle qu'avant.
 - **(English) The "not found" page offers the most read pages.** Up to three published pages, from the anonymous statistics of the last thirty days. Without statistics or without a page read enough, the page stays as it was.
 - **Une adresse qui n'existe pas n'est plus une visite.** Elle faussait la liste des pages les plus vues du tableau de bord. Les visites déjà comptées restent telles quelles.
 - **(English) An address that does not exist is no longer a visit.** It skewed the list of most viewed pages on the dashboard. Visits already counted stay as they are.
-- **L'aperçu des réactions n'écrit plus de phrase sous une image, un GIF ou une vidéo.** Sur l'overlay, seule une phrase placée dans la composition s'affiche : l'aperçu montre maintenant la même chose.
-- **(English) The reaction preview no longer writes a sentence under a picture, GIF or video.** On the overlay only a sentence placed in the composition is shown: the preview now shows the same.
+- **L'aperçu des réactions n'écrit plus de phrase sous une image, un GIF ou une vidéo.** Sur l'overlay, seul un texte placé s'affiche : l'aperçu montre maintenant la même chose.
+- **(English) The reaction preview no longer writes a sentence under a picture, GIF or video.** On the overlay only a placed text is shown: the preview now shows the same.
 - **Un module peut ajouter un interrupteur à la liste « Contenu ».** Une colonne, visible seulement pour les personnes qui ont le droit demandé par ce module ; rien ne change tant qu'aucun module n'en ajoute.
 - **(English) A module can add a switch to the "Content" list.** One column, visible only to people who hold the right that module asks for; nothing changes until a module adds one.
 
