@@ -178,7 +178,7 @@ test("entrées (EntrySummary) et identité (ModuleBrand) lisibles par un module 
 });
 
 test("variables d'environnement et chemins cités par le code d'installation : documentés", () => {
-  const installer = read("src/core/modules/installer.ts") + read("src/core/modules/recognized.ts");
+  const installer = read("src/core/modules/installer.ts") + read("src/core/gitSource.ts") + read("src/core/modules/recognized.ts");
   const vars = [...new Set([...installer.matchAll(/process\.env\.([A-Z_]+)/g)].map((m) => m[1]))];
   assert.ok(vars.includes("MODULES_INDEX_URL") && vars.includes("CURIOSA_ALLOW_LOCAL_MODULES") && vars.includes("MODULES_ALLOWED_HOSTS"));
   for (const v of vars) assert.ok(reference.includes(v) && tutorial.includes(v), `${v} absent de la documentation`);

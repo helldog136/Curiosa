@@ -16,7 +16,7 @@ Un site personnel complet pour les personnes qui créent, en solo ou en petite �
 
 ## En une phrase
 
-Curiosa est un **site vitrine clé en main que vous possédez** : votre contenu, les personnes qui visitent votre site et vos données restent chez vous, sur votre propre serveur, pour le seul coût d'un petit serveur. Aucun abonnement, aucune commission, aucun verrouillage.
+Curiosa est un **site vitrine clé en main que vous possédez** : votre contenu, les personnes qui visitent votre site et vos données restent chez vous, sur votre propre serveur, pour le seul coût d'un petit serveur. Aucun abonnement, aucune commission sur Curiosa lui-même, aucun verrouillage.
 
 ## Pour qui ?
 
@@ -29,7 +29,7 @@ Curiosa est un **site vitrine clé en main que vous possédez** : votre contenu,
 
 ## Pourquoi Curiosa
 
-- **Un site vraiment à vous.** Vos textes, vos images et la liste des personnes qui visitent votre site restent chez vous. Pas d'abonnement, pas de commission : juste le prix d'un petit serveur.
+- **Un site vraiment à vous.** Vos textes, vos images et la liste des personnes qui visitent votre site restent chez vous. Pas d'abonnement, pas de commission : juste le prix d'un petit serveur. Seul l'usage lucratif du module boutique pour mettre en relation une boutique et un atelier comporte une participation, qui soutient le développement de la plateforme.
 - **Un public accueilli sans fenêtre à fermer.** Curiosa ne suit pas les personnes qui passent : pas de bandeau à faire accepter, rien à régler pour ça. Vous savez pourtant combien de monde vient et ce qui se lit le plus.
 - **Rien à surveiller.** Les mises à jour se font en un clic, avec retour automatique à la version d'avant si quelque chose se passe mal. Vos sauvegardes sont chiffrées et restent lisibles même sans Curiosa ; elles peuvent aussi vous être envoyées par e-mail à intervalle régulier, toujours chiffrées.
 - **Pensé pour qui crée du contenu.** Habillage de stream, bouton « en direct », planning, codes promo, sponsors, kit presse, réseaux sociaux dans l'en-tête : tout est prévu, vous n'activez que ce qui vous sert.
@@ -52,7 +52,7 @@ Curiosa est un **site vitrine clé en main que vous possédez** : votre contenu,
 
 ## Gratuit, lisible, et reconnu
 
-Curiosa est **gratuit** et son code source est **lisible et modifiable**. Précision de vocabulaire : ce n'est **pas** de l'« open source » au sens strict (la revente est interdite, voir ci-dessous), mais du code source disponible. Ce que la licence garantit, en clair :
+Curiosa lui-même est **gratuit** et son code source est **lisible et modifiable**. Précision de vocabulaire : ce n'est **pas** de l'« open source » au sens strict (la revente est interdite, voir ci-dessous), mais du code source disponible. Ce que la licence garantit, en clair :
 
 - ✅ **Vous pouvez l'utiliser pour le site de votre propre activité**, y compris commerciale (boutique, sponsors, dons, publicité…), le modifier et l'adapter.
 - ✅ **Vous pouvez monter, personnaliser et entretenir un site pour une personne cliente** et facturer ce travail, tant que vous ne lui vendez pas Curiosa lui-même.
@@ -355,7 +355,7 @@ Curiosa est **utilisé en production** et évolue par versions publiées sur la 
 
 ## Soutenir le projet
 
-Curiosa est gratuit et le restera. Si vous l'aimez et que vous voulez soutenir son développement, un pourboire est possible sur [helldog136.be/tip-me](https://helldog136.be/tip-me) ; c'est entièrement volontaire, rien n'en dépend.
+Curiosa lui-même est gratuit et le restera. Si vous l'aimez et que vous voulez soutenir son développement, un pourboire est possible sur [helldog136.be/tip-me](https://helldog136.be/tip-me) ; c'est entièrement volontaire, rien n'en dépend.
 
 ## Licence
 

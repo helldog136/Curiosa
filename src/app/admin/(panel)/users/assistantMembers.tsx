@@ -1,11 +1,11 @@
 import { sweepOrphanedAccesses } from "@/core/personalAi/lifecycle";
 import { prisma } from "@/core/db";
 import { listMcpToolCatalogue } from "@/core/platform";
-import { canUse, parseGrants } from "@/core/services/mcp/access";
+import { canUse } from "@/core/services/mcp/access";
 import { abilities, accessState, splitAccesses } from "@/core/services/mcp/accessView";
 import { accessHref, assistantsTabHref } from "@/core/services/mcp/assistantsLinks";
 import { assistantFlags, assistantHistoryHref, lastActivity, memberFilter, summarizeRights } from "@/core/services/mcp/teamView";
-import { areasOf, isMcpEnabled } from "@/core/services/mcp/tokens";
+import { accessOfRow, isMcpEnabled } from "@/core/services/mcp/tokens";
 import { fullPowersIds } from "@/core/services/mcp/fullPowers";
 import { getApprovalModes } from "@/core/maintenance/settings";
 import { listRequests } from "@/core/maintenance/requests";
@@ -40,9 +40,10 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
   for (const r of requests) if (r.status === "pending") pending.set(r.tokenId, (pending.get(r.tokenId) ?? 0) + 1);
   const date = (d: Date) => d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 
-  const tableRows: TableRow[] = active.map((k) => {
+  const tableRows: TableRow[] = await Promise.all(active.map(async (k) => {
     const full = k.scope === "write" && (fullIds.includes(k.id) || fullIds.includes(`pk:${k.id}`));
-    const token = { scope: k.scope === "write" ? ("write" as const) : ("read" as const), grants: parseGrants(k.grants), fullPowers: full, ...areasOf(k) };
+    // (T-132 lot 1) The rights shown are the REAL ones: the access as the server reads it on a request, owner ceiling included.
+    const token = await accessOfRow(k);
     const can = abilities(catalogue.filter((x) => !x.instanceOptedOut && canUse(x, token)).map((x) => ({ readOnly: x.readOnly, destructive: x.destructive, source: x.source })));
     const summary = summarizeRights(can);
     const rightsText = [t(`team.rights.${summary.level}`), summary.canDelete && t("team.rights.delete")].filter(Boolean).join(" · ");
@@ -93,7 +94,7 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
         </>
       ),
     };
-  });
+  }));
 
   const stopped = inactive.map((k) => ({
     id: k.id, name: k.name, lastUsedAt: k.lastUsedAt,

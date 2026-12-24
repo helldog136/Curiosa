@@ -1,10 +1,7 @@
-import { isSafeGitRef } from "../gitRef";
-import { GIT_NO_LFS_ARGS, gitChildEnv } from "../gitEnv";
-import { execFile } from "node:child_process";
+import { git, isCommitRef, isInside, latestRemoteTag, parseRepoUrl, readRemoteCommit, remoteHead, remoteTags, sameRepo, shallowCheckout } from "../gitSource";
 import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
 import type { Module } from "@prisma/client";
 import { prisma } from "../db";
 import { MODULES_DIR } from "../config";
@@ -26,16 +23,15 @@ import { eraseInstanceRows } from "../instanceLifecycle";
 import { forgetAuto } from "./autoInstalled";
 import { migrateModuleInstances, type MigrationOutcome } from "./dataMigrations";
 import { incompatWithThisCore, requirementOf, type CoreRequirement } from "./compat";
-import { classify, compareVersions, isReleaseTag, pickLatestTag, PREFIXED_TAG_RE, tagPrefix, TAG_RE, versionSignal, type UpdateLevel } from "../updates/versions";
+import { classify, compareVersions, isReleaseTag, tagPrefix, versionSignal, type UpdateLevel } from "../updates/versions";
 import { opStep } from "../operations/tracker";
 import { reconcileManaged } from "../managedRedirects";
-import { accessCodeFor, accessEnv, accessEnvLegacy, accessTarget, GIT_LEGACY_HELPER, GitAccessError, hasAnyAccess, isGitAccessError, scrub, testSeam } from "../gitAccess";
-import { classifyGitFailure, isAccessKind, parseGitVersion, supportsEnvConfig, type GitFailure } from "../gitFailure";
+import { isGitAccessError } from "../gitAccess";
 
-const run = promisify(execFile);
+// The git and repository plumbing now lives in gitSource.ts (shared with the skin installer); these names stay importable from here.
+export { git, gitBlob, gitCheckAccess, gitWithCode, isCommitRef, isInside, isSubdir, parseRepoUrl, remoteTags, sameRepo, SUBDIR_RE, type ParsedRepo } from "../gitSource";
 
 const MAX_MODULE_BYTES = 10 * 1024 * 1024;
-const DEFAULT_HOSTS = "github.com,gitlab.com,codeberg.org,bitbucket.org";
 
 /** Remarque sur un module qui s'installe : ses fichiers voisins sont importés de façon statique (fragile hors du cœur 0.2.13+, voir staticImports.ts). */
 export type LoadWarning = { code: "staticImports"; files: string[] } | I18nWarning;
@@ -90,202 +86,6 @@ function assertCore(requires: CoreRequirement | undefined): void {
   if (inc) throw new CoreTooOld(inc.needs);
 }
 
-/** Dépôt d'un module : `subdir` = dossier du module dans un dépôt qui en regroupe plusieurs (absent = module à la racine). */
-export type ParsedRepo = { url: string; ref?: string; subdir?: string };
-
-/** Dossier d'un module dans un dépôt : 1 à 3 niveaux, noms simples, jamais « .. » ni chemin absolu. */
-export const SUBDIR_RE = /^[A-Za-z0-9][\w.-]{0,60}(\/[A-Za-z0-9][\w.-]{0,60}){0,2}$/;
-export const isSubdir = (v: unknown): v is string => typeof v === "string" && SUBDIR_RE.test(v);
-
-/**
- * Accepte https://hôte/propriétaire/dépôt[.git][#ref]. Seuls les hôtes de
- * MODULES_ALLOWED_HOSTS sont autorisés ("*" = tous). Un module peut vivre dans un DOSSIER d'un dépôt qui en regroupe plusieurs :
- * `https://hôte/propriétaire/dépôt#étiquette:dossier` (ou `#:dossier` pour la branche par défaut). Les dépôts locaux
- * (file://) ne sont acceptés que si CURIOSA_ALLOW_LOCAL_MODULES=1, pour le
- * développement d'un module.
- */
-export function parseRepoUrl(input: string): { ok: true; repo: ParsedRepo } | { ok: false; error: string } {
-  const [rawUrl = "", fragment] = input.trim().split("#");
-  const [rawRef, subdir] = fragment === undefined ? [undefined, undefined] : fragment.split(":");
-  const ref = rawRef === "" ? undefined : rawRef;
-  if (ref !== undefined && !isSafeGitRef(ref)) return { ok: false, error: "modules.error.ref" };
-  if (subdir !== undefined && !isSubdir(subdir)) return { ok: false, error: "modules.error.subdir" };
-  if (fragment !== undefined && fragment.split(":").length > 2) return { ok: false, error: "modules.error.ref" };
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return { ok: false, error: "modules.error.url" };
-  }
-  if (url.protocol === "file:") {
-    if (process.env.CURIOSA_ALLOW_LOCAL_MODULES !== "1") return { ok: false, error: "modules.error.local" };
-    return { ok: true, repo: { url: url.href, ref, ...(subdir ? { subdir } : {}) } };
-  }
-  // Une erreur par cause, pour que le message dise quoi changer (avec un exemple) : voir modules.error.url* dans les textes.
-  if (url.protocol === "http:") return { ok: false, error: "modules.error.urlHttp" };
-  if (url.protocol !== "https:") return { ok: false, error: "modules.error.url" };
-  if (url.username || url.password) return { ok: false, error: "modules.error.urlCreds" };
-  if (url.search) return { ok: false, error: "modules.error.urlQuery" };
-  const allowed = (process.env.MODULES_ALLOWED_HOSTS || DEFAULT_HOSTS).split(",").map((h) => h.trim().toLowerCase());
-  const host = url.hostname.toLowerCase();
-  if (!allowed.includes("*") && !allowed.includes(host)) {
-    return { ok: false, error: host.startsWith("www.") && allowed.includes(host.slice(4)) ? "modules.error.urlWww" : "modules.error.host" };
-  }
-  // L'adresse d'une PAGE du dépôt (…/tree/master/dossier, …/blob/…) copiée depuis le navigateur n'est pas celle du dépôt.
-  if (/^\/[\w.-]+\/[\w.-]+\/(tree|blob|commit|commits|releases|issues|pull|pulls|archive|wiki|actions|-)(\/|$)/.test(url.pathname)) return { ok: false, error: "modules.error.urlPage" };
-  if (!/^\/[\w.-]+(\/[\w.-]+){1,3}(\.git)?\/?$/.test(url.pathname)) return { ok: false, error: "modules.error.url" };
-  url.hash = "";
-  return { ok: true, repo: { url: url.href.replace(/\/$/, ""), ref, ...(subdir ? { subdir } : {}) } };
-}
-
-// The environment of every git child: an allow-list, never a copy of process.env (src/core/gitEnv.ts).
-
-/** `hardened`: a code is attached to this call (0.42.0). Git then follows no redirect (a redirect re-sends the header to the new address) and speaks https only. */
-function gitArgs(args: string[], hardened = false, legacy = false): string[] {
-  const protocolFile = process.env.CURIOSA_ALLOW_LOCAL_MODULES === "1" ? "always" : "never";
-  return [
-    "-c", "protocol.ext.allow=never",
-    "-c", `protocol.file.allow=${protocolFile}`,
-    "-c", "core.hooksPath=/dev/null",
-    ...GIT_NO_LFS_ARGS,
-    "-c", "credential.helper=",   // (0.42.0) no helper of the machine ever stores or hands out a credential
-    ...(hardened && legacy ? ["-c", `credential.helper=${GIT_LEGACY_HELPER}`] : []),   // (0.47.0) git < 2.31 only: the code reaches git through this helper and the environment, see gitAccess.ts
-    ...(hardened ? ["-c", "http.followRedirects=false", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", ...(testSeam.loopback ? ["-c", "protocol.http.allow=always"] : [])] : []),
-    ...args,
-  ];
-}
-
-/**
- * (0.47.0) Does the git of this server read GIT_CONFIG_COUNT/KEY_n/VALUE_n (git ≥ 2.31)? Older ones ignore them silently: the header was never sent and every private
- * repository answered "authentication failed". Asked once per PATH; an answer that cannot be read counts as recent (the header path is the normal one).
- */
-const versionMemo = new Map<string, boolean>();
-async function envConfigWorks(): Promise<boolean> {
-  const { PATH: key = "" } = process.env;   // keyed by PATH: the git that runs is the one found there
-  const known = versionMemo.get(key);
-  if (known !== undefined) return known;
-  let works = true;
-  try { works = supportsEnvConfig(parseGitVersion((await run("git", ["--version"], { timeout: 10_000, env: gitChildEnv(), maxBuffer: 4096 })).stdout)); } catch { works = true; }
-  versionMemo.set(key, works);
-  return works;
-}
-
-const NETWORK_COMMANDS = new Set(["fetch", "clone", "ls-remote", "pull"]);
-
-/** The git command of `args` (first word that is neither an option nor the value of `-c`). */
-function subcommandOf(args: string[]): string | undefined {
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i]!;
-    if (a === "-c") { i++; continue; }
-    if (a.startsWith("-")) continue;
-    return a;
-  }
-  return undefined;
-}
-
-/** The repository address a command will contact: an https address among its arguments, or the `origin` of the checkout it runs in. */
-async function remoteOf(args: string[], cwd?: string): Promise<string | undefined> {
-  const direct = args.find((a) => /^https?:\/\//i.test(a));
-  if (direct) return direct;
-  if (!cwd) return undefined;
-  try {
-    const { stdout } = await run("git", gitArgs(["config", "--get", "remote.origin.url"]), { cwd, timeout: 10_000, env: gitChildEnv(), maxBuffer: 4096 });
-    return stdout.trim() || undefined;
-  } catch { return undefined; }
-}
-
-/**
- * The code for this call, and the environment that carries it. Network commands get it for the repository they contact. Commands that only READ a checkout get it too
- * when the checkout's `origin` has a saved code: a partial clone (`--filter=blob:none`, used by the extension fiche) fetches missing files from `origin` during `show`,
- * `ls-tree` or `sparse-checkout`, and those requests need the header as much as the clone did.
- */
-async function authFor(args: string[], cwd: string | undefined, env: Record<string, string> | undefined, override?: { url: string; code: string }): Promise<{ code: string | null; env: Record<string, string>; legacy: boolean }> {
-  let url = override?.url;
-  if (!url) {
-    const cmd = subcommandOf(args);
-    if (cmd && NETWORK_COMMANDS.has(cmd)) url = await remoteOf(args, cwd);
-    else if (cwd && (await hasAnyAccess().catch(() => false))) url = await remoteOf([], cwd);
-  }
-  if (!url || !accessTarget(url)) return { code: null, env: {}, legacy: false };
-  const code = override?.code ?? await accessCodeFor(url).catch(() => null);
-  if (!code) return { code: null, env: {}, legacy: false };
-  return (await envConfigWorks())
-    ? { code, env: accessEnv(url, code, gitChildEnv(env)), legacy: false }
-    : { code, env: accessEnvLegacy(code), legacy: true };
-}
-
-/**
- * THE ONLY PLACE git is started with a repository access code (0.42.0, src/core/gitAccess.ts). The code (saved sealed for that exact repository, or `override` for the
- * check of a code the owner has just pasted) goes into the CHILD environment as a header scoped to that repository address: not in argv (visible in `ps` and in
- * error texts), not in the address, not in `.git/config` (a module checkout stays on disk). The scoping is defence in depth only: real git re-applies its extra headers
- * after a redirect, so a call that carries a code also forbids redirects and any protocol but https. Every failure is cleaned before it leaves: the code and its encoded
- * form are removed, and a refusal by the host (wrong code, no access, repository not found: GitHub says "not found" for a private one) becomes a `GitAccessError`
- * that carries no text from git, so all of them read the same.
- */
-async function runGit(args: string[], cwd: string | undefined, env: Record<string, string> | undefined, timeoutMs: number, override?: { url: string; code: string }): Promise<string> {
-  const auth = await authFor(args, cwd, env, override);
-  const code = auth.code;
-  try {
-    const { stdout } = await run("git", gitArgs(args, !!code, auth.legacy), { cwd, timeout: timeoutMs, env: gitChildEnv({ ...(env ?? {}), ...auth.env }), maxBuffer: 1024 * 1024 });
-    return stdout.trim();
-  } catch (error) {
-    const e = error as { stderr?: unknown; message?: string; killed?: boolean; signal?: string; code?: unknown };
-    const stderr = typeof e.stderr === "string" ? e.stderr : "";
-    const failure = classifyGitFailure(scrub(stderr, code), { credentialsSent: !!code, timedOut: !!e.killed || e.signal === "SIGTERM", missing: e.code === "ENOENT" });
-    if (isAccessKind(failure.kind)) throw new GitAccessError(failure);
-    const clean = new Error(scrub(e.message ?? "git failed", code)) as Error & { stderr?: string; killed?: boolean; signal?: string; failure?: GitFailure };
-    clean.stderr = scrub(stderr, code);
-    clean.killed = e.killed;
-    clean.signal = e.signal;
-    clean.failure = failure;
-    throw clean;
-  }
-}
-
-export async function git(args: string[], cwd?: string, env?: Record<string, string>, timeoutMs = 90_000): Promise<string> {
-  return runGit(args, cwd, env, timeoutMs);
-}
-
-/**
- * (0.47.0) A git command with a code that is NOT saved yet (reading the catalogue of a repository the owner is about to add): the code goes to the child environment
- * exactly like a saved one, and is stored by nobody. With no `code`, the saved code of the repository is used, as for `git()`.
- */
-export async function gitWithCode(args: string[], cwd: string | undefined, timeoutMs: number, override?: { url: string; code: string }): Promise<string> {
-  return runGit(args, cwd, undefined, timeoutMs, override);
-}
-
-/** `git ls-remote` of one repository with a code that is NOT saved yet (the check of a code the owner has just pasted). Nothing is stored here. */
-export async function gitCheckAccess(url: string, code: string): Promise<void> {
-  await runGit(["ls-remote", "--", url, "HEAD"], undefined, undefined, 30_000, { url, code });
-}
-
-/**
- * Contenu BRUT d'un fichier d'un dépôt cloné (`rev:chemin`), ou null s'il n'existe pas ou dépasse `maxBytes` (la taille est demandée AVANT de lire le contenu).
- * Court délai : sert aux petits fichiers de la fiche d'une extension (ses visuels), jamais à des fichiers de taille libre.
- */
-export async function gitBlob(spec: string, cwd: string, maxBytes: number): Promise<Buffer | null> {
-  try {
-    const a1 = ["cat-file", "-s", spec], a2 = ["show", spec];
-    const size = Number((await runRaw(a1, cwd, 30_000, 1024)).toString().trim());
-    if (!Number.isInteger(size) || size <= 0 || size > maxBytes) return null;
-    const stdout = await runRaw(a2, cwd, 30_000, maxBytes + 1024);
-    return stdout.length === size ? stdout : null;
-  } catch { return null; }
-}
-
-/** Raw output of a read of a checkout, with the same access handling as `git()` (a partial clone fetches the file from its origin). */
-async function runRaw(args: string[], cwd: string, timeout: number, maxBuffer: number): Promise<Buffer> {
-  const auth = await authFor(args, cwd, undefined);
-  try {
-    return (await run("git", gitArgs(args, !!auth.code, auth.legacy), { cwd, timeout, env: gitChildEnv(auth.env), maxBuffer, encoding: "buffer" })).stdout;
-  } catch (error) {
-    const stderr = scrub(String((error as { stderr?: unknown })?.stderr ?? ""), auth.code);
-    const failure = classifyGitFailure(stderr, { credentialsSent: !!auth.code });
-    if (isAccessKind(failure.kind)) throw new GitAccessError(failure);
-    throw Object.assign(new Error(scrub((error as Error)?.message ?? "git failed", auth.code)), { failure });
-  }
-}
-
 export function dirSize(dir: string): number {
   let total = 0;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -295,15 +95,6 @@ export function dirSize(dir: string): number {
     total += entry.isDirectory() ? dirSize(full) : fs.statSync(full).size;
   }
   return total;
-}
-
-/** `child` est-il bien DANS `parent` (liens symboliques résolus) ? Empêche un dossier de module qui pointerait hors du dépôt. */
-export function isInside(parent: string, child: string): boolean {
-  try {
-    const p = fs.realpathSync(parent);
-    const c = fs.realpathSync(child);
-    return c.startsWith(p + path.sep) && fs.lstatSync(child).isDirectory();
-  } catch { return false; }
 }
 
 /** Copie les fichiers d'un module (sans .git ni node_modules) vers son dossier d'installation, par un dossier intermédiaire : jamais à moitié copié. */
@@ -449,10 +240,7 @@ export async function installModule(input: string, opts: {
     if (ref && isCommitRef(ref)) {
       // Épinglé sur un commit : `clone --branch` n'accepte qu'une branche ou une étiquette. On récupère ce commit précis
       // (récupération superficielle si le serveur l'autorise, sinon tout l'historique), puis on s'y place.
-      await git(["init", "-q", checkout]);
-      await git(["remote", "add", "origin", url], checkout);
-      await git(["fetch", "-q", "--depth", "1", "--", "origin", ref], checkout).catch(() => git(["fetch", "-q", "origin"], checkout));
-      await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", ref], checkout);
+      await shallowCheckout(url, ref, checkout);
     } else {
       await git(["clone", "--depth", "1", "--single-branch", ...(ref ? ["--branch", ref] : []), "--", url, checkout]);
     }
@@ -529,7 +317,6 @@ export async function installModule(input: string, opts: {
 }
 
 const isStableTag = (ref: string | null | undefined, id: string): ref is string => isReleaseTag(ref, id);   // `vX.Y.Z`, or `<id>/vX.Y.Z` for a repository that tags each module on its own (0.42.0)
-export const isCommitRef = (ref: string | null | undefined): boolean => !!ref && /^[0-9a-f]{7,40}$/i.test(ref);
 
 export type ModuleUpdateCheck = {
   available: boolean;
@@ -574,13 +361,7 @@ async function fetchSource(url: string, ref: string | null | undefined): Promise
   const cleanup = () => fs.rmSync(tmp, { recursive: true, force: true });
   try {
     const checkout = path.join(tmp, "repo");
-    await git(["init", "-q", checkout]);
-    await git(["remote", "add", "origin", url], checkout);
-    await git(["fetch", "-q", "--depth", "1", "--", "origin", ref || "HEAD"], checkout).catch((e) => {
-      if (ref && isCommitRef(ref)) return git(["fetch", "-q", "origin"], checkout);   // certains serveurs refusent de livrer un commit seul
-      throw e;
-    });
-    await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", isCommitRef(ref) ? ref! : "FETCH_HEAD"], checkout);
+    await shallowCheckout(url, ref, checkout);
     return { checkout, commit: await git(["rev-parse", "HEAD"], checkout), cleanup };
   } catch (error) {
     cleanup();
@@ -593,14 +374,7 @@ async function fetchSource(url: string, ref: string | null | undefined): Promise
  * fetches). An annotated tag is read through its peeled line, so the answer is comparable with the commit stored at install time.
  */
 export async function remoteCommitOf(url: string, ref: string | null | undefined): Promise<string | null> {
-  const read = async (): Promise<string | null> => {
-    try {
-      const out = await git(["ls-remote", "--", url, ref || "HEAD", ...(ref ? [`${ref}^{}`] : [])], undefined, undefined, 30_000);
-      const refs = new Map(out.split("\n").map((l) => l.trim().split(/\s+/)).filter((p) => p.length === 2 && /^[0-9a-f]{40}$/.test(p[0]!)).map((p) => [p[1]!, p[0]!]));
-      if (!ref) return refs.get("HEAD") ?? null;
-      return refs.get(`refs/tags/${ref}^{}`) ?? refs.get(`refs/tags/${ref}`) ?? refs.get(`refs/heads/${ref}`) ?? null;
-    } catch { return null; }
-  };
+  const read = () => readRemoteCommit(url, ref);
   const pass = sharedPass.getStore();
   if (!pass) return read();
   const key = passKey(url, ref);
@@ -642,12 +416,6 @@ async function fetchSubdirSource(url: string, ref: string | null | undefined, su
   }
 }
 
-export const sameRepo = (a: string | null | undefined, b: string | null | undefined) => {
-  const norm = (u: string | null | undefined) => (u ?? "").replace(/\.git$/, "").replace(/\/$/, "").toLowerCase();
-  return norm(a) === norm(b);
-};
-
-/** Quelle étiquette ou quel commit suivre ? Un module installé DEPUIS LE CATALOGUE suit le commit relu que le catalogue épingle ; un module personnel suit la sienne. */
 export async function subdirTarget(row: Module): Promise<{ ref: string | null; fromCatalogue: boolean }> {
   const entry = await findCatalogueEntry(row.id).catch(() => undefined);
   const same = !!entry && sameRepo(entry.repo, row.repoUrl) && (entry.subdir ?? null) === row.subdir;
@@ -747,19 +515,6 @@ async function updateSubdirModule(row: Module, chain: string[], toRef?: string):
   }
 }
 
-/** Toutes les versions stables (`vX.Y.Z`) du dépôt, de la plus ancienne à la plus récente. */
-export async function remoteTags(repoUrl: string, prefix = ""): Promise<string[]> {
-  const out = await git(["ls-remote", "--tags", "--refs", "--", repoUrl]);
-  // `prefix` ("" or "<id>/"): only that series, so the tags of another module of the same repository are never ours.
-  const tags = out.split("\n").map((l) => l.split("refs/tags/")[1]?.trim()).filter((t): t is string => !!t && (prefix ? t.startsWith(prefix) && PREFIXED_TAG_RE.test(t) : TAG_RE.test(t)));
-  return tags.sort(compareVersions);
-}
-
-/** Plus haute version stable (`vX.Y.Z`) du dépôt d'un module. */
-async function latestRemoteTag(repoUrl: string, prefix = ""): Promise<string | null> {
-  return pickLatestTag(await git(["ls-remote", "--tags", "--refs", "--", repoUrl]), prefix);
-}
-
 /**
  * Y a-t-il une version plus récente ? Le sens dépend de la façon dont le module a été installé :
  *   - épinglé sur une ÉTIQUETTE (`#v1.2.0`, le cas recommandé) : la plus haute version stable du dépôt ;
@@ -793,8 +548,7 @@ async function checkGitUpdate(row: Module): Promise<{ check: ModuleUpdateCheck; 
       const level = latest ? classify(row.ref, latest) : null;
       return { check: level ? { available: true, target: latest!, remote: latest!, level } : { available: false, remote: latest ?? undefined }, failed: false };
     }
-    const out = await git(["ls-remote", "--", row.repoUrl!, row.ref ? `refs/heads/${row.ref}` : "HEAD"]);
-    const remote = out.split(/\s+/)[0];
+    const remote = await remoteHead(row.repoUrl!, row.ref);
     if (!remote || remote === row.commit) return { check: { available: false, remote: remote || undefined }, failed: false };
     // The head moved: only the version of its manifest can make it an update (a commit alone never does).
     const { source, cleanup } = await sourceOf(row.repoUrl!, row.ref);

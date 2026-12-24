@@ -6,7 +6,7 @@ import { prisma } from "@/core/db";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { getActiveInstances } from "@/core/modules/registry";
 import { siteUrl } from "@/core/config";
-import { canUse, grantedInModel, MAINTENANCE_PROFILE, parseGrants, withinCeiling } from "@/core/services/mcp/access";
+import { canUse, grantedInModel, MAINTENANCE_PROFILE, withinCeiling } from "@/core/services/mcp/access";
 import { proposeAreas } from "@/core/services/mcp/areaConversion";
 import { areaRows, screenFingerprint } from "@/core/services/mcp/areaScreen";
 import { AreaLevelsEditor } from "@/components/admin/AreaLevelsEditor";
@@ -22,7 +22,7 @@ import { assistantHistoryHref } from "@/core/services/mcp/teamView";
 import { TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
 import { getApprovalMode } from "@/core/maintenance/settings";
 import { MAINTENANCE_TOOLS } from "@/core/maintenance/tools";
-import { areasOf, getTokenGrants, isUrlAccessEnabled } from "@/core/services/mcp/tokens";
+import { accessOfRow, getTokenGrants, isUrlAccessEnabled } from "@/core/services/mcp/tokens";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { hasFullPowers } from "@/core/services/mcp/fullPowers";
 import { FullPowersWindow } from "@/components/admin/FullPowersWindow";
@@ -73,7 +73,8 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   const writes = row.scope === "write";
   const fullPowers = !revoked && writes && (await hasFullPowers(id));
   // (T-095 part 4) `areasOf`: an access converted to rights by area is drawn with ITS rule (exception, else area); nothing changes for the old model.
-  const token = { scope: writes ? ("write" as const) : ("read" as const), grants: parseGrants(row.grants), fullPowers, ...areasOf(row) };
+  // (T-132 lot 1) The rights drawn are the REAL ones: the access as the server reads it on a request (owner ceiling included), not a bare access without its owner.
+  const token = await accessOfRow(row);
   const byArea = token.categoryLevels !== undefined;
   const owner = isOwner(user);
   const urlOn = !revoked && (await isUrlAccessEnabled(id));

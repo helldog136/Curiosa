@@ -33,6 +33,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English)** `ctx.api.social.profile(value)` (no permission, `minCore` with this version) returns `{ url, handle, tag }` or `null` for a profile address read with the `social` block of the caller's manifest: the same function as the core's button. `fakeCtx({ social })` runs it in module tests. The expressions of the block are compiled once per block, no longer at every call.
 - Documentation : `docs/MODULES.md` (« A network without code »), `docs/CREATE-A-MODULE.md`, `docs/PLATFORM.md`. Tests : `tests/core/social-link-core.test.mjs` (valeurs écrites à la main, priorité, refus du manifeste, mise à jour à chaud sans `main`, service, faux contexte).
 - **(English)** Documentation: `docs/MODULES.md` ("A network without code"), `docs/CREATE-A-MODULE.md`, `docs/PLATFORM.md`. Tests: `tests/core/social-link-core.test.mjs` (hand-written values, priority, manifest refusal, hot update without `main`, service, fake context).
+- La plomberie git commune aux installateurs de modules et de skins vit dans `src/core/gitSource.ts` ; `installer.ts` en ré-exporte les noms. `tests/core/git-source-plumbing.test.mjs` garde les arguments git, les délais et les refus.
+- **(English)** The git plumbing shared by the module and skin installers lives in `src/core/gitSource.ts`; `installer.ts` re-exports its names. `tests/core/git-source-plumbing.test.mjs` guards the git arguments, the delays and the refusals.
 
 ## 0.65.0 — 2026-12-21
 
