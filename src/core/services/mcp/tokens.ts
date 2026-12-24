@@ -322,6 +322,20 @@ export async function getTokenGrants(id: string): Promise<{ scope: TokenScope; g
   return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(id), ...areasOf(row) };
 }
 
+/**
+ * (T-132 lot 1) The access of a row exactly as the SERVER sees it on a request (same fields as `authenticateValue` and `authenticateOAuth`): the owner as seen now, the
+ * legacy flag, OAuth, personal-key powers, full powers. For the admin screens that SHOW what an access can do: they must read the same ceiling as the real calls, never a
+ * bare access without its owner (which skips the ceiling). It reads, never writes; it does not check that the access is live (the callers list live rows).
+ */
+export type AccessRow = { id: string; scope: string; grants: string | null; kind: string; ownerId: string | null; coarseCeiling: boolean; pausedAt: Date | null; categoryLevels?: string | null };
+export async function accessOfRow(row: AccessRow): Promise<Omit<AuthedToken, "id" | "name">> {
+  const scope: TokenScope = row.scope === "write" ? "write" : "read";
+  if (!row.ownerId) return { scope, grants: parseGrants(row.grants), fullPowers: scope === "write" && (await fullPowersIds()).includes(row.id), ...areasOf(row) };
+  const personal = await personalState({ ownerId: row.ownerId, pausedAt: row.pausedAt });
+  if (row.kind !== KEY_KIND) return { scope, grants: parseGrants(row.grants), fullPowers: false, ownerId: row.ownerId, coarse: false, oauth: true, personal, ...areasOf(row) };
+  return { scope, grants: parseGrants(row.grants), fullPowers: row.coarseCeiling && scope === "write" && (await fullPowersIds()).includes(row.id), ownerId: row.ownerId, coarse: row.coarseCeiling, personal, ...(!row.coarseCeiling && scope === "write" && (await personalKeyPowerIds()).has(row.id) ? { keyPowers: true } : {}), ...areasOf(row) };
+}
+
 /** (T-022) An OAuth access row is usable only when: it is kind "oauth" with an owner and a grant, OAuth is on, and that grant is not revoked nor past its absolute end. */
 async function oauthRowLive(row: { id: string; kind: string; ownerId: string | null; grantId: string | null }): Promise<boolean> {
   if (row.kind !== OAUTH_KIND || !row.ownerId || !row.grantId) return false;
