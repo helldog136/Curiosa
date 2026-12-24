@@ -31,6 +31,8 @@ import { eventsOf } from "@/core/journal/events";
 import { writeModuleLog, type JournalActor } from "@/core/journal/write";
 import type { ModuleApi } from "./types";
 import { instanceHref } from "@/core/adminLinks";
+import type { SocialSpec } from "@/core/socialSpec";
+import { socialProfile } from "./socialLink";
 
 /**
  * `ctx.api` : tout ce que le cœur met à disposition d'un module. Un module n'importe jamais rien du
@@ -81,7 +83,8 @@ export function journalActor(instance: Pick<InstanceView, "key">, caller?: Calle
   return { kind: "module", name: `module:${instance.key}` };
 }
 
-export function makeApi(instance: InstanceView, locale: string, permissions: readonly string[] = [], caller?: CallerRef): ModuleApi {
+/** `social`: the `social` block of the caller's manifest (context.ts passes it); without it `ctx.api.social.profile` answers `null`. */
+export function makeApi(instance: InstanceView, locale: string, permissions: readonly string[] = [], caller?: CallerRef, social?: SocialSpec): ModuleApi {
   const rawgAllowed = permissions.includes("rawg");
   const privacyAllowed = permissions.includes("privacy");
   const filesAllowed = permissions.includes("files");
@@ -120,6 +123,9 @@ export function makeApi(instance: InstanceView, locale: string, permissions: rea
 
     // Adresse mesurée d'un bouton (réglage « Compter les clics sur mes liens ») : un simple relais, sans permission ; sans le réglage, l'adresse revient telle quelle.
     links: { measured: (url, opts) => measuredHref(String(url ?? ""), { absolute: opts?.absolute === true }) },
+
+    // (core after 0.65.0) Reads a pasted profile address with the `social` block of THIS module's manifest: the same function as the core's own `social.link` button. Pure, no permission.
+    social: { profile: (value) => socialProfile(social, value) },
 
     // (core 0.57.0) The rule of the `shares` field, pure: no permission.
     shares: { normalize: (ids, raw) => normalizeShares(Array.isArray(ids) ? ids.map(String).slice(0, 200) : [], raw) },

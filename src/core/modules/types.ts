@@ -484,6 +484,14 @@ export type ModuleApi = {
      */
     normalize(ids: readonly string[], raw?: unknown): Record<string, number>;
   };
+  /**
+   * (core after 0.65.0, `minCore` with that version; no permission) Reads a pasted profile address with the `social` block of YOUR manifest: the same function as the core's own
+   * `social.link` button (a network module gets that button from the core when it has no export of its own). Returns `{ url, handle, tag }` (`handle` and `tag` are `null` when the address
+   * names no account), or `null` when the text is empty, malformed, from another site or when your manifest has no valid `social` block. Pure; never throws. See docs/MODULES.md, "Social networks".
+   */
+  social: {
+    profile(value: string): { url: string; handle: string | null; tag: string | null } | null;
+  };
   /** Génère un QR code (SVG, fond transparent) pour un texte ou une URL. */
   qr(text: string): Promise<string>;
   /**

@@ -332,6 +332,8 @@ Le cœur ne tient **aucun registre** des sujets échangés entre modules : il ne
 
 Un module qui fournit `social.link` renvoie `[{ label, url, icon? }]` et peut ajouter, par bouton, `rel` (`"nofollow sponsored"` ou une liste), `referrerPolicy` (`"strict-origin-when-cross-origin"`…) et `target` (`"_self"` ou `"_blank"`). Le cœur ne retient que les valeurs de listes fermées (voir [MODULES.md](MODULES.md#réseaux-sociaux)) : une valeur inconnue est ignorée et le bouton garde `noopener noreferrer` + `_blank`. Rien d'autre n'est copié dans le HTML. Testez avec `fakeCtx` que votre export renvoie ces champs, et sur un site jetable que le HTML de l'en-tête est celui attendu.
 
+**Un réseau sans code (cœur après 0.65.0).** Si votre module ne fait qu'afficher le bouton d'un réseau, n'écrivez pas de fichier `main` : déclarez `"type": "social"`, `"provides": [{ "topic": "social.link" }]`, le réglage `profile` (avec son `example`) et le bloc `social` (sites acceptés, modèle d'adresse, formes), et déclarez `minCore` avec la version du cœur qui apporte cela. Le cœur lit lui-même le réglage `profile` avec le bloc `social` et fournit le bouton. Un bloc `social` absent ou abîmé, sans `main`, est refusé à l'installation. Si votre code exporte `social.link`, c'est lui qui répond (le cœur n'ajoute rien). Pour lire une adresse de profil dans votre propre code, `ctx.api.social.profile(valeur)` donne `{ url, handle, tag }` ou `null` ; `fakeCtx({ social: … })` le teste. Détail : [MODULES.md](MODULES.md#réseaux-sociaux).
+
 ## 11. Panneau et actions d'admin
 
 Sous les réglages de chaque instance, votre module peut afficher son propre panneau : tableau, boutons, formulaires — toujours réservé au rôle Administration (le cœur vérifie).

@@ -245,6 +245,7 @@ export const manifestSchema = z.object({
   /**
    * (cœur 0.6.1) Réseau social : comment reconnaître l'adresse de son profil (sites acceptés, modèle d'adresse, exemple, formes courtes). Le catalogue le recopie : le cœur reconnaît
    * « instagram.com/monpseudo » AVANT d'installer le module. Un bloc abîmé est ignoré (jamais une erreur de manifeste) ; un ancien cœur ignore le champ. Voir socialRecognize.ts.
+   * (core after 0.65.0) EXCEPT for a module without `main` that provides `social.link`: the core builds its button from this block (socialLink.ts), so a missing or damaged block is refused (see the end of the superRefine).
    */
   social: socialSpecSchema.optional().catch(undefined),
   /**
@@ -511,6 +512,9 @@ export const manifestSchema = z.object({
   for (const [lang, table] of Object.entries(m.i18n ?? {})) for (const key of Object.keys(table)) if (!tools.has(key.slice(4))) ctx.addIssue({ code: "custom", path: ["i18n", lang, key], message: `"${key}" does not match any tool of "mcp"` });
   if (m.sitemapFromPage && !hasPage(m)) ctx.addIssue({ code: "custom", path: ["sitemapFromPage"], message: "sitemapFromPage needs a module with a public page (page: true)" });
   for (const issue of previewIssues(m.previews)) ctx.addIssue({ code: "custom", path: ["previews", ...issue.path], message: issue.message });
+  // A module that gives the `social.link` topic WITHOUT code gets its button from the core, which reads the `social` block (socialLink.ts). A block that is missing or damaged (it is read
+  // with `.catch(undefined)`, so it would vanish silently) would leave a module that shows nothing: refuse the manifest instead, with the way out.
+  if (!m.main && m.provides.some((p) => p.topic === "social.link") && !m.social) ctx.addIssue({ code: "custom", path: ["social"], message: "a module that provides \"social.link\" without a \"main\" file needs a valid \"social\" block (the core builds the button from it): add the block, or add a \"main\" file that exports \"social.link\"" });
   for (const message of shortLinkIssues(m.shortLink, m.settings, { provides: m.provides.map((p) => p.topic) })) ctx.addIssue({ code: "custom", path: ["shortLink"], message });
   for (const message of returnAddressIssues(m.returnAddresses)) ctx.addIssue({ code: "custom", path: ["returnAddresses"], message });
   for (const message of dashboardIssues(m.dashboard, (m.rights ?? []).map((r) => r.id))) ctx.addIssue({ code: "custom", path: ["dashboard"], message });

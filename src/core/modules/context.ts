@@ -64,7 +64,7 @@ export async function buildContext(mod: LoadedModule, instance: InstanceView, lo
       for (const [name, value] of Object.entries(vars ?? {})) text = text.replaceAll(`{${name}}`, String(value));
       return text;
     },
-    api: makeApi(instance, loc, mod.manifest.permissions, caller),
+    api: makeApi(instance, loc, mod.manifest.permissions, caller, mod.manifest.social),
     // (core 0.19.0) The composition engine and its checker, pure functions (compose/kit.ts).
     // (core 0.24.0) ... and the shared helpers of overlay elements (tokens, TV factor): overlays/moduleKit.ts.
     overlay: overlayKit,
