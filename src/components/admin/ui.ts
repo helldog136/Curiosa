@@ -11,6 +11,8 @@ export const ui = {
     "inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-2.5 max-sm:min-h-11 text-sm font-semibold text-accent-fg shadow-sm transition hover:brightness-110 disabled:opacity-60",
   btnDanger:
     "inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/40 bg-surface px-4 py-2.5 max-sm:min-h-11 text-sm font-medium text-red-600 hover:bg-red-500/10",
+  /** The quiet form of an action (a link): same verb as a button, no box. Used for the lines of a list that follow the one primary action (44 px tall, so it stays easy to hit). */
+  btnLink: "inline-flex min-h-11 items-center justify-center gap-1 rounded-lg px-2 text-sm font-medium underline underline-offset-4 hover:text-accent",
   /** A link that is the only way to do something: on a phone its hit area is 44 px tall (the look does not change on a desktop). */
   touch: "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center",
   /** Opt-in `touch` variant (modules ask for it with `touch: true` on a block): 44 px tall AND wide at every width. Never added unless asked. */
