@@ -67,6 +67,9 @@ test("static: the page uses the component, and the pill shape is no longer drawn
   assert.doesNotMatch(page, /className="underline hover:text-accent">\{topicTitle/, "no underlined 17 px topic link left in the page");
   const topics = read("src/components/admin/CatalogueTopics.tsx");
   assert.match(topics, /tap-area inline-flex min-h-8 /, "32 px tag with the 44 px hit area");
+  assert.match(topics, /border-line-strong/, "the tag outline is the strong line (3:1), not the 1.2:1 hairline");
+  assert.match(topics, /text-accent-text/, "the tag text looks like a link (action colour), not like the muted sentence");
+  assert.doesNotMatch(topics, /\bborder-line\b(?!-)/, "no hairline outline left");
   assert.doesNotMatch(read("src/components/admin/StatusPill.tsx"), /text-\[0\.7rem\]/);
 });
 
@@ -91,10 +94,17 @@ const measure = () => {
     return { name: a.textContent.trim(), ...b, reachUp: owns(a, cx, cy - 20), reachDown: owns(a, cx, cy + 20), reachSide: owns(a, Math.max(b.l - scrollX + 1, cx - 20), cy) && owns(a, Math.min(b.r - scrollX - 1, cx + 20), cy) };
   });
   scrollTo(0, 0);
+  // Colours as the screen draws them: a 1x1 canvas turns any CSS colour into plain RGB.
+  const rgb = (c) => { const x = document.createElement("canvas").getContext("2d"); x.fillStyle = "#000"; x.clearRect(0, 0, 1, 1); x.fillStyle = c; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((p, q) => q - p); return (hi + 0.05) / (lo + 0.05); };
+  const first = document.querySelector("[data-testid^=topics-] a");
+  const bg = rgb(getComputedStyle(document.body).backgroundColor);
+  const contrast = first ? { border: ratio(rgb(getComputedStyle(first).borderTopColor), bg), text: ratio(rgb(getComputedStyle(first).color), bg), muted: ratio(rgb(getComputedStyle(first.parentElement).color), bg) } : null;
   // The gap between two neighbouring targets: the larger of the horizontal and the vertical distance (0 or less = they touch or overlap).
   const gaps = []; for (let i = 0; i < tags.length; i++) for (let j = i + 1; j < tags.length; j++) { const a = tags[i], c = tags[j]; const dx = Math.max(c.l - a.r, a.l - c.r), dy = Math.max(c.t - a.b, a.t - c.b); const g = Math.max(dx, dy); if (g < 30) gaps.push(g); }
   const buttons = targets.filter((e) => e.className.includes("bg-accent")).map((e) => e.getBoundingClientRect().height);
-  return { smallTargets, smallText, hscroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, tags, minGap: gaps.length ? Math.min(...gaps) : null, buttons, glyphs: [...document.querySelectorAll("[data-pill-glyph]")].map((g) => parseFloat(getComputedStyle(g).fontSize)) };
+  return { contrast, smallTargets, smallText, hscroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, tags, minGap: gaps.length ? Math.min(...gaps) : null, buttons, glyphs: [...document.querySelectorAll("[data-pill-glyph]")].map((g) => parseFloat(getComputedStyle(g).fontSize)) };
 };
 
 test("real browser: no target under 24 px, nothing under 12 px, no horizontal scroll, 8 px between tags, 44 px reach, the same links (390 and 1280 px)", { skip: skipBrowser, timeout: 180000 }, async () => {
@@ -123,6 +133,9 @@ test("real browser: no target under 24 px, nothing under 12 px, no horizontal sc
       assert.deepEqual(now.smallTargets, [], `${width}: a target is under 24 px high`);
       assert.deepEqual(now.smallText, [], `${width}: a text is under 12 px`);
       assert.ok(now.glyphs.length === CARDS.length && now.glyphs.every((g) => g >= 12), `${width}: the pill shapes are 12 px or more (${now.glyphs})`);
+      // The tag still looks like a link: its text is the action colour at 4.5:1 or more against the page (WCAG 1.4.3), and no longer the muted colour of the sentence.
+      assert.ok(now.contrast.text >= 4.5, `${width}: the tag text is ${now.contrast.text.toFixed(2)}:1 (4.5:1 at least)`);
+      assert.ok(Math.abs(now.contrast.text - now.contrast.muted) > 0.01, `${width}: the tag text has the colour of the muted sentence`);
       assert.ok(now.hscroll <= 0, `${width}: horizontal scroll (${now.hscroll} px)`);
       assert.equal(now.tags.length, 12, `${width}: twelve tags`);
       for (const t of now.tags) {

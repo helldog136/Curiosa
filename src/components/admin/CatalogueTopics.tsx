@@ -13,7 +13,7 @@ export function CatalogueTopics({ label, topics, testid }: { label: string; topi
     <p className="flex flex-wrap items-center gap-x-2 gap-y-3 text-sm text-muted" data-testid={testid}>
       <span>{label}</span>
       {topics.map((x) => (
-        <a key={x.id} href={x.href} className="tap-area inline-flex min-h-8 items-center rounded-full border border-line px-3 hover:border-accent hover:text-accent">{x.title}</a>
+        <a key={x.id} href={x.href} className="tap-area inline-flex min-h-8 items-center rounded-full border border-line-strong px-3 text-accent-text hover:border-accent hover:text-accent">{x.title}</a>
       ))}
     </p>
   );
