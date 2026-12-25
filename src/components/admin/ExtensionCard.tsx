@@ -44,7 +44,7 @@ function InstanceActions({ t, i }: { t: Translator; i: InstalledInstance }) {
 function Chips({ t, m }: { t: Translator; m: InstalledModule }) {
   // One list, then the wrapper: a pill added here can never be dropped by a second list of conditions.
   const pills = [
-    (m.attention === "setup" || m.attention === "error") && <InstanceState key="state" t={t} state={m.attention} missing={m.setup} />,
+    (m.attention === "setup" || m.attention === "error") && <InstanceState t={t} state={m.attention} missing={m.setup} key="state" />,
     m.update && <StatusPill tone="warn" testid={`module-behind-${m.id}`} key="update">{t("modules.updateBadge")}</StatusPill>,
     m.missing && <StatusPill tone="warn" testid={`module-missing-${m.id}`} key="missing">{t("deps.missing.badge")}</StatusPill>,
     m.auto && <StatusPill tone="info" testid={`module-auto-${m.id}`} key="auto">{t("deps.auto.badge")}</StatusPill>,
