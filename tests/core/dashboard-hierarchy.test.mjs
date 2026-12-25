@@ -76,10 +76,21 @@ test("markup: the header is ONE group, one entry for the points to check, no emo
     assert.equal((header.match(/data-testid="dash-header-actions"/g) ?? []).length, 1, "one group");
     assert.equal((header.match(/href="#todo"/g) ?? []).length, 1, "one entry for the points to check");
     assert.equal((header.match(/data-testid="dash-view-site"/g) ?? []).length, 1, "the link to the site is kept");
-    assert.match(header, /<a href="#todo" data-testid="dash-health"[^>]*aria-label="[^"]*1 (point|points?) (to check|à vérifier)"/, "the count and the link are kept");
+    // The count comes from the machine (the backup advice, and the "Node end of life" advice that depends on the Node version and the date): it is not fixed, it must be there, and the same in the name and in the text.
+    const pill = header.match(/<a href="#todo" data-testid="dash-health"[^>]*aria-label="[^"]*?(\d+) (?:point|points) (?:to check|à vérifier)"[^>]*>([\s\S]*?)<\/a>/);
+    assert.ok(pill, `${locale}: the entry for the points to check is kept, with its count in its accessible name`);
+    assert.ok(Number(pill[1]) >= 1, `${locale}: at least the backup point`);
+    assert.ok(pill[2].replace(/<[^>]+>/g, " ").includes(pill[1]), `${locale}: the visible text carries the same count (${pill[1]})`);
     assert.doesNotMatch(header.replace(/<[^>]+>/g, " "), /\p{Extended_Pictographic}/u, `${locale}: no emoji in the header`);
     assert.match(header, /<h1[^>]*>(Hi|Bonjour) Camille<\/h1>/);
   }
+});
+
+test("source: the folded lines (after the first five) are links too, never a second primary button", () => {
+  // The zone shows five lines and folds the rest; the fixture has three tasks, so this branch is checked in the source (the first line only is primary).
+  const src = fs.readFileSync(new URL("../../src/components/admin/dashboard/Blocks.tsx", import.meta.url), "utf8");
+  assert.match(src, /shown\.map\(\(i, n\) => card\(i, n === 0\)\)/, "only the first shown line is primary");
+  assert.match(src, /rest\.map\(\(i\) => card\(i, false\)\)/, "every folded line is a link");
 });
 
 test("texts: the two language files agree, and the greeting is the same without the emoji", async () => {
