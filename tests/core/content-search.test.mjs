@@ -23,9 +23,12 @@ test("content search: wording says setting or content, FR and EN", () => {
   }
 });
 
-test("extensions list: a visible Content button, no longer hidden in the menu", () => {
+test("extensions list: Content is one of the entries of the ⋯ menu (Settings is the only visible button, R16); same address, same label", () => {
   const card = read("src/components/admin/ExtensionCard.tsx");
   const menu = card.slice(card.indexOf("function InstanceActions"), card.indexOf("function Chips"));
-  assert.ok(!menu.includes("integrations.items"));
-  assert.match(card, /data-testid=\{`content-\$\{m\.id\}`\}/);
+  assert.match(menu, /entriesHref\(i\.key\)/);
+  assert.match(menu, /t\("integrations\.items"\)/);
+  assert.match(card, /testid=\{`content-\$\{m\.id\}`\}/);
+  assert.match(card, /hasActions = \(i: InstalledInstance\) => !!i\.unpinTo \|\| i\.content/, "a module with Content has the menu even with nothing to pin");
 });
+

@@ -24,13 +24,17 @@ function ObsLine({ t, url }: { t: Translator; url: string }) {
   );
 }
 
-/** A-t-elle des actions rares à ranger dans « ⋯ » ? (épingler / retirer du menu). Sans action, pas de bouton « ⋯ ». */
-const hasActions = (i: InstalledInstance) => !!i.unpinTo;
+/** A-t-elle des actions à ranger dans « ⋯ » ? (Contenu, épingler / retirer du menu). Sans action, pas de bouton « ⋯ ». */
+const hasActions = (i: InstalledInstance) => !!i.unpinTo || i.content;
 
-/** Les actions rares d'une instance, dans le menu « ⋯ » : épingler / retirer du menu. Le reste (réglages, retrait) est dans la fenêtre « Réglages ». */
-function InstanceActions({ t, i }: { t: Translator; i: InstalledInstance }) {
+/**
+ * Les actions d'une instance autres que « Réglages », toutes dans le menu « ⋯ » (R16 : au plus deux actions visibles) : Contenu, épingler / retirer du menu.
+ * Le reste (retrait, adresse OBS…) est dans la fenêtre « Réglages ». Mêmes adresses et mêmes droits qu'avant : seule la place change.
+ */
+function InstanceActions({ t, i, name, testid }: { t: Translator; i: InstalledInstance; name: string; testid?: string }) {
   return (
     <>
+      {i.content && <Link href={entriesHref(i.key)} aria-label={`${t("integrations.items")} — ${name}`} data-testid={testid} className={ITEM}>{t("integrations.items")}</Link>}
       {i.unpinTo && (
         <form action={setPlacementAction.bind(null, i.id, i.pinned ? i.unpinTo : "menu")}>
           <button className={ITEM} data-testid={i.pinned ? "unpin" : "pin"}>📌 {i.pinned ? t("placement.unpin") : t("placement.pin")}</button>
@@ -42,21 +46,24 @@ function InstanceActions({ t, i }: { t: Translator; i: InstalledInstance }) {
 
 /** Pastilles qui demandent un regard : à configurer, erreur, mise à jour, dépendance manquante, données gardées. Un état normal n'a pas de pastille. */
 function Chips({ t, m }: { t: Translator; m: InstalledModule }) {
+  const any = m.attention === "setup" || m.attention === "error" || m.update || m.missing || m.auto || m.kept > 0 || (!!m.platform && m.platform !== m.name);
+  if (!any) return null;
+  // The pills come after the name: on their own line when the card is narrow, so the name stays the one thing read first; beside it when there is room.
   return (
-    <>
+    <span className="flex basis-full flex-wrap items-center gap-1.5 @md:contents">
       {(m.attention === "setup" || m.attention === "error") && <InstanceState t={t} state={m.attention} missing={m.setup} />}
       {m.update && <StatusPill tone="warn" testid={`module-behind-${m.id}`}>{t("modules.updateBadge")}</StatusPill>}
       {m.missing && <StatusPill tone="warn" testid={`module-missing-${m.id}`}>{t("deps.missing.badge")}</StatusPill>}
       {m.auto && <StatusPill tone="info" testid={`module-auto-${m.id}`}>{t("deps.auto.badge")}</StatusPill>}
       {m.kept > 0 && <StatusPill tone="neutral" testid={`module-kept-${m.id}`}>{t("kept.badge")}</StatusPill>}
       {m.platform && m.platform !== m.name && <StatusPill tone="neutral" testid="platform-chip">{m.platform}</StatusPill>}
-    </>
+    </span>
   );
 }
 
 /**
  * Un module installé = UNE ligne : icône, nom, courte description, pastilles utiles, et une seule action visible (« Réglages », qui ouvre une fenêtre
- * par-dessus la liste : réglages, instances, adresse OBS, retrait… voir extensions/@modal). Le reste tient dans « ⋯ ». Une seule instance : jamais montrée
+ * par-dessus la liste : réglages, instances, adresse OBS, retrait… voir extensions/@modal). Le reste (Contenu, épingler) tient dans « ⋯ ». Une seule instance : jamais montrée
  * à part (même nom). Plusieurs : repliées sous la ligne. Il n'y a pas d'interrupteur : une extension installée tourne, pour ne plus l'avoir on la retire.
  */
 export function ExtensionCard({ t, m, advanced }: { t: Translator; m: InstalledModule; advanced: boolean }) {
@@ -66,26 +73,28 @@ export function ExtensionCard({ t, m, advanced }: { t: Translator; m: InstalledM
   const badge = m.instances.reduce((n, i) => n + i.badge, 0);
   const hasMenu = single !== null && hasActions(single);
   return (
-    <li data-catalogue-item data-search={m.search} data-testid={`extension-${m.id}`} className={`${ui.card} !p-3 sm:!p-4`}>
-      <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-2xl" aria-hidden>{m.icon}</span>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="break-words font-semibold leading-tight">{m.name}</span>
-            {advanced && <span className="hidden text-xs text-muted sm:inline">v{m.version}</span>}
-            {badge > 0 && <span data-testid="admin-badge" className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-semibold leading-5 text-accent-fg">{badge}<span className="sr-only"> {t("nav.badge.todo")}</span></span>}
-            <Chips t={t} m={m} />
-          </p>
-          <p className="truncate text-sm text-muted" title={m.description}>{m.description}</p>
+    <li data-catalogue-item data-search={m.search} data-testid={`extension-${m.id}`} className={`@container ${ui.card} !p-3 sm:!p-4`}>
+      {/* Container queries, not the screen width: the same card is narrow on a phone and in the two-column list of a small laptop. Narrow = the actions go under the text, on the right so the « ⋯ » menu opens inside the card (the name is never cut). */}
+      <div className="flex flex-col gap-3 @md:flex-row @md:items-center">
+        <div className="flex min-w-0 flex-1 items-start gap-3 @md:items-center">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-2xl" aria-hidden>{m.icon}</span>
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="break-words font-semibold leading-tight">{m.name}</span>
+              {advanced && <span className="hidden text-xs text-muted sm:inline">v{m.version}</span>}
+              {badge > 0 && <span data-testid="admin-badge" className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-semibold leading-5 text-accent-fg">{badge}<span className="sr-only"> {t("nav.badge.todo")}</span></span>}
+              <Chips t={t} m={m} />
+            </p>
+            <p className="line-clamp-2 text-sm text-muted @md:line-clamp-none @md:truncate" title={m.description}>{m.description}</p>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div data-testid="extension-actions" className="flex shrink-0 items-center justify-end gap-2 @md:justify-start">
           {m.loaded && m.count === 0 && m.kept === 0
             ? <form action={addInstance.bind(null, m.id)}><PendingButton variant="primary" pendingLabel={t("progress.creating")}>{t("modules.setUp")}</PendingButton></form>
             : <Link href={settingsHref} scroll={false} aria-label={`${t("integrations.settings")} — ${m.name}`} data-testid={`settings-${m.id}`} className={`${ui.btn} !px-3`}>{t("integrations.settings")}</Link>}
-          {single?.content && <Link href={entriesHref(single.key)} aria-label={`${t("integrations.items")} — ${m.name}`} data-testid={`content-${m.id}`} className={`${ui.btn} !px-3`}>{t("integrations.items")}</Link>}
           {hasMenu && (
             <RowMenu label={t("extensions.menu", { name: m.name })}>
-              <InstanceActions t={t} i={single} />
+              <InstanceActions t={t} i={single} name={m.name} testid={`content-${m.id}`} />
             </RowMenu>
           )}
         </div>
@@ -107,8 +116,7 @@ export function ExtensionCard({ t, m, advanced }: { t: Translator; m: InstalledM
                   {i.state !== "on" && <InstanceState t={t} state={i.state} missing={i.setup} />}
                   {i.badge > 0 && <span data-testid="admin-badge" className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-semibold leading-5 text-accent-fg">{i.badge}<span className="sr-only"> {t("nav.badge.todo")}</span></span>}
                   <Link href={instanceHref(i.id)} scroll={false} aria-label={`${t("integrations.settings")} — ${i.name}`} className={`${ui.btn} !px-3 !py-1.5`}>{t("integrations.settings")}</Link>
-                  {i.content && <Link href={entriesHref(i.key)} aria-label={`${t("integrations.items")} — ${i.name}`} className={`${ui.btn} !px-3 !py-1.5`}>{t("integrations.items")}</Link>}
-                  {hasActions(i) && <RowMenu label={t("extensions.menu", { name: i.name })}><InstanceActions t={t} i={i} /></RowMenu>}
+                  {hasActions(i) && <RowMenu label={t("extensions.menu", { name: i.name })}><InstanceActions t={t} i={i} name={i.name} /></RowMenu>}
                 </div>
                 {i.obsUrl && <ObsLine t={t} url={i.obsUrl} />}
               </li>
