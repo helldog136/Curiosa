@@ -148,7 +148,7 @@ export function HeaderActions({ c, withHealth }: { c: BlockCtx; withHealth: bool
   return (
     <div data-testid="dash-header-actions" className="inline-flex flex-wrap items-stretch gap-px overflow-hidden rounded-xl border border-line bg-line shadow-sm">
       {withHealth && (
-        <Suspense fallback={<span role="status" aria-label={t("dash.loading")} className="inline-flex min-h-11 w-28 animate-pulse bg-surface"><span className="sr-only">{t("dash.loading")}</span></span>}>
+        <Suspense fallback={<span role="status" aria-label={t("dash.loading")} className="inline-flex min-h-11 w-28 motion-safe:animate-pulse bg-surface"><span className="sr-only">{t("dash.loading")}</span></span>}>
           <HealthPill c={c} />
         </Suspense>
       )}
