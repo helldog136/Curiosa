@@ -10,7 +10,7 @@ const GLYPH: Record<AttentionTone, string> = { info: "i", warn: "▲", danger: "
  * ATTENTION CARD (C3c): something needs a decision or a fix NOW, so the card carries the action that does it (R32, R33: an information box with nothing to do is a
  * pill with a tooltip, not a card). Title = what is wrong, `reason` = why or what is lost (one line), `action` = the button or link that fixes it (required: without
  * it the card draws nothing, so a "good news" or reassurance box cannot be built with it). The tone shows by a shape and a coloured edge, never by colour alone.
- * The text keeps at least 14rem: on a phone the action goes under it instead of squeezing it to a word per line.
+ * The text keeps at least 14rem, and under 480 px the action always goes under it (on its own line, whatever its length) instead of squeezing the text to a word per line.
  * `alert` makes a screen reader read it as soon as it appears (use it only for what blocks the person).
  */
 export function AttentionCard({ title, reason, action, tone = "warn", alert = false, level = 3, testid }: { title: string; reason?: string; action: ReactNode; tone?: AttentionTone; alert?: boolean; level?: 2 | 3 | 4; testid?: string }) {
@@ -24,7 +24,7 @@ export function AttentionCard({ title, reason, action, tone = "warn", alert = fa
         <Heading className="break-words text-base font-semibold">{title}</Heading>
         {reason ? <p className="break-words text-sm text-muted">{reason}</p> : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2" data-attention-action="">{action}</div>
+      <div className="flex flex-wrap items-center gap-2 max-[480px]:basis-full" data-attention-action="">{action}</div>
     </section>
   );
 }
