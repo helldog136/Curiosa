@@ -1,6 +1,6 @@
 // Installed modules list + attention cards on a phone (visual hierarchy audit, items I3 and I4).
-// I4: a module card shows at most TWO actions ("Settings" + the "⋯" menu, R16); every other action (Content, pin to the menu) is in the menu; on a narrow card the actions go
-//     under the text, so the module name is never cut. NOTHING IS LOST: the inventory of the actions of each card (menu included) is compared with the one taken before the change.
+// I4: a module card shows at most TWO actions ("Settings", and "Content" when the module has some, R16) + the "⋯" menu for the rare ones (pin to the menu); on a narrow card
+//     the actions go under the text, so the module name is never cut. NOTHING IS LOST: the inventory of the actions of each card (menu included) is compared with the one taken before the change.
 // The real-browser part draws the real core CSS (Tailwind, container queries) in Chromium at 390 and 1280 px; it is skipped, with its reason, when there is no Chromium.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -55,7 +55,7 @@ function inventory(markup) {
 }
 const renderAll = (fixtures = FIXTURES) => html(React.createElement("ul", null, fixtures.map((m) => React.createElement(ExtensionCard, { key: m.id, t, m, advanced: false }))));
 
-// The list taken from the code BEFORE this change (`git stash` + this same function), sorted. Same destinations, same labels: only the place of "Content" changes.
+// The list taken from the code BEFORE this change (`git stash` + this same function), sorted. Same destinations, same labels: only the layout changes (Settings and Content stay visible).
 const BEFORE = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../fixtures/installed-cards-actions-before.json"), "utf8"));
 
 test("inventory: every action of every module card (menu included) is still there, same label, same destination", async () => {
@@ -64,7 +64,7 @@ test("inventory: every action of every module card (menu included) is still ther
   assert.deepEqual(after, [...BEFORE].sort(), "no action lost, none added: only its place changed");
 });
 
-test("inventory: \"Content\" is now in the ⋯ menu (not beside Settings), pin / unpin stay there; Settings stays the only visible link", async () => {
+test("inventory: \"Settings\" and \"Content\" stay visible buttons (R16: two actions), pin / unpin stay in the ⋯ menu", async () => {
   const markup = await renderAll();
   for (const card of markup.split('<li data-catalogue-item').slice(1)) {
     const id = /data-testid="extension-([\w-]+)"/.exec(card)?.[1];
@@ -72,9 +72,10 @@ test("inventory: \"Content\" is now in the ⋯ menu (not beside Settings), pin /
     const inMenu = [...card.matchAll(/<details[^>]*data-testid="row-menu"[^>]*>([\s\S]*?)<\/details>/g)].map((x) => x[1]).join("");
     const outside = card.replace(/<details[^>]*data-testid="row-menu"[^>]*>[\s\S]*?<\/details>/g, "");
     if (m.instances.length === 1 && m.instances[0].content) {
-      assert.match(inMenu, new RegExp(`href="/admin/[^"]*"[^>]*>Content<`), `${id}: Content is in the menu`);
-      assert.ok(!/aria-label="Content — /.test(outside), `${id}: Content is no longer a visible button`);
+      assert.match(outside, /aria-label="Content — /, `${id}: Content is a visible button`);
+      assert.ok(!/>Content</.test(inMenu), `${id}: Content is not in the menu`);
     }
+    if (m.instances.length === 1 && m.instances[0].unpinTo) assert.match(inMenu, /data-testid="(pin|unpin)"/, `${id}: pin / unpin stay in the menu`);
   }
 });
 
@@ -119,7 +120,7 @@ test("real browser: the name of a module is never cut, at most 2 visible actions
           out.push({
             chipUnder: chip ? box(chip).top >= box(name).bottom - 1 : null,
             id, nameCut: name.scrollWidth > name.clientWidth + 1 || getComputedStyle(name).textOverflow === "ellipsis", nameHeight: Math.round(box(name).height),
-            visible: visible.length, minH: Math.min(...visible.map((e) => Math.round(box(e).height))), minW: Math.min(...visible.map((e) => Math.round(box(e).width))),
+            visible: visible.length, menuButtons: visible.filter((e) => e.tagName === "SUMMARY").length, minH: Math.min(...visible.map((e) => Math.round(box(e).height))), minW: Math.min(...visible.map((e) => Math.round(box(e).width))),
             under: a.top >= tb.bottom - 1, beside: a.left >= tb.right - 1 || a.left >= box(textBlock).left + box(textBlock).width - 1,
             cardOverflow: li.scrollWidth > li.clientWidth + 1, descShown: desc ? box(desc).height > 10 : false,
             obsCopyH: Math.round(box(li.querySelector("button[class*=border]") ?? li).height),
@@ -132,7 +133,7 @@ test("real browser: the name of a module is never cut, at most 2 visible actions
       for (const c of r.out) {
         if (c.id === "extension-shows") continue; // several instances: the actions of the module are checked below, row by row
         assert.equal(c.nameCut, false, `${width} ${c.id}: the name is not cut`);
-        assert.ok(c.visible <= 2, `${width} ${c.id}: ${c.visible} visible actions (R16: at most 2)`);
+        assert.ok(c.visible - c.menuButtons <= 2, `${width} ${c.id}: ${c.visible - c.menuButtons} visible actions besides the ⋯ menu (R16: at most 2)`);
         assert.ok(c.minH >= 24 && c.minW >= 24, `${width} ${c.id}: targets of at least 24 px (${c.minW} x ${c.minH})`);
         assert.equal(c.cardOverflow, false, `${width} ${c.id}: nothing overflows the card`);
         if (expectStacked && c.chipUnder !== null) assert.equal(c.chipUnder, true, `${width} ${c.id}: the pills are under the name when the card is narrow`);
@@ -154,20 +155,22 @@ test("real browser: several instances: each row (besides its name, which is a li
       await p.evaluate(() => document.querySelector('[data-testid="extension-many-shows"]').setAttribute("open", ""));
       const rows = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="extension-instance-"]')].map((row) => ({ id: row.getAttribute("data-testid"), visible: [...row.querySelectorAll("a, summary")].filter((e) => e.checkVisibility() && (e.hasAttribute("aria-label") || e.tagName === "BUTTON")).map((e) => e.getAttribute("aria-label")) })));
       assert.equal(rows.length, 2);
-      for (const row of rows) assert.equal(row.visible.length, 2, `${width} ${row.id}: ${row.visible.join(" / ")}`);
+      for (const row of rows) assert.ok(row.visible.filter((l) => l && !/^More actions/.test(l)).length === 2 && row.visible.length <= 3, `${width} ${row.id}: Settings + Content (+ the ⋯ menu when there is something to pin): ${row.visible.join(" / ")}`);
       // keyboard: the menu button of the first card is reached with Tab after Settings, Enter opens, the first entry is next in the tab order
       const first = p.locator('[data-testid="extension-blog"]');
       await first.getByTestId("settings-blog").focus();
       await p.keyboard.press("Tab");
-      assert.equal(await p.evaluate(() => document.activeElement?.tagName), "SUMMARY", `${width}: Tab goes from Settings to the ⋯ button`);
+      assert.equal(await p.evaluate(() => document.activeElement?.textContent?.trim()), "Content", `${width}: Tab goes from Settings to Content`);
+      await p.keyboard.press("Tab");
+      assert.equal(await p.evaluate(() => document.activeElement?.tagName), "SUMMARY", `${width}: then to the ⋯ button`);
       await p.keyboard.press("Enter");
       assert.equal(await first.locator("details[data-testid=row-menu]").evaluate((d) => d.open), true, `${width}: Enter opens the menu`);
       await p.keyboard.press("Tab");
       const focused = await p.evaluate(() => ({ text: document.activeElement?.textContent?.trim(), href: document.activeElement?.getAttribute("href") }));
-      assert.equal(focused.text, "Content", `${width}: the first entry of the menu is Content`);
+      assert.match(focused.text, /Remove from the menu/, `${width}: the first entry of the menu is the pin action`);
       const pop = await first.locator("details[data-testid=row-menu] > div").evaluate((d) => { const b = d.getBoundingClientRect(); return { left: b.left, right: b.right, w: window.innerWidth, items: [...d.querySelectorAll("a, button")].map((e) => Math.round(e.getBoundingClientRect().height)) }; });
       assert.ok(pop.left >= 0 && pop.right <= pop.w, `${width}: the menu opens inside the screen (${Math.round(pop.left)}..${Math.round(pop.right)} of ${pop.w})`);
-      assert.ok(pop.items.length === 2 && pop.items.every((h) => h >= 44), `${width}: entries of 44 px: ${pop.items}`);
+      assert.ok(pop.items.length === 1 && pop.items.every((h) => h >= 44), `${width}: entries of 44 px: ${pop.items}`);
       await p.context().close();
     }
   });

@@ -30,7 +30,7 @@ test("installed card: the states that need a look are StatusPills (shape and wor
   for (const id of ["module-behind-", "module-missing-", "module-auto-", "module-kept-"]) assert.match(card, new RegExp(`<StatusPill tone="[a-z]+" testid=\\{\`${id}`));
   assert.match(card, /<InstanceState /, "the « to set up » / « error » pill and its reason stay");
   assert.match(card, /<RowMenu /, "pin / unpin stay in the row menu");
-  assert.match(card, /entriesHref\(i\.key\)/, "the items shortcut stays (now an entry of the ⋯ menu, R16)");
+  assert.match(card, /entriesHref\(single\.key\)/, "the items shortcut stays");
 });
 
 test("catalogue (Ajouter): installable first, installed behind a switch with its count, unavailable folded; gates unchanged", () => {

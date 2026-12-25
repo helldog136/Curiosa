@@ -24,17 +24,13 @@ function ObsLine({ t, url }: { t: Translator; url: string }) {
   );
 }
 
-/** A-t-elle des actions à ranger dans « ⋯ » ? (Contenu, épingler / retirer du menu). Sans action, pas de bouton « ⋯ ». */
-const hasActions = (i: InstalledInstance) => !!i.unpinTo || i.content;
+/** A-t-elle des actions rares à ranger dans « ⋯ » ? (épingler / retirer du menu). Sans action, pas de bouton « ⋯ ». */
+const hasActions = (i: InstalledInstance) => !!i.unpinTo;
 
-/**
- * Les actions d'une instance autres que « Réglages », toutes dans le menu « ⋯ » (R16 : au plus deux actions visibles) : Contenu, épingler / retirer du menu.
- * Le reste (retrait, adresse OBS…) est dans la fenêtre « Réglages ». Mêmes adresses et mêmes droits qu'avant : seule la place change.
- */
-function InstanceActions({ t, i, name, testid }: { t: Translator; i: InstalledInstance; name: string; testid?: string }) {
+/** Les actions rares d'une instance, dans le menu « ⋯ » : épingler / retirer du menu. « Réglages » et « Contenu » restent visibles (R16 : deux actions visibles). */
+function InstanceActions({ t, i }: { t: Translator; i: InstalledInstance }) {
   return (
     <>
-      {i.content && <Link href={entriesHref(i.key)} aria-label={`${t("integrations.items")} — ${name}`} data-testid={testid} className={ITEM}>{t("integrations.items")}</Link>}
       {i.unpinTo && (
         <form action={setPlacementAction.bind(null, i.id, i.pinned ? i.unpinTo : "menu")}>
           <button className={ITEM} data-testid={i.pinned ? "unpin" : "pin"}>📌 {i.pinned ? t("placement.unpin") : t("placement.pin")}</button>
@@ -62,7 +58,7 @@ function Chips({ t, m }: { t: Translator; m: InstalledModule }) {
 
 /**
  * Un module installé = UNE ligne : icône, nom, courte description, pastilles utiles, et une seule action visible (« Réglages », qui ouvre une fenêtre
- * par-dessus la liste : réglages, instances, adresse OBS, retrait… voir extensions/@modal). Le reste (Contenu, épingler) tient dans « ⋯ ». Une seule instance : jamais montrée
+ * par-dessus la liste : réglages, instances, adresse OBS, retrait… voir extensions/@modal). Contenu (s'il y en a) reste visible ; le reste (épingler…) tient dans « ⋯ ». Une seule instance : jamais montrée
  * à part (même nom). Plusieurs : repliées sous la ligne. Il n'y a pas d'interrupteur : une extension installée tourne, pour ne plus l'avoir on la retire.
  */
 export function ExtensionCard({ t, m, advanced }: { t: Translator; m: InstalledModule; advanced: boolean }) {
@@ -91,9 +87,10 @@ export function ExtensionCard({ t, m, advanced }: { t: Translator; m: InstalledM
           {m.loaded && m.count === 0 && m.kept === 0
             ? <form action={addInstance.bind(null, m.id)}><PendingButton variant="primary" pendingLabel={t("progress.creating")}>{t("modules.setUp")}</PendingButton></form>
             : <Link href={settingsHref} scroll={false} aria-label={`${t("integrations.settings")} — ${m.name}`} data-testid={`settings-${m.id}`} className={`${ui.btn} !px-3`}>{t("integrations.settings")}</Link>}
+          {single?.content && <Link href={entriesHref(single.key)} aria-label={`${t("integrations.items")} — ${m.name}`} data-testid={`content-${m.id}`} className={`${ui.btn} !px-3`}>{t("integrations.items")}</Link>}
           {hasMenu && (
             <RowMenu label={t("extensions.menu", { name: m.name })}>
-              <InstanceActions t={t} i={single} name={m.name} testid={`content-${m.id}`} />
+              <InstanceActions t={t} i={single} />
             </RowMenu>
           )}
         </div>
@@ -115,7 +112,8 @@ export function ExtensionCard({ t, m, advanced }: { t: Translator; m: InstalledM
                   {i.state !== "on" && <InstanceState t={t} state={i.state} missing={i.setup} />}
                   {i.badge > 0 && <span data-testid="admin-badge" className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-semibold leading-5 text-accent-fg">{i.badge}<span className="sr-only"> {t("nav.badge.todo")}</span></span>}
                   <Link href={instanceHref(i.id)} scroll={false} aria-label={`${t("integrations.settings")} — ${i.name}`} className={`${ui.btn} !px-3 !py-1.5`}>{t("integrations.settings")}</Link>
-                  {hasActions(i) && <RowMenu label={t("extensions.menu", { name: i.name })}><InstanceActions t={t} i={i} name={i.name} /></RowMenu>}
+                  {i.content && <Link href={entriesHref(i.key)} aria-label={`${t("integrations.items")} — ${i.name}`} className={`${ui.btn} !px-3 !py-1.5`}>{t("integrations.items")}</Link>}
+                  {hasActions(i) && <RowMenu label={t("extensions.menu", { name: i.name })}><InstanceActions t={t} i={i} /></RowMenu>}
                 </div>
                 {i.obsUrl && <ObsLine t={t} url={i.obsUrl} />}
               </li>
