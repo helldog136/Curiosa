@@ -58,7 +58,9 @@ test("My account has the Preferences panel: mode and theme, the current choice p
 test("the sidebar no longer has the mode switch or the theme buttons; the bug report link and sign out stay", () => {
   const layout = read(`${PANEL}/layout.tsx`);
   for (const gone of ["setAdminMode", "setAdminTheme", "ADMIN_THEMES", "mode.switchToAdvanced", "mode.switchToSimple", "theme.admin", "MODE_HREF"]) assert.ok(!layout.includes(gone), `${gone} is gone from layout.tsx`);
-  assert.match(layout, /BugReportLink/);
+  // The footer block (AccountFooter) draws the bug link and the sign-out form; the layout hands it the address and the server action.
+  assert.match(layout, /<AccountFooter/);
+  assert.match(read("src/components/admin/AccountFooter.tsx"), /<BugReportLink/);
   assert.match(layout, /signOut\(/);
 });
 

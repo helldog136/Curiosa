@@ -1,6 +1,7 @@
 "use client";
 
 import { PLAIN_INPUT } from "./managerHints";
+import { MenuIcon } from "./MenuIcon";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { searchHref } from "@/core/adminLinks";
@@ -16,8 +17,9 @@ export type SettingsSearchLabels = {
 
 /**
  * Global settings search (core 0.34.0). Two shapes of one component:
- *  - `menu`: a box at the top of the sidebar. The index is fetched once, on the first focus; results drop down under the box while the person types (no button, no reload),
- *    arrow keys and Enter work, Escape closes, Enter with nothing chosen opens the full page.
+ *  - `menu`: in the sidebar, an icon button (44 px) at the end of the « Go to… » row that opens into the box in place, with the focus in it; Escape (or a click or Tab away while
+ *    the box is empty) folds it back and gives the focus back to the icon. The index is fetched once, on the first focus; results drop down under the row while the person types
+ *    (no button, no reload), arrow keys and Enter work, Escape closes the list, Enter with nothing chosen opens the full page. The « / » key unfolds it from anywhere.
  *  - `page`: the page `/admin/search`: the box, the filters (module, advanced, modified) and every result with its breadcrumb. The entries come with the page, so the
  *    first answer is drawn by the server too (no script needed to read it).
  * Only data is filtered here: no module script runs, no HTML is built from a label (matches are split into text pieces).
@@ -38,8 +40,13 @@ export function SettingsSearch({ variant, labels, endpoint, contentEndpoint, ini
   const [active, setActive] = useState(-1);
   const [more, setMore] = useState<{ key: string; n: number }>({ key: "", n: PAGE_SIZE });
   const input = useRef<HTMLInputElement>(null);
+  const icon = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const page = variant === "page";
+  // Menu variant only: folded to its icon until asked. `focusField` / `focusIcon` carry the focus move across the render that mounts or removes the field.
+  const [unfolded, setUnfolded] = useState(page);
+  const focusField = useRef(false);
+  const focusIcon = useRef(false);
 
   async function load() {
     if (entries || state === "loading") return;
@@ -54,13 +61,22 @@ export function SettingsSearch({ variant, labels, endpoint, contentEndpoint, ini
   useEffect(() => { if (page) queueMicrotask(() => { void load(); }); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    if (unfolded && focusField.current) { focusField.current = false; input.current?.focus(); }
+    if (!unfolded && focusIcon.current) { focusIcon.current = false; icon.current?.focus(); }
+  }, [unfolded]);
+  useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (e.key === "/" && !(t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) { e.preventDefault(); input.current?.focus(); }
+      if (e.key === "/" && !(t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) {
+        e.preventDefault();
+        // On the search page the box of the page answers (as before); the one of the sidebar stays folded.
+        if (!page && document.querySelector('[data-testid="settings-search-page"]')) return;
+        if (input.current) input.current.focus(); else { focusField.current = true; setUnfolded(true); }
+      }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [page]);
 
   const parsed = useMemo(() => parseSearch(query, { module: module || undefined, advanced: advanced ? true : undefined, modified: modified ? true : undefined }), [query, module, advanced, modified]);
   const settingsResults = useMemo(() => (entries ? searchEntries(entries, parsed, page ? 1000 : 8) : []), [entries, parsed, page]);
@@ -94,9 +110,13 @@ export function SettingsSearch({ variant, labels, endpoint, contentEndpoint, ini
   }, [page, query]);
 
   function go(href: string) { setOpen(false); router.push(href); }
+  /** Fold the box back to its icon (menu variant): the text is cleared, the list closed; `back` gives the focus to the icon (Escape), not when the focus has already moved on. */
+  function fold(back: boolean) { focusIcon.current = back; setOpen(false); setActive(-1); setQuery(""); setUnfolded(false); }
   function onKey(e: React.KeyboardEvent) {
     if (page) return;
-    if (e.key === "Escape") { setOpen(false); setActive(-1); return; }
+    // First Escape closes the list of results, the next one (or the first, when there is none) folds the box.
+    // It stops here: inside the phone sheet the Escape that folds the box must not also close the sheet (the next one does).
+    if (e.key === "Escape") { e.stopPropagation(); if (open && asking) { setOpen(false); setActive(-1); } else fold(true); return; }
     if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(results.length - 1, a + 1)); return; }
     if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(-1, a - 1)); return; }
     if (e.key === "Enter") {
@@ -128,19 +148,28 @@ export function SettingsSearch({ variant, labels, endpoint, contentEndpoint, ini
       <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">🔍</span>
       <input ref={input} type="search" value={query} role={page ? undefined : "combobox"} aria-expanded={page ? undefined : open && asking} aria-controls={page ? undefined : listId} aria-autocomplete={page ? undefined : "list"}
         aria-activedescendant={!page && active >= 0 ? `${listId}-${active}` : undefined} aria-label={labels.label} placeholder={labels.placeholder} {...PLAIN_INPUT} data-testid={page ? "settings-search-page" : "settings-search"}
-        onFocus={() => { void load(); setOpen(true); }} onBlur={() => { setTimeout(() => setOpen(false), 150); }} onKeyDown={onKey}
+        onFocus={() => { void load(); setOpen(true); }} onBlur={() => { setTimeout(() => { setOpen(false); if (!page && input.current && input.current.value === "" && document.activeElement !== input.current) fold(false); }, 150); }} onKeyDown={onKey}
         onChange={(e) => { setQuery(e.target.value); setActive(-1); setOpen(true); }}
-        className={`w-full rounded-full border border-line bg-bg py-2.5 pl-9 pr-10 text-[15px] [&::-webkit-search-cancel-button]:hidden outline-none focus:border-accent ${page ? "min-h-12 text-base" : "min-h-11"}`} />
-      {query && <button type="button" aria-label={labels.clear} onClick={() => { setQuery(""); setActive(-1); input.current?.focus(); }} className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-fg">✕</button>}
+        className={`w-full rounded-full border border-line bg-bg py-2.5 pl-9 pr-11 text-[15px] [&::-webkit-search-cancel-button]:hidden outline-none focus:border-accent ${page ? "min-h-12 text-base" : "min-h-11"}`} />
+      {query && <button type="button" aria-label={labels.clear} onClick={() => { setQuery(""); setActive(-1); input.current?.focus(); }} className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-fg">✕</button>}
     </div>
   );
 
+  if (!page && !unfolded) {
+    return (
+      <button ref={icon} type="button" onClick={() => { focusField.current = true; setUnfolded(true); }} aria-label={labels.label} title={labels.label} data-testid="settings-search-open"
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        <MenuIcon name="search" />
+      </button>
+    );
+  }
   if (!page) {
     return (
-      <div className="relative" data-testid="settings-search-menu">
+      // Not positioned itself: the results are anchored to the whole row of the sidebar (MobileMenu), so they are as wide as the row, not as the box. `data-search-open` is what the row reads.
+      <div className="min-w-0 flex-1" data-testid="settings-search-menu" data-search-open="">
         {box}
         {open && asking && (
-          <div className="absolute inset-x-0 top-full z-40 mt-1 rounded-xl border border-line bg-surface p-1 shadow-lg">
+          <div className="absolute inset-x-0 top-full z-50 mt-1 rounded-xl border border-line bg-surface p-1 shadow-lg">
             {state === "loading" && !entries ? <p role="status" className="px-3 py-2 text-sm text-muted">{labels.loading}</p>
               : state === "failed" ? <p role="alert" className="px-3 py-2 text-sm">{labels.failed}</p>
               : results.length === 0 ? <p role="status" className="px-3 py-2 text-sm text-muted" data-testid="settings-none">{labels.none}</p>

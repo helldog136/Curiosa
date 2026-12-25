@@ -1,0 +1,7 @@
+[
+  "link | My account | /admin/account",
+  "link | View site (opens in a new tab) | /",
+  "link | Report a bug (opens in a new tab) | https://example.test/report?from=admin",
+  "button | Sign out | submit",
+  "forms | 1 |"
+]
