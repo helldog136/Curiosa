@@ -116,7 +116,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
         ) : e.needsNewerCore ? (
           <span className="flex flex-wrap items-center gap-2"><StatusPill tone="warn">{t("modules.core.badge", { version: e.needsNewerCore, current: getCoreVersion() })}</StatusPill>{canUpdateCore && <a href={UPDATES_HREF} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline" data-testid={`core-update-${e.id}`}>{t("catalogue.updateCore")}</a>}</span>
         ) : (
-          <CatalogueDetailsLink href={withQuery(EXTENSIONS_ADD_DETAILS_HREF, { id: e.id })} query={`id=${encodeURIComponent(e.id)}`} className={ui.btnPrimary} pendingLabel={t("progress.opening")}>{advanced ? t("catalogue.details") : t("catalogue.details.simple")}</CatalogueDetailsLink>
+          <CatalogueDetailsLink href={withQuery(EXTENSIONS_ADD_DETAILS_HREF, { id: e.id })} query={`id=${encodeURIComponent(e.id)}`} className={ui.btn} pendingLabel={t("progress.opening")}>{advanced ? t("catalogue.details") : t("catalogue.details.simple")}</CatalogueDetailsLink>
         )}
       </div>
     </li>
