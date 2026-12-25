@@ -46,19 +46,18 @@ function InstanceActions({ t, i, name, testid }: { t: Translator; i: InstalledIn
 
 /** Pastilles qui demandent un regard : à configurer, erreur, mise à jour, dépendance manquante, données gardées. Un état normal n'a pas de pastille. */
 function Chips({ t, m }: { t: Translator; m: InstalledModule }) {
-  const any = m.attention === "setup" || m.attention === "error" || m.update || m.missing || m.auto || m.kept > 0 || (!!m.platform && m.platform !== m.name);
-  if (!any) return null;
+  // One list, then the wrapper: a pill added here can never be dropped by a second list of conditions.
+  const pills = [
+    (m.attention === "setup" || m.attention === "error") && <InstanceState key="state" t={t} state={m.attention} missing={m.setup} />,
+    m.update && <StatusPill tone="warn" testid={`module-behind-${m.id}`} key="update">{t("modules.updateBadge")}</StatusPill>,
+    m.missing && <StatusPill tone="warn" testid={`module-missing-${m.id}`} key="missing">{t("deps.missing.badge")}</StatusPill>,
+    m.auto && <StatusPill tone="info" testid={`module-auto-${m.id}`} key="auto">{t("deps.auto.badge")}</StatusPill>,
+    m.kept > 0 && <StatusPill tone="neutral" testid={`module-kept-${m.id}`} key="kept">{t("kept.badge")}</StatusPill>,
+    !!m.platform && m.platform !== m.name && <StatusPill tone="neutral" testid="platform-chip" key="platform">{m.platform}</StatusPill>,
+  ].filter(Boolean);
+  if (pills.length === 0) return null;
   // The pills come after the name: on their own line when the card is narrow, so the name stays the one thing read first; beside it when there is room.
-  return (
-    <span className="flex basis-full flex-wrap items-center gap-1.5 @md:contents">
-      {(m.attention === "setup" || m.attention === "error") && <InstanceState t={t} state={m.attention} missing={m.setup} />}
-      {m.update && <StatusPill tone="warn" testid={`module-behind-${m.id}`}>{t("modules.updateBadge")}</StatusPill>}
-      {m.missing && <StatusPill tone="warn" testid={`module-missing-${m.id}`}>{t("deps.missing.badge")}</StatusPill>}
-      {m.auto && <StatusPill tone="info" testid={`module-auto-${m.id}`}>{t("deps.auto.badge")}</StatusPill>}
-      {m.kept > 0 && <StatusPill tone="neutral" testid={`module-kept-${m.id}`}>{t("kept.badge")}</StatusPill>}
-      {m.platform && m.platform !== m.name && <StatusPill tone="neutral" testid="platform-chip">{m.platform}</StatusPill>}
-    </span>
-  );
+  return <span className="flex basis-full flex-wrap items-center gap-1.5 @md:contents">{pills}</span>;
 }
 
 /**

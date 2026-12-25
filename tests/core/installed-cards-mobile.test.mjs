@@ -115,7 +115,9 @@ test("real browser: the name of a module is never cut, at most 2 visible actions
           const box = (e) => e.getBoundingClientRect();
           const a = box(actions), tb = box(textBlock);
           const desc = li.querySelector("p.text-muted");
+          const chip = li.querySelector("[data-testid^=module-behind-], [data-testid^=module-missing-], [data-testid^=module-auto-], [data-testid^=module-kept-], [data-testid=platform-chip]");
           out.push({
+            chipUnder: chip ? box(chip).top >= box(name).bottom - 1 : null,
             id, nameCut: name.scrollWidth > name.clientWidth + 1 || getComputedStyle(name).textOverflow === "ellipsis", nameHeight: Math.round(box(name).height),
             visible: visible.length, minH: Math.min(...visible.map((e) => Math.round(box(e).height))), minW: Math.min(...visible.map((e) => Math.round(box(e).width))),
             under: a.top >= tb.bottom - 1, beside: a.left >= tb.right - 1 || a.left >= box(textBlock).left + box(textBlock).width - 1,
@@ -133,6 +135,7 @@ test("real browser: the name of a module is never cut, at most 2 visible actions
         assert.ok(c.visible <= 2, `${width} ${c.id}: ${c.visible} visible actions (R16: at most 2)`);
         assert.ok(c.minH >= 24 && c.minW >= 24, `${width} ${c.id}: targets of at least 24 px (${c.minW} x ${c.minH})`);
         assert.equal(c.cardOverflow, false, `${width} ${c.id}: nothing overflows the card`);
+        if (expectStacked && c.chipUnder !== null) assert.equal(c.chipUnder, true, `${width} ${c.id}: the pills are under the name when the card is narrow`);
         assert.ok(c.descShown, `${width} ${c.id}: the description stays visible`);
         if (expectStacked) assert.equal(c.under, true, `${width} ${c.id}: the actions are under the text`);
         else assert.equal(c.beside, true, `${width} ${c.id}: with room, the actions are beside the text`);
