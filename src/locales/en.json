@@ -1173,7 +1173,7 @@
   "catalogue.privacy.title": "What the module says it does with your visitors' data",
   "catalogue.presentation": "About",
   "catalogue.install": "Install on my site",
-  "dashboard.hello": "Hi {name} 👋",
+  "dashboard.hello": "Hi {name}",
   "settings.moreLanguages": "Offer the site in other languages",
   "instances.toFill": "to complete",
   "home.intro.simple": "Build your home page like a set of bricks: add blocks, put them in order with the arrows, choose their size.",

@@ -1173,7 +1173,7 @@
   "catalogue.privacy.title": "Ce que le module dit faire des données de votre public",
   "catalogue.presentation": "Présentation",
   "catalogue.install": "Installer sur mon site",
-  "dashboard.hello": "Bonjour {name} 👋",
+  "dashboard.hello": "Bonjour {name}",
   "settings.moreLanguages": "Proposer le site dans d'autres langues",
   "instances.toFill": "à compléter",
   "home.intro.simple": "Composez votre page d'accueil comme un jeu de briques : ajoutez des blocs, mettez-les dans l'ordre avec les flèches, choisissez leur taille.",
