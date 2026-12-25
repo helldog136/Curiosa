@@ -69,11 +69,13 @@ test("signalement : le lien est dans le menu d'admin (les deux modes), la page d
   assert.match(link, /target="_blank"/);
   assert.match(link, /rel="noopener noreferrer"/);
   const layout = read(`${PANEL}/layout.tsx`);
-  assert.match(layout, /<BugReportLink href=\{bugUrl\}/);
+  // The footer block (AccountFooter) draws it; the layout hands it the address.
+  assert.match(layout, /bug=\{\{ href: bugUrl,/);
+  assert.match(read("src/components/admin/AccountFooter.tsx"), /<BugReportLink href=\{bug\.href\}/);
   assert.match(layout, /adminBugReportUrl\(t\)/);
   // Hors des blocs `advanced && …` : visible en mode simple ET avancé.
-  const line = layout.split("\n").find((l) => l.includes("<BugReportLink"));
-  assert.ok(!/advanced/.test(line));
+  const line = layout.split("\n").find((l) => l.includes("bug={{ href: bugUrl"));
+  assert.ok(line && !/advanced/.test(line));
   // F-DUP-001: ONE bug report link, in the pinned footer of the sidebar; the pages of updates and of the assistants no longer carry a copy.
   for (const f of [`${PANEL}/updates/page.tsx`, `${PANEL}/assistants/page.tsx`]) assert.doesNotMatch(read(f), /BugReportLink/, f);
   const error = read(`${PANEL}/error.tsx`);

@@ -18,7 +18,8 @@ test("upkeep: no sentence that says everything is fine; the bug report explanati
   const page = read("src/app/admin/(panel)/updates/page.tsx");
   assert.ok(!page.includes("updates.modulesLink.ok"));
   assert.doesNotMatch(page, /bugReport\./, "the one bug report link lives in the sidebar footer");
-  assert.match(read("src/app/admin/(panel)/layout.tsx"), /title=\{t\("bugReport\.help"\)\}/, "its explanation is an accessible title, not a sentence");
+  assert.match(read("src/app/admin/(panel)/layout.tsx"), /title: t\("bugReport\.help"\)/, "its explanation is an accessible title, not a sentence");
+  assert.match(read("src/components/admin/AccountFooter.tsx"), /title=\{bug\.title\}/, "the footer puts it on the link as a title");
 });
 
 test("AI assistants: no reassurance sentence (a loss warning stays)", () => {

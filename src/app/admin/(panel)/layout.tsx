@@ -5,7 +5,7 @@ import { codeCopyLabels } from "@/components/site/codeCopyLabels";
 import { adminCtx } from "@/core/admin";
 import { canOpen, openable, openableModuleEntries, ownersOf } from "@/core/adminAccess";
 import { adminBugReportUrl } from "@/core/bugReport";
-import { BugReportLink } from "@/components/admin/BugReportLink";
+import { AccountFooter } from "@/components/admin/AccountFooter";
 import { maintenanceSummary } from "@/core/maintenance/summary";
 import { legacyConversionPending } from "@/core/modules/legacyReport";
 import { legacyUpkeepSummary } from "@/core/modules/legacyUpkeep";
@@ -41,7 +41,6 @@ import { CropLabelsProvider } from "@/components/admin/CropLabels";
 import { HelpTipProvider } from "@/components/admin/HelpTip";
 import { CROP_LABEL_KEYS } from "@/components/admin/cropLabelKeys";
 import { cookies } from "next/headers";
-import { PendingButton } from "@/components/admin/PendingButton";
 import { ACCOUNT_LINKS, CONNECTIONS_LINK, DASHBOARD_LINK, SECTION_STATE_ID, SECTIONS_CLOSED_BY_DEFAULT, adminLink, capEntries, entryAlso, entryHref, entryIconKey, entryTargets, groupIconKey, initialOf, moreStateId, siteLinks, unpinnedPageTargets, type MenuIconKey, type SidebarLink } from "@/core/adminSidebar";
 import { ADMIN_HREF, LOGIN_HREF, OVERLAY_PAGES_HREF } from "@/core/adminLinks";
 
@@ -174,7 +173,6 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   };
 
   const roleLabel = user.level === "none" ? t("role.custom") : t(`role.${user.level}`);
-  const rowCls = "flex min-h-11 items-center rounded-xl px-2 py-2 text-sm hover:bg-accent/10 hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -186,25 +184,18 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         brand={<a href={ADMIN_HREF} className="flex min-w-0 flex-col px-3 leading-tight"><span className="truncate text-lg font-bold">{config.name}</span><span className="text-xs text-muted">{t("nav.adminTagline")}</span></a>}
         search={<SettingsSearch variant="menu" labels={settingsSearchLabels(t)} endpoint="/api/admin/settings-search" contentEndpoint={hasRole(user, "editor") ? "/api/admin/content-search" : undefined} advancedMode={advanced} />}
         footer={(
-          <div role="group" aria-label={t("nav.account")}>
-            <div className="flex items-center gap-3 px-2 py-1">
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-tint text-sm font-bold text-accent-text">{initialOf(user.name)}</span>
-              <p className="min-w-0 leading-tight"><span className="block truncate text-sm font-semibold">{user.name}</span><span className="block truncate text-xs text-muted">{roleLabel}</span></p>
-            </div>
-            {/* Two short rows of two (each still 44 px tall): the pinned block stays small so the menu keeps its height. */}
-            <div className="grid grid-cols-2 gap-x-1">
-              {ACCOUNT_LINKS.map((l) => (canOpen(user, l.href, owners) ? coreLink(l, undefined, true) : null))}
-              <BugReportLink href={bugUrl} className={rowCls} title={t("bugReport.help")}>{t("bugReport.link")}<span className="sr-only"> ({t("nav.newTab")})</span></BugReportLink>
-              <form
-                action={async () => {
-                  "use server";
-                  await signOut({ redirectTo: LOGIN_HREF });
-                }}
-              >
-                <PendingButton pendingLabel={t("progress.signingOut")} className="h-full w-full !px-2">{t("nav.logout")}</PendingButton>
-              </form>
-            </div>
-          </div>
+          <AccountFooter
+            label={t("nav.account")} initial={initialOf(user.name)} name={user.name} role={roleLabel}
+            links={ACCOUNT_LINKS.map((l) => (canOpen(user, l.href, owners) ? coreLink(l, undefined, true) : null))}
+            bug={{ href: bugUrl, label: t("bugReport.link"), title: t("bugReport.help"), newTab: t("nav.newTab") }}
+            signOut={{
+              action: async () => {
+                "use server";
+                await signOut({ redirectTo: LOGIN_HREF });
+              },
+              label: t("nav.logout"), pendingLabel: t("progress.signingOut"),
+            }}
+          />
         )}
       >
         <nav aria-label={t("nav.adminLabel")} className="pt-2">
