@@ -39,9 +39,10 @@ export function CommandPalette({ items, labels }: { items: readonly PaletteItem[
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title={labels.shortcut} aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog"
-        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium shadow-sm hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium shadow-sm hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent group-has-[[data-search-open]]/row:justify-center group-has-[[data-search-open]]/row:px-0"
         data-testid="palette-open">
-        <MenuIcon name="search" className="size-4" />{labels.open}
+        {/* An arrow, not a magnifier: the magnifier next to it is the settings search. In the sidebar row (MobileMenu), while that search field is open, only the icon stays; the name stays for screen readers. */}
+        <MenuIcon name="goto" className="size-4" /><span className="group-has-[[data-search-open]]/row:sr-only">{labels.open}</span>
       </button>
       {/* Drawn at the root of the page (never inside the sidebar that holds the button), so that only the window stays alive while it is open. */}
       {open && createPortal(

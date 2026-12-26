@@ -186,7 +186,7 @@ export const PROPERTY_FAMILIES: Readonly<Record<string, readonly string[]>> = {
     "line-height", "letter-spacing", "word-spacing", "text-transform", "text-decoration", "text-decoration-line", "text-decoration-style",
     "text-decoration-color", "text-decoration-thickness", "text-decoration-skip-ink", "text-underline-offset", "text-shadow", "text-align",
     "text-wrap", "text-indent", "white-space", "hyphens", "quotes", "list-style", "list-style-type", "list-style-position", "tab-size",
-    "overflow-wrap", "word-break", "vertical-align",
+    "overflow-wrap", "word-break", "vertical-align", "line-clamp",
   ],
   Boîte: [
     ...sides("margin"), "margin", ...sides("padding"), "padding", "gap", "row-gap", "column-gap", "width", "min-width", "max-width", "height",
@@ -317,6 +317,9 @@ export const BOUNDS = {
   maxOffsetPx: 960,
   minMarginPx: -64,
   maxZIndex: 30,
+  /** `line-clamp` : entre 3 et 6 lignes (jamais 1 ou 2 : un titre ne perd pas son sens). */
+  minLineClamp: 3,
+  maxLineClamp: 6,
   maxOrder: 10,
   /** Mouvement. */
   maxTransitionMs: 600,

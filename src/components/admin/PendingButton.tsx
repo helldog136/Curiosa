@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 import { LabelStack, Spinner } from "./ActionKit";
 import { DONE_FLASH_MS, SHOW_BUSY_AFTER_MS } from "./animatedAction";
 import { useProgressText } from "./ProgressLabels";
+import { ui } from "./ui";
 
 /** Vrai quand `value` est vrai depuis au moins `delayMs` ; faux dès que `value` retombe. */
 export function useDelayedTrue(value: boolean, delayMs: number): boolean {
@@ -28,6 +29,10 @@ const VARIANTS = {
   /** Entrée d'un menu « ⋯ » : pleine largeur, 44 px de haut, alignée à gauche (ordinaire ou rouge pour ce qui efface). */
   menu: "flex min-h-11 w-full items-center justify-start gap-2 px-4 text-left text-sm transition hover:bg-bg disabled:cursor-progress",
   menuDanger: "flex min-h-11 w-full items-center justify-start gap-2 px-4 text-left text-sm font-medium text-red-700 transition hover:bg-red-500/10 disabled:cursor-progress",
+  /** A row of the pinned account block (« Sign out »): the same quiet 44 px row as the links beside it, label on the left, no box (ui.rowLink). The labels that are not shown take no room (a left-aligned row needs no stable width: the hidden « Signing out… » would make the row two lines tall at rest). */
+  row: `${ui.rowLink} w-full text-left disabled:cursor-progress [&>span>span]:justify-start [&>span>span]:text-left [&>span>span.invisible]:hidden`,
+  /** A rare destructive action written as a quiet red link (underlined, no box): the confirmation window and the 44 px target stay, only the weight goes (R3). */
+  dangerLink: "inline-flex min-h-11 items-center justify-center gap-2 px-1 text-sm font-medium text-danger-text underline underline-offset-2 transition hover:no-underline disabled:cursor-progress",
   link: "inline-flex min-h-11 items-center justify-center gap-2 px-1 text-sm text-muted underline-offset-2 transition hover:underline disabled:cursor-progress",
 } as const;
 

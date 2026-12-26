@@ -118,9 +118,11 @@ test("rows are 44 px targets and icons are decorative", () => {
 
 test("one bug report link in the whole administration shell, in the pinned footer (F-DUP-001); the handler stays", () => {
   const layout = read("src/app/admin/(panel)/layout.tsx");
-  assert.equal((layout.match(/<BugReportLink/g) ?? []).length, 1);
-  assert.ok(layout.indexOf("<BugReportLink") > layout.indexOf("footer={("));
-  assert.ok(layout.indexOf("<BugReportLink") < layout.indexOf("</MobileMenu>"));
+  const footer = read("src/components/admin/AccountFooter.tsx");
+  assert.equal((footer.match(/<BugReportLink/g) ?? []).length, 1, "the pinned footer (AccountFooter) draws it");
+  assert.doesNotMatch(layout, /<BugReportLink/, "and the layout does not draw a second one");
+  assert.ok(layout.indexOf("<AccountFooter") > layout.indexOf("footer={("));
+  assert.ok(layout.indexOf("<AccountFooter") < layout.indexOf("</MobileMenu>"));
   for (const f of ["updates/page.tsx", "assistants/page.tsx"]) assert.doesNotMatch(read(`src/app/admin/(panel)/${f}`), /BugReportLink/, f);
 });
 
@@ -132,12 +134,15 @@ test("the cookie of remembered state keeps its format, and the new section ids f
 
 test("the pinned account block is compact: name and role, then two rows of two 44 px targets; every entry is kept", () => {
   const layout = read("src/app/admin/(panel)/layout.tsx");
-  const foot = layout.slice(layout.indexOf('<div role="group" aria-label={t("nav.account")}>'), layout.indexOf("</MobileMenu>"));
+  const foot = read("src/components/admin/AccountFooter.tsx");
   assert.match(foot, /grid grid-cols-2/, "My account, View site / Report a bug, Sign out: two rows of two");
-  for (const need of ["ACCOUNT_LINKS.map", "<BugReportLink", 't("nav.logout")', "{initialOf(user.name)}", "{roleLabel}"]) assert.ok(foot.includes(need), need);
-  assert.match(foot, /coreLink\(l, undefined, true\)/, "the account links use the narrow row");
-  assert.match(read("src/components/admin/NavLink.tsx"), /compact \? "px-2" : "px-3"/);
-  assert.match(layout, /const rowCls = "flex min-h-11 /, "the bug link stays a 44 px target");
+  for (const need of ["{links}", "<BugReportLink", "{signOut.label}", "{initial}", "{role}"]) assert.ok(foot.includes(need), need);
+  for (const need of ["ACCOUNT_LINKS.map", 't("nav.logout")', "initialOf(user.name)", "role={roleLabel}"]) assert.ok(layout.includes(need), need);
+  assert.match(layout, /coreLink\(l, undefined, true\)/, "the account links use the narrow row");
+  assert.match(read("src/components/admin/NavLink.tsx"), /const cls = compact \? ui\.rowLink : /, "the narrow row is the shared quiet row");
+  assert.match(read("src/components/admin/ui.ts"), /rowLink: "flex min-h-11 /, "the bug link and the sign-out stay 44 px targets, with the same look");
+  assert.match(foot, /className=\{ui\.rowLink\}/);
+  assert.match(read("src/components/admin/PendingButton.tsx"), /row: `\$\{ui\.rowLink\}/, "the sign-out row is the same quiet row as the links");
 });
 
 test("tap targets: primary buttons, fields, tabs and the password button reach 44 px on a phone; standalone links get a 44 px hit area", () => {

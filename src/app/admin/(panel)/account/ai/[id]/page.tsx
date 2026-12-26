@@ -4,7 +4,7 @@ import { adminCtx } from "@/core/admin";
 import { adminTitle } from "@/core/adminTitle";
 import { ACCOUNT_HREF, myAccessHref } from "@/core/adminLinks";
 import { listMcpToolCatalogue } from "@/core/platform";
-import { getApprovalMode } from "@/core/maintenance/settings";
+import { approvalContext } from "@/core/maintenance/approval";
 import { ownAreaScreen } from "@/core/personalAi/areas";
 import { AreaLevelsEditor } from "@/components/admin/AreaLevelsEditor";
 import { ToolExceptionsEditor } from "@/components/admin/ToolExceptionsEditor";
@@ -91,7 +91,7 @@ export default async function MyAccessAreasPage({ params, searchParams }: { para
 
   // By area. Nothing to change while the person may no longer have an access, or while the access holds full powers (the levels would do nothing): the states above say why.
   const editable = owner.active && !screen.fullPowers;
-  const approval = await getApprovalMode(row.id);
+  const approval = await approvalContext(row.id);
   const limitText = { scope: t(MY_LIMIT_TEXT.scope), owner: t(MY_LIMIT_TEXT.owner), noOwner: t(MY_LIMIT_TEXT.noOwner) };
   const editor = areaEditorView(t, screen.rows, { scope: readOnly ? "read" : "write", approval, limitText, toolWords: words.toolWords, starts: PERSONAL_STARTS });
   // The editor action by action: in advanced mode, or opened by the « n exceptions » link (`?tools=exception`), the same way as on Assistants IA.

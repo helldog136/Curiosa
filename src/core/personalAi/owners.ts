@@ -2,6 +2,7 @@ import { prisma } from "@/core/db";
 import { can, effectiveLevel, loadAdminUserById } from "@/core/auth/access";
 import { RANK } from "@/core/auth/rights";
 import { isSiteOwner } from "@/core/personalAi/raise";
+import { askFirstForNewOwner } from "./approvalService";
 import { getPersonalPolicy, PERSONAL_AI_RIGHT, personalAiAllowed } from "./policy";
 import { sweepOrphanedAccesses } from "./lifecycle";
 import { record } from "../auditRecord";
@@ -80,20 +81,27 @@ export async function accessesWithoutOwner() {
  * exists: such an access is revoked by the sweep, never given away). The check is also part of the write (`ownerId: null` in the update condition), so two simultaneous calls
  * cannot both succeed. The access keeps its ceiling kind as it is (an access that predates the owners is already marked coarse, see ownerCeiling.ts).
  * The target must be allowed to own an access.
+ * An access set to "act without asking" goes back to "ask first" in the same transaction, whatever the site switch says and whatever its age: its new person did not choose it
+ * (ADR 0013, step 3c). The migration (`via`) moves no setting. If the setting cannot be written, the owner is not given either.
  */
 export async function assignOwner(tokenId: string, ownerId: string, actorEmail: string, actorId: string, via?: string): Promise<AssignResult> {
   const row = await prisma.apiToken.findUnique({ where: { id: String(tokenId ?? "") } });
   if (!row || row.revokedAt) return { ok: false, reason: "access_missing" };
   if (row.ownerId) return { ok: false, reason: "already_owned" };
-  const target = await prisma.user.findUnique({ where: { id: String(ownerId ?? "") }, select: { id: true, email: true } });
+  const target = await prisma.user.findUnique({ where: { id: String(ownerId ?? "") }, select: { id: true, name: true, email: true } });
   if (!target) return { ok: false, reason: "owner_missing" };
   if (!(await mayOwnAccess(target.id)) || !(await actorMayGiveTo(actorId, target.id))) return { ok: false, reason: "owner_not_allowed" };
   // The ceiling kind (`coarseCeiling`) is NEVER changed here: it marks an access that predates the owners (written by the 0.47.0 start-up step, gone in 0.49.0).
-  const done = await prisma.apiToken.updateMany({ where: { id: row.id, ownerId: null, revokedAt: null }, data: { ownerId: target.id } });
-  if (done.count !== 1) return { ok: false, reason: "already_owned" };
+  const done = await prisma.$transaction(async (tx) => {
+    // The write comes first: it takes the database lock, so the setting read after it cannot change before the commit.
+    if ((await tx.apiToken.updateMany({ where: { id: row.id, ownerId: null, revokedAt: null }, data: { ownerId: target.id } })).count !== 1) return null;
+    return { asksAgain: via ? false : await askFirstForNewOwner(tx, row.id) };
+  });
+  if (!done) return { ok: false, reason: "already_owned" };
   // `via` is set only by the 0.49 migration (ownerMigration.ts): the journal then names the migration and not a person.
   const entry = via ? { actor: "system", kind: "system", target: `${row.name}: ${via}` } as const : { actor: actorEmail, kind: "person", target: `${row.name} -> ${target.email}` } as const;
   await record({ ...entry, action: "mcp.personal.assign" }, { max: { target: 300 } });
+  if (done.asksAgain) await record({ actor: actorEmail, kind: "person", action: "mcp.personal.approval", target: `${target.name}: ${row.name} now asks first, because it was given an owner` }, { max: { target: 300 } });
   return { ok: true, changed: true };
 }
 

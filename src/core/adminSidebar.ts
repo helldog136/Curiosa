@@ -45,6 +45,7 @@ export const MENU_ICONS = {
   menu: ["M4 6h16", "M4 12h16", "M4 18h16"],
   close: ["M6 6l12 12", "M18 6L6 18"],
   search: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M20 20l-4-4"],
+  goto: ["M5 12h13", "M13 6l6 6-6 6"],
 } as const;
 
 export type MenuIconKey = keyof typeof MENU_ICONS;

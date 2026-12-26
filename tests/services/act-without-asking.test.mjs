@@ -22,7 +22,7 @@ const S = await import("@/core/maintenance/settings");
 const AP = await import("@/core/maintenance/approval");
 const OPS = await import("@/core/maintenance/operations");
 const C = await import("@/core/modules/compat");
-const PA = await import("@/core/personalAi/service");
+const PA = { ...(await import("@/core/personalAi/service")), ...(await import("@/core/personalAi/approvalService")) };
 const DIR = await import("@/core/personalAi/direct");
 const POL = await import("@/core/personalAi/policy");
 const Roles = await import("@/core/auth/roles");
@@ -353,7 +353,7 @@ test("C-T38-10: no MCP tool, module or assistant-reachable file reaches the swit
   assert.deepEqual(holders(/\bturnActWithoutAskingOn\b|\bturnActWithoutAskingOff\b/), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/core/personalAi/direct.ts"]);
   assert.deepEqual(holders(/\bsetPersonalPolicy\b/), ["src/core/personalAi/direct.ts", "src/core/personalAi/policy.ts"]);
   assert.deepEqual(holders(/\bsetPersonalKeyFullPowers\b/), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/core/services/mcp/fullPowers.ts"]);
-  assert.deepEqual(holders(/\bsetOwnPersonalApproval\b/), ["src/app/admin/(panel)/account/actions.ts", "src/core/personalAi/service.ts"]);
+  assert.deepEqual(holders(/\bsetOwnPersonalApproval\b/), ["src/app/admin/(panel)/account/actions.ts", "src/core/personalAi/approvalService.ts"]);
   assert.deepEqual(holders(/setPersonalPolicyAction/), [], "the old action, open to every holder of core:mcp.tokens, is gone");
   for (const f of holders(/personalAi\/direct|personalAi\/policy|setPersonalKeyFullPowers/)) assert.ok(!/src\/core\/(services\/mcp|modules|platform)|\/api\//.test(f.replace("src/core/services/mcp/fullPowers.ts", "")), f);
   // the owner-only actions
@@ -377,13 +377,13 @@ test("the screens: the choice is drawn only when the switch is on, for a key tha
   const page = fs.readFileSync("src/app/admin/(panel)/assistants/page.tsx", "utf8");
   assert.match(page, /owner=\{owner\}/);
   const sheet = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
-  assert.match(sheet, /row\.kind !== "key"\)/);
-  assert.match(sheet, /fullPowers && !revoked && !askOnly/, "the choice is drawn under full powers too");
+  assert.match(sheet, /approvalView\(user\.id, row\)/);
+  assert.match(sheet, /\{!revoked && \(\s*<section[^\n]*data-testid="maintenance-approval">/, "the choice is drawn under full powers too");
   // the confirmation names the identity list and never the list of what needs no approval
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
   for (const k of ["actalone.dialog.body", "myai.approval.confirm"]) {
-    assert.match(en[k], /name, contact e-mail, menu and home page/, k);
-    assert.doesNotMatch(en[k], /redirect|image|restart|backup/i, k);
+    for (const w of [/Name, tagline, presentation and contact e-mail/, /Logos, browser tab icon and share image/, /Animations and background sound/, /Menu and home page/]) assert.match(en[k], w, k);
+    assert.doesNotMatch(en[k], /redirect|upload|restart|backup/i, k);
   }
 });
 
@@ -479,7 +479,8 @@ test("R3/R4/R5/R7: honest texts in both languages, one 'help' mark on the full p
 
 test("review of #402: through the action every holder of core:mcp.tokens can reach, a strict personal access only accepts \"ask first\"; \"act without asking\" is the person's own choice", () => {
   const src = fs.readFileSync("src/app/admin/(panel)/assistants/requestsActions.ts", "utf8");
-  assert.match(src, /if \(mode === "direct" && strict\) throw new Error\(/, "refused in words, never a silent ask-first");
+  assert.match(src, /if \(!r\.ok\) throw new Error\(APPROVAL_REFUSED\[r\.reason\]\)/, "refused in words, never a silent ask-first");
+  assert.match(fs.readFileSync("src/core/personalAi/approvalService.ts", "utf8"), /if \(await isStrictPersonalToken\(row\.id\)\) return \{ ok: false, reason: "owner_chooses" \}/);
   assert.doesNotMatch(src, /directRefusal|approvalSubject/, "no second copy of the rule here");
 });
 
@@ -491,11 +492,12 @@ test("review of #402 (option A of the chef): creating an access never stores \"a
   assert.match(form, /name="notify"/, "the rest of the maintenance options stays");
 });
 
-test("review of #402: the access sheet does not offer a choice that the server refuses (a personal key shows its state; the choice is made by the person, on their own screen)", () => {
+test("review of #402: the access sheet does not offer a choice that the server refuses (a personal key shows its state, and its choice only to the person it belongs to: rendered in ai-approval-screens.test.mjs)", () => {
   const page = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
-  assert.match(page, /data-testid="personal-approval-state"/);
-  assert.match(page, /revoked \|\| askOnly \|\| personalKey \?/, "no ApprovalChoice for a personal key in the rights editor");
-  assert.match(page, /personalKey\s*\? <p className="text-muted" data-testid="personal-approval-state">/, "nor under full powers");
+  assert.match(page, /approval\.control === "read" \? <p [^>]*data-testid="approval-state">/);
+  assert.doesNotMatch(page, /<ApprovalChoice|setApprovalAction|setMyAccessApprovalAction/, "only through ApprovalSetting, which follows approvalView");
+  const piece = fs.readFileSync("src/app/admin/(panel)/assistants/ApprovalSetting.tsx", "utf8");
+  assert.match(piece, /view\.control === "own"\) return <ApprovalChoice current=\{view\.mode\} onChange=\{setMyAccessApprovalAction\.bind\(null, id\)\}/);
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8")), fr = JSON.parse(fs.readFileSync("src/locales/fr.json", "utf8"));
   for (const k of ["aim.approval.personalAsk", "aim.approval.personalAct"]) assert.ok(en[k] && fr[k], k);
 });

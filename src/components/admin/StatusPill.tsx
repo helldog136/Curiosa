@@ -12,7 +12,7 @@ const GLYPH: Record<BadgeTone, string> = { ok: "✓", warn: "▲", danger: "✕"
 export function StatusPill({ tone = "neutral", children, title, testid }: { tone?: BadgeTone; children: React.ReactNode; title?: string; testid?: string }) {
   return (
     <Badge tone={tone} title={title} testid={testid}>
-      <span aria-hidden="true" data-pill-glyph={tone} className="mr-1 text-[0.7rem] leading-none">{GLYPH[tone]}</span>
+      <span aria-hidden="true" data-pill-glyph={tone} className="mr-1 text-xs leading-none">{GLYPH[tone]}</span>
       {children}
     </Badge>
   );

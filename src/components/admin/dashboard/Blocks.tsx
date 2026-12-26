@@ -130,9 +130,30 @@ export async function HealthPill({ c }: { c: BlockCtx }) {
   // R33: when everything is fine, nothing is shown (no chip, no sentence that says it is fine).
   if (h.ok) return null;
   const label = t("dash.health.points", { n: h.points.length });
-  // The pill is a link to "To do", where every one of these points is a line (an action card, or a note when this person has no screen for it): the count and the list explain each other.
+  // The entry is a link to "To do", where every one of these points is a line (an action card, or a note when this person has no screen for it): the count and the list explain each other.
+  // It is one segment of the header group (see `HeaderActions`), with a shape (▲) rather than an emoji: the only entry for "n points to check".
   return (
-    <a href="#todo" data-testid="dash-health" className={`${ui.chipWarn} min-h-11 px-3 py-2 text-sm`} aria-label={`${t("dash.health.label")} : ${label}`}>⚠️ {label}{ARROW}</a>
+    <a href="#todo" data-testid="dash-health" className="inline-flex min-h-11 items-center gap-1.5 bg-surface px-3 py-2 text-sm font-medium text-warn-text shadow-[inset_0_0_0_999px_var(--color-warn-soft)] hover:underline" aria-label={`${t("dash.health.label")} : ${label}`}>
+      <span aria-hidden="true" className="text-xs">▲</span>{label}{ARROW}
+    </a>
+  );
+}
+
+/**
+ * The header actions of the dashboard: ONE group (one frame) holding the health entry, when there is something to check, and "View your site".
+ * Two loose chips and a button were three hooks next to the title; as one group there is a single place to look. Nothing is removed: each segment keeps its link.
+ */
+export function HeaderActions({ c, withHealth }: { c: BlockCtx; withHealth: boolean }) {
+  const { t } = c;
+  return (
+    <div data-testid="dash-header-actions" className="inline-flex flex-wrap items-stretch gap-px overflow-hidden rounded-xl border border-line bg-line shadow-sm">
+      {withHealth && (
+        <Suspense fallback={<span role="status" aria-label={t("dash.loading")} className="inline-flex min-h-11 w-28 motion-safe:animate-pulse bg-surface"><span className="sr-only">{t("dash.loading")}</span></span>}>
+          <HealthPill c={c} />
+        </Suspense>
+      )}
+      <a href="/" target="_blank" rel="noopener" data-testid="dash-view-site" className="inline-flex min-h-11 items-center gap-1.5 bg-surface px-3 py-2 text-sm font-medium hover:text-accent">{t("dash.view")}{ARROW}</a>
+    </div>
   );
 }
 
@@ -221,19 +242,20 @@ export async function TodoBlock({ c, withHealth = false }: { c: BlockCtx; /** Th
   // R33: an empty "to do" card shows nothing.
   if (items.length === 0 && notes.length === 0) return null;
   // One card per line, each with its own verb (R3); a card without an action draws nothing, so a line always leads somewhere.
-  const card = (i: TodoItem) => {
+  // Visual hierarchy (one primary button per zone): the FIRST line, the one that comes first in the list, carries the primary button; every other line keeps the same action as a quiet link.
+  const card = (i: TodoItem, primary: boolean) => {
     const go = t(`dash.todo.go.${i.kind}`);
     return (
       <AttentionCard key={i.id} tone={TODO_TONE[i.kind]} title={i.label} reason={i.detail}
-        action={<a href={i.href} data-testid={i.kind === "setup" ? "todo-setup" : undefined} className={`${ui.btn} min-h-11`} aria-label={`${go} (${i.label})`}>{go}</a>} />
+        action={<a href={i.href} data-testid={i.kind === "setup" ? "todo-setup" : undefined} data-todo-action={primary ? "primary" : "link"} className={primary ? `${ui.btnPrimary} min-h-11` : ui.btnLink} aria-label={`${go} (${i.label})`}>{go}</a>} />
     );
   };
   const shown = items.slice(0, TODO_VISIBLE), rest = items.slice(TODO_VISIBLE);
   return (
     <section id="todo" aria-labelledby="dash-todo" data-testid="todo" className="scroll-mt-20 space-y-3">
       <h2 id="dash-todo" className="text-lg font-semibold">{t("dash.todo.title")}</h2>
-      <div className="space-y-3">{shown.map(card)}</div>
-      {rest.length > 0 && <MoreOptions title={t("dash.todo.more", { n: rest.length })}><div className="space-y-3">{rest.map(card)}</div></MoreOptions>}
+      <div className="space-y-3">{shown.map((i, n) => card(i, n === 0))}</div>
+      {rest.length > 0 && <MoreOptions title={t("dash.todo.more", { n: rest.length })}><div className="space-y-3">{rest.map((i) => card(i, false))}</div></MoreOptions>}
       {notes.length > 0 && (
         <ul data-testid="todo-notes" className="space-y-2">
           {notes.map((p) => (

@@ -13,7 +13,7 @@ import { ModulePill } from "@/components/admin/ModulePill";
 import { dashboardEntryCounts, listDrafts, unlistedEntries, type EntryCount } from "@/core/content/dashboardCounts";
 import { dashboardPlan } from "@/core/dashboard/layout";
 import React from "react";
-import { ActivityBlock, CardsBlock, CreateBlock, FestiveSkinBlock, HealthPill, SetupBlock, Slot, StatsQuestionBlock, StorageBlock, TodoBlock, VisitsBlock, type BlockCtx } from "@/components/admin/dashboard/Blocks";
+import { ActivityBlock, CardsBlock, CreateBlock, FestiveSkinBlock, HeaderActions, SetupBlock, Slot, StatsQuestionBlock, StorageBlock, TodoBlock, VisitsBlock, type BlockCtx } from "@/components/admin/dashboard/Blocks";
 import { DRAFTS_HREF, REDIRECTS_HREF, entriesHref, entryHref, entryNewHref } from "@/core/adminLinks";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
@@ -136,10 +136,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-6">
       <PageHeader title={advanced ? t("dashboard.title", { name: config.name }) : t("dashboard.hello", { name: first })} intro={advanced ? t("dashboard.introAdvanced") : t("dashboard.intro")}>
-        <div className="flex flex-wrap items-center gap-2">
-          {plan.blocks.includes("health") && <Slot label={t("dash.loading")} height="h-10"><HealthPill c={c} /></Slot>}
-          <a href="/" target="_blank" rel="noopener" className={`${ui.btn} min-h-11`}>{t("dash.view")}{ARROW}</a>
-        </div>
+        <HeaderActions c={c} withHealth={plan.blocks.includes("health")} />
       </PageHeader>
       {welcome && (setupModulesState === "failed" || setupModulesState === "partial") && (
         <AttentionCard testid="setup-modules-failed" level={2} title={t(setupModulesState === "failed" ? "dashboard.modulesFailed" : "dashboard.modulesPartial")} reason={t("dashboard.modulesReason")}

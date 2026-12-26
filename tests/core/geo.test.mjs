@@ -82,7 +82,8 @@ test("robots.txt (base) : valeur stockée vs absente, lue dans les réglages du 
 
 test("réglages : le formulaire envoie les deux choix et le fichier pour les IA ; l'ancien réglage est retiré à l'enregistrement", () => {
   const page = read("src/app/admin/(panel)/settings/page.tsx");
-  assert.match(page, /name="aiTraining"/); assert.match(page, /name="aiAnswers"/); assert.match(page, /name="llmsTxt"/); assert.match(page, /name="entityType"/);
+  assert.match(page, /name="aiTraining"/); assert.match(page, /name="aiAnswers"/); assert.match(page, /name="llmsTxt"/);
+  assert.match(read("src/app/admin/(panel)/settings/IdentitySection.tsx"), /name="entityType"/, "the tab's fields moved to IdentitySection (language switch, I5)");
   const actions = read("src/app/admin/(panel)/settings/actions.ts");
   assert.match(actions, /seo\.blockAiTraining/); assert.match(actions, /seo\.blockAiAnswers/); assert.match(actions, /deleteSetting\("seo\.blockAiBots"\)/);
   assert.ok(!actions.includes('setSetting("seo.blockAiBots"'));

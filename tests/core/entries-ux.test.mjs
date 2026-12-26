@@ -37,7 +37,9 @@ test("liste d'entrées : état vide avec action, même ordre que le site, état 
 });
 
 test("suppression : zone à part, avec confirmation", () => {
-  const p = read(`${dir}/[id]/page.tsx`);
+  // The zone moved with the header into EntryPageParts.tsx (the page keeps the order: form, sections of other modules, delete zone).
+  const p = read(`${dir}/[id]/EntryPageParts.tsx`);
+  assert.match(read(`${dir}/[id]/page.tsx`), /<EntryDangerZone/);
   assert.match(p, /entries\.dangerTitle/);
   assert.equal((p.match(/<ConfirmButton/g) ?? []).length, 2);
   assert.match(p, /entries\.deleteConfirm/);

@@ -25,6 +25,7 @@ import { betaListing } from "@/core/modules/betaView";
 import Link from "next/link";
 import { CatalogueDetailsLink } from "@/components/admin/CatalogueDetailsLink";
 import { CatalogueSearch } from "@/components/admin/CatalogueSearch";
+import { CatalogueTopics } from "@/components/admin/CatalogueTopics";
 import { OriginFilter } from "@/components/admin/OriginFilter";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
@@ -103,12 +104,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           {advanced && e.repo && e.origin === "extra" && <p className="mt-1 break-all font-mono text-xs text-muted">{e.repo}{e.ref ? `#${e.ref}` : ""}</p>}
         </div>
       </div>
-      {(topicsByEntry.get(e.id) ?? []).length > 0 && (
-        <p className="text-sm text-muted" data-testid={`topics-${e.id}`}>
-          {t("catalogue.addsTo")}{" "}
-          {(topicsByEntry.get(e.id) ?? []).map((x, i) => <span key={x}>{i > 0 ? ", " : ""}<a href={`${EXTENSIONS_ADD_HREF}?topic=${x}`} className="underline hover:text-accent">{topicTitle(x, vocab, locale)}</a></span>)}
-        </p>
-      )}
+      <CatalogueTopics label={t("catalogue.addsTo")} testid={`topics-${e.id}`} topics={(topicsByEntry.get(e.id) ?? []).map((x) => ({ id: x, href: `${EXTENSIONS_ADD_HREF}?topic=${x}`, title: topicTitle(x, vocab, locale) }))} />
       {keptIds.has(e.id) && <p className="rounded-xl bg-accent/10 px-3 py-2 text-sm" data-testid={`kept-card-${e.id}`}>🗂 {t("kept.cardNote", { name: L(e.name) })}</p>}
       {plans.get(e.id) && <DependencyPlanBox view={plans.get(e.id)!} t={t} names={names} compact />}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
@@ -120,7 +116,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
         ) : e.needsNewerCore ? (
           <span className="flex flex-wrap items-center gap-2"><StatusPill tone="warn">{t("modules.core.badge", { version: e.needsNewerCore, current: getCoreVersion() })}</StatusPill>{canUpdateCore && <a href={UPDATES_HREF} className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline" data-testid={`core-update-${e.id}`}>{t("catalogue.updateCore")}</a>}</span>
         ) : (
-          <CatalogueDetailsLink href={withQuery(EXTENSIONS_ADD_DETAILS_HREF, { id: e.id })} query={`id=${encodeURIComponent(e.id)}`} className={ui.btnPrimary} pendingLabel={t("progress.opening")}>{advanced ? t("catalogue.details") : t("catalogue.details.simple")}</CatalogueDetailsLink>
+          <CatalogueDetailsLink href={withQuery(EXTENSIONS_ADD_DETAILS_HREF, { id: e.id })} query={`id=${encodeURIComponent(e.id)}`} className={ui.btn} pendingLabel={t("progress.opening")}>{advanced ? t("catalogue.details") : t("catalogue.details.simple")}</CatalogueDetailsLink>
         )}
       </div>
     </li>
