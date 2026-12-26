@@ -7,8 +7,12 @@
  *   { "type": "radial", "x": 20, "y": 10, "w": 60, "h": 40, "stops": [ { "color": "accent", "a": 30 }, { "color": "accent", "a": 0 } ] }
  *   { "type": "dots",   "color": "fg", "size": 2, "gap": 28, "opacity": 40, "side": "bottom", "span": 50 }
  *   { "type": "grid",   "color": "fg", "gap": 48, "opacity": 8, "side": "full" }
+ *   { "type": "stripes", "angle": 0, "pitch": 3, "thickness": 1, "color": "fg", "a": 3, "side": "full" }
  *   { "type": "spots",  "count": 4, "size": 60, "variance": 30, "hue": 40, "intensity": 24, "seed": 7 }
  *   { "type": "image",  "src": "/uploads/….png", "fit": "cover", "position": "center", "opacity": 100 }
+ *
+ * Un dégradé `linear` peut ne couvrir que le haut (ou le bas) de la page : `"height": 26` (rem, 1 à 200) et `"from": "top" | "bottom"` ; sans `height`, toute la page.
+ * `stripes` : lignes répétées (`angle` en degrés, `pitch` = pas et `thickness` = épaisseur en px, `a` = opacité de la couleur en %). Un cœur plus ancien refuse `stripes` (type inconnu).
  *
  * Couleurs : « #rrggbb » ou un jeton du thème (accent, bg, fg, muted, surface, line) ; `a` = opacité en %, `hue` = décalage de teinte en degrés.
  * Aucun CSS brut n'est accepté : seules les valeurs ci-dessus, bornées, sont retenues. Les images viennent des envois du site (ou https).
@@ -17,6 +21,7 @@ import { GLOW_BOUNDS, normalizeTuning, spotGradients, type GlowTuning } from "./
 import type { Theme } from "./color";
 import { sanitizeSvg } from "./svg";
 import { UPLOADED_RASTER_SOURCE } from "./imageCrop";
+import { IMAGE_PATH_RE } from "./skins/allowlist";
 
 export const MAX_LAYERS = 6;
 export const MAX_JSON_BYTES = 8_000;
@@ -25,10 +30,11 @@ export type Stop = { color: string; at?: number; a?: number; hue?: number };
 type Side = "full" | "left" | "right" | "top" | "bottom";
 type Edge = "soft" | "hard";
 export type Layer =
-  | { type: "linear"; angle: number; stops: Stop[]; opacity: number }
+  | { type: "linear"; angle: number; stops: Stop[]; opacity: number; /** Rem, 1 to 200: the layer covers only this height (absent: the whole page). */ height?: number; /** Which edge the limited height is anchored to (only with `height`). */ from?: "top" | "bottom" }
   | { type: "radial"; x: number; y: number; w: number; h: number; stops: Stop[]; opacity: number }
   | { type: "dots"; color: string; size: number; gap: number; opacity: number; side: Side; span: number; edge: Edge; stagger: boolean }
   | { type: "grid"; color: string; gap: number; opacity: number; side: Side; span: number }
+  | { type: "stripes"; angle: number; pitch: number; thickness: number; color: string; a: number; opacity: number; side: Side; span: number }
   | ({ type: "spots"; opacity: number } & Omit<GlowTuning, "color"> & { color: string })
   | { type: "svg"; svg: string; fit: "cover" | "contain" | "tile"; align: "left" | "center" | "right"; tile: number; opacity: number; side: Side; span: number; edge: Edge }
   | { type: "image"; src: string; fit: "cover" | "contain" | "tile"; position: string; opacity: number };
@@ -37,6 +43,11 @@ const TOKENS = ["accent", "bg", "fg", "muted", "surface", "line", "accent2"] as 
 const SIDES: Side[] = ["full", "left", "right", "top", "bottom"];
 const POSITIONS = ["center", "top", "bottom", "left", "right", "top left", "top right", "bottom left", "bottom right"];
 const IMAGE_RE = new RegExp(`^(${UPLOADED_RASTER_SOURCE}|https://[^\\s"'()\\\\<>]{1,300})$`);
+
+/** Where the `src` of an image layer comes from: the site's own uploads or https (a person's background), or a file of a skin (`skin:images/…`, a skin's page background). */
+export type ImageSources = "site" | "skin";
+/** `skin:<path>` with the same path rule as `url(skin:…)` in a skin's style sheet (one rule: skins/allowlist.ts). */
+const isSkinImage = (v: string): boolean => v.startsWith("skin:") && IMAGE_PATH_RE.test(v.slice(5));
 
 export const isBackgroundImage = (v: unknown): v is string => typeof v === "string" && IMAGE_RE.test(v);
 
@@ -64,7 +75,7 @@ function stops(v: unknown, what: string): Stop[] {
 }
 
 /** Valide et borne une description de fond. Jamais d'exception : `{ ok:false, error }` avec un message lisible. */
-export function parseBackground(raw: unknown): { ok: true; layers: Layer[] } | { ok: false; error: string } {
+export function parseBackground(raw: unknown, opts: { images?: ImageSources } = {}): { ok: true; layers: Layer[] } | { ok: false; error: string } {
   try {
     let value = raw;
     if (typeof raw === "string") {
@@ -84,7 +95,17 @@ export function parseBackground(raw: unknown): { ok: true; layers: Layer[] } | {
       const bool = (v: unknown, what: string): boolean => (v === undefined || v === false ? false : v === true ? true : (() => { throw new Bad(`${what} : true ou false`); })());
       const side = (v: unknown): Side => (v === undefined ? "full" : SIDES.includes(v as Side) ? (v as Side) : (() => { throw new Bad(`${at}.side : ${SIDES.join(", ")}`); })());
       switch (o.type) {
-        case "linear": return { type: "linear", angle: num(o.angle, 0, 360, 180, `${at}.angle`), stops: stops(o.stops, `${at}.stops`), opacity };
+        case "linear": {
+          const base = { type: "linear" as const, angle: num(o.angle, 0, 360, 180, `${at}.angle`), stops: stops(o.stops, `${at}.stops`), opacity };
+          const from = o.from === undefined ? "top" : (["top", "bottom"] as const).find((f) => f === o.from);
+          if (!from) throw new Bad(`${at}.from : top ou bottom`);
+          // `height` absent: the layer is exactly what it always was (no new key).
+          return o.height === undefined || o.height === null || o.height === "" ? base : { ...base, height: num(o.height, 1, 200, 26, `${at}.height`), from };
+        }
+        case "stripes": {
+          const pitch = num(o.pitch, 2, 200, 4, `${at}.pitch`);
+          return { type: "stripes", angle: num(o.angle, 0, 360, 0, `${at}.angle`), pitch, thickness: Math.min(pitch, num(o.thickness, 1, 200, 1, `${at}.thickness`)), color: color(o.color ?? "fg", `${at}.color`), a: num(o.a, 0, 100, 100, `${at}.a`), opacity, side: side(o.side), span: num(o.span, 5, 100, 40, `${at}.span`) };
+        }
         case "radial": return { type: "radial", x: num(o.x, -20, 120, 50, `${at}.x`), y: num(o.y, -20, 120, 50, `${at}.y`), w: num(o.w, 10, 200, 60, `${at}.w`), h: num(o.h, 10, 200, 40, `${at}.h`), stops: stops(o.stops, `${at}.stops`), opacity };
         case "dots": return {
           type: "dots", color: color(o.color ?? "#ffffff", `${at}.color`), size: num(o.size, 1, 12, 2, `${at}.size`), gap: num(o.gap, 8, 80, 28, `${at}.gap`), opacity,
@@ -105,14 +126,14 @@ export function parseBackground(raw: unknown): { ok: true; layers: Layer[] } | {
         }
         case "image": {
           const src = String(o.src ?? "");
-          if (!IMAGE_RE.test(src)) throw new Bad(`${at}.src : une image envoyée sur le site (/uploads/…) ou une adresse https`);
+          if (opts.images === "skin" ? !isSkinImage(src) : !IMAGE_RE.test(src)) throw new Bad(opts.images === "skin" ? `${at}.src : une image du skin (skin:images/…)` : `${at}.src : une image envoyée sur le site (/uploads/…) ou une adresse https`);
           const fit = o.fit === undefined ? "cover" : (["cover", "contain", "tile"] as const).find((f) => f === o.fit);
           if (!fit) throw new Bad(`${at}.fit : cover, contain ou tile`);
           const position = o.position === undefined ? "center" : POSITIONS.find((p) => p === o.position);
           if (!position) throw new Bad(`${at}.position : ${POSITIONS.join(", ")}`);
           return { type: "image", src, fit, position, opacity };
         }
-        default: throw new Bad(`${at}.type : linear, radial, dots, grid, spots, svg ou image`);
+        default: throw new Bad(`${at}.type : linear, radial, dots, grid, stripes, spots, svg ou image`);
       }
     });
     return { ok: true, layers };
@@ -167,7 +188,11 @@ function hexOf(c: string, theme: Theme): string {
 function layerCss(l: Layer, theme: Theme, accent: string): string {
   const op = l.opacity < 100 ? `opacity:${+(l.opacity / 100).toFixed(2)};` : "";
   switch (l.type) {
-    case "linear": return `${op}background-image:linear-gradient(${Math.round(l.angle)}deg,${stopList(l.stops, theme)});`;
+    case "linear": return `${op}background-image:linear-gradient(${Math.round(l.angle)}deg,${stopList(l.stops, theme)});${l.height === undefined ? "" : `background-size:100% ${+l.height.toFixed(2)}rem;background-repeat:no-repeat;background-position:center ${l.from === "bottom" ? "bottom" : "top"};`}`;
+    case "stripes": {
+      const line = css(l.color, theme, l.a), t = +l.thickness.toFixed(2), p = +l.pitch.toFixed(2);
+      return `${op}background-image:repeating-linear-gradient(${Math.round(l.angle)}deg,${line} 0 ${t}px,transparent ${t}px ${p}px);${fade(l.side, Math.round(l.span))}`;
+    }
     case "radial": return `${op}background-image:radial-gradient(${Math.round(l.w)}rem ${Math.round(l.h)}rem at ${Math.round(l.x)}% ${Math.round(l.y)}%,${stopList(l.stops, theme)});background-repeat:no-repeat;`;
     case "dots": {
       const dot = css(l.color, theme), s = Math.round(l.size * 10) / 10, gap = Math.round(l.gap);
