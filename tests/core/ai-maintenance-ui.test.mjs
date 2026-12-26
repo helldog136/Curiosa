@@ -16,7 +16,7 @@ const read = (p) => fs.readFileSync(p, "utf8");
 const fr = JSON.parse(read("src/locales/fr.json"));
 const en = JSON.parse(read("src/locales/en.json"));
 const PANEL = "src/app/admin/(panel)";
-const UI_FILES = [`${PANEL}/assistants/page.tsx`, `${PANEL}/assistants/AccessTab.tsx`, `${PANEL}/assistants/creatorLabels.ts`, `${PANEL}/users/assistantMembers.tsx`, `${PANEL}/assistants/RequestsTab.tsx`, `${PANEL}/assistants/HistoryTab.tsx`, `${PANEL}/assistants/AssistantTabs.tsx`, `${PANEL}/assistants/requestsActions.ts`, `${PANEL}/assistants/requestsShared.ts`, `${PANEL}/layout.tsx`, `${PANEL}/page.tsx`, `${PANEL}/assistants/actions.ts`, `${PANEL}/assistants/[id]/page.tsx`, `${PANEL}/updates/page.tsx`, "src/core/maintenance/notify.ts"];
+const UI_FILES = [`${PANEL}/assistants/page.tsx`, `${PANEL}/assistants/AssistantsShell.tsx`, `${PANEL}/assistants/AssistantList.tsx`, `${PANEL}/assistants/MasterSwitch.tsx`, `${PANEL}/assistants/AccessTab.tsx`, `${PANEL}/assistants/creatorLabels.ts`, `${PANEL}/users/assistantMembers.tsx`, `${PANEL}/assistants/RequestsTab.tsx`, `${PANEL}/assistants/HistoryTab.tsx`, `${PANEL}/assistants/AssistantTabs.tsx`, `${PANEL}/assistants/requestsActions.ts`, `${PANEL}/assistants/requestsShared.ts`, `${PANEL}/layout.tsx`, `${PANEL}/page.tsx`, `${PANEL}/assistants/actions.ts`, `${PANEL}/assistants/[id]/page.tsx`, `${PANEL}/updates/page.tsx`, "src/core/maintenance/notify.ts"];
 
 // ── Lien « Signaler un bug » ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -77,7 +77,7 @@ test("signalement : le lien est dans le menu d'admin (les deux modes), la page d
   const line = layout.split("\n").find((l) => l.includes("bug={{ href: bugUrl"));
   assert.ok(line && !/advanced/.test(line));
   // F-DUP-001: ONE bug report link, in the pinned footer of the sidebar; the pages of updates and of the assistants no longer carry a copy.
-  for (const f of [`${PANEL}/updates/page.tsx`, `${PANEL}/assistants/page.tsx`]) assert.doesNotMatch(read(f), /BugReportLink/, f);
+  for (const f of [`${PANEL}/updates/page.tsx`, `${PANEL}/assistants/page.tsx`, `${PANEL}/assistants/AssistantsShell.tsx`]) assert.doesNotMatch(read(f), /BugReportLink/, f);
   const error = read(`${PANEL}/error.tsx`);
   assert.match(error, /^"use client"/);
   assert.match(error, /href=\{BUG_REPORT_HREF\} target="_blank" rel="noopener noreferrer"/);
@@ -110,7 +110,7 @@ test("admin : la page et ses actions sont réservées au propriétaire ; menu, t
 });
 
 test("admin : le guide pour l'IA est un lien vers le dépôt (construit sur la constante du crédit), pas un fichier servi par le site", () => {
-  const page = read(`${PANEL}/assistants/page.tsx`);
+  const page = read(`${PANEL}/assistants/AssistantsShell.tsx`);
   assert.match(page, /\$\{CREDIT_URL\}\/blob\/HEAD\/docs\/MAINTENANCE-IA\.md/);
   assert.match(page, /data-testid="ai-guide-link"/);
 });
@@ -132,7 +132,7 @@ test("i18n : toutes les clés de traduction citées par les écrans de la mainte
   for (const l of [1, 2, 3]) { keys.add(`aim.level.${l}`); keys.add(`aim.level.${l}.help`); }
   for (const m of ["admin", "email"]) keys.add(`aim.notify.${m}`);
   for (const a of ["none", "read", "write", "delete", "maintenance.watch", "maintenance.act"]) keys.add(`assistants.can.${a}`);
-  for (const tab of ["access", "requests", "history"]) keys.add(`assistants.tab.${tab}`);
+  for (const tab of ["list", "requests", "history", "settings"]) keys.add(`assistants.tab.${tab}`);
   for (const k of ["mcp.profile.help", "assistants.new.kind.upkeepHelp", "mcp.scope", "mcp.scopeHelp", "mcp.created.token", "mcp.created.url", "mcp.created.once", "mcp.afterCreate", "assistants.confirmDestructive", "mcp.confirmDestructive"]) keys.add(k);
   for (const m of ["pending", "done", "failed"]) { keys.add(`aim.mail.${m}.subject`); keys.add(`aim.mail.${m}.body`); }
   for (const k of ["profile", "profile.standard", "profile.maintenance", "profile.help", "profile.l1", "profile.l2", "profile.l3", "profile.approval", "profile.approval.human", "profile.approval.direct", "profile.notify", "profile.notify.admin", "profile.notify.email"]) keys.add(`mcp.${k}`);

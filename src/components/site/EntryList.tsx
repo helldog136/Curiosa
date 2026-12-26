@@ -115,7 +115,7 @@ export function EntryList({ entries, collection, locale, defaultLocale, measure,
             <div data-skin-part="card-body" className="flex flex-1 flex-col gap-2 p-[calc(var(--sk-card-pad,calc(var(--spacing)*4))*1.25)]">
               <h3 data-skin-part="heading" data-level="3" className="flex items-center gap-2 text-lg font-semibold">
                 <EntryIcon icon={e.icon} />
-                <a href={href} data-skin-part="link" {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="hover:text-accent">
+                <a href={href} data-skin-part="link" title={e.title} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="hover:text-accent">
                   {e.title}
                 </a>
               </h3>

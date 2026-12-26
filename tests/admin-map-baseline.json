@@ -66,6 +66,21 @@
    "shell": "panel",
    "guard": "right:core:mcp.tokens"
   },
+  "/admin/assistants/history": {
+   "kind": "page",
+   "shell": "panel",
+   "guard": "right:core:mcp.tokens"
+  },
+  "/admin/assistants/requests": {
+   "kind": "page",
+   "shell": "panel",
+   "guard": "right:core:mcp.tokens"
+  },
+  "/admin/assistants/settings": {
+   "kind": "page",
+   "shell": "panel",
+   "guard": "right:core:mcp.tokens"
+  },
   "/admin/audit": {
    "kind": "page",
    "shell": "panel",

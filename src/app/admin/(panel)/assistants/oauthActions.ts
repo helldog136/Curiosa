@@ -1,14 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { audit } from "@/core/permissions";
 import { verifyPassword } from "@/core/auth/password";
-import { ASSISTANTS_HREF } from "@/core/services/mcp/assistantsLinks";
 import { oauthOrigin, setOAuthEnabled } from "@/core/services/mcp/oauthSwitch";
 import { revokeAllOAuth } from "@/core/oauth/revoke";
 import { OAUTH_CARD_READY } from "@/core/oauth/ready";
 import type { ActionState } from "@/components/admin/ActionForm";
+import { revalidateAssistants } from "./revalidate";
 
 /**
  * (T-022) The OAuth switch ("Connection without an access code"), OWNER only: never the technical coordination, never an assistant (no MCP tool reaches `oauth.enabled`,
@@ -34,12 +33,12 @@ export async function turnOAuthOnAction(_prev: ActionState, formData: FormData):
   wrong.delete(user.id);
   await setOAuthEnabled(true);
   await audit(user.email, "oauth.enable");
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   return null;
 }
 
 export async function turnOAuthOffAction(): Promise<void> {
   const { user } = await adminCtx("owner");
   await revokeAllOAuth(user.email);   // off means off: the assistants connected this way are disconnected too (the journal line says who and how many)
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
 }

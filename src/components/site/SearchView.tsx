@@ -41,7 +41,7 @@ export function SearchView({ outcome, locale, defaultLocale, t }: { outcome: Exc
                 {outcome.items.map((r) => (
                   <li key={r.id} lang={r.lang ?? undefined} data-skin-part="list-item" className="space-y-1.5 py-4">
                     <h2 data-skin-part="heading" data-level="2" className="text-lg font-semibold">
-                      <a href={r.url} data-skin-part="link" {...(r.external ? { rel: "noopener noreferrer" } : {})} className="hover:text-accent"><Marked segments={r.title} /></a>
+                      <a href={r.url} data-skin-part="link" {...(r.external ? { rel: "noopener noreferrer" } : {})} title={r.title.map((s) => s.text).join("")} className="hover:text-accent"><Marked segments={r.title} /></a>
                     </h2>
                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                       <span data-skin-part="badge" className="rounded-chip border-token border-line px-2 py-0.5">{r.typeLabel}</span>

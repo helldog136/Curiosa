@@ -292,16 +292,16 @@ test("the single-account step and its page are gone (0.49.0); the permanent code
   for (const f of ["src/core/personalAi/legacyOwners.ts", "src/app/admin/(panel)/assistants/assign-owners", "src/app/admin/(panel)/assistants/OwnerSelect.tsx"]) assert.ok(!fs.existsSync(f), `${f} must not exist (docs/PERSONAL-AI.md, "Choosing owners")`);
   const boot = fs.readFileSync("src/core/startupSteps.ts", "utf8");
   assert.ok(!boot.includes("legacyOwners") && boot.includes("attributeOwnerlessAccesses"));
-  const sourceOfPermanent = fs.readFileSync("src/app/admin/(panel)/assistants/OwnersTab.tsx", "utf8");
-  assert.ok(!/OwnerSelect|assignOwner|AssignOwners/.test(sourceOfPermanent), "the By person table has no control that changes an owner");
+  const sourceOfPermanent = fs.readFileSync("src/app/admin/(panel)/assistants/AssistantList.tsx", "utf8");
+  assert.ok(!/OwnerSelect|assignOwner|AssignOwners/.test(sourceOfPermanent), "the list has no control that changes an owner");
 });
 
 test("the screens, rendered with real rows: nothing about owners when nothing waits; the assign panel only while an access has no owner", async () => {
   const t = makeTranslator("en", "en");
-  const { OwnersTab } = await import("../../src/app/admin/(panel)/assistants/OwnersTab.tsx");
+  const { AssistantList } = await import("../../src/app/admin/(panel)/assistants/AssistantList.tsx");
   const owner = await mk("etoile_nord", "owner");
   const admin = await mk("camille", "admin");
-  const html = async () => renderAsync(React.createElement(OwnersTab, { t }));
+  const html = async () => renderAsync(React.createElement(AssistantList, { t, viewerId: owner.id }));
   assert.match(await html(), /No AI access/, "empty state says what to do");
   await PA.createPersonalAccess(admin.id, { password: PASSWORD, name: "Claude" });
   let page = await html();
@@ -317,9 +317,9 @@ test("the screens, rendered with real rows: nothing about owners when nothing wa
   await PA.pauseOwnPersonalAccess(admin.id, (await db.prisma.apiToken.findFirst({ where: { name: "Claude" } })).id);
   page = await html();
   assert.match(page, /Paused/);
-  // the pause button of an active row is gone for a paused one: at most two visible actions per row (a button and the menu)
-  const rows = page.split('data-testid="owners-row"').slice(1);
-  for (const r of rows) assert.ok((r.match(/<button/g) ?? []).length <= 3, "the pause button, the menu button and nothing else visible");
+  // the pause entry of an active row is gone for a paused one: a link and the menu are visible on each row, nothing else
+  const rows = page.split('data-testid="assistant-row"').slice(1);
+  for (const r of rows) assert.ok((r.match(/<button/g) ?? []).length <= 3, "the \"?\", the pause and the removal");
   void owner;
 });
 
@@ -509,8 +509,8 @@ test("I6: 'never had an owner' works and is the ONLY ownerless state; an owner t
   assert.ok(!/accessesOwnerRemoved/.test(src), "no count of 'owner removed' accesses: they are revoked");
   assert.match(src, /neverOwnedAccesses/, "the health report counts the never-owned ones with a pure read");
   const t = makeTranslator("en", "en");
-  const { OwnersTab } = await import("../../src/app/admin/(panel)/assistants/OwnersTab.tsx");
-  const page = await renderAsync(React.createElement(OwnersTab, { t, viewerId: owner.id }));
+  const { AssistantList } = await import("../../src/app/admin/(panel)/assistants/AssistantList.tsx");
+  const page = await renderAsync(React.createElement(AssistantList, { t, viewerId: owner.id }));
   assert.match(page, /No owner/);
   assert.ok(!/Owner removed/.test(page), "the state cannot exist any more");
   assert.ok(!page.includes(">Gone<"), "the revoked access is not listed");

@@ -13,14 +13,14 @@ const en = JSON.parse(read("src/locales/en.json"));
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
 
 test("adresses : onglet par défaut, onglet inconnu, adresses construites au même endroit", () => {
-  assert.deepEqual(L.ASSISTANT_TABS, ["access", "owners", "requests", "history"]);
-  assert.equal(L.parseTab(undefined), "access");
-  assert.equal(L.parseTab("n'importe quoi"), "access");
-  assert.equal(L.parseTab(["history", "access"]), "history", "un paramètre répété : le premier");
-  assert.equal(L.parseTab("requests"), "requests");
-  assert.equal(L.assistantsTabHref("access"), "/admin/assistants");
-  assert.equal(L.assistantsTabHref("requests"), "/admin/assistants?tab=requests");
-  assert.equal(L.assistantsTabHref("requests", { notice: "busy" }), "/admin/assistants?tab=requests&notice=busy");
+  // Each view has its own address since the one list (ADR 0013); the old `?tab=` ones redirect (tests/services/assistants-one-list.test.mjs).
+  assert.deepEqual(L.ASSISTANT_TABS, ["list", "requests", "history", "settings"]);
+  assert.equal(L.oldTabTarget({}), null);
+  assert.equal(L.oldTabTarget({ tab: "n'importe quoi" }), "/admin/assistants");
+  assert.equal(L.oldTabTarget({ tab: ["history", "access"] }), "/admin/assistants/history", "un paramètre répété : le premier");
+  assert.equal(L.assistantsTabHref("list"), "/admin/assistants");
+  assert.equal(L.assistantsTabHref("requests"), "/admin/assistants/requests");
+  assert.equal(L.assistantsTabHref("requests", { notice: "busy" }), "/admin/assistants/requests?notice=busy");
   assert.equal(L.accessHref("abc"), "/admin/assistants/abc");
   assert.equal(L.accessHref("a/b"), "/admin/assistants/a%2Fb", "un identifiant ne sort jamais du chemin");
   assert.equal(L.newAccessHref(), "/admin/users#add-assistant", "le formulaire d'ajout est dans l'Équipe");
@@ -34,10 +34,10 @@ test("anciennes adresses : /admin/mcp, /admin/mcp/<id> et /admin/maintenance-ia 
   assert.equal(to("/admin/mcp", { profile: "maintenance" }), "/admin/users?assistant=maintenance#add-assistant");
   assert.equal(to("/admin/mcp", { profile: "autre" }), "/admin/assistants", "seul le profil connu passe");
   assert.equal(to("/admin/mcp/ck123"), "/admin/assistants/ck123");
-  assert.equal(to("/admin/maintenance-ia"), "/admin/assistants?tab=requests");
-  for (const notice of L.REQUEST_NOTICES) assert.equal(to("/admin/maintenance-ia", { notice }), `/admin/assistants?tab=requests&notice=${notice}`);
-  assert.equal(to("/admin/maintenance-ia", { notice: "<script>" }), "/admin/assistants?tab=requests", "un avertissement inconnu est ignoré");
-  assert.equal(to("/admin/maintenance-ia", { notice: ["busy", "x"] }), "/admin/assistants?tab=requests&notice=busy");
+  assert.equal(to("/admin/maintenance-ia"), "/admin/assistants/requests");
+  for (const notice of L.REQUEST_NOTICES) assert.equal(to("/admin/maintenance-ia", { notice }), `/admin/assistants/requests?notice=${notice}`);
+  assert.equal(to("/admin/maintenance-ia", { notice: "<script>" }), "/admin/assistants/requests", "un avertissement inconnu est ignoré");
+  assert.equal(to("/admin/maintenance-ia", { notice: ["busy", "x"] }), "/admin/assistants/requests?notice=busy");
   assert.equal(to("/admin/mcp/a/b"), null);
   assert.equal(to("/admin/users"), null);
 });
@@ -132,9 +132,10 @@ test("mode simple : aucun mot technique (MCP, jeton, token, API, endpoint, scope
   assert.equal(fr["assistants.subtitle"], "API & MCP", "en mode avancé, les personnes techniques retrouvent le nom d'avant");
 });
 
-test("page : sous-titre « API & MCP » et réglages techniques seulement en mode avancé ; onglets Accès, Demandes à valider, Historique ; secret jamais relu", () => {
+test("page : sous-titre « API & MCP » et réglages techniques seulement en mode avancé ; onglets avec leur adresse ; secret jamais relu", () => {
+  assert.match(read(`${PANEL}/assistants/AssistantsShell.tsx`), /advanced && <span[^>]*>\{t\("assistants\.subtitle"\)\}/);
+  for (const view of ["", "requests/", "history/", "settings/"]) assert.match(read(`${PANEL}/assistants/${view}page.tsx`), /adminCtx\(\{ right: "core:mcp\.tokens" \}\)/, `${view}: its own gate`);
   const page = read(`${PANEL}/assistants/page.tsx`);
-  assert.match(page, /advanced && <span[^>]*>\{t\("assistants\.subtitle"\)\}/);
   assert.match(page, /adminCtx\(\{ right: "core:[a-z.]+" \}\)/);
   const access = read(`${PANEL}/assistants/AccessTab.tsx`);
   assert.match(access, /\{advanced && \(\s*<Panel title=\{t\("assistants\.tech\.title"\)\}/, "adresse du serveur, guides par outil et liste des actions : avancé seulement");

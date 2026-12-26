@@ -56,6 +56,10 @@ The serialized write is proved for the SQLite provider the core uses; another da
 
 The owner decided on 2026-12-26 that "Act without asking" should one day cover every ticked tool of the assistant, including updates of the core, uninstalling and deleting, installing modules and skins, adding a copy and updating skins, with OAuth still asking first and the exclusions of SECURITE.md and MAINTENANCE-IA.md kept. That changes the whitelist of SECURITE.md ("Acting without asking…") and lets code from the catalogue run without a person's agreement: it needs **its own ADR** (the risk, the limits per hour that stay, official catalogue only, never a free address), reviewed before any code. It is never set by a migration.
 
+## Progress
+
+- The one list for the people who manage the assistants (`core:mcp.tokens`) replaces "By person" and "Who decides for each Maintenance assistant?"; requests, history and settings each have their own address, and the old `?tab=` ones redirect. The site switch is above the list. No right, reach or stored setting changed. What each person was offered before is in `tests/fixtures/assistants-inventory.json`, compared by `tests/services/assistants-one-list.test.mjs`.
+
 ## Consequences
 
 - Plan in four pull requests, each with its tests: (1) unblock the screen (every assistant listed, the choice usable by its owner, exact texts, no right changed); (2) one service for reading and writing the setting, the rights table before/after, the exact consent text; (3) one page and one page per assistant; (4) the "Maintenance" kind removed at creation and in the texts (the marker stays).

@@ -77,6 +77,6 @@ test("old admin addresses still lead to their new place, query kept", () => {
   assert.equal(X.legacyExtensionsTarget("/admin/modules", { module: "blog", update: "ok" }), "/admin/modules/blog?module=blog&update=ok");
   assert.equal(A.legacyAssistantsTarget("/admin/mcp"), "/admin/assistants");
   assert.equal(A.legacyAssistantsTarget("/admin/mcp/abc"), "/admin/assistants/abc");
-  assert.equal(A.legacyAssistantsTarget("/admin/maintenance-ia", { notice: "busy" }), "/admin/assistants?tab=requests&notice=busy");
+  assert.equal(A.legacyAssistantsTarget("/admin/maintenance-ia", { notice: "busy" }), "/admin/assistants/requests?notice=busy");
   assert.equal(X.legacyExtensionsTarget("/admin/blog"), null);
 });
