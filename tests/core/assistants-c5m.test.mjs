@@ -28,7 +28,8 @@ test("approvals: one main action per request, the same server actions, live sear
   assert.match(requests, /<ConfirmButton danger=\{false\} primary message=\{t\("aim\.approveConfirm"/);
   assert.match(requests, /approveRequestAction\.bind\(null, r\.id\)/);
   assert.match(requests, /denyRequestAction\.bind\(null, r\.id\)/);
-  assert.match(requests, /<ApprovalChoice current=\{mode\} onChange=\{setApprovalAction\.bind\(null, k\.row\.id\)\}/);
+  assert.match(requests, /<ApprovalSetting t=\{t\} id=\{a\.id\}/);
+  assert.match(read(`${A}/ApprovalSetting.tsx`), /view\.control === "admin"\) return <ApprovalChoice current=\{view\.mode\} onChange=\{setApprovalAction\.bind\(null, id\)\}/);
   assert.match(requests, /scope="requests"/);
   assert.match(requests, /scope="approval"/);
   assert.match(history, /scope="ai-history"/);

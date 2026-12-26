@@ -12,6 +12,9 @@ import { areasPresent } from "@/core/services/mcp/presets";
 import { PRESET_TIP_KEY, presetSummary } from "@/core/services/mcp/presetTexts";
 import { createMyAccessAction, pauseMyAccessAction, removeMyAccessAction, resumeMyAccessAction, setMyAccessApprovalAction, setMyAccessLevelAction } from "./actions";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
+import { ActAloneOff } from "../assistants/ApprovalSetting";
+import { siteOwnerName } from "@/core/personalAi/approvalView";
+import { isSiteOwner } from "@/core/personalAi/raise";
 import { personalApprovalLabels } from "../assistants/[id]/grantsLabels";
 import type { MyAccessState } from "./actions";
 import { connectionView, searchLabels } from "./connectionView";
@@ -33,6 +36,9 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
   const previews = owned.length ? await levelChangePreviews(userId) : new Map();
   // (T-038) The choice exists only while the owner of the site allows it, and only for a key that can use it: never a connection, never an access that holds full powers (R33: no control that does nothing).
   const allowDirect = (await getPersonalPolicy()).allowDirect;
+  // While the site switch is off, one line says so once, above the list, for someone who has an access that would follow it.
+  const switchedOff = !allowDirect && owned.some((o) => o.key && o.strict && o.state !== "inert");
+  const siteOwner = switchedOff && (await isSiteOwner(userId));
   // (T-095 part 10) The page by area of each access, when there is something to do there (an access by area, or a conversion that keeps the same rights).
   const withAreas = new Set((await Promise.all(owned.map(async (o) => ((await ownAreaEntry(userId, o.id, catalogue)) ? o.id : null)))).filter((x): x is string => x !== null));
   const rows = owned.map((o) => ({
@@ -47,6 +53,7 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
   const labels = { ...(Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`myai.${k}`)])) as Omit<MyAccessesLabels, "config">), config: Object.fromEntries(COPY_CONFIG_KEYS.map((k) => [k, t(k)])) as CopyConfigTexts } as MyAccessesLabels;
   return (
     <Panel title={t("myai.title")} help={t("myai.help")} id="my-accesses" testid="my-accesses-card">
+      {switchedOff && <ActAloneOff t={t} owner={siteOwner} ownerName={siteOwner ? null : await siteOwnerName()} />}
       <MyAccesses search={searchLabels(t)} rows={rows} levels={levels} canCreate={mayOwn} create={createMyAccessAction} pause={pauseMyAccessAction} resume={resumeMyAccessAction} remove={removeMyAccessAction} setLevel={setMyAccessLevelAction} setApproval={setMyAccessApprovalAction} labels={labels} baseUrl={siteUrl} initial={initial} />
     </Panel>
   );

@@ -20,18 +20,17 @@ import { AreaConversionDialog } from "@/components/admin/AreaConversionDialog";
 import { abilities } from "@/core/services/mcp/accessView";
 import { assistantHistoryHref } from "@/core/services/mcp/teamView";
 import { TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
-import { getApprovalMode } from "@/core/maintenance/settings";
+import { approvalView, siteOwnerName } from "@/core/personalAi/approvalView";
 import { MAINTENANCE_TOOLS } from "@/core/maintenance/tools";
 import { accessOfRow, getTokenGrants, isUrlAccessEnabled } from "@/core/services/mcp/tokens";
-import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { hasFullPowers } from "@/core/services/mcp/fullPowers";
 import { FullPowersWindow } from "@/components/admin/FullPowersWindow";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
-import { ApprovalChoice } from "@/components/admin/ApprovalChoice";
+import { ActAloneOff, ApprovalSetting } from "../ApprovalSetting";
 import { GrantsEditor } from "@/components/admin/GrantsEditor";
 import type { GrantSection, GrantTool } from "@/components/admin/grantsModel";
-import { approvalLabels, grantsLabels, personalApprovalLabels } from "./grantsLabels";
+import { grantsLabels, riskyApprovalText } from "./grantsLabels";
 import { placementOf } from "@/core/services/mcp/profiles";
 import { SETUP_TOOLS } from "@/core/services/mcp/profileTexts";
 import { Callout, DangerZone } from "@/components/admin/Page";
@@ -42,7 +41,7 @@ import { applyGrantsAction, convertToAreasAction, resetGrantsAction, revokeToken
 import { setFullPowersAction, turnOffFullPowersAction } from "../fullPowersActions";
 import { fullPowersLabels } from "../fullPowersLabels";
 import { BLOCK_TEXT, KEPT_TEXT, NO_EFFECT_TEXT } from "../areaLabels";
-import { resetLimitsAction, saveLimitsAction, setApprovalAction } from "../requestsActions";
+import { resetLimitsAction, saveLimitsAction } from "../requestsActions";
 import { remainingSlots } from "@/core/maintenance/slots";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { NumberField } from "@/components/admin/NumberField";
@@ -78,10 +77,9 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   const byArea = token.categoryLevels !== undefined;
   const owner = isOwner(user);
   const urlOn = !revoked && (await isUrlAccessEnabled(id));
-  const approval = await getApprovalMode(id);
-  // A newer personal access acts without asking only if the site policy allows it: otherwise the choice is not offered (it would do nothing).
-  // (T-038) Also when the access is an OAuth connection (it always asks) or holds full powers (forced to ask first): the choice would do nothing there.
-  const askOnly = !!row.ownerId && !row.coarseCeiling && (!(await getPersonalPolicy()).allowDirect || row.kind !== "key");
+  // The mode that applies now, and whether THIS viewer may change it (approvalView.ts): the person it belongs to, for their own key; anyone else reads the state.
+  const approval = await approvalView(user.id, row);
+  const holder = row.ownerId && row.ownerId !== user.id ? (await prisma.user.findUnique({ where: { id: row.ownerId }, select: { name: true } }))?.name : undefined;
   // (T-038) The owner may give full powers to a personal KEY (not to an OAuth connection): with the owner's password.
   const personalKey = !!row.ownerId && !row.coarseCeiling && row.kind === "key";
   const ownedNow = !!row.ownerId;
@@ -109,14 +107,11 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   if (!advanced && publishing.length) shown.push(["publishing", publishing]);
   if (!advanced && setup.length) shown.push(["setup", setup]);
 
-  // How the risky actions of this access are approved: in the section of the risky actions, or on its own next to the editor by area (T-095 part 6).
-  const approvalBlock = (
-    <div className="space-y-3 rounded-xl border border-line bg-bg p-4 text-sm" data-testid="maintenance-approval">
-      {revoked || askOnly || personalKey ? <p className="text-muted" data-testid={personalKey ? "personal-approval-state" : undefined}>{personalKey ? t(approval === "direct" && !askOnly ? "aim.approval.personalAct" : "aim.approval.personalAsk") : `${askOnly || approval === "human" ? t("aim.approval.askHelp") : t("aim.approval.actHelp")} ${t("aim.approval.installNote")}`}</p> : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalKey ? personalApprovalLabels(t, row.name) : approvalLabels(t, row.name)} />}
-      {advanced && token.grants[MAINTENANCE_PROFILE] === true && <p className="text-muted">{t("mcp.profile.maintenance")}</p>}
-    </div>
-  );
-  // The rights page works on sections: the maintenance tools by level (the third one is "Risky actions", with its approval choice), then, in advanced mode, one per module.
+  // Read only: what happens to its requests now, and who chooses when it is someone else's key.
+  const approvalState = approval.strict
+    ? [approval.oauth ? t("myai.approval.err.oauth") : t(approval.mode === "direct" ? "aim.approval.personalAct" : "aim.approval.personalAsk"), !approval.oauth && !approval.switchedOff && holder && t("assistants.approval.ownerChooses", { name: holder })].filter(Boolean).join(" ")
+    : `${t("aim.approval.askHelp")} ${t("aim.approval.installNote")}`;
+  // The rights page works on sections: the maintenance tools by level (the third one is "Risky actions"), then, in advanced mode, one per module.
   const sections: GrantSection[] = [];
   for (const [source, tools] of shown) {
     const mod = active.find((a) => a.instance.key === source)?.mod;
@@ -157,7 +152,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       if (!here.length) continue;
       sections.push({
         id: `maintenance-${level}`, group: title, title: t(`aim.level.${level}`), help: t(`aim.level.${level}.help`), risky: level === 3, tools: here.map(toGrantTool),
-        header: level === 3 ? approvalBlock : level === 1 ? <>{reset}{optedOut}</> : undefined,
+        header: level === 1 ? <>{reset}{optedOut}</> : undefined,
       });
     }
   }
@@ -236,12 +231,13 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
         </section>
       )}
 
-      {/* The rights editor (where the choice normally sits) is hidden under full powers: the choice is drawn here (an independent or legacy access) or its state is told (a personal key: only the person it belongs to chooses, on their own screen), so that both can be held together. */}
-      {fullPowers && !revoked && !askOnly && (
-        <section className={ui.card} data-testid="maintenance-approval-fullpowers">
-          {personalKey
-            ? <p className="text-muted" data-testid="personal-approval-state">{t(approval === "direct" ? "aim.approval.personalAct" : "aim.approval.personalAsk")}</p>
-            : <ApprovalChoice current={approval} onChange={setApprovalAction.bind(null, id)} labels={personalApprovalLabels(t, row.name)} />}
+      {/* Who approves, in one place whatever the model of the access, its powers and the mode of the admin: the choice for the person who may make it, the state for anyone else. */}
+      {!revoked && (
+        <section className={`${ui.card} space-y-3`} aria-label={t("aim.approval.group")} data-testid="maintenance-approval">
+          {approval.control !== "admin" && <h2 className="text-lg font-semibold">{t("aim.approval.group")}</h2>}
+          {approval.control === "read" ? <p className="text-[15px]" data-testid="approval-state">{approvalState}</p> : <ApprovalSetting t={t} id={id} name={row.name} view={approval} />}
+          {approval.switchedOff && <ActAloneOff t={t} owner={owner} ownerName={owner ? null : await siteOwnerName()} />}
+          {advanced && token.grants[MAINTENANCE_PROFILE] === true && <p className="text-sm text-muted">{t("mcp.profile.maintenance")}</p>}
         </section>
       )}
 
@@ -260,16 +256,10 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
             {...(tools!.filter ? { filter: tools!.filter } : {})} labels={tools!.editorLabels} />
         </section>
       )}
-      {toolAreas && !fullPowers && !revoked && (
-        <section className={`${ui.card} space-y-3`} aria-labelledby="tool-approval-title" data-testid="tool-exceptions-approval">
-          <h2 id="tool-approval-title" className="text-lg font-semibold">{t("aim.level.3")}</h2>
-          {approvalBlock}
-        </section>
-      )}
 
       {!fullPowers && !toolAreas && <span id="grants-editor" aria-hidden="true" />}
       {!fullPowers && !toolAreas && <GrantsEditor sections={sections} labels={grantsLabels(t)} save={applyGrantsAction.bind(null, id)} profiles={!byArea}
-        riskyApproval={t(approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct")} />}
+        riskyApproval={riskyApprovalText(t, approval)} />}
 
       {!revoked && (
         <section className={`${ui.card} space-y-3`} aria-labelledby="limits-title" data-testid="access-limits">

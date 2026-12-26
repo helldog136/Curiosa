@@ -1,11 +1,14 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { LOCALE_HEADER, getVisitorLocale } from "@/core/i18n/request";
+import { LOCALE_HEADER, getVisitorLocale, getVisitorTranslator } from "@/core/i18n/request";
 import { homeLayout } from "@/core/home";
+import { emptyHomeHref } from "@/core/homeEmpty";
+import { currentUser } from "@/core/permissions";
 import { getActiveInstances } from "@/core/modules/registry";
 import { runSection } from "@/core/modules/runtime";
 import { getSiteConfig } from "@/core/settings";
 import { Blocks } from "@/components/site/Blocks";
+import { HomeEmpty } from "@/components/site/HomeEmpty";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +47,14 @@ export default async function HomePage() {
   );
   // Un morceau vide (module sans rien à montrer) ne prend pas de place : les autres s'écoulent à sa place.
   const shown = rendered.filter((s) => s.blocks.length > 0);
+  // Nothing to show: the one person who may open the page of the home sections gets a way there. The session is read ONLY in this case (the page is dynamic already), and the public
+  // page stays exactly what it was: the same markup, nothing added.
+  const addHref = shown.length === 0 ? emptyHomeHref(await currentUser()) : null;
+  const t = addHref ? await getVisitorTranslator() : null;
 
   return (
     <div data-skin-part="home-flow" className="vh-flow">
+      {addHref && t && <HomeEmpty text={t("site.homeEmpty")} button={t("home.addBlock")} href={addHref} />}
       {shown.map((s, n) => (
         <div key={s.id} data-skin-part="home-cell" data-size={s.size} className={`vh-cell vh-${s.size}${s.isolated ? " vh-isolated" : ""}`}>
           {s.isolated ? (
