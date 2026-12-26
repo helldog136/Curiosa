@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState, useTransition } from "react";
 import type { MyAccessState } from "@/app/admin/(panel)/account/actions";
+import { ActionButton } from "./ActionButton";
 import { Badge } from "./Badge";
 import { CopyBlock } from "./CopyBlock";
 import { McpCopyConfig, type CopyConfigTexts } from "./McpCopyConfig";
@@ -36,6 +37,8 @@ export type AccessRowView = {
   approval?: { current: "human" | "direct"; labels: ApprovalLabels };
   /** (T-038) The owner of the site gave this access full powers: a pill with its explanation in a tooltip, shown to the person it belongs to. */
   fullPowers?: { pill: string; why: string };
+  /** An older access that acts without asking, whatever the site switch says: its pill, what that means (added to the "?" of the row), and the only change offered here, back to "ask first". */
+  actsAlone?: { pill: string; why: string; askFirst: string; confirm: string; done: string };
   /** (T-095 part 7) The line under the level menu, per level offered: « After saving: X actions allowed, against Y now » (absent for the current level). */
   previews?: Record<string, string>;
   /** (T-095 part 10) The page of this access by area (or of its conversion, when it keeps the same rights): an entry of the "⋯" menu. Absent: nothing to do there. */
@@ -114,17 +117,20 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
   const [busy, start] = useTransition();
   const tone = row.state === "active" ? "ok" : "warn";
   const c = row.connection;
+  const alone = row.actsAlone;
   return (
     <li className="space-y-2 px-4 py-3" data-testid="my-access-row" data-state={row.state} data-kind={c ? "connection" : "key"} data-live-item="my-accesses"
-      data-search={searchText([c?.assistant ?? row.name, row.name, c?.pill, row.levelLabel, row.state !== "active" && row.stateLabel, c?.ends])}>
+      data-search={searchText([c?.assistant ?? row.name, row.name, c?.pill, row.levelLabel, alone?.pill, row.state !== "active" && row.stateLabel, c?.ends])}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className={c ? "min-w-[14rem] flex-1" : "min-w-0 flex-1"}>
-          {/* (390 px) the switch and the menu of a connection go under its details rather than cut its name. A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
+        <div className={c || alone ? "min-w-[14rem] flex-1" : "min-w-0 flex-1"}>
+          {/* (390 px) the switch and the menu of a connection go under its details rather than cut its name (or the state pill of an older access that acts alone). A connection is named by its assistant as the allow-list recognised it (never the name the application sent); its row name stays in the tooltip. */}
           {/* (R16) A long name is cut with « … », complete in its tooltip and, while cut, shown whole on keyboard focus (CutText). */}
           <p className="font-medium"><CutText text={c ? c.assistant : row.name} title={row.name} testid="my-access-name" /></p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{row.fullPowers && <StatusPill tone="danger" testid="my-access-fullpowers">{row.fullPowers.pill}</StatusPill>}{c && <time dateTime={c.endsIso} className="whitespace-nowrap text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={row.fullPowers ? row.fullPowers.why : labels.ceiling} name={row.fullPowers ? row.fullPowers.pill : row.name} always /></p>
+          {/* (390 px) An access that acts alone shows that one pill: its « ? » also says that it holds all the powers, so the row keeps at most the level, the pause and one more pill. */}
+          <p className="mt-1 flex flex-wrap items-center gap-1.5">{c && <Badge tone="accent" testid="my-access-connection">{c.pill}</Badge>}<Badge tone="info" testid="my-access-level">{row.levelLabel}</Badge>{row.state !== "active" && <Badge tone={tone} title={row.stateWhy} testid="my-access-state">{row.stateLabel}</Badge>}{row.fullPowers && !alone && <StatusPill tone="danger" testid="my-access-fullpowers">{row.fullPowers.pill}</StatusPill>}{alone && <StatusPill tone="warn" testid="my-access-acts-alone">{alone.pill}</StatusPill>}{c && <time dateTime={c.endsIso} className="whitespace-nowrap text-xs text-muted" data-testid="my-access-ends">{c.ends}</time>}<HelpTip help={[row.fullPowers ? row.fullPowers.why : labels.ceiling, alone?.why].filter(Boolean).join("\n")} name={row.fullPowers ? row.fullPowers.pill : row.name} always /></p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* On a second line they stay at the right edge: the menu opens towards the left and would leave a 390 px screen. */}
+        <div className="ml-auto flex items-center gap-2">
           {row.state === "inert" ? null : (
             /* (R37) A row switch writes no state word: its position, colour and mark say it, its accessible name keeps the access and the state; a paused row says « Paused » once, in its badge. */
             <Switch quiet label={labels.switchLabel.replace("{name}", row.name)} checked={row.state === "active"} onText={labels.active} offText={labels.paused} testid="my-access-switch"
@@ -136,6 +142,10 @@ function AccessRow({ row, pause, resume, remove, setLevel, setApproval, levels, 
           )}
           <RowMenu label={labels.menu.replace("{name}", row.name)}>
             {row.areas && <a href={row.areas.href} className="flex min-h-11 w-full items-center px-4 text-left text-sm hover:bg-bg" data-testid="my-access-areas">{row.areas.label}</a>}
+            {alone && setApproval && (
+              <ActionButton variant="menu" testid="my-access-ask-first" confirm={alone.confirm} confirmLabel={alone.askFirst}
+                action={async () => { const r = await setApproval(row.id, "human"); return r.error ? { error: r.error } : { ok: alone.done }; }}>{alone.askFirst}</ActionButton>
+            )}
             <LevelForm row={row} levels={levels} setLevel={setLevel} labels={labels} />
             <div className="mt-1 border-t border-line pt-1">
               <form action={remove.bind(null, row.id)}><ConfirmButton menu message={c ? c.removeConfirm : labels.removeConfirm.replace("{name}", row.name)} confirmLabel={c ? c.remove : labels.removeAction} dangerConfirm>{c ? c.remove : labels.remove}</ConfirmButton></form>

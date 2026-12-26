@@ -18,6 +18,7 @@ import { isSiteOwner } from "@/core/personalAi/raise";
 import { personalApprovalLabels } from "../assistants/[id]/grantsLabels";
 import type { MyAccessState } from "./actions";
 import { connectionView, searchLabels } from "./connectionView";
+import { fullPowersWhy, oldAccessActsAlone } from "./oldAccess";
 
 const LABEL_KEYS = ["name", "example", "password", "level", "submit", "new", "levelReplaces", "pending", "createdTitle", "secret", "createdOnce", "copy", "copied", "active", "paused", "switchLabel", "resumeNeed", "resume", "resumeWith", "menu", "changeLevel", "saveLevel", "remove", "removeConfirm", "removeAction", "ceiling"] as const;
 
@@ -41,11 +42,14 @@ export async function MyAccessesCard({ t, userId, locale, initial }: { t: Transl
   const siteOwner = switchedOff && (await isSiteOwner(userId));
   // (T-095 part 10) The page by area of each access, when there is something to do there (an access by area, or a conversion that keeps the same rights).
   const withAreas = new Set((await Promise.all(owned.map(async (o) => ((await ownAreaEntry(userId, o.id, catalogue)) ? o.id : null)))).filter((x): x is string => x !== null));
+  // An older access set to "act" ignores the site switch and has no choice here: its state is written, with the way back to "ask first" in its menu (never the other way).
+  const alone = new Set((await Promise.all(owned.map(async (o) => ((await oldAccessActsAlone(userId, o.id)) ? o.id : null)))).filter((x): x is string => x !== null));
   const rows = owned.map((o) => ({
     id: o.id, name: o.name, level: o.level, levelLabel: t(`myai.level.${o.level}`), state: o.state, stateLabel: t(`myai.state.${o.state}`), stateWhy: o.state === "inert" ? t("myai.state.inertWhy") : undefined,
     ...(o.connection ? { connection: connectionView(t, locale, o.connection) } : {}),
     ...(allowDirect && o.key && o.strict && o.state !== "inert" ? { approval: { current: o.approval, labels: personalApprovalLabels(t, o.name) } } : {}),
-    ...(o.fullPowers ? { fullPowers: { pill: t("myai.fullpowers.pill"), why: t("myai.fullpowers.why") } } : {}),
+    ...(o.fullPowers ? { fullPowers: { pill: t("myai.fullpowers.pill"), why: fullPowersWhy(t, alone.has(o.id)) } } : {}),
+    ...(alone.has(o.id) ? { actsAlone: { pill: t("assistants.approval.act"), why: t("myai.old.actsWhy"), askFirst: t("myai.old.askFirst"), confirm: t("myai.old.askConfirm", { name: o.name }), done: t("myai.old.askDone") } } : {}),
     ...(withAreas.has(o.id) ? { areas: { href: myAccessHref(o.id), label: t("myai.areas.open") } } : {}),
     // The preview line of each level; for an access set by area, the actions allowed apart that the new level drops are said too (its refusals stay).
     ...(previews.has(o.id) ? { previews: Object.fromEntries(Object.entries(previews.get(o.id)!.after).map(([level, n]) => { const p = previews.get(o.id)!; return [level, [t("assistants.areas.screen.preview", { after: n as number, before: p.before }), p.dropped ? t(p.dropped === 1 ? "myai.levelDropped.one" : "myai.levelDropped", { n: p.dropped }) : ""].filter(Boolean).join(" ")]; })) } : {}),
