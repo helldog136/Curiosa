@@ -880,7 +880,7 @@
   "backup.instances.one": "{n} module",
   "backup.uploads": "{n} images",
   "backup.uploads.one": "{n} image",
-  "backup.replaceWarning": "La restauration remplace les pages, réglages, comptes et images actuels du site par ceux de la sauvegarde. Une copie de la base actuelle est gardée dans data/backups/. Après la restauration, le réglage « Laisser les accès personnels agir sans demander » est éteint.",
+  "backup.replaceWarning": "La restauration remplace les pages, réglages, comptes et images actuels du site par ceux de la sauvegarde. Une copie de la base actuelle est gardée dans data/backups/. Après la restauration, le réglage « Laisser les accès personnels agir sans demander » est éteint. Les anciens accès reprennent le réglage qu'ils avaient dans la sauvegarde.",
   "backup.confirmReplace": "Remplacer toutes les données actuelles par celles de la sauvegarde ?",
   "backup.trustCustom": "Réinstaller ce module personnel non vérifié depuis :",
   "backup.status.installed": "déjà installé",

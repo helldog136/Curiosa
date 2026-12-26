@@ -880,7 +880,7 @@
   "backup.instances.one": "{n} module",
   "backup.uploads": "{n} images",
   "backup.uploads.one": "{n} image",
-  "backup.replaceWarning": "Restoring replaces the site's current pages, settings, accounts and images with the backup's. A copy of the current database is kept in data/backups/. After the restore, the setting \"Let personal accesses act without asking\" is off.",
+  "backup.replaceWarning": "Restoring replaces the site's current pages, settings, accounts and images with the backup's. A copy of the current database is kept in data/backups/. After the restore, the setting \"Let personal accesses act without asking\" is off. Older accesses take the setting they had in the backup.",
   "backup.confirmReplace": "Replace all current data with the backup's?",
   "backup.trustCustom": "Reinstall this unverified personal module from:",
   "backup.status.installed": "already installed",
