@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { TabScroller } from "./TabScroller";
 
 /** Sent when a tab is chosen (the fragment changes without a `hashchange`): the sidebar follows it (Team / Roles). */
 export const TAB_CHOSEN_EVENT = "curiosa:tab-chosen";
@@ -8,7 +9,7 @@ export const TAB_CHOSEN_EVENT = "curiosa:tab-chosen";
 export type TabDef = { id: string; label: string };
 
 /**
- * Onglets en haut d'une page longue (ils passent à la ligne sur un écran étroit : aucun défilement horizontal, aucun onglet caché hors de vue). Les panneaux sont des éléments quelconques portant `data-tab="<id>"` (ils peuvent se trouver dans des
+ * Onglets en haut d'une page longue (une seule ligne qui défile à l'intérieur d'elle-même quand elle déborde, avec un fondu sur le bord où il reste des onglets cachés : voir TabScroller ; la page, elle, ne défile jamais de côté). Les panneaux sont des éléments quelconques portant `data-tab="<id>"` (ils peuvent se trouver dans des
  * formulaires différents, ou dans un seul : le formulaire reste entier, les panneaux masqués sont simplement cachés et continuent d'être envoyés).
  * `data-tab` accepte plusieurs ids séparés par des espaces (ex. un bouton « Enregistrer » commun à trois onglets).
  * L'onglet courant est mémorisé dans l'adresse (#apparence) : on peut le partager et il survit à un rechargement.
@@ -53,13 +54,17 @@ export function Tabs({ tabs, initial, children }: { tabs: TabDef[]; initial?: st
   return (
     <div ref={root} data-tabs-root data-active={active} className="space-y-6">
       <style>{css}</style>
-      <div role="tablist" className="flex flex-wrap gap-x-1 border-b border-line">
-        {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => choose(t.id)}
-            className={`-mb-px min-h-11 border-b-2 px-3 py-2 text-[15px] font-medium sm:px-4 ${active === t.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
-            {t.label}
-          </button>
-        ))}
+      <div className="border-b border-line">
+        <TabScroller activeKey={active}>
+          <div role="tablist" className="flex gap-x-1">
+            {tabs.map((t) => (
+              <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => choose(t.id)}
+                className={`min-h-11 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-[15px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent sm:px-4 ${active === t.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </TabScroller>
       </div>
       {children}
     </div>

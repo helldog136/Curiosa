@@ -174,7 +174,8 @@ test("PageTabs : motif ARIA complet, ?tab= via l'historique (Retour) et remplace
   assert.match(src, /pushState/);
   assert.match(src, /replaceState/);
   assert.match(src, /sticky/);
-  assert.match(src, /overflow-x-auto/);
+  assert.match(src, /<TabScroller activeKey=\{active\}/, "la rangée défile dans TabScroller (overflow-x-auto, fondu, onglet actif ramené dans la vue)");
+  assert.match(read("src/components/admin/TabScroller.tsx"), /overflow-x-auto/);
   assert.match(src, /"invalid", onInvalid, true/, "champ refusé par le navigateur dans un onglet caché");
   assert.match(src, /flushSync/, "bascule AVANT que le navigateur cherche à montrer le champ");
   assert.match(src, /form\[data-dirty="1"\]/, "point sur l'onglet modifié");
