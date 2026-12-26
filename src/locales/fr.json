@@ -234,6 +234,7 @@
   "site.notFound": "Cette page n'existe pas.",
   "site.notFound.popular": "Pages populaires",
   "site.backHome": "Retour à l'accueil",
+  "site.homeEmpty": "Aucun bloc ne s'affiche sur l'accueil.",
   "setup.title": "Configurez votre site",
   "setup.next": "Suivant",
   "setup.back": "Retour",
