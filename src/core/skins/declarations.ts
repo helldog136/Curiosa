@@ -320,6 +320,13 @@ function checkProperty({ prop, toks: original, ctx, report, meta }: Check): void
       }
       return;
     }
+    case "line-clamp": {
+      // Texte de carte : le titre garde sa place, la fin d'un titre très long est coupée (le texte complet reste dans le DOM). Le cœur écrit lui-même `display`, `overflow` et la forme préfixée.
+      if (!one || one.k !== "num" || !Number.isInteger(one.n) || one.n < BOUNDS.minLineClamp || one.n > BOUNDS.maxLineClamp) return bad();
+      const okSubject = ctx.where === "rule" && ctx.subjects.length > 0 && ctx.subjects.every((s) => (s.part === "heading" || s.part === "link") && s.inCard && !s.pseudoElement);
+      if (!okSubject) report("line-clamp-scope");
+      return;
+    }
     case "position": {
       if (!one || one.k !== "ident") {
         if (!hasVar(toks)) bad();
