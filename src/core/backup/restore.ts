@@ -24,6 +24,7 @@ import { syncSystemAssignments } from "@/core/auth/roles";
 import { withdrawAllLinks } from "@/core/auth/invitations";
 import { markRestore } from "@/core/auth/restoreMark";
 import { sweepOrphanedAccesses } from "@/core/personalAi/lifecycle";
+import { turnAllowDirectOffIn } from "@/core/personalAi/policy";
 import { revokeAllOAuth } from "@/core/oauth/revoke";
 import { UPLOAD_NAME_RE } from "@/core/services/uploads";
 import { decryptBackup, decryptBackupAsync } from "./crypto";
@@ -336,9 +337,13 @@ export async function applyRestore(backup: ParsedBackup, opts: { confirmCustom: 
     rep.failed.push({ id: "check.files", note: "checkFiles", params: { error: String((error as Error)?.message ?? error).slice(0, 160) } });
     return { ok: false, error: "failed", modules: outcomes, report: rep, safetyCopy: copy };
   }
+  // "Act without asking" (ADR 0013, step 3d): like OAuth below, a restore leaves the switch OFF, because the people and the accesses may have changed since the backup. It is done in the
+  // transaction that writes the settings: the switch of the backup is never in force, and a failure stops the restore (rolled back, in the report). The stored choices stay as they are.
+  let hadActAlone = false;
   try {
     await prisma.$transaction(async (tx) => {
       await replaceData(tx, d, uploadNames);
+      hadActAlone = await turnAllowDirectOffIn(tx);
       const bad = await checkWritten(tx, d, uploadNames);
       if (bad.length) throw Object.assign(new Error("checks failed"), { items: bad });
     }, { timeout: 120_000, maxWait: 10_000 });
@@ -351,6 +356,7 @@ export async function applyRestore(backup: ParsedBackup, opts: { confirmCustom: 
     return { ok: false, error: "failed", modules: outcomes, report: rep, safetyCopy: copy };
   }
   fs.rmSync(asideRoot, { recursive: true, force: true });
+  if (hadActAlone) await audit(opts.actor, "mcp.personal.policy", "the restore of a backup turned off acting without asking; personal accesses ask first until the owner allows it again");
 
   // Toutes les instances restaurées (et celles qui existaient avant) ont un stockage remplacé de l'extérieur : leur génération augmente.
   await bumpGenerations([...new Set([...d.instances.map((r) => String(r.id)), ...generationsBefore.keys()])], generationsBefore)

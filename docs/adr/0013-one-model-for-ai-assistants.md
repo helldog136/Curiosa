@@ -36,7 +36,7 @@ Aligning such an access on the switch would withdraw rights that are active toda
 
 ## Follow-ups before the switch is turned on on a real site
 
-Three locks, the first two decided on 2026-12-26 after the security review of step 2, the third found in the review of step 3a. The site switch (`allowDirect`) is not turned on on a real site before all are in place:
+Four locks, the first two decided on 2026-12-26 after the security review of step 2, the third found in the review of step 3a, the fourth in the review of step 3c. The site switch (`allowDirect`) is not turned on on a real site before all are in place:
 
 1. **The consent text says what the contact e-mail is** (step 3b, not done yet). It must say that the contact e-mail is the PUBLIC address of the site: it is shown to the public, in `llms.txt` and in the brand of the site. Naming the field is not enough: an assistant set to "act" can replace the address people write to.
 2. **The approval setting is written one change at a time** (step 3a). It is one row for every access; two simultaneous changes could undo one another, and an "act" could outlive the moment the switch is turned off, then come back when it is turned on again. Every change is now a conditional write that starts again when the row changed in between, and "act" on a strict personal access is stored only if the switch is still on in the same transaction. No decision and no right changes.
@@ -47,6 +47,8 @@ Three locks, the first two decided on 2026-12-26 after the security review of st
    - a manager's "act" is refused if the access was given an owner between the check and the write, and a run reads the stored choice last.
 
    Legacy accesses that have an owner and accesses without one keep their "act" when the switch moves (see "Known gap"). No stored setting moves on upgrade. Tests replay both sequences (`tests/services/approval-no-revive.test.mjs`).
+
+4. **A restore leaves the switch off** (done in step 3d). A backup made with the switch on used to bring back the switch and every "act" together, though the people, their rights and their accesses may have changed since. Now a restore always ends with the switch off, as for the OAuth switch, in the transaction that writes the restored settings; the journal says it and the warning before the restore too. The stored choices are restored as they were: lock 3 puts those of strict accesses back on "ask first" when the owner turns the switch on again. Legacy accesses with an owner and accesses without one do not follow the switch (see "Known gap"): they keep the choice stored in the backup. Nothing changes on a site until a backup is restored. Tests: `tests/core/backup-act-alone.test.mjs`.
 
 The serialized write is proved for the SQLite provider the core uses; another database needs its own proof.
 
