@@ -78,6 +78,22 @@ export async function changeApprovalModes(change: (modes: Record<string, Approva
   throw new Error("The approval setting kept changing while it was being written: nothing was changed. Try again.");
 }
 
+/**
+ * The same setting, inside a transaction of the caller that ALREADY HOLDS the write lock (its first statement was a write): puts the accesses that `which` picks among the ones on
+ * "act" back on "ask first" and returns how many. It can only take an "act" away. Everything goes through `tx`; an error undoes the whole transaction of the caller.
+ */
+export async function askFirstIn(tx: Prisma.TransactionClient, which: (direct: string[]) => Promise<string[]>): Promise<number> {
+  const key = KEYS.approval;
+  const text = (await tx.setting.findUnique({ where: { key_locale: { key, locale: "" } } }))?.value;
+  const modes = approvalModesOf(text);
+  const direct = Object.keys(modes);
+  const back = direct.length ? (await which(direct)).filter((id) => id in modes) : [];
+  if (!back.length) return 0;
+  for (const id of back) delete modes[id];
+  if ((await tx.setting.updateMany({ where: { key, locale: "", value: text }, data: { value: JSON.stringify(modes) } })).count !== 1) throw new Error("The approval setting could not be written: nothing was changed. Try again.");
+  return back.length;
+}
+
 /** One access. False: `allowed` said no and nothing was written. */
 export async function setApprovalMode(tokenId: string, mode: ApprovalMode, allowed?: (tx: Prisma.TransactionClient) => Promise<boolean>): Promise<boolean> {
   return changeApprovalModes(async (all) => {

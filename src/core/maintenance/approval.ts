@@ -67,10 +67,12 @@ export async function approvalSubject(tokenId: string | undefined): Promise<Appr
   return { personal: row?.ownerId, coarse: row?.coarseCeiling === true, oauth: row?.kind === OAUTH_KIND, powers: !!tokenId && row?.scope === "write" && (await personalKeyPowerIds()).has(tokenId) };
 }
 
-/** What a run reads: the mode that applies now, and whether the access is a strict personal one. */
+/**
+ * What a run reads: the mode that applies now, and whether the access is a strict personal one. The stored choice is read LAST (as `approvalOf` does): the transactions that turn the
+ * site switch on or give an owner take the old "act" away, so a request that has seen the switch on, or the owner, can no longer read an "act" from before.
+ */
 export async function approvalContext(tokenId: string | undefined): Promise<{ strict: boolean; mode: ApprovalMode }> {
-  const stored = await getApprovalMode(tokenId);
   const subject = await approvalSubject(tokenId);
-  const strict = isStrictPersonal(subject);
-  return { strict, mode: strict ? resolveApproval(subject, (await getPersonalPolicy()).allowDirect, stored) : stored };
+  const { allowDirect } = await getPersonalPolicy();
+  return { strict: isStrictPersonal(subject), mode: resolveApproval(subject, allowDirect, await getApprovalMode(tokenId)) };
 }

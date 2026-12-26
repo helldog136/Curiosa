@@ -1,7 +1,8 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/core/db";
 import { record } from "@/core/auditRecord";
 import { approvalSubject, directRefusal } from "@/core/maintenance/approval";
-import { changeApprovalModes, getApprovalMode, getApprovalModes, setApprovalMode, type ApprovalMode } from "@/core/maintenance/settings";
+import { askFirstIn, changeApprovalModes, getApprovalMode, getApprovalModes, setApprovalMode, type ApprovalMode } from "@/core/maintenance/settings";
 import { isStrictPersonalToken } from "@/core/services/mcp/tokens";
 import { resolvePersonalOwner } from "./owner";
 import { getPersonalPolicy } from "./policy";
@@ -17,10 +18,15 @@ import type { PersonalResult } from "./service";
  *   a holder of `core:mcp.tokens` (caller checks)   "ask first" always; "act" only for a legacy or independent         setApprovalAsManager
  *                                                  access that this person may raise (raise.ts)
  *   the site switch turned off (direct.ts)          every strict personal access back on "ask first"                  resetPersonalApprovals
+ *   the site switch turned on (direct.ts)           the same reset, in the transaction that turns it on              resetPersonalApprovalsIn
+ *   an access without owner gets one (owners.ts)    that access back on "ask first", in the same transaction         askFirstForNewOwner
  *   a new OAuth connection                         "ask first"                                                     startAskingFirst
  *
  * Simultaneous changes never undo one another (`changeApprovalModes`), and "act" on a strict access is written only while the switch is on AT THE WRITE, in the same transaction:
  * the switch is stored as off before the reset runs, so an "act" is either written before (the reset sees it) or refused.
+ *
+ * An "act" never comes back by itself (step 3c): what a strict access holds when the switch goes from off to on, or what an access held before it had a person, was not chosen by that
+ * person with the switch on, so it is taken away in the same transaction. Legacy and independent accesses keep theirs when the switch moves.
  *
  * No function stores "act" without one of these checks. An unreadable stored value counts as "ask first" (settings.ts). The password is asked where it always was: by the site
  * switch (direct.ts), not here.
@@ -55,29 +61,47 @@ export async function setOwnPersonalApproval(userId: string, tokenId: string, mo
  * screen, with its confirmation); for a legacy or independent one it is a raise (`raise`: raise.ts). A refusal writes nothing.
  */
 export async function setApprovalAsManager(actor: { id: string; email: string }, tokenId: string, mode: ApprovalMode): Promise<{ ok: true } | { ok: false; reason: "missing" | "owner_chooses" | "raise" }> {
-  const row = await prisma.apiToken.findUnique({ where: { id: String(tokenId ?? "") }, select: { id: true, name: true, revokedAt: true } });
+  const row = await prisma.apiToken.findUnique({ where: { id: String(tokenId ?? "") }, select: { id: true, name: true, revokedAt: true, ownerId: true } });
   if (!row || row.revokedAt) return { ok: false, reason: "missing" };
   const next: ApprovalMode = mode === "direct" ? "direct" : "human";
   if (next === "direct") {
     if (await isStrictPersonalToken(row.id)) return { ok: false, reason: "owner_chooses" };
     if (!(await mayRaise(actor.id, row.id))) return { ok: false, reason: "raise" };
-  }
-  await setApprovalMode(row.id, next);
+    // Asked again at the write: the access may have been given an owner since the lines above, and it is then another question. An owner is set once, so this starts again once at most.
+    const same = async (tx: Prisma.TransactionClient) => (await tx.apiToken.findUnique({ where: { id: row.id }, select: { ownerId: true } }))?.ownerId === row.ownerId;
+    if (!(await setApprovalMode(row.id, "direct", same))) return setApprovalAsManager(actor, tokenId, mode);
+  } else await setApprovalMode(row.id, next);
   await record({ actor: actor.email, action: "mcp.maintenance.mode", target: `${row.name}: ${next}` });
   return { ok: true };
 }
+
+const strictAmong = async (client: Pick<Prisma.TransactionClient, "apiToken">, ids: string[]): Promise<string[]> =>
+  (await client.apiToken.findMany({ where: { id: { in: ids }, ownerId: { not: null }, coarseCeiling: false }, select: { id: true } })).map((r) => r.id);
 
 /** The site switch was turned off: every strict personal access goes back to "ask first". Legacy and independent accesses keep their stored mode. Returns how many changed. */
 export async function resetPersonalApprovals(): Promise<number> {
   let count = 0;
   await changeApprovalModes(async (modes) => {
     const direct = Object.keys(modes);
-    const strict = direct.length ? await prisma.apiToken.findMany({ where: { id: { in: direct }, ownerId: { not: null }, coarseCeiling: false }, select: { id: true } }) : [];
-    for (const row of strict) delete modes[row.id];
+    const strict = direct.length ? await strictAmong(prisma, direct) : [];
+    for (const id of strict) delete modes[id];
     count = strict.length;
     return count ? modes : null;
   });
   return count;
+}
+
+/** The same reset inside the transaction that turns the switch on (it holds the write lock): no "act" stored before that moment is ever read with the switch on. */
+export async function resetPersonalApprovalsIn(tx: Prisma.TransactionClient): Promise<number> {
+  return askFirstIn(tx, (direct) => strictAmong(tx, direct));
+}
+
+/**
+ * Inside the transaction that gives an owner to an access that had none (it holds the write lock): the "act" chosen before was not the choice of that person, so the access asks first,
+ * whatever the site switch says and whatever the age of the access. True when it did act. The 0.49 migration does not call it: it moves no setting.
+ */
+export async function askFirstForNewOwner(tx: Prisma.TransactionClient, tokenId: string): Promise<boolean> {
+  return (await askFirstIn(tx, async () => [tokenId])) > 0;
 }
 
 /** A new OAuth connection is born on "ask first", whatever an earlier access may have left behind. */

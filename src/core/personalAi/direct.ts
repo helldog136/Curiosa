@@ -1,8 +1,8 @@
 import { prisma } from "@/core/db";
 import { record } from "../auditRecord";
-import { resetPersonalApprovals } from "./approvalService";
+import { resetPersonalApprovals, resetPersonalApprovalsIn } from "./approvalService";
 import { resolvePersonalOwner } from "./owner";
-import { getPersonalPolicy, setPersonalPolicy } from "./policy";
+import { getPersonalPolicy, setPersonalPolicy, turnAllowDirectOn } from "./policy";
 import { checkPersonalPassword, type PersonalResult } from "./service";
 
 /**
@@ -10,8 +10,9 @@ import { checkPersonalPassword, type PersonalResult } from "./service";
  * way to change it: no MCP tool, no module and no other action imports `turnActWithoutAskingOn` / `turnActWithoutAskingOff` (a test reads the source tree).
  *
  *   - Who: the OWNER of the site, nobody else (not the administration, not the technical coordination). Checked here again, not only in the admin action.
- *   - On: needs the owner's password again (the same check and the same limit as creating an access: a session left open is not enough). Nothing else changes: every access
- *     starts "ask first" and each one is chosen one by one (setOwnPersonalApproval).
+ *   - On: needs the owner's password again (the same check and the same limit as creating an access: a session left open is not enough). Every personal
+ *     access starts on "ask first" and each one is chosen one by one (setOwnPersonalApproval): an "act without asking" still stored for one of them, whatever left it there,
+ *     goes back to "ask first" in the transaction that turns the switch on. Turning on a switch that is already on changes nothing.
  *   - Off: one click, effective on the next request. Every personal access that was set to "act without asking" goes back to "ask first": switching on again brings nothing back.
  *     Legacy (`coarse`) and independent accesses are not personal-policy accesses and keep their stored mode exactly.
  *   - The journal says it in words with the name of the person.
@@ -23,14 +24,16 @@ async function theOwner(userId: string): Promise<{ id: string; name: string; ema
   return state.active && state.tier === "owner" ? user : null;
 }
 
+const wentBack = (n: number): string => `${n} ${n === 1 ? "access went" : "accesses went"} back to asking first`;
+
 export async function turnActWithoutAskingOn(userId: string, password: unknown): Promise<PersonalResult> {
   const user = await theOwner(userId);
   if (!user) return { ok: false, reason: "not_allowed" };
   const pw = await checkPersonalPassword(user.id, password);
   if (pw !== "ok") return { ok: false, reason: pw };
-  if (!(await getPersonalPolicy()).allowDirect) {
-    await setPersonalPolicy({ allowDirect: true });
-    await record({ actor: user.email, kind: "person", action: "mcp.personal.policy", target: `${user.name} allowed assistants to act without asking, access by access` }, { max: { target: 300 } });
+  const reset = await turnAllowDirectOn(resetPersonalApprovalsIn);
+  if (reset !== null) {
+    await record({ actor: user.email, kind: "person", action: "mcp.personal.policy", target: `${user.name} allowed assistants to act without asking, access by access${reset ? `; ${wentBack(reset)}` : ""}` }, { max: { target: 300 } });
   }
   return { ok: true };
 }
@@ -43,7 +46,7 @@ export async function turnActWithoutAskingOff(userId: string): Promise<PersonalR
   if (was) await setPersonalPolicy({ allowDirect: false });
   const reset = await resetPersonalApprovals();
   if (was || reset) {
-    await record({ actor: user.email, kind: "person", action: "mcp.personal.policy", target: `${user.name} stopped assistants from acting without asking; ${reset} ${reset === 1 ? "access went" : "accesses went"} back to asking first` }, { max: { target: 300 } });
+    await record({ actor: user.email, kind: "person", action: "mcp.personal.policy", target: `${user.name} stopped assistants from acting without asking; ${wentBack(reset)}` }, { max: { target: 300 } });
   }
   return { ok: true, reset };
 }
