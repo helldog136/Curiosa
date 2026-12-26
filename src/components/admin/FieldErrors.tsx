@@ -43,7 +43,8 @@ export function FieldErrorText({ id, message }: { id: string; message: string | 
 
 /** Défile jusqu'au premier champ marqué en erreur du formulaire et lui donne le focus (sans second défilement). */
 export function focusFirstError(form: HTMLElement | null): void {
-  const first = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+  // A field in a language that is not shown (`LanguageSwitch`) cannot take the focus: the first one that is on screen gets it (the switch shows the language of an error by itself).
+  const first = Array.from(form?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? []).find((el) => !el.closest("[data-lang-pane][hidden]"));
   if (!first) return;
   // Dans une zone repliée (options avancées…) : on l'ouvre, sinon le champ ne peut ni s'afficher ni recevoir le focus.
   const fold = first.closest("details");

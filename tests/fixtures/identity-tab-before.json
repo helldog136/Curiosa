@@ -1,0 +1,661 @@
+{
+ "_about": "Inventory of the \"Name and logo\" tab (simple mode, French admin) taken from the real page of dev e086df7d BEFORE the language switch (scripts: the capture bench of the item): every control of the tab inside its form [tag, type, name, id, value, label], every text of the tab (leaf elements, in page order), buttons and links, folds, headings. Invented content (Etoile Nord). \"two\": two languages (fr default, en) both filled; \"one\": one language (fr). Left out: the disk-space line of the upload fields, with its \"See details\" link (it comes from the machine, not from the page) and the <noscript> copy of a help text.",
+ "two": {
+  "controls": [
+   [
+    "input",
+    "radio",
+    "entityType",
+    "",
+    "organization",
+    "une organisation"
+   ],
+   [
+    "input",
+    "radio",
+    "entityType",
+    "",
+    null,
+    "une personne"
+   ],
+   [
+    "input",
+    "text",
+    "site.name__fr",
+    "site.name__fr",
+    "Etoile Nord",
+    "Nom du site"
+   ],
+   [
+    "input",
+    "text",
+    "site.tagline__fr",
+    "site.tagline__fr",
+    "Un coin tranquille pour les curieux",
+    "Accroche"
+   ],
+   [
+    "input",
+    "text",
+    "site.name__en",
+    "site.name__en",
+    "Etoile Nord",
+    "Nom du site"
+   ],
+   [
+    "input",
+    "text",
+    "site.tagline__en",
+    "site.tagline__en",
+    "A quiet corner for the curious",
+    "Accroche"
+   ],
+   [
+    "textarea",
+    "textarea",
+    "site.about__fr",
+    "site.about__fr",
+    "Etoile Nord est un site d'essai.",
+    "À propos (présentation longue) — Français"
+   ],
+   [
+    "textarea",
+    "textarea",
+    "site.about__en",
+    "site.about__en",
+    "Etoile Nord is a test site.",
+    "À propos (présentation longue) — English"
+   ],
+   [
+    "input",
+    "hidden",
+    "logoWide",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoWide",
+    "",
+    "Logo horizontal"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logo",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logo",
+    "",
+    "Icône (logo carré)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "favicon",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "favicon",
+    "",
+    "Icône de l'onglet (favicon)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logoShare",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoShare",
+    "",
+    "Image de partage"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logoWideDark",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoWideDark",
+    "",
+    "Logo horizontal (fond sombre)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logoDark",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoDark",
+    "",
+    "Icône (fond sombre)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "__contact",
+    "",
+    "1",
+    ""
+   ],
+   [
+    "input",
+    "email",
+    "contactEmail",
+    "contactEmail",
+    "",
+    "Email de contact"
+   ],
+   [
+    "input",
+    "text",
+    "footer.text__fr",
+    "footer.text__fr",
+    "© Etoile Nord",
+    "Texte du pied de page — Français"
+   ],
+   [
+    "input",
+    "text",
+    "footer.text__en",
+    "footer.text__en",
+    "© Etoile Nord",
+    "Texte du pied de page — English"
+   ]
+  ],
+  "texts": [
+   "Qui êtes-vous ?",
+   "?",
+   "Aide les moteurs de recherche et les IA à comprendre qui vous êtes.",
+   "une organisation",
+   "une personne",
+   "Français",
+   "Nom du site",
+   "Accroche",
+   "Une phrase courte qui résume le site.",
+   "English",
+   "Nom du site",
+   "Accroche",
+   "Une phrase courte qui résume le site.",
+   "▶",
+   "À propos (présentation longue)",
+   "À propos (présentation longue) — Français",
+   "?",
+   "Markdown. Affichée partout où le site se présente, par exemple dans un kit presse.",
+   "À propos (présentation longue) — English",
+   "?",
+   "Markdown. Affichée partout où le site se présente, par exemple dans un kit presse.",
+   "Logos",
+   "Logo horizontal",
+   "?",
+   "Symbole et nom côte à côte. Affiché en haut du site, à la place du nom écrit.",
+   "Icône (logo carré)",
+   "?",
+   "Le symbole seul. Utilisé en petit (téléphone, pastilles) et à la place du logo horizontal s'il manque.",
+   "▶",
+   "Plus d'images",
+   "Icône de l'onglet · image de partage",
+   "Icône de l'onglet (favicon)",
+   "?",
+   "Une image carrée (png, jpg, webp ou gif ; 64 × 64 px ou plus). Sans image, le site fabrique une icône à partir de ses couleurs.",
+   "Image de partage",
+   "?",
+   "Affichée quand on partage le site (réseaux, messageries). Idéal : 1200 × 630 px. Sans image, le site prend votre icône.",
+   "Versions pour fond sombre (facultatif)",
+   "Logo horizontal (fond sombre)",
+   "?",
+   "Si votre site a un fond sombre et que votre logo est foncé, envoyez ici une version claire. Le site choisit seul la bonne selon la couleur de fond.",
+   "Icône (fond sombre)",
+   "▶",
+   "Contact et pied de page",
+   "Email de contact",
+   "?",
+   "Sert d'adresse de contact dans la page de confidentialité et pour les messages du site.",
+   "Texte du pied de page — Français",
+   "Texte du pied de page — English"
+  ],
+  "links": [
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ]
+  ],
+  "summaries": [
+   "▶À propos (présentation longue)",
+   "▶Plus d'imagesIcône de l'onglet · image de partage",
+   "Versions pour fond sombre (facultatif)",
+   "▶Contact et pied de page"
+  ],
+  "headings": [
+   "Qui êtes-vous ?",
+   "Logos"
+  ]
+ },
+ "one": {
+  "controls": [
+   [
+    "input",
+    "radio",
+    "entityType",
+    "",
+    "organization",
+    "une organisation"
+   ],
+   [
+    "input",
+    "radio",
+    "entityType",
+    "",
+    null,
+    "une personne"
+   ],
+   [
+    "input",
+    "text",
+    "site.name__fr",
+    "site.name__fr",
+    "Etoile Nord",
+    "Nom du site"
+   ],
+   [
+    "input",
+    "text",
+    "site.tagline__fr",
+    "site.tagline__fr",
+    "Un coin tranquille pour les curieux",
+    "Accroche"
+   ],
+   [
+    "textarea",
+    "textarea",
+    "site.about__fr",
+    "site.about__fr",
+    "Etoile Nord est un site d'essai.",
+    "À propos (présentation longue)"
+   ],
+   [
+    "input",
+    "hidden",
+    "logoWide",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoWide",
+    "",
+    "Logo horizontal"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logo",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logo",
+    "",
+    "Icône (logo carré)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "favicon",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "favicon",
+    "",
+    "Icône de l'onglet (favicon)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logoShare",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoShare",
+    "",
+    "Image de partage"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logoWideDark",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoWideDark",
+    "",
+    "Logo horizontal (fond sombre)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "logoDark",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "text",
+    "",
+    "logoDark",
+    "",
+    "Icône (fond sombre)"
+   ],
+   [
+    "input",
+    "file",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "input",
+    "hidden",
+    "__contact",
+    "",
+    "1",
+    ""
+   ],
+   [
+    "input",
+    "email",
+    "contactEmail",
+    "contactEmail",
+    "",
+    "Email de contact"
+   ],
+   [
+    "input",
+    "text",
+    "footer.text__fr",
+    "footer.text__fr",
+    "© Etoile Nord",
+    "Texte du pied de page"
+   ]
+  ],
+  "texts": [
+   "Qui êtes-vous ?",
+   "?",
+   "Aide les moteurs de recherche et les IA à comprendre qui vous êtes.",
+   "une organisation",
+   "une personne",
+   "Nom du site",
+   "Accroche",
+   "Une phrase courte qui résume le site.",
+   "▶",
+   "À propos (présentation longue)",
+   "À propos (présentation longue)",
+   "?",
+   "Markdown. Affichée partout où le site se présente, par exemple dans un kit presse.",
+   "Logos",
+   "Logo horizontal",
+   "?",
+   "Symbole et nom côte à côte. Affiché en haut du site, à la place du nom écrit.",
+   "Icône (logo carré)",
+   "?",
+   "Le symbole seul. Utilisé en petit (téléphone, pastilles) et à la place du logo horizontal s'il manque.",
+   "▶",
+   "Plus d'images",
+   "Icône de l'onglet · image de partage",
+   "Icône de l'onglet (favicon)",
+   "?",
+   "Une image carrée (png, jpg, webp ou gif ; 64 × 64 px ou plus). Sans image, le site fabrique une icône à partir de ses couleurs.",
+   "Image de partage",
+   "?",
+   "Affichée quand on partage le site (réseaux, messageries). Idéal : 1200 × 630 px. Sans image, le site prend votre icône.",
+   "Versions pour fond sombre (facultatif)",
+   "Logo horizontal (fond sombre)",
+   "?",
+   "Si votre site a un fond sombre et que votre logo est foncé, envoyez ici une version claire. Le site choisit seul la bonne selon la couleur de fond.",
+   "Icône (fond sombre)",
+   "▶",
+   "Contact et pied de page",
+   "Email de contact",
+   "?",
+   "Sert d'adresse de contact dans la page de confidentialité et pour les messages du site.",
+   "Texte du pied de page"
+  ],
+  "links": [
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ],
+   [
+    "button",
+    "?",
+    ""
+   ]
+  ],
+  "summaries": [
+   "▶À propos (présentation longue)",
+   "▶Plus d'imagesIcône de l'onglet · image de partage",
+   "Versions pour fond sombre (facultatif)",
+   "▶Contact et pied de page"
+  ],
+  "headings": [
+   "Qui êtes-vous ?",
+   "Logos"
+  ]
+ }
+}

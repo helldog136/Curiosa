@@ -16,7 +16,8 @@ test("pages d'administration du site : le titre porte le même nom que le menu, 
 });
 
 test("réglages : chaque onglet commence par une phrase d'aide (pas un titre qui répète l'onglet), un seul enregistrement flottant, rien d'autre", () => {
-  const p = page("settings");
+  // The identity tab's fields live in IdentitySection.tsx (moved out of the page by the language switch, I5): the two files together are the page.
+  const p = page("settings") + fs.readFileSync("src/app/admin/(panel)/settings/IdentitySection.tsx", "utf8");
   assert.ok(!/<h2 className="text-lg font-semibold">\{t\("settings\.(identity|languages|privacy|mail)"\)\}<\/h2>/.test(p), "le titre de l'onglet n'est pas répété");
   assert.match(p, /<ActionForm action=\{saveSettings\} floating=\{floatingLabels\(t\)\}/);
   // C5e: every settings form (identity, search, sound, e-mail) opts in to the sticky bar, but the bar itself is shared: ActionForm renders it once per page

@@ -1641,6 +1641,8 @@
   "instances.multi.exact.one": "Tick exactly {n} box.",
   "settings.who": "Who are you?",
   "settings.taglineHelp": "A short sentence that sums up the site.",
+  "settings.langEmpty": "empty",
+  "settings.langFix": "to fix",
   "settings.contactCard": "Contact and footer",
   "settings.contactEmailHelp": "Used as the contact address on the privacy page and for the site's messages.",
   "settings.languagesMore": "Interface and detection",
