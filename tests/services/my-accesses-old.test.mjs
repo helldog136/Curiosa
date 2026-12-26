@@ -85,9 +85,13 @@ test("the pill is a shape and words, with the reach in the « ? » of the row in
   const usual = en["myai.fullpowers.why"].slice(-60), old = en["myai.old.powersWhy"];
   let row = rowOf(await cardOf(U.admin), "Nuit");
   assert.ok(row.includes(old) && !row.includes(usual));
+  // (390 px) one state pill, not two: the row says « acts without asking » and its « ? » also says that every power is held.
+  assert.ok(PILL.test(row) && !/data-testid="my-access-fullpowers"/.test(row), "one pill when it acts alone");
+  assert.ok(row.includes(en["myai.old.actsWhy"]), "and the « ? » says what it can do");
   await S.setApprovalMode(id, "human");
   row = rowOf(await cardOf(U.admin), "Nuit");
   assert.ok(row.includes(usual) && !PILL.test(row));
+  assert.match(row, /data-testid="my-access-fullpowers"/, "asking first: the full powers pill is back");
 });
 
 test("the page of the access says the same state, for the person it belongs to only", async () => {
