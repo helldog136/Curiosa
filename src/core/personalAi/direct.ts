@@ -7,7 +7,7 @@ import { checkPersonalPassword, type PersonalResult } from "./service";
 
 /**
  * THE SITE SWITCH "Let personal accesses act without asking" (T-038). It is the `allowDirect` option of the personal policy (policy.ts), off by default, and this file is the ONLY
- * way to change it: no MCP tool, no module and no other action imports `turnActWithoutAskingOn` / `turnActWithoutAskingOff` (a test reads the source tree).
+ * way for a person to change it (the restore of a backup also leaves it OFF: `turnAllowDirectOffIn` in policy.ts, called by backup/restore.ts): no MCP tool, no module and no other action imports `turnActWithoutAskingOn` / `turnActWithoutAskingOff` (a test reads the source tree).
  *
  *   - Who: the OWNER of the site, nobody else (not the administration, not the technical coordination). Checked here again, not only in the admin action.
  *   - On: needs the owner's password again (the same check and the same limit as creating an access: a session left open is not enough). Every personal

@@ -68,6 +68,18 @@ export async function turnAllowDirectOn<T>(also: (tx: Prisma.TransactionClient) 
   throw new Error("The site switch kept changing while it was being written: nothing was changed. Try again.");
 }
 
+/**
+ * Turns `allowDirect` OFF inside the transaction that restores a backup (backup/restore.ts), which may just have written it as on: the restored site is never seen with the switch on.
+ * Nothing is written when it is already off. The stored choices of the accesses stay as they are: `turnAllowDirectOn` puts the strict ones back on "ask first". True when it was on;
+ * throws (so nothing of the restore is stored) if it is still on after the write.
+ */
+export async function turnAllowDirectOffIn(tx: Prisma.TransactionClient): Promise<boolean> {
+  if (!(await getPersonalPolicy(tx)).allowDirect) return false;
+  await tx.setting.updateMany({ where: { key: PERSONAL_POLICY_KEY, locale: "" }, data: { value: JSON.stringify(DEFAULT_POLICY) } });
+  if ((await getPersonalPolicy(tx)).allowDirect) throw new Error("acting without asking could not be turned off");
+  return true;
+}
+
 /** Pure: may this person have a personal AI under this policy? `holdsRight`: the person holds `core:ai.personal` (and is not locked: see `can`). */
 export function personalAiAllowed(policy: PersonalPolicy, override: string, holdsRight: boolean): boolean {
   if (override === "deny") return false;
