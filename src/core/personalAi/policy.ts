@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/core/db";
 import { setSetting } from "@/core/settings";
 import { PERSONAL_AI_RIGHT } from "@/core/auth/rights";
@@ -21,9 +22,9 @@ export const DEFAULT_POLICY: PersonalPolicy = { enabled: true, allowDirect: fals
 export type Override = "inherit" | "allow" | "deny";
 export const isOverride = (v: unknown): v is Override => v === "inherit" || v === "allow" || v === "deny";
 
-/** Anything unreadable gives the safe default (switched off). Only the literal `true` switches a flag on. */
-export async function getPersonalPolicy(): Promise<PersonalPolicy> {
-  const row = await prisma.setting.findUnique({ where: { key_locale: { key: PERSONAL_POLICY_KEY, locale: "" } } });
+/** Anything unreadable gives the safe default (switched off). Only the literal `true` switches a flag on. `client`: the open transaction of a caller that must read it there. */
+export async function getPersonalPolicy(client: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<PersonalPolicy> {
+  const row = await client.setting.findUnique({ where: { key_locale: { key: PERSONAL_POLICY_KEY, locale: "" } } });
   if (!row) return { ...DEFAULT_POLICY };
   try {
     const v = JSON.parse(row.value);

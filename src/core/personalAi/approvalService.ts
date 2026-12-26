@@ -1,7 +1,7 @@
 import { prisma } from "@/core/db";
 import { record } from "@/core/auditRecord";
 import { approvalSubject, directRefusal } from "@/core/maintenance/approval";
-import { getApprovalMode, getApprovalModes, setApprovalMode, type ApprovalMode } from "@/core/maintenance/settings";
+import { changeApprovalModes, getApprovalMode, getApprovalModes, setApprovalMode, type ApprovalMode } from "@/core/maintenance/settings";
 import { isStrictPersonalToken } from "@/core/services/mcp/tokens";
 import { resolvePersonalOwner } from "./owner";
 import { getPersonalPolicy } from "./policy";
@@ -18,6 +18,9 @@ import type { PersonalResult } from "./service";
  *                                                  access that this person may raise (raise.ts)
  *   the site switch turned off (direct.ts)          every strict personal access back on "ask first"                  resetPersonalApprovals
  *   a new OAuth connection                         "ask first"                                                     startAskingFirst
+ *
+ * Simultaneous changes never undo one another (`changeApprovalModes`), and "act" on a strict access is written only while the switch is on AT THE WRITE, in the same transaction:
+ * the switch is stored as off before the reset runs, so an "act" is either written before (the reset sees it) or refused.
  *
  * No function stores "act" without one of these checks. An unreadable stored value counts as "ask first" (settings.ts). The password is asked where it always was: by the site
  * switch (direct.ts), not here.
@@ -36,10 +39,12 @@ export async function setOwnPersonalApproval(userId: string, tokenId: string, mo
   if (!user || !row) return { ok: false, reason: "missing" };
   if (!(await resolvePersonalOwner(user.id)).active) return { ok: false, reason: "not_allowed" };
   if (mode === "direct") {
-    const refusal = directRefusal(await approvalSubject(row.id), (await getPersonalPolicy()).allowDirect);
+    const subject = await approvalSubject(row.id);
+    const refusal = directRefusal(subject, (await getPersonalPolicy()).allowDirect);
     if (refusal) return { ok: false, reason: refusal };
-  }
-  await setApprovalMode(row.id, mode === "direct" ? "direct" : "human");
+    // Asked again at the write: the switch may have been turned off since the line above.
+    if (!(await setApprovalMode(row.id, "direct", async (tx) => !directRefusal(subject, (await getPersonalPolicy(tx)).allowDirect)))) return { ok: false, reason: "direct_off" };
+  } else await setApprovalMode(row.id, "human");
   await record({ actor: user.email, kind: "person", action: "mcp.personal.approval", target: `${user.name}: ${row.name} ${mode === "direct" ? "now acts without asking" : "now asks first"}` }, { max: { target: 300 } });
   return { ok: true };
 }
@@ -64,10 +69,15 @@ export async function setApprovalAsManager(actor: { id: string; email: string },
 
 /** The site switch was turned off: every strict personal access goes back to "ask first". Legacy and independent accesses keep their stored mode. Returns how many changed. */
 export async function resetPersonalApprovals(): Promise<number> {
-  const direct = Object.keys(await getApprovalModes());
-  const strict = direct.length ? await prisma.apiToken.findMany({ where: { id: { in: direct }, ownerId: { not: null }, coarseCeiling: false }, select: { id: true } }) : [];
-  for (const row of strict) await setApprovalMode(row.id, "human");
-  return strict.length;
+  let count = 0;
+  await changeApprovalModes(async (modes) => {
+    const direct = Object.keys(modes);
+    const strict = direct.length ? await prisma.apiToken.findMany({ where: { id: { in: direct }, ownerId: { not: null }, coarseCeiling: false }, select: { id: true } }) : [];
+    for (const row of strict) delete modes[row.id];
+    count = strict.length;
+    return count ? modes : null;
+  });
+  return count;
 }
 
 /** A new OAuth connection is born on "ask first", whatever an earlier access may have left behind. */
