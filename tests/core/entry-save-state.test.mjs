@@ -68,6 +68,15 @@ test("code (a): the new words exist in both languages with the same variables, s
   for (const k of ["floating.dirty", "progress.saving", "entries.savedAt", "entries.savedOn"]) assert.ok(parts.includes(`"${k}"`), `the header uses ${k}`);
 });
 
+test("code (a): a form that publishes its state forgets it when it leaves the page (the id is the same for every entry: A's time must not show on B)", () => {
+  const form = fs.readFileSync(new URL("../../src/components/admin/ActionForm.tsx", import.meta.url), "utf8");
+  assert.match(form, /useEffect\(\(\) => \(\) => \{ if \(formId\) forgetFormState\(formId\); \}, \[formId\]\);/, "unmount clears the published state");
+  assert.match(form, /publishFormState\(formId, \{ savedAt: Date\.now\(\) \}\)/, "a successful save publishes its time");
+  // The store itself: forgetting returns to rest, and a second forget is a no-op.
+  const store = fs.readFileSync(new URL("../../src/components/admin/formSaveState.ts", import.meta.url), "utf8");
+  assert.match(store, /export function forgetFormState\(id: string\) \{\s*if \(states\.delete\(id\)\) listeners\.forEach/);
+});
+
 test("code (b): the delete controls keep their messages and are drawn as quiet red links by the shared button (no new button component)", () => {
   const parts = exists(PARTS) ? read(PARTS) : "";
   assert.match(parts, /<ConfirmButton quiet message=\{t\("entries\.deleteVersionConfirm"\)\}>\{t\("entries\.deleteVersion"\)\}<\/ConfirmButton>/);
@@ -310,9 +319,12 @@ test("real browser (a): the main button and the state are in sight without scrol
 test("real browser (a): the status line follows the form: saved → unsaved → saving → saved at the new time; the button wakes up with the first change and sleeps after the save", { skip: skipBrowser, timeout: 120000 }, async () => {
   const browser = await pw.chromium.launch({ executablePath: pw.path, args: pw.args });
   try {
-    const { page, errors, close } = await open(browser, { width: 1280, lang: "en" });
+    // The page was last saved TWO HOURS ago: the time shown after a save in this visit must be the new one, not the one the page opened with.
+    const { page, errors, close } = await open(browser, { width: 1280, lang: "en", updatedAt: new Date(Date.now() - 2 * 3600_000).toISOString() });
     const save = page.locator(`${bar} button`).last();
     assert.equal(await page.locator('[data-testid="form-save-status"]').count(), 1, "one status line, always in the page");
+    const opened = await statusText(page);
+    assert.match(opened, /Saved/, "at opening, the line gives the time of the last save of the page");
     await page.locator('input[name="title"]').fill("Carnet de nuit, deuxième version");
     await page.waitForFunction(() => document.querySelector('[data-testid="form-save-status"]')?.getAttribute("data-state") === "unsaved");
     assert.equal(await statusText(page), "● Unsaved changes", "the dot and the words");
@@ -326,6 +338,7 @@ test("real browser (a): the status line follows the form: saved → unsaved → 
     await page.waitForFunction(() => document.querySelector('[data-testid="form-save-status"]')?.getAttribute("data-state") === "saved");
     const expected = await page.evaluate(() => new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit" }).format(new Date()));
     assert.equal(await statusText(page), `✓ Saved at ${expected}`, "the time of the save, in the time of the person");
+    assert.notEqual(await statusText(page), opened, "after a successful save the line shows the time of THIS save, not the one the page opened with");
     assert.equal((await page.evaluate(() => window.saves)).length, 1, "ONE send, with the fields of the form");
     const sent = (await page.evaluate(() => window.saves))[0];
     assert.equal(sent.title, "Carnet de nuit, deuxième version");
