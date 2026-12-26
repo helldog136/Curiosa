@@ -7,6 +7,34 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.68.0 — 2026-12-26
+
+**En bref.** Les assistants IA sont réunis dans une seule liste, et un ancien assistant qui agit sans demander est visible dans Mon compte, où l'on peut lui redemander de demander d'abord. Depuis Mon compte, un ancien assistant ne peut plus passer de « demander » à « agir ». Aucun droit déjà acquis n'est retiré.
+
+**In short.** AI assistants are gathered in one list, and an older assistant that acts without asking is visible in My account, where you can put it back on "ask first". From My account, an older assistant can no longer be moved from "ask" to "act". No right already acquired is removed.
+
+### Nouveautés
+
+- **Les assistants IA : une seule liste.** Chaque assistant est listé avec son état, son réglage et une recherche. La mise en pause est dans le menu « … » de la ligne, et aucun droit ne change.
+- **(English) AI assistants: one list.** Each assistant is listed with its state, its setting and a search. Pausing is in the "…" menu of the row, and no right changes.
+- **Mon compte montre un ancien assistant qui agit sans demander.** Sa ligne le dit, et son menu propose « Me demander d'abord ». Depuis Mon compte, seule la personne à qui il appartient peut le changer.
+- **(English) My account shows an older assistant that acts without asking.** Its row says so, and its menu offers "Ask me first". From My account, only the person it belongs to can change it.
+- **Depuis Mon compte, un ancien assistant ne peut plus passer de « demander » à « agir ».** Un assistant qui agit déjà seul n'est pas touché : rien ne lui est retiré.
+- **(English) From My account, an older assistant can no longer be moved from "ask" to "act".** An assistant that already acts alone is not touched: nothing is taken from it.
+- **Site public : un titre raccourci se lit en entier.** Un titre de carte ou de résultat de recherche qu'un skin raccourcit porte son texte complet dans une info-bulle.
+- **(English) Public site: a shortened title can be read in full.** A card or search result title that a skin shortens carries its full text in a tooltip.
+
+### Pour les développeurs
+
+- Un skin de site peut déclarer `pageBackground` (au plus 6 couches, même format que `defaults.background`) : le fond que sa feuille de style peint. Les modules le lisent avec `ctx.theme.background` (`{ layers, skin }`, lecture seule, sans droit).
+- Les modules lisent aussi les polices de la bibliothèque du cœur avec `ctx.api.fonts.library()`. Sur un cœur plus ancien, ces deux membres sont absents et la clé `pageBackground` est ignorée avec un avertissement : un module peut se replier sur une couleur unie.
+- **(English)** A site skin can declare `pageBackground` (up to 6 layers, same format as `defaults.background`): the background its style sheet paints. Modules read it with `ctx.theme.background` (`{ layers, skin }`, read only, no permission).
+- **(English)** Modules also read the core's font library with `ctx.api.fonts.library()`. On an older core both members are absent and the `pageBackground` key is ignored with a warning: a module can fall back to a plain colour.
+- Le format des fonds gagne un type de couche, `stripes` (lignes répétées), et un champ, `height`, sur un dégradé `linear`. Un cœur plus ancien refuse `stripes` et ignore `height`.
+- **(English)** The background format gains one layer type, `stripes` (repeated lines), and one field, `height`, on a `linear` gradient. An older core refuses `stripes` and ignores `height`.
+- `setOwnPersonalApproval(…, "direct")` refuse un ancien accès (`direct_old`) et l'écrit dans le journal ; un ancien accès déjà sur « agir » n'est pas modifié.
+- **(English)** `setOwnPersonalApproval(…, "direct")` refuses an older access (`direct_old`) and writes it in the journal; an older access already on "act" is left as it is.
+
 ## 0.67.0 — 2026-12-26
 
 **En bref.** Les écrans d'administration montrent d'abord l'essentiel : un seul bouton plein par écran, des listes régulières, des onglets qui défilent, un sélecteur de langue pour le nom du site. Les assistants IA gagnent une liste complète, des textes exacts et un réglage « agir sans demander » mieux protégé. Aucun droit déjà acquis n'est retiré.
