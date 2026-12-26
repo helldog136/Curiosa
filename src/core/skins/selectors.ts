@@ -382,6 +382,8 @@ export type Subject = {
   part: string | null;
   /** Le sujet est un menu fermé : `[data-open="false"]` ou `:not([data-open="true"])`. */
   closed: boolean;
+  /** Une pièce `card` ou `list-item` figure dans le sélecteur (le sujet y est, ou en est un descendant) : seul endroit où `line-clamp` est permis. */
+  inCard: boolean;
 };
 
 export function analyzeSubject(x: Complex): Subject {
@@ -402,6 +404,10 @@ export function analyzeSubject(x: Complex): Subject {
     region: a.region ?? null,
     part: a.part ?? null,
     closed,
+    inCard: x.compounds.some((c) => {
+      const k = anchorOf(c).part;
+      return k === "card" || k === "list-item";
+    }),
   };
 }
 
