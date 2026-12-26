@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { useTestDb } from "../helpers/db.mjs";
 import { accessOfKind, approvalTable, people, signedIn } from "../helpers/approvalTable.mjs";
 
-// The screens of "ask me first / act without asking": the list of Admin > AI assistants > Requests shows every access whoever it belongs to, the page of an access offers the choice to
+// The screens of "ask me first / act without asking": the list of Admin > AI assistants shows every access whoever it belongs to (one list since ADR 0013: the choice itself is on the page of each access), the page of an access offers the choice to
 // the person it belongs to, the texts say what the setting does, and the site switch says that it is off. NO RIGHT CHANGES: the first test compares every decision and every
 // write with the table computed on dev before the change. Real pages, real server actions, real database; the session is chosen by the test.
 // eslint-disable-next-line react-hooks/rules-of-hooks -- useTestDb is not a React hook
@@ -19,7 +19,7 @@ const V = await import("@/core/personalAi/approvalView").catch(() => null); // a
 const { getAdminTranslator } = await import("@/core/i18n/request");
 const { setApprovalAction } = await import(`${PANEL}/assistants/requestsActions.ts`);
 const { setMyAccessApprovalAction } = await import(`${PANEL}/account/actions.ts`);
-const { RequestsTab } = await import(`${PANEL}/assistants/RequestsTab.tsx`);
+const { AssistantList } = await import(`${PANEL}/assistants/AssistantList.tsx`);
 const { default: AccessPage } = await import(`${PANEL}/assistants/[id]/page.tsx`);
 const { MyAccessesCard } = await import(`${PANEL}/account/MyAccessesCard.tsx`);
 const { areaEditorView } = await import(`${PANEL}/assistants/areaViews.tsx`);
@@ -30,12 +30,14 @@ after(() => { globalThis.curiosaTestSession = null; return db.close(); });
 
 const tr = async (locale) => (await getAdminTranslator(locale)).t;
 const text = (html) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
-const list = async (viewer, locale = "en") => renderToStaticMarkup(await RequestsTab({ t: await tr(locale), locale, defaultLocale: "en", viewerId: viewer.id, owner: viewer === U.owner }));
-const rowsOf = (html) => html.match(/<li[^>]*data-testid="ai-token-row"[^]*?(?=<li[^>]*data-testid="ai-token-row"|<\/ul>)/g) ?? [];
-const rowOf = (html, name) => rowsOf(html).find((r) => text(r).includes(name));
+const list = async (viewer, locale = "en") => renderToStaticMarkup(await AssistantList({ t: await tr(locale), viewerId: viewer.id, owner: viewer === U.owner }));
+const rowsOf = (html) => html.match(/<tr[^>]*data-testid="assistant-row"[^]*?<\/tr>/g) ?? [];
+const rowOf = (html, name) => rowsOf(html).find((r) => text(r).startsWith(name));
 const sheet = async (viewer, id) => { signedIn(viewer); return renderToStaticMarkup(await AccessPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })); };
 const card = (html) => html.match(/<section[^>]*data-testid="maintenance-approval"[^]*?<\/section>/)?.[0] ?? "";
 const switchTo = (allowDirect) => POL.setPersonalPolicy({ allowDirect });
+const mode = (row) => row.match(/data-mode="(\w+)"/)[1];
+const controlOf = async (viewer, name) => (await V.approvalView(viewer.id, await db.prisma.apiToken.findFirst({ where: { name: { startsWith: name } } }))).control;
 const checked = (html) => html.match(/aria-checked="true"[^>]*data-value="(\w+)"/)?.[1];
 
 test("NO RIGHT CHANGED: every decision (access x action x setting x site switch) and every write (who x access x screen) is the one of dev before this change", async () => {
@@ -61,30 +63,28 @@ test("the list shows every access that is not removed, whoever it belongs to, wi
   const rows = rowsOf(html);
   assert.equal(rows.length, 5, "all but the removed one");
   assert.ok(!text(html).includes("Retiré"));
-  assert.match(rowOf(html, "Matin"), /data-control="own"/);
+  assert.equal(await controlOf(U.owner, "Matin"), "own");
   assert.match(text(rowOf(html, "Matin")), /etoile_nord/);
-  assert.equal(checked(rowOf(html, "Matin")), "human");
-  assert.match(rowOf(html, "Nuit"), /data-control="admin"/);
-  assert.equal(checked(rowOf(html, "Nuit")), "direct");
-  assert.match(rowOf(html, "Seul"), /data-control="admin"/);
+  assert.equal(mode(rowOf(html, "Matin")), "human");
+  assert.equal(await controlOf(U.owner, "Nuit"), "admin");
+  assert.equal(mode(rowOf(html, "Nuit")), "direct");
+  assert.equal(await controlOf(U.owner, "Seul"), "admin");
   assert.match(text(rowOf(html, "Seul")), /No owner/);
   const other = rowOf(html, "Atelier");
-  assert.match(other, /data-control="read"/);
+  assert.equal(await controlOf(U.owner, "Atelier"), "read");
   assert.match(text(other), /lune_douce.*Acts without asking/);
-  assert.doesNotMatch(other, /role="radiogroup"/, "someone else's key: the state only");
+  assert.doesNotMatch(html, /role="radiogroup"/, "the list shows the state; the choice is on the page of the access");
   const connection = rowOf(html, "claude.ai");
   assert.match(text(connection), /Asks first/);
-  assert.doesNotMatch(connection, /role="radiogroup"/);
   assert.doesNotMatch(text(html), /No Maintenance assistant/);
-  // the same list for the person of the other key: the controls follow the viewer
-  const seen = await list(U.coordinator);
-  assert.match(rowOf(seen, "Atelier"), /data-control="own"/);
-  assert.match(rowOf(seen, "Matin"), /data-control="read"/);
-  assert.match(rowOf(seen, "Nuit"), /data-control="admin"/, "may still be put back on asking first");
-  assert.match(rowOf(seen, "Seul"), /data-control="read"/, "cannot be raised by this person: no choice that the server refuses");
+  // for the person of the other key, what may be chosen follows the viewer
+  assert.equal(await controlOf(U.coordinator, "Atelier"), "own");
+  assert.equal(await controlOf(U.coordinator, "Matin"), "read");
+  assert.equal(await controlOf(U.coordinator, "Nuit"), "admin", "may still be put back on asking first");
+  assert.equal(await controlOf(U.coordinator, "Seul"), "read", "cannot be raised by this person: no choice that the server refuses");
 });
 
-test("the list: levels by area count, an access with no upkeep action is left out, a pause or a person who lost the right is shown and never offers a choice that is refused", async () => {
+test("the list: levels by area count, an access with no upkeep action and an ended connection are in it too (the one list), a pause or a person who lost the right is shown and never offers a choice that is refused", async () => {
   U = await people(db);
   await switchTo(true);
   const { createToken, findTokenId } = await import("@/core/services/mcp/tokens");
@@ -98,7 +98,8 @@ test("the list: levels by area count, an access with no upkeep action is left ou
   await accessOfKind(db, "oauth", U.owner, "ended");
   await db.prisma.oAuthGrant.updateMany({ data: { absoluteExpiresAt: new Date(Date.now() - 1000) } });
   const html = await list(U.owner);
-  assert.deepEqual(rowsOf(html).map((r) => text(r).split(" ")[0]).sort(), ["Par", "Pause", "Perdu"]);
+  assert.deepEqual(rowsOf(html).map((r) => text(r).split(" ")[0]).sort(), ["Contenu", "Par", "Pause", "Perdu", "claude.ai"]);
+  assert.match(text(rowOf(html, "claude.ai")), /Expired/);
   assert.match(text(rowOf(html, "Par domaine")), /No risky action/);
   assert.match(text(rowOf(html, "Pause")), /Paused/);
   assert.match(text(rowOf(html, "Perdu")), /Stopped/);
@@ -213,7 +214,7 @@ test("the site switch off is said in one line where the choice is looked for, wi
   for (const html of [await sheet(U.owner, a), await account(U.owner)]) {
     assert.equal(off(html).length, 1);
     assert.match(off(html)[0], /Acting without asking is off for personal accesses\./);
-    assert.match(off(html)[0], /href="\/admin\/assistants\?tab=requests#act-alone"/);
+    assert.match(off(html)[0], /href="\/admin\/assistants#act-alone"/);
   }
   for (const html of [await sheet(U.coordinator, b), await account(U.coordinator), await list(U.coordinator)]) {
     assert.equal(off(html).length, 1);

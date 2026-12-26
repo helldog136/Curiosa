@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { prisma } from "@/core/db";
 import { audit } from "@/core/permissions";
-import { accessHref, ASSISTANTS_HREF, TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
+import { accessHref, TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
 import { ACCOUNT_HREF } from "@/core/adminLinks";
 import { turnActWithoutAskingOff, turnActWithoutAskingOn } from "@/core/personalAi/direct";
 import { setFullPowers, setPersonalKeyFullPowers } from "@/core/services/mcp/fullPowers";
@@ -12,6 +12,7 @@ import { checkPersonalPassword } from "@/core/personalAi/service";
 import { KEY_KIND } from "@/core/services/mcp/tokens";
 import { removalConfirmed } from "@/components/admin/removalConfirm";
 import type { ActionState } from "@/components/admin/ActionForm";
+import { revalidateAssistants } from "./revalidate";
 
 /**
  * FULL POWERS of an access (core 0.35.0, services/mcp/fullPowers.ts): OWNER only, in the admin, and ONLY here. Not the technical coordination (which holds
@@ -36,13 +37,13 @@ export async function setFullPowersAction(tokenId: string, on: boolean, typedNam
       if (pw !== "ok") return { errors: { password: t(pw === "limited" ? "myai.error.limited" : "account.wrongPassword") } };
       if (!(await setPersonalKeyFullPowers(row.id))) return { errors: { name: t("fullpowers.err.gone") } };
       await audit(user.email, "mcp.fullpowers.on", `${row.name} (personal key of ${(await prisma.user.findUnique({ where: { id: row.ownerId! }, select: { name: true } }))?.name ?? "?"}), given by ${user.name}`);
-      revalidatePath(ASSISTANTS_HREF); revalidatePath(TEAM_HREF); revalidatePath(ACCOUNT_HREF); revalidatePath(accessHref(row.id));
+      revalidateAssistants(); revalidatePath(TEAM_HREF); revalidatePath(ACCOUNT_HREF); revalidatePath(accessHref(row.id));
       return { ok: t("fullpowers.done.on", { name: row.name }) };
     }
   }
   if (!(await setFullPowers(row.id, on))) return { errors: { name: t("fullpowers.err.gone") } };
   await audit(user.email, on ? "mcp.fullpowers.on" : "mcp.fullpowers.off", row.name);
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(TEAM_HREF);
   revalidatePath(accessHref(row.id));
   return { ok: t(on ? "fullpowers.done.on" : "fullpowers.done.off", { name: row.name }) };
@@ -75,7 +76,7 @@ export async function setActAloneAction(on: boolean, password?: string): Promise
     const r = await turnActWithoutAskingOff(user.id);
     if (!r.ok) return { error: t("error.generic") };
   }
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(TEAM_HREF);
   revalidatePath(ACCOUNT_HREF);
   return { on, ok: t(on ? "actalone.done.on" : "actalone.done.off") };

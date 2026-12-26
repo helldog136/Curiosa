@@ -237,7 +237,7 @@ test("owner only, journalled with the owner as actor; no MCP tool and no other f
   const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AccessTab.tsx", "utf8");
   assert.match(tab, /\{owner && <UploadLiftBanner/);
   assert.match(tab, /\{owner && <UploadLimits/);
-  assert.match(fs.readFileSync("src/app/admin/(panel)/assistants/page.tsx", "utf8"), /owner=\{isOwner\(user\)\}/);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/assistants/settings/page.tsx", "utf8"), /owner=\{isOwner\(ctx\.user\)\}/);
 });
 
 test("texts: EN and FR in exact parity (keys and variables); the journal lines have a label", () => {

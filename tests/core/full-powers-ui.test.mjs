@@ -90,7 +90,7 @@ test("wiring: the chip is on the access row and the page header while any access
   assert.match(row, /data-testid="fullpowers-chip"/);
   assert.match(row, /ui\.chipDanger/);
   assert.match(row, /full && t\("fullpowers\.chip"\)/, "searchable");
-  const page = read(`${PANEL}/assistants/page.tsx`);
+  const page = read(`${PANEL}/assistants/AssistantsShell.tsx`);
   assert.match(page, /fullPowers\.length > 0/);
   assert.match(page, /<AttentionCard[^>]*testid="fullpowers-banner"/);
   assert.match(page, /\{owner && <form action=\{turnOffFullPowersAction/);
@@ -104,8 +104,9 @@ test("wiring: the chip is on the access row and the page header while any access
   assert.match(access, /<HelpTip[^>]*always/);
 });
 
-test("the access page, the row and the requests tab compute rights WITH the switch (nothing is read from a stored list)", () => {
-  for (const f of [`${PANEL}/assistants/[id]/page.tsx`, `${PANEL}/users/assistantMembers.tsx`, `${PANEL}/assistants/RequestsTab.tsx`]) assert.match(read(f), /fullPowers/, f);
+test("the access page, the row and the list compute rights WITH the switch (nothing is read from a stored list)", () => {
+  for (const f of [`${PANEL}/assistants/[id]/page.tsx`, `${PANEL}/users/assistantMembers.tsx`]) assert.match(read(f), /fullPowers/, f);
+  assert.match(read("src/core/personalAi/assistantList.ts"), /\.\.\.\(await accessOfRow\(row\)\)/, "the list reads the access as a request does, switch included");
   assert.ok(!/fullPowers[^;\n]*grants\[/.test(read("src/core/services/mcp/access.ts")), "the switch never writes into the grants");
   assert.match(read("src/core/services/mcp/server.ts"), /token\.fullPowers && dangerousUnderFullPowers\(tool\)/);
 });

@@ -176,9 +176,9 @@ test("reading the accesses list sweeps first: no 'Owner removed' state can be sh
   const made = await PA.createPersonalAccess(camille.id, { password: PASSWORD, name: "Gone" });
   await db.prisma.$executeRawUnsafe(`DELETE FROM "User" WHERE "id" = '${camille.id}'`); // test setup: raw delete, no hook
   const t = makeTranslator("en", "en");
-  const { OwnersTab } = await import("../../src/app/admin/(panel)/assistants/OwnersTab.tsx");
-  const page = await renderAsync(React.createElement(OwnersTab, { t, viewerId: boss.id }));
-  assert.ok((await row(made.id)).revokedAt, "the By person tab swept");
+  const { AssistantList } = await import("../../src/app/admin/(panel)/assistants/AssistantList.tsx");
+  const page = await renderAsync(React.createElement(AssistantList, { t, viewerId: boss.id }));
+  assert.ok((await row(made.id)).revokedAt, "the list swept");
   assert.ok(!page.includes(">Gone<") && !/Owner removed/.test(page));
   assert.match(page, /No owner/);
   // the legacy one: not revoked, still answers, same tools, same grants, still ownerless
@@ -192,19 +192,19 @@ test("reading the accesses list sweeps first: no 'Owner removed' state can be sh
   assert.equal((await audits("mcp.personal.revoke")).length, 1);
 });
 
-test("the By person table offers Pause and Remove, never a control that changes the owner; there is no assignment panel", async () => {
+test("the list offers Pause and Remove, never a control that changes the owner; there is no assignment panel", async () => {
   const boss = await mk("etoile_nord", "owner");
   const camille = await mk("camille", "admin");
   const made = await PA.createPersonalAccess(camille.id, { password: PASSWORD, name: "Claude" });
   await T.createToken("Legacy", "read", "o");
   const t = makeTranslator("en", "en");
-  const { OwnersTab } = await import("../../src/app/admin/(panel)/assistants/OwnersTab.tsx");
-  const page = await renderAsync(React.createElement(OwnersTab, { t, viewerId: boss.id }));
-  const [panel, table] = page.split('data-testid="owners-table"');
+  const { AssistantList } = await import("../../src/app/admin/(panel)/assistants/AssistantList.tsx");
+  const page = await renderAsync(React.createElement(AssistantList, { t, viewerId: boss.id }));
+  const [panel, table] = page.split('data-testid="assistants-table"');
   assert.ok(table, "the table is rendered after the panel");
   assert.ok(!/<select/.test(table), "no select in the table");
   assert.ok(!table.includes(`id="owner-${made.id}"`) && !/Choose an owner|Change the owner|Another owner/.test(table));
-  assert.match(table, /data-testid="owners-pause"/);
+  assert.match(table, /data-testid="assistant-pause"/);
   assert.match(table, /Remove the access/);
   assert.ok(!panel.includes('data-testid="assign-row"') && !panel.includes("assign-owners"), "no assignment panel: the 0.49 migration gives the owner");
   // the person menu of the team page and the sheet carry no owner picker either

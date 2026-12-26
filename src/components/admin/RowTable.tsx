@@ -22,7 +22,7 @@ export type TableRow = {
   testid?: string;
 };
 
-export function RowTable({ scope, columns, rows, actionsLabel, testid }: { scope: string; columns: RowColumn[]; rows: TableRow[]; actionsLabel: string; testid?: string }) {
+export function RowTable({ scope, columns, rows, actionsLabel, actionsWidth = "w-[15.5rem]", testid }: { scope: string; columns: RowColumn[]; rows: TableRow[]; actionsLabel: string; /** Width of the actions column (Tailwind class), when the buttons of the rows need less than the usual room. */ actionsWidth?: string; testid?: string }) {
   const hasActions = rows.some((r) => r.actions);
   return (
     <div className="relative max-sm:overflow-x-auto sm:overflow-x-clip">
@@ -30,7 +30,7 @@ export function RowTable({ scope, columns, rows, actionsLabel, testid }: { scope
       <thead role="rowgroup" className="text-muted max-sm:sr-only">
         <tr role="row">
           {columns.map((c) => <th key={c.key} role="columnheader" scope="col" className={`px-3 py-2 font-medium ${c.width ?? ""}`}>{c.label}</th>)}
-          {hasActions && <th role="columnheader" scope="col" className="w-[15.5rem] px-3 py-2"><span className="sr-only">{actionsLabel}</span></th>}
+          {hasActions && <th role="columnheader" scope="col" className={`${actionsWidth} px-3 py-2`}><span className="sr-only">{actionsLabel}</span></th>}
         </tr>
       </thead>
       <tbody role="rowgroup" className="max-sm:block">

@@ -72,7 +72,7 @@ test("journal d'audit : toute action écrite par le code est dans la liste (sino
 });
 
 test("pages d'admin : chaque clé de traduction écrite en dur dans ces pages existe en français et en anglais", () => {
-  const files = ["page.tsx", "users/page.tsx", "backup/page.tsx", "updates/page.tsx", "account/page.tsx", "audit/page.tsx", "assistants/page.tsx", "assistants/AccessTab.tsx", "users/assistantMembers.tsx", "assistants/RequestsTab.tsx", "assistants/HistoryTab.tsx", "assistants/AssistantTabs.tsx", "assistants/[id]/page.tsx", "mode/page.tsx", "modules/page.tsx", "modules/[id]/page.tsx"];
+  const files = ["page.tsx", "users/page.tsx", "backup/page.tsx", "updates/page.tsx", "account/page.tsx", "audit/page.tsx", "assistants/page.tsx", "assistants/AssistantsShell.tsx", "assistants/AssistantList.tsx", "assistants/MasterSwitch.tsx", "assistants/AccessTab.tsx", "users/assistantMembers.tsx", "assistants/RequestsTab.tsx", "assistants/HistoryTab.tsx", "assistants/AssistantTabs.tsx", "assistants/[id]/page.tsx", "mode/page.tsx", "modules/page.tsx", "modules/[id]/page.tsx"];
   for (const f of files) {
     for (const m of read(`${PANEL}/${f}`).matchAll(/\bt\("([a-zA-Z0-9_.-]+)"/g)) {
       assert.ok(m[1] in fr, `${f} : « ${m[1]} » manque en français`);
@@ -120,9 +120,10 @@ test("sauvegarde : le détail technique (openssl) est réservé au mode avancé,
 });
 
 test("Assistants IA : réglages communs, suspension confirmée ; ajout et retrait dans l'Équipe, confirmés, états vides qui expliquent", () => {
-  const page = read(`${PANEL}/assistants/AccessTab.tsx`);
-  assert.ok(page.indexOf('"team.ai.where.title"') < page.indexOf('"assistants.master.title"'), "renvoi vers l'Équipe, puis suspension générale");
-  assert.match(page, /ConfirmButton message=\{t\("assistants\.master\.confirm"\)\}/);
+  const shell = read(`${PANEL}/assistants/AssistantsShell.tsx`);
+  assert.ok(shell.indexOf("<MasterSwitch") > 0 && shell.indexOf("<MasterSwitch") < shell.indexOf("<AssistantTabs"), "suspension générale au-dessus des onglets, sur chaque vue");
+  assert.match(read(`${PANEL}/assistants/AssistantList.tsx`), /newAccessHref\(\)/, "la liste mène au formulaire d'ajout de l'Équipe");
+  assert.match(read(`${PANEL}/assistants/MasterSwitch.tsx`), /ConfirmButton message=\{t\("assistants\.master\.confirm"\)\}/);
   const team = read(`${PANEL}/users/page.tsx`);
   assert.ok(team.indexOf("<McpTokenCreator") > 0 && team.indexOf('testid="assistants-none"') < 0, "ajout dans l'Équipe, un seul chemin (le bouton du haut) : pas de second « Ajouter un assistant IA »");
   assert.match(read(`${PANEL}/users/assistantMembers.tsx`), /ConfirmButton menu message=\{c \? t\("myai\.oauth\.removeConfirm", \{ name: k\.name \}\) : t\("assistants\.revokeConfirm", \{ name: k\.name \}\)\}/);

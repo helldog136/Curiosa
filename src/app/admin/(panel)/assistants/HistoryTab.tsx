@@ -8,7 +8,7 @@ import { StatusPill } from "@/components/admin/StatusPill";
 import { searchText } from "@/core/adminkit/search";
 import { describeRequest } from "./requestsShared";
 
-/** Onglet « Historique » : les demandes déjà traitées et ce que vos IA ont fait directement. La liste complète est dans le journal d'audit. */
+/** "History" view: the requests already answered and what the assistants did directly. The full list is in the audit journal. */
 export async function HistoryTab({ t, locale, defaultLocale, advanced }: { t: Translator; locale: string; defaultLocale: string; advanced: boolean }) {
   const [requests, names] = await Promise.all([listRequests(), moduleNames(locale, defaultLocale)]);
   const name = (id: string) => names.get(id) ?? id;
