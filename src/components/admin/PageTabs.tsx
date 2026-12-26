@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { focusFirstError } from "./FieldErrors";
 import { REVEAL_EVENT } from "./reveal";
 import { errorTabToShow, keyTarget, leaveNeedsConfirm, withTab } from "./pageTabsModel";
 import { hasUnsavedChanges } from "./leaveGuard";
+import { TabScroller } from "./TabScroller";
 
 /** `group: "module"` (core 0.12.0): a tab of the module as a whole (Settings, General, History). See `groupTabs` in core/modules/tabs.ts. */
 export type PageTab = { id: string; label: string; group?: "content" | "module" };
@@ -20,7 +21,7 @@ export type PageTabsLabels = { modified: string; error: string; leave: string; l
  *    par-dessus une liste (`history="replace"`), l'adresse est remplacée pour que « Fermer » (retour arrière) ferme bien la fenêtre. Ni cookie ni stockage.
  *  - Un point sur l'onglet modifié (formulaire `data-dirty`) ; un point ROUGE sur l'onglet qui a une erreur (champ `aria-invalid`, champ refusé par le
  *    navigateur, bandeau d'erreur) ; une erreur qui apparaît dans un onglet caché y fait basculer et met le focus sur le premier champ en erreur.
- *  - Mobile : la rangée défile horizontalement et reste collée en haut de l'écran (sous la barre du menu) ; l'onglet actif est toujours ramené dans la vue.
+ *  - La rangée défile horizontalement (TabScroller : un fondu sur le bord où il reste des onglets cachés, l'onglet actif toujours ramené dans la vue) et reste collée en haut de l'écran (sous la barre du menu).
  *  - Quitter la page par un lien avec des modifications non enregistrées demande confirmation (la fermeture de l'onglet du navigateur est gardée par ActionForm).
  */
 export function PageTabs({ tabs, initial, labels, history = "push", surface = "page", lead, split, groupLabel, children }: {
@@ -84,34 +85,6 @@ export function PageTabs({ tabs, initial, labels, history = "push", surface = "p
     writeUrl(id, opts.mode ?? history);
     if (opts.focus) document.getElementById(`tab-${id}`)?.focus();
   }, [known, writeUrl, history]);
-
-  // L'onglet actif toujours visible dans la rangée (mobile : rangée qui défile), sans faire défiler la page.
-  useLayoutEffect(() => {
-    const el = row.current;
-    const tab = document.getElementById(`tab-${active}`);
-    if (!el || !tab) return;
-    const scroller = el.querySelector<HTMLElement>("[data-tabs-scroller]");
-    if (!scroller) return;
-    const left = tab.offsetLeft - scroller.offsetLeft;
-    if (left < scroller.scrollLeft + 8 || left + tab.offsetWidth > scroller.scrollLeft + scroller.clientWidth - 8) {
-      scroller.scrollTo({ left: Math.max(0, left - 24), behavior: "auto" });
-    }
-  }, [active]);
-
-  // Rangée qui déborde (téléphone) : un fondu sur le bord où il reste des onglets cachés, pour montrer qu'elle défile.
-  const [fade, setFade] = useState({ left: false, right: false });
-  useEffect(() => {
-    const scroller = row.current?.querySelector<HTMLElement>("[data-tabs-scroller]");
-    if (!scroller) return;
-    const update = () => {
-      const next = { left: scroller.scrollLeft > 1, right: scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1 };
-      setFade((f) => (f.left === next.left && f.right === next.right ? f : next));
-    };
-    update();
-    scroller.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => { scroller.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
-  }, []);
 
   // Points « modifié » / « erreur » : lus dans la page (formulaires `data-dirty`, champs `aria-invalid`, bandeaux d'erreur), à chaque changement.
   useEffect(() => {
@@ -228,9 +201,7 @@ export function PageTabs({ tabs, initial, labels, history = "push", surface = "p
       <style>{css}</style>
       <div ref={row} data-testid="page-tabs-row" style={{ top: "var(--tabs-top, 0px)" }}
         className={`sticky z-20 ${bleed} border-b border-line/80 bg-opacity-95 pt-1 backdrop-blur`}>
-        <div data-tabs-scroller="" data-fade-left={fade.left ? "1" : undefined} data-fade-right={fade.right ? "1" : undefined}
-          style={fade.left || fade.right ? { maskImage: `linear-gradient(to right, ${fade.left ? "transparent, black 2rem" : "black"}, ${fade.right ? "black calc(100% - 2.5rem), transparent" : "black"})` } : undefined}
-          className="-mb-px flex items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <TabScroller activeKey={active} className="flex items-stretch gap-1">
           {lead && (
             <a href={lead.href} className="flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-[15px] font-medium text-muted hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent">
               {lead.label}<span aria-hidden className="ml-1.5 text-xs">↗</span>
@@ -249,7 +220,7 @@ export function PageTabs({ tabs, initial, labels, history = "push", surface = "p
               </>
             ) : tabs.map(renderTab)}
           </div>
-        </div>
+        </TabScroller>
       </div>
       {children}
     </div>
