@@ -112,7 +112,7 @@ test("the page of an access: the person it belongs to gets the choice of their a
   const id = await accessOfKind(db, "personal", U.coordinator, "Atelier");
   const own = card(await sheet(U.coordinator, id));
   assert.match(own, /role="radiogroup"/);
-  assert.match(text(own), /Changes to the site name, contact e-mail, menu and home page/);
+  assert.match(text(own), /Changes to the site settings, menu and home page/);
   assert.equal(checked(own), "human");
   const seen = card(await sheet(U.owner, id));
   assert.doesNotMatch(seen, /role="radio/);
@@ -194,7 +194,7 @@ test("the text of \"Manage\" says what the setting does for this kind of access:
   assert.match(personal, /All other requests wait for your approval/);
   assert.doesNotMatch(personal, /[Uu]pdates|[Uu]ninstall|publish/);
   assert.match(catalogue(fr, { strict: true, mode: "direct" }), /Toutes les autres demandes attendent votre accord/);
-  assert.match(catalogue(en, { strict: false, mode: "direct" }), /Updates, uninstalls, look changes, publishing and deletions are done right away/, "a legacy access: unchanged, and true");
+  assert.match(catalogue(en, { strict: false, mode: "direct" }), /Updates, uninstalls, look changes, publishing and deletions are done right away/, "a legacy access");
   for (const strict of [true, false]) assert.match(catalogue(en, { strict, mode: "human" }), /The other requests wait for your approval too/);
   // every field that `site_settings_set` accepts is named
   const { SITE_SETTINGS_INPUT } = await import("@/core/maintenance/siteSettings");

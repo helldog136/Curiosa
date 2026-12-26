@@ -10,12 +10,10 @@ import { createToken, findTokenId, getTokenGrants, KEY_KIND, saveTokenGrants, sa
 import { buildPreset, presetLevels } from "@/core/services/mcp/presets";
 import type { AreaLevels, AreaPreset } from "@/core/services/mcp/categories";
 import { connectionsOf } from "@/core/oauth/connections";
-import { getApprovalModes, setApprovalMode } from "@/core/maintenance/settings";
 import { fullPowersIds } from "@/core/services/mcp/fullPowers";
 import { resolvePersonalOwner } from "./owner";
 import { revokeAccess } from "./revoke";
-import { getPersonalPolicy } from "./policy";
-import { approvalSubject, directRefusal } from "@/core/maintenance/approval";
+import { getApprovalModes } from "./approvalService";
 import { record } from "../auditRecord";
 
 /**
@@ -304,25 +302,6 @@ export async function setOwnPersonalGrants(userId: string, tokenId: string, gran
   await saveTokenGrants(row.id, clipped);
   await journal(user.email, "mcp.personal.rights", `${row.name}: ${Object.values(clipped).filter(Boolean).length} on`);
   return { ok: true, on: Object.values(clipped).filter(Boolean).length };
-}
-
-/**
- * "Ask me first" (default) or "act without asking" for one of the person's own accesses. "Act without asking" needs ALL of: the site switch is on (`allowDirect`, set only by the
- * owner of the site: ./direct.ts), the access is a KEY (an OAuth connection always asks: `direct_oauth`), and the person is
- * still allowed to have one (an inert access changes nothing). "Ask first" is always possible for an active access.
- */
-export async function setOwnPersonalApproval(userId: string, tokenId: string, mode: "human" | "direct"): Promise<PersonalResult> {
-  const user = await prisma.user.findUnique({ where: { id: String(userId ?? "") }, select: { id: true, name: true, email: true } });
-  const row = user ? await ownAccess(user.id, tokenId) : null;
-  if (!user || !row) return { ok: false, reason: "missing" };
-  if (!(await resolvePersonalOwner(user.id)).active) return { ok: false, reason: "not_allowed" };
-  if (mode === "direct") {
-    const refusal = directRefusal(await approvalSubject(row.id), (await getPersonalPolicy()).allowDirect);
-    if (refusal) return { ok: false, reason: refusal };
-  }
-  await setApprovalMode(row.id, mode === "direct" ? "direct" : "human");
-  await journal(user.email, "mcp.personal.approval", `${user.name}: ${row.name} ${mode === "direct" ? "now acts without asking" : "now asks first"}`);
-  return { ok: true };
 }
 
 /**

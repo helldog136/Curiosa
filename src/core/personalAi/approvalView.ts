@@ -1,10 +1,10 @@
 import { prisma } from "@/core/db";
 import { approvalContext, approvalSubject, directRefusal } from "@/core/maintenance/approval";
-import type { ApprovalMode } from "@/core/maintenance/settings";
 import { connectionsOf } from "@/core/oauth/connections";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { ALWAYS_LISTED, canUse, type AccessToken } from "@/core/services/mcp/access";
 import { accessOfRow, OAUTH_KIND } from "@/core/services/mcp/tokens";
+import type { ApprovalMode } from "./approvalService";
 import { sweepOrphanedAccesses } from "./lifecycle";
 import { resolvePersonalOwner } from "./owner";
 import { ownerNames } from "./owners";
@@ -14,8 +14,8 @@ import { mayRaise } from "./raise";
 /**
  * WHAT THE SCREENS SHOW OF "ask me first / act without asking". Reading only: nothing here decides or changes a right. The mode comes from the rule the run reads
  * (`approvalContext`), and `control` only says which existing server action would accept this viewer, so that no screen draws a choice that is refused (R35):
- *   - "own": the viewer owns this strict personal key, the site switch is on and the viewer may still have an access: `setMyAccessApprovalAction` (setOwnPersonalApproval);
- *   - "admin": a legacy or independent access that the viewer may raise, or may at least put back on "ask first": `setApprovalAction`;
+ *   - "own": the viewer owns this strict personal key, the site switch is on and the viewer may still have an access: `setMyAccessApprovalAction` (`setOwnPersonalApproval`);
+ *   - "admin": a legacy or independent access that the viewer may raise, or may at least put back on "ask first": `setApprovalAction` (`setApprovalAsManager`);
  *   - "read": nobody else chooses here; the state is shown.
  * Each action checks everything again.
  */

@@ -38,7 +38,7 @@ export function approvalLabels(t: Translator, name: string): ApprovalLabels {
 }
 
 /**
- * (T-038) The texts of the choice for a PERSONAL access: what "act without asking" changes for it is the identity of the site (name, contact e-mail, menu, home page),
+ * (T-038) The texts of the choice for a PERSONAL access: what "act without asking" changes for it is every field of `site_settings_set`, the menu and the home page,
  * and the confirmation names exactly that list. Never the list of what already needs no approval (redirects, images, module settings).
  */
 export function personalApprovalLabels(t: Translator, name: string): ApprovalLabels {

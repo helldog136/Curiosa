@@ -57,7 +57,7 @@ export async function turnOffFullPowersAction(tokenId: string): Promise<void> {
 export type ActAloneState = { on?: boolean; ok?: string; error?: string; errors?: { password?: string } };
 
 /**
- * THE SITE SWITCH "Let an assistant act without asking" (T-038, personalAi/direct.ts): OWNER only (`adminCtx("owner")`), never the right `core:mcp.tokens`, and never an
+ * THE SITE SWITCH "Let personal accesses act without asking" (T-038, personalAi/direct.ts): OWNER only (`adminCtx("owner")`), never the right `core:mcp.tokens`, and never an
  * assistant: no MCP tool and no module reaches this file. Turning it on asks for the owner's password again (checked in the service, with its limit of wrong answers);
  * turning it off is one click and sends every access that acted without asking back to asking first. The older `setPersonalPolicyAction`, which any holder of
  * `core:mcp.tokens` could call, is gone.

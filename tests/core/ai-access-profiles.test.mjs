@@ -262,8 +262,8 @@ test("approbation des actions à risque : deux choix côte à côte, l'état cou
   assert.match(page, /<ApprovalSetting t=\{t\} id=\{id\} name=\{row\.name\} view=\{approval\}/);
   assert.match(read("src/app/admin/(panel)/assistants/ApprovalSetting.tsx"), /<ApprovalChoice current=\{view\.mode\}/);
   assert.doesNotMatch(page, /aim\.approval\.direct"\)\}<\/ConfirmButton>|aim\.approval\.human"\)\}<\/PendingButton>/, "plus de bouton-verbe");
-  assert.match(read("src/app/admin/(panel)/assistants/requestsActions.ts"), /setApprovalModeAs\(user\.id, row\.id, next\)/, "même réglage, même valeur stockée");
-  assert.match(en["aim.approval.installNote"], /Installing a module or adding another copy always asks for your approval, whatever you choose\./);
+  assert.match(read("src/app/admin/(panel)/assistants/requestsActions.ts"), /setApprovalAsManager\(\{ id: user\.id, email: user\.email \}, String\(tokenId\), mode\)/, "même réglage, même valeur stockée");
+  assert.match(en["aim.approval.installNote"], /Installing a module or a skin and adding a copy always ask for your approval\. So does updating a skin\./);
   assert.match(en["aim.approval.ask"], /recommended/);
 });
 

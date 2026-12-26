@@ -7,7 +7,7 @@ import { setMyAccessApprovalAction } from "../account/actions";
 import { approvalLabels, personalApprovalLabels } from "./[id]/grantsLabels";
 import { setApprovalAction } from "./requestsActions";
 
-/** Where the site switch "Let an assistant act without asking" is (owner of the site only). */
+/** Where the site switch "Let personal accesses act without asking" is (owner of the site only). */
 export const ACT_ALONE_ANCHOR = "act-alone";
 
 /**

@@ -22,7 +22,7 @@ const S = await import("@/core/maintenance/settings");
 const AP = await import("@/core/maintenance/approval");
 const OPS = await import("@/core/maintenance/operations");
 const C = await import("@/core/modules/compat");
-const PA = await import("@/core/personalAi/service");
+const PA = { ...(await import("@/core/personalAi/service")), ...(await import("@/core/personalAi/approvalService")) };
 const DIR = await import("@/core/personalAi/direct");
 const POL = await import("@/core/personalAi/policy");
 const Roles = await import("@/core/auth/roles");
@@ -353,7 +353,7 @@ test("C-T38-10: no MCP tool, module or assistant-reachable file reaches the swit
   assert.deepEqual(holders(/\bturnActWithoutAskingOn\b|\bturnActWithoutAskingOff\b/), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/core/personalAi/direct.ts"]);
   assert.deepEqual(holders(/\bsetPersonalPolicy\b/), ["src/core/personalAi/direct.ts", "src/core/personalAi/policy.ts"]);
   assert.deepEqual(holders(/\bsetPersonalKeyFullPowers\b/), ["src/app/admin/(panel)/assistants/fullPowersActions.ts", "src/core/services/mcp/fullPowers.ts"]);
-  assert.deepEqual(holders(/\bsetOwnPersonalApproval\b/), ["src/app/admin/(panel)/account/actions.ts", "src/core/personalAi/service.ts"]);
+  assert.deepEqual(holders(/\bsetOwnPersonalApproval\b/), ["src/app/admin/(panel)/account/actions.ts", "src/core/personalAi/approvalService.ts"]);
   assert.deepEqual(holders(/setPersonalPolicyAction/), [], "the old action, open to every holder of core:mcp.tokens, is gone");
   for (const f of holders(/personalAi\/direct|personalAi\/policy|setPersonalKeyFullPowers/)) assert.ok(!/src\/core\/(services\/mcp|modules|platform)|\/api\//.test(f.replace("src/core/services/mcp/fullPowers.ts", "")), f);
   // the owner-only actions
@@ -382,8 +382,8 @@ test("the screens: the choice is drawn only when the switch is on, for a key tha
   // the confirmation names the identity list and never the list of what needs no approval
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
   for (const k of ["actalone.dialog.body", "myai.approval.confirm"]) {
-    assert.match(en[k], /name, contact e-mail, menu and home page/, k);
-    assert.doesNotMatch(en[k], /redirect|image|restart|backup/i, k);
+    for (const w of [/Name, tagline, presentation and contact e-mail/, /Logos, browser tab icon and share image/, /Animations and background sound/, /Menu and home page/]) assert.match(en[k], w, k);
+    assert.doesNotMatch(en[k], /redirect|upload|restart|backup/i, k);
   }
 });
 
@@ -479,7 +479,8 @@ test("R3/R4/R5/R7: honest texts in both languages, one 'help' mark on the full p
 
 test("review of #402: through the action every holder of core:mcp.tokens can reach, a strict personal access only accepts \"ask first\"; \"act without asking\" is the person's own choice", () => {
   const src = fs.readFileSync("src/app/admin/(panel)/assistants/requestsActions.ts", "utf8");
-  assert.match(src, /if \(mode === "direct" && strict\) throw new Error\(/, "refused in words, never a silent ask-first");
+  assert.match(src, /if \(!r\.ok\) throw new Error\(APPROVAL_REFUSED\[r\.reason\]\)/, "refused in words, never a silent ask-first");
+  assert.match(fs.readFileSync("src/core/personalAi/approvalService.ts", "utf8"), /if \(await isStrictPersonalToken\(row\.id\)\) return \{ ok: false, reason: "owner_chooses" \}/);
   assert.doesNotMatch(src, /directRefusal|approvalSubject/, "no second copy of the rule here");
 });
 

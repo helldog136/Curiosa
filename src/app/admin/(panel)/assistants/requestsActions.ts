@@ -1,5 +1,5 @@
 "use server";
-import { setApprovalModeAs } from "@/core/mcpGrantWrites";
+import { setApprovalAsManager, type ApprovalMode } from "@/core/personalAi/approvalService";
 import { ADMIN_HREF } from "@/core/adminLinks";
 
 import { revalidatePath } from "next/cache";
@@ -7,10 +7,9 @@ import { redirect } from "next/navigation";
 import { adminCtx } from "@/core/admin";
 import { can } from "@/core/auth/access";
 import { approveRequest, denyRequestBy } from "@/core/maintenance/actions";
-import { setNotifyMode, type ApprovalMode } from "@/core/maintenance/settings";
+import { setNotifyMode } from "@/core/maintenance/settings";
 import { audit } from "@/core/permissions";
 import { prisma } from "@/core/db";
-import { isStrictPersonalToken } from "@/core/services/mcp/tokens";
 import { DEFAULT_LIMITS, LIMIT_BOUNDS, resetSlots, setLimits } from "@/core/maintenance/slots";
 import type { ActionState } from "@/components/admin/ActionForm";
 import { accessHref, assistantsTabHref, ASSISTANTS_HREF } from "@/core/services/mcp/assistantsLinks";
@@ -33,23 +32,23 @@ export async function denyRequestAction(id: string): Promise<void> {
   if (!result.ok && result.reason) redirect(assistantsTabHref("requests", { notice: result.reason }));
 }
 
-/** Validation humaine (défaut) ou exécution directe, pour un jeton. Le journal garde le nom du jeton, jamais le jeton. */
+/** What a refusal says (the screens do not offer what is refused: this is for a forged call). Never a silent "ask first". */
+const APPROVAL_REFUSED = {
+  missing: "unknown access",
+  owner_chooses: "Only the person this access belongs to can let it act without asking, from their own account.",
+  raise: "Only the owner of this access, or the owner of the site, can let it act without asking.",
+} as const;
+
+/**
+ * "Ask first" (the default) or "act without asking" for one access, by someone who manages the accesses. Every check and the journal line (the name of the access, never its
+ * code) are in the service (`setApprovalAsManager`): a strict personal access only accepts "ask first" here.
+ */
 export async function setApprovalAction(tokenId: string, mode: ApprovalMode): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
-  const row = await prisma.apiToken.findUnique({ where: { id: String(tokenId) } });
-  if (!row || row.revokedAt) throw new Error("unknown access");
-  // Same rule as the run itself (maintenance/actions.ts): a newer personal access acts without asking only when the site policy allows it; a legacy one keeps its choice.
-  // (T-038) ...and never for an OAuth connection, nor for a personal key that holds full powers (approval.ts: the run would ask anyway, so a "direct" is never stored for them).
-  // (T-038 review) "Act without asking" for a strict personal access is the choice of the person it belongs to (with the confirmation of their own screen, `setOwnPersonalApproval`): through
-  // this action, which any holder of `core:mcp.tokens` can reach, only "ask first" is accepted for such an access. Independent and legacy accesses keep what they had.
-  const strict = await isStrictPersonalToken(row.id);
-  // Asking for "act without asking" here for such an access is refused in words (the screens do not offer it; this is for a forged call): never a silent "ask first".
-  if (mode === "direct" && strict) throw new Error("Only the person this access belongs to can let it act without asking, from their own account.");
-  const next: ApprovalMode = mode === "direct" ? "direct" : "human";
-  if (!(await setApprovalModeAs(user.id, row.id, next))) throw new Error("Only the owner of this access, or the owner of the site, can let it act without asking.");
-  await audit(user.email, "mcp.maintenance.mode", `${row.name}: ${next}`);
+  const r = await setApprovalAsManager({ id: user.id, email: user.email }, String(tokenId), mode);
+  if (!r.ok) throw new Error(APPROVAL_REFUSED[r.reason]);
   revalidatePath(ASSISTANTS_HREF);
-  revalidatePath(accessHref(row.id));
+  revalidatePath(accessHref(String(tokenId)));
 }
 
 export async function saveNotifyAction(formData: FormData): Promise<void> {
