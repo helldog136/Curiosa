@@ -17,6 +17,7 @@ import { floatingLabels } from "@/components/admin/floating";
 import { ui } from "@/components/admin/ui";
 import { areaEditorView, ConversionPreview, PERSONAL_STARTS, toolEditorView, toolTexts } from "../../../assistants/areaViews";
 import { KEPT_TEXT } from "../../../assistants/areaLabels";
+import { fullPowersWhy, oldAccessActsAlone } from "../../oldAccess";
 import { MY_BLOCK_TEXT, MY_LIMIT_TEXT, MY_NO_EFFECT_TEXT } from "../../myAreaLabels";
 import { convertMyAccessAction, setMyAreaLevelsAction, setMyToolExceptionAction } from "../../actions";
 
@@ -49,17 +50,19 @@ export default async function MyAccessAreasPage({ params, searchParams }: { para
   const catalogue = await listMcpToolCatalogue();
   const words = await toolTexts(t, locale, config.defaultLocale, catalogue);
   const readOnly = row.scope !== "write";
+  const actsAlone = await oldAccessActsAlone(user.id, row.id);
 
   const header = (
     <div>
       <a href={`${ACCOUNT_HREF}#my-accesses`} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-accent" data-testid="my-access-back">← {t("myai.title")}</a>
       <h1 className={`mt-1 break-words ${ui.pageTitle}`}>{row.name}</h1>
       <p className={ui.pageIntro} data-testid="my-access-intro">{t("myai.areas.intro")}</p>
-      {(readOnly || row.pausedAt || !owner.active || (screen.kind === "areas" && screen.fullPowers)) && (
+      {(readOnly || row.pausedAt || !owner.active || actsAlone || (screen.kind === "areas" && screen.fullPowers)) && (
         <p className="mt-2 flex flex-wrap items-center gap-2" data-testid="my-access-states">
           {readOnly && <StatusPill tone="info" title={t("assistants.detail.readOnly")}>{t("mcp.scope.read")}</StatusPill>}
           {!owner.active ? <StatusPill tone="warn" title={t("myai.state.inertWhy")} testid="my-access-inert">{t("myai.state.inert")}</StatusPill> : row.pausedAt && <StatusPill tone="warn" testid="my-access-paused">{t("myai.state.paused")}</StatusPill>}
-          {screen.kind === "areas" && screen.fullPowers && <StatusPill tone="danger" title={t("myai.fullpowers.why")} testid="my-access-fullpowers">{t("myai.fullpowers.pill")}</StatusPill>}
+          {screen.kind === "areas" && screen.fullPowers && <StatusPill tone="danger" title={fullPowersWhy(t, actsAlone)} testid="my-access-fullpowers">{t("myai.fullpowers.pill")}</StatusPill>}
+          {actsAlone && <StatusPill tone="warn" title={t("myai.old.actsWhy")} testid="my-access-acts-alone">{t("assistants.approval.act")}</StatusPill>}
         </p>
       )}
     </div>

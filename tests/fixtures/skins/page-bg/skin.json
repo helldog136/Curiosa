@@ -1,0 +1,129 @@
+{
+  "skinContract": 1,
+  "id": "page-bg",
+  "name": {
+    "fr": "Fond de page (test)",
+    "en": "Page background (test)"
+  },
+  "description": {
+    "fr": "Skin de test : déclare son fond de page (pageBackground).",
+    "en": "Test skin: declares its page background (pageBackground)."
+  },
+  "version": "1.0.0",
+  "minCore": "0.4.0",
+  "author": {
+    "name": "Équipe Curiosa"
+  },
+  "license": "MIT",
+  "tags": [
+    "light",
+    "sans",
+    "minimal"
+  ],
+  "modes": [
+    "light"
+  ],
+  "tokens": "tokens.json",
+  "stylesheet": "skin.css",
+  "previews": [
+    {
+      "file": "previews/home.webp",
+      "mode": "light",
+      "width": 1280,
+      "alt": {
+        "fr": "Page d'accueil",
+        "en": "Home page"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "file": "images/grain.png",
+      "kind": "image",
+      "license": "CC0-1.0",
+      "author": "Test"
+    },
+    {
+      "file": "images/stone.svg",
+      "kind": "image",
+      "license": "CC0-1.0",
+      "author": "Test"
+    }
+  ],
+  "defaults": {
+    "headerLayout": "classic",
+    "font": "sans",
+    "glow": "none",
+    "background": "none"
+  },
+  "options": [],
+  "breakpoints": [
+    640
+  ],
+  "supports": {
+    "reducedMotion": true
+  },
+  "pageBackground": [
+    {
+      "type": "linear",
+      "angle": 180,
+      "height": 26,
+      "from": "top",
+      "stops": [
+        {
+          "color": "accent",
+          "at": 0,
+          "a": 38
+        },
+        {
+          "color": "accent",
+          "at": 100,
+          "a": 0
+        }
+      ]
+    },
+    {
+      "type": "stripes",
+      "angle": 0,
+      "pitch": 3,
+      "thickness": 1,
+      "color": "fg",
+      "a": 3
+    },
+    {
+      "type": "radial",
+      "x": 100,
+      "y": 0,
+      "w": 48,
+      "h": 32,
+      "stops": [
+        {
+          "color": "accent2",
+          "a": 16
+        },
+        {
+          "color": "accent2",
+          "a": 0
+        }
+      ]
+    },
+    {
+      "type": "image",
+      "src": "skin:images/grain.png",
+      "fit": "tile",
+      "opacity": 30
+    },
+    {
+      "type": "image",
+      "src": "skin:images/stone.svg",
+      "fit": "tile",
+      "opacity": 20
+    },
+    {
+      "type": "svg",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\" fill=\"{accent}\"/></svg>",
+      "fit": "cover",
+      "opacity": 10
+    }
+  ]
+}

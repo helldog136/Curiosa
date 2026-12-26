@@ -123,7 +123,7 @@ test("one bug report link in the whole administration shell, in the pinned foote
   assert.doesNotMatch(layout, /<BugReportLink/, "and the layout does not draw a second one");
   assert.ok(layout.indexOf("<AccountFooter") > layout.indexOf("footer={("));
   assert.ok(layout.indexOf("<AccountFooter") < layout.indexOf("</MobileMenu>"));
-  for (const f of ["updates/page.tsx", "assistants/page.tsx"]) assert.doesNotMatch(read(`src/app/admin/(panel)/${f}`), /BugReportLink/, f);
+  for (const f of ["updates/page.tsx", "assistants/page.tsx", "assistants/AssistantsShell.tsx"]) assert.doesNotMatch(read(`src/app/admin/(panel)/${f}`), /BugReportLink/, f);
 });
 
 test("the cookie of remembered state keeps its format, and the new section ids fit it", async () => {
@@ -153,5 +153,5 @@ test("tap targets: primary buttons, fields, tabs and the password button reach 4
   assert.match(read("src/components/admin/FeatureTabs.tsx"), /-mb-px flex min-h-11 items-center/);
   assert.match(read("src/components/admin/LinkTabs.tsx"), /min-h-11/);
   assert.match(read("src/components/admin/PasswordInput.tsx"), /absolute right-0 inset-y-0 min-h-11 min-w-11[^"]*sm:inset-y-1/);
-  for (const f of ["src/app/admin/(panel)/social/page.tsx", "src/app/admin/(panel)/settings/page.tsx", "src/app/admin/(panel)/assistants/page.tsx", "src/components/admin/AdminPreferences.tsx"]) assert.match(read(f), /\$\{ui\.touch\}/, f);
+  for (const f of ["src/app/admin/(panel)/social/page.tsx", "src/app/admin/(panel)/settings/page.tsx", "src/app/admin/(panel)/assistants/AssistantsShell.tsx", "src/components/admin/AdminPreferences.tsx"]) assert.match(read(f), /\$\{ui\.touch\}/, f);
 });

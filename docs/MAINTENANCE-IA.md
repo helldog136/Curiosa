@@ -52,10 +52,10 @@ Quand l'IA veut faire une action à risque, **elle ne fait rien** : elle crée u
 
 Vous cliquez **Approuver et exécuter** ou **Refuser**. Une demande sans réponse **expire au bout de 24 heures** et ne s'exécutera jamais ; une demande refusée non plus ; une demande ne s'approuve qu'**une seule fois**. Au moment d'exécuter, le site revérifie que la situation est la même (par exemple qu'aucune mise à jour n'est déjà en cours et que la version visée n'a pas changé) ; sinon rien n'est fait et l'IA doit refaire une demande.
 
-### Réglages (Assistants IA › Demandes à valider, et la page de chaque accès)
+### Réglages (Assistants IA : la page de chaque accès, et Demandes à valider)
 
-- **Actions à risque, jeton par jeton** : *Je valide chaque demande* (recommandé) ou *L'IA agit sans me demander*. Dans ce second cas, les mises à jour et désinstallations se font **tout de suite, sans votre accord** (pas l'installation d'une fonctionnalité, qui attend toujours votre clic) : à réserver à une IA en qui vous avez toute confiance, et à un site sauvegardé.
-- **Notifications** : *Dans l'admin* (par défaut) ou *Dans l'admin et par e-mail*. L'e-mail part à la personne propriétaire quand une demande attend et quand une IA a fait une action ; il ne contient jamais de mot de passe ni de secret. L'envoi d'e-mails doit être réglé dans les réglages du site.
+- **Actions à risque, jeton par jeton** (sur la page de l'accès, « Voir et régler » dans la liste) : *Je valide chaque demande* (recommandé) ou *L'IA agit sans me demander*. Dans ce second cas, les mises à jour et désinstallations se font **tout de suite, sans votre accord** (pas l'installation d'une fonctionnalité, qui attend toujours votre clic) : à réserver à une IA en qui vous avez toute confiance, et à un site sauvegardé.
+- **Notifications** (Demandes à valider) : *Dans l'admin* (par défaut) ou *Dans l'admin et par e-mail*. L'e-mail part à la personne propriétaire quand une demande attend et quand une IA a fait une action ; il ne contient jamais de mot de passe ni de secret. L'envoi d'e-mails doit être réglé dans les réglages du site.
 
 ### En cas de doute
 

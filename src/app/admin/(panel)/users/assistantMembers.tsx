@@ -7,7 +7,7 @@ import { accessHref, assistantsTabHref } from "@/core/services/mcp/assistantsLin
 import { assistantFlags, assistantHistoryHref, lastActivity, memberFilter, summarizeRights } from "@/core/services/mcp/teamView";
 import { accessOfRow, isMcpEnabled } from "@/core/services/mcp/tokens";
 import { fullPowersIds } from "@/core/services/mcp/fullPowers";
-import { getApprovalModes } from "@/core/personalAi/approvalService";
+import { approvalContext } from "@/core/maintenance/approval";
 import { listRequests } from "@/core/maintenance/requests";
 import type { Translator } from "@/core/i18n/dictionary";
 import { BADGE, Badge } from "@/components/admin/Badge";
@@ -28,7 +28,7 @@ import { connectionView } from "../account/connectionView";
 export async function assistantMembers({ t, locale, canHistory }: { t: Translator; locale: string; canHistory: boolean }) {
   const now = new Date();
   await sweepOrphanedAccesses().catch(() => []); // an access whose owner disappeared is revoked before the list is read (0.47.1)
-  const [enabled, rows, catalogue, requests, modes, fullIds] = await Promise.all([isMcpEnabled(), prisma.apiToken.findMany({ orderBy: { createdAt: "asc" } }), listMcpToolCatalogue(), listRequests(), getApprovalModes(), fullPowersIds()]);
+  const [enabled, rows, catalogue, requests, fullIds] = await Promise.all([isMcpEnabled(), prisma.apiToken.findMany({ orderBy: { createdAt: "asc" } }), listMcpToolCatalogue(), listRequests(), fullPowersIds()]);
   // (T-022 part 3) A connection made without an access code ends with its grant: past that end (or once its grant is revoked) it is listed with the stopped accesses.
   const connections = await connectionsOf(rows, now);
   const { active, inactive } = splitAccesses(rows.map((r) => { const c = connections.get(r.id); return c && !c.live && !r.revokedAt ? { ...r, expiresAt: c.endsAt.getTime() <= now.getTime() ? c.endsAt : now } : r; }), now);
@@ -50,7 +50,8 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
     const seenAt = lastActivity(k.lastUsedAt, journalAt.get(`mcp:${k.name}`));
     const waiting = pending.get(k.id) ?? 0;
     // Seule l'exception s'écrit (R14) : un assistant d'entretien qui agit sans demander. La validation par une personne est la règle, donc sans étiquette.
-    const direct = can.some((a) => a.startsWith("maintenance")) && modes[k.id] === "direct";
+    // Read from the rule that applies now, like the list of the assistants: the two pages never disagree.
+    const direct = (await approvalContext(k.id)).mode === "direct";
     const ownerName = k.ownerId ? people.get(k.ownerId) : undefined;
     const noOwner = !ownerName;
     const flags = assistantFlags({ enabled, pending: waiting });
@@ -71,7 +72,7 @@ export async function assistantMembers({ t, locale, canHistory }: { t: Translato
         role: <span data-testid="assistant-rights" className="block">{rightsText}</span>,
         state: flags.length === 0 && !direct && !full && !noOwner ? null : (
           <span className="flex flex-wrap gap-1.5" data-testid="assistant-flags">
-            {noOwner && <a href={assistantsTabHref("owners")} className={`${ui.chipDanger} underline`} data-testid="assistant-no-owner">{t("owners.state.none")}</a>}
+            {noOwner && <a href={assistantsTabHref("list", { state: "none" })} className={`${ui.chipDanger} underline`} data-testid="assistant-no-owner">{t("owners.state.none")}</a>}
             {flags.includes("paused") && <span className={ui.chipWarn}>{t("team.flag.paused")}</span>}
             {flags.includes("waiting") && <a href={assistantsTabHref("requests")} className={`${ui.chipWarn} underline`}>{t("team.flag.waiting")}</a>}
             {full && <a href={accessHref(k.id)} className={`${ui.chipDanger} underline`} data-testid="fullpowers-chip">{t("fullpowers.chip")}</a>}

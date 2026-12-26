@@ -7,7 +7,7 @@ import { setMyAccessApprovalAction } from "../account/actions";
 import { approvalLabels, personalApprovalLabels } from "./[id]/grantsLabels";
 import { setApprovalAction } from "./requestsActions";
 
-/** Where the site switch "Let personal accesses act without asking" is (owner of the site only). */
+/** Where the site switch "Let personal accesses act without asking" is, above the list (owner of the site only). */
 export const ACT_ALONE_ANCHOR = "act-alone";
 
 /**
@@ -25,7 +25,7 @@ export function ActAloneOff({ t, owner, ownerName, here = false }: { t: Translat
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-sm" data-testid="act-alone-off">
       <span>{t("actalone.off.state")}</span>
-      {owner ? !here && <a href={`${assistantsTabHref("requests")}#${ACT_ALONE_ANCHOR}`} className={`${ui.touch} text-accent underline underline-offset-2`}>{t("actalone.off.open")}</a>
+      {owner ? !here && <a href={`${assistantsTabHref("list")}#${ACT_ALONE_ANCHOR}`} className={`${ui.touch} text-accent underline underline-offset-2`}>{t("actalone.off.open")}</a>
         : ownerName && <span>{t("actalone.off.ask", { name: ownerName })}</span>}
     </p>
   );

@@ -421,7 +421,7 @@ test("the agreement card: per module, the number of actions with their area and 
     { moduleId: "blog", version: "1", name: "publish", right: "core:entries.publish", area: "content", areaLevel: "publish", engine: true },
   ];
   assert.equal(TXT.ackCardReason(pending, new Map([["polls", "Sondages"]]), fr), "Sondages : 1 action au domaine Public (Lire), 2 actions au domaine Public (Préparer) · blog : 1 action au domaine Contenu (Publier)");
-  const page = fs.readFileSync("src/app/admin/(panel)/assistants/page.tsx", "utf8");
+  const page = fs.readFileSync("src/app/admin/(panel)/assistants/AssistantsShell.tsx", "utf8");
   assert.equal((page.match(/agreeToPendingAction\.bind/g) ?? []).length, 1, "one button");
   assert.match(page, /ackCardReason\(toAgree/);
 });

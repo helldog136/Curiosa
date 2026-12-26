@@ -1,6 +1,7 @@
 import type { LogEventDecl } from "../journal/events";
 import { pickText } from "../i18n/audit.mjs";
 import type { Theme } from "../color";
+import type { ThemeBackground } from "../skins/pageBackground";
 import type { Block, PanelBlock, Slot } from "../blocks";
 import type { StorePage, StoreRecord } from "../services/store";
 import type { NetHealthItem, NetRequest, NetResult } from "../services/net";
@@ -413,6 +414,12 @@ export type ModuleApi = {
    * `festive` (core after 0.61.0, optional): "christmas" gives the accent values of the admin's December decoration; absent or unknown, the usual accents (an older core ignores it).
    */
   adminTheme(opts?: { scheme?: "light" | "dark" | "auto"; festive?: "christmas" | null }): ModuleAdminTheme;
+  /**
+   * (core after 0.67.0, read only, no permission) The fonts of the core's LIBRARY, with the public addresses the core already serves (`/fonts/<family>-<weight>-<subset>.<hash>.woff2`):
+   * a module can load one with `FontFace` + `document.fonts.add`. Never a font a person uploaded, never a family outside the library. An older core has no `ctx.api.fonts`:
+   * write `ctx.api.fonts?.library()` and fall back to the system fonts. See docs/POLICES.md.
+   */
+  fonts: { library(): { id: string; family: string; weights: number[]; files: { weight: number; subset: string; url: string }[] }[] };
   instances: {
     /** `id` et `adminPath` (« /admin/instances/<id> ») : pour renvoyer l'administrateur vers les réglages d'une instance d'un autre module. */
     list(opts?: { locale?: string; module?: string }): Promise<{ id: string; key: string; module: string; basePath: string | null; name: string; adminPath: string }[]>;
@@ -705,8 +712,12 @@ export type ModuleContext = {
    * jamais dans un journal, un message d'erreur, une réponse de service ni un bloc. Absent sur un cœur plus ancien.
    */
   legacy?: { keys(): string[]; get(key: string): Promise<string | number | boolean | null>; clear(key: string): Promise<void> };
-  /** Le thème réglé dans l'admin (couleurs dérivées, police) : exactement ce que le site utilise. Pour que l'apparence d'un module suive le site. */
-  theme: Theme;
+  /**
+   * Le thème réglé dans l'admin (couleurs dérivées, police) : exactement ce que le site utilise. Pour que l'apparence d'un module suive le site.
+   * `background` (lecture seule, sans droit, absent sur un cœur plus ancien) : le fond du site, `layers` (le fond `.cbg` : réglage de la personne, sinon départ du skin) puis `skin`
+   * (le `pageBackground` du skin actif). Ordre de peinture : couleur `bg`, `layers`, `skin` par-dessus. Jamais de CSS, jamais un aperçu. Voir docs/MODULES.md.
+   */
+  theme: Theme & { background?: ThemeBackground };
   /**
    * Visite en cours. `lastVisit` = date du passage précédent du visiteur, tenue par le cœur dans un cookie (le 1er janvier 1970 s'il est inconnu).
    * Sert à savoir ce qui est nouveau pour lui, cf. `news`.

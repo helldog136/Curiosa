@@ -35,6 +35,7 @@ export function toSkinDefinition(s: InstalledSkinData): SkinDefinition {
     modes: [...m.modes],
     tokens: { light: s.tokens.light, dark: s.tokens.dark, common: s.tokens.common, modules: s.tokens.modules },
     css: s.css,
+    ...(m.pageBackground ? { pageBackground: m.pageBackground } : {}),
     defaults: defaultsOf(m.defaults),
     options,
     customize: m.customize ?? null,

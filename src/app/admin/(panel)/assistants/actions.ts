@@ -21,9 +21,10 @@ import { pausePersonalAccessById, revokePersonalAccessById } from "@/core/person
 import { actorMayGiveTo, mayOwnAccess } from "@/core/personalAi/owners";
 import { mayCreateFor } from "@/core/personalAi/raise";
 import { saveGrantsAs } from "@/core/mcpGrantWrites";
-import { accessHref, ASSISTANTS_HREF, TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
+import { accessHref, TEAM_HREF } from "@/core/services/mcp/assistantsLinks";
 import { addTrustedSource, MAX_SOURCES, parseSource, PRESET_SOURCE, removeTrustedSource, sourceLabel } from "@/core/trustedImageSources";
 import type { ActionState } from "@/components/admin/ActionForm";
+import { revalidateAssistants } from "./revalidate";
 
 /** Résultat de la création d'un jeton : le seul moment où le texte en clair (et l'adresse secrète) existe. Jamais relu depuis la base. */
 export type CreateTokenState = { error?: string; created?: { name: string; token: string; byUrl: boolean } } | null;
@@ -32,7 +33,7 @@ export async function setMcpEnabled(enabled: boolean): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   await setSetting("mcp.enabled", enabled);
   await audit(user.email, enabled ? "mcp.enable" : "mcp.disable");
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(TEAM_HREF);
 }
 
@@ -62,7 +63,7 @@ export async function createTokenAction(_prev: CreateTokenState, formData: FormD
     await setNotifyMode(notify);
     await audit(user.email, "mcp.maintenance.notify", notify);
   }
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(TEAM_HREF);
   return { created: { name: finalName, token, byUrl } };
 }
@@ -75,7 +76,7 @@ export async function setUrlAccessAction(tokenId: string, enabled: boolean): Pro
   await setUrlAccess(tokenId, enabled);
   if (enabled) await audit(user.email, "mcp.token.url.on", row.name);
   else await audit(user.email, "mcp.token.url.off", row.name);
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(TEAM_HREF);
   revalidatePath(accessHref(tokenId));
   revalidatePath(TEAM_HREF);
@@ -85,7 +86,7 @@ export async function revokeTokenAction(id: string): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   await revokeAccess(id);
   await audit(user.email, "mcp.token.revoke", id);
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(TEAM_HREF);
   revalidatePath(accessHref(id));
   revalidatePath(TEAM_HREF);
@@ -167,7 +168,7 @@ export async function addTrustedSourceAction(_prev: ActionState, formData: FormD
   const added = await addTrustedSource(parsed.source);
   if (!added.ok) return { errors: { source: t(`trusted.err.${added.problem}`, { max: MAX_SOURCES }) } };
   await audit(user.email, "mcp.trusted.add", sourceLabel(parsed.source));
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   return { ok: t("trusted.added") };
 }
 
@@ -176,14 +177,14 @@ export async function addPresetSourceAction(): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   const added = await addTrustedSource(PRESET_SOURCE);
   if (added.ok) await audit(user.email, "mcp.trusted.add", sourceLabel(PRESET_SOURCE));
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
 }
 
 export async function removeTrustedSourceAction(label: string): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   const removed = await removeTrustedSource(String(label));
   if (removed) await audit(user.email, "mcp.trusted.remove", sourceLabel(removed));
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
 }
 
 
@@ -202,15 +203,16 @@ export async function setPersonAiOverrideAction(userId: string, value: string): 
 export async function revokePersonalAccessAction(tokenId: string): Promise<boolean> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   const done = await revokePersonalAccessById(String(tokenId), user.email);
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   return done;
 }
 
-/** Pause an owned access (a holder of `core:mcp.tokens`). Resuming is the owner's: the password is asked again. */
-export async function pauseAccessAction(tokenId: string): Promise<void> {
-  const { user } = await adminCtx({ right: "core:mcp.tokens" });
-  await pausePersonalAccessById(String(tokenId), user.email);
-  revalidatePath(ASSISTANTS_HREF);
+/** Pause an owned access (a holder of `core:mcp.tokens`). Resuming is the owner's: the password is asked again. Its answer is written beside the menu of the row (R23). */
+export async function pauseAccessAction(tokenId: string): Promise<ActionState> {
+  const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
+  const done = await pausePersonalAccessById(String(tokenId), user.email);
+  revalidateAssistants();
+  return done ? { ok: t("owners.state.paused") } : { error: t("myai.error.missing") };
 }
 
 /**
@@ -220,7 +222,7 @@ export async function pauseAccessAction(tokenId: string): Promise<void> {
 export async function agreeToPendingAction(fingerprint: string): Promise<ActionState> {
   const { user, t } = await adminCtx({ right: "core:mcp.tokens" });
   const agreed = await agreeToPending(String(fingerprint ?? ""));
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(TEAM_HREF);
   if (!agreed) return { error: t("assistants.ack.changed") };
   // (T-095 part 6) A tool of the content engine is written `content:<kind>`, as it is keyed (never mistaken for a module's own action of that name).

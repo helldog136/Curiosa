@@ -12,14 +12,15 @@ import { audit } from "@/core/permissions";
 import { prisma } from "@/core/db";
 import { DEFAULT_LIMITS, LIMIT_BOUNDS, resetSlots, setLimits } from "@/core/maintenance/slots";
 import type { ActionState } from "@/components/admin/ActionForm";
-import { accessHref, assistantsTabHref, ASSISTANTS_HREF } from "@/core/services/mcp/assistantsLinks";
+import { accessHref, assistantsTabHref } from "@/core/services/mcp/assistantsLinks";
+import { revalidateAssistants } from "./revalidate";
 
 
 /** Le propriétaire approuve : la demande s'exécute (une seule fois), avec les mêmes vérifications que si l'IA l'avait faite directement. */
 export async function approveRequestAction(id: string): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   const result = await approveRequest(String(id), { email: user.email, owner: can(user, "core:mcp.tokens"), userId: user.id });
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(ADMIN_HREF, "layout");
   if (!result.ok && (result.reason === "busy" || result.reason === "expired" || result.reason === "not-pending" || result.reason === "unknown" || result.reason === "forbidden")) redirect(assistantsTabHref("requests", { notice: result.reason }));
 }
@@ -27,7 +28,7 @@ export async function approveRequestAction(id: string): Promise<void> {
 export async function denyRequestAction(id: string): Promise<void> {
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   const result = await denyRequestBy(String(id), { email: user.email, owner: can(user, "core:mcp.tokens"), userId: user.id });
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(ADMIN_HREF, "layout");
   if (!result.ok && result.reason) redirect(assistantsTabHref("requests", { notice: result.reason }));
 }
@@ -47,7 +48,7 @@ export async function setApprovalAction(tokenId: string, mode: ApprovalMode): Pr
   const { user } = await adminCtx({ right: "core:mcp.tokens" });
   const r = await setApprovalAsManager({ id: user.id, email: user.email }, String(tokenId), mode);
   if (!r.ok) throw new Error(APPROVAL_REFUSED[r.reason]);
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
   revalidatePath(accessHref(String(tokenId)));
 }
 
@@ -56,7 +57,7 @@ export async function saveNotifyAction(formData: FormData): Promise<void> {
   const mode = formData.get("notify") === "email" ? "email" : "admin";
   await setNotifyMode(mode);
   await audit(user.email, "mcp.maintenance.notify", mode);
-  revalidatePath(ASSISTANTS_HREF);
+  revalidateAssistants();
 }
 
 /** Starts the hourly counters of an access again from zero (both classes). One click, journalled; the right is the one that manages the accesses. */

@@ -38,8 +38,11 @@ test("the service answers as the two server actions always did: every person x k
     for (const who of Object.keys(U)) for (const mode of ["direct", "human"]) {
       const label = `${kind} | switch ${on} | ${who} | ${mode}`;
       const mine = who === "coordinator" && kind !== "independent" && !revoked;
+      const older = kind === "legacy";
       const own = !mine ? { ok: false, reason: "missing" }
-        : mode === "human" || !strict ? { ok: true }
+        : mode === "human" ? { ok: true }
+        : older ? { ok: false, reason: "direct_old" }   // T-161: an older access never goes from "ask first" to "act" by its person
+        : !strict ? { ok: true }
         : kind === "oauth" ? { ok: false, reason: "direct_oauth" }
         : on ? { ok: true } : { ok: false, reason: "direct_off" };
       const manager = revoked ? { ok: false, reason: "missing" }
@@ -55,7 +58,8 @@ test("the service answers as the two server actions always did: every person x k
         const n = (await lines(action)).length;
         assert.deepEqual(await run(), expected, `${label} | ${door}`);
         assert.equal(await SV.getApprovalMode(id), expected.ok ? mode : other, `${label} | ${door}: stored`);
-        assert.equal((await lines(action)).length, n + (expected.ok ? 1 : 0), `${label} | ${door}: journal`);
+        // A refusal writes no setting and no journal line, except the one of an older access: it is written in plain words (T-161).
+        assert.equal((await lines(action)).length, n + (expected.ok || (door === "own" && expected.reason === "direct_old") ? 1 : 0), `${label} | ${door}: journal`);
       }
     }
   }
@@ -267,4 +271,26 @@ test("the texts keep the rules of the admin: same variables in both languages, s
     }
   }
   for (const d of Object.values(TEXTS)) for (const k of ["actalone.label", "myai.approval.group"]) assert.ok(d[k].length <= 60 && !/[:.]$/.test(d[k]), k);
+});
+
+test("T-161: an older access that already acts is not touched by the door of its person, one that asks first cannot be moved to act, and the refusal is in the journal in plain words", async () => {
+  const id = await accessOfKind(db, "legacy", U.coordinator, "Atelier ancien");
+  await POL.setPersonalPolicy({ allowDirect: true });
+  const text = async () => (await lines("mcp.personal.approval")).map((l) => `${l.target}`);
+  // asks first: refused, nothing written, one line
+  await S.setApprovalMode(id, "human");
+  const before = (await text()).length;
+  assert.deepEqual(await SV.setOwnPersonalApproval(U.coordinator.id, id, "direct"), { ok: false, reason: "direct_old" });
+  assert.equal(await SV.getApprovalMode(id), "human");
+  const after = await text();
+  assert.equal(after.length, before + 1);
+  assert.match(after.at(-1), /Atelier ancien is an older access: it cannot be set to act without asking/);
+  // already acts: nothing is taken away, nothing is written, no line
+  await S.setApprovalMode(id, "direct");
+  assert.deepEqual(await SV.setOwnPersonalApproval(U.coordinator.id, id, "direct"), { ok: true });
+  assert.equal(await SV.getApprovalMode(id), "direct");
+  assert.equal((await text()).length, before + 1);
+  // and "ask first" still works for it, as before
+  assert.deepEqual(await SV.setOwnPersonalApproval(U.coordinator.id, id, "human"), { ok: true });
+  assert.equal(await SV.getApprovalMode(id), "human");
 });
