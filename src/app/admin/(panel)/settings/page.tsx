@@ -2,7 +2,7 @@ import { floatingLabels } from "@/components/admin/floating";
 import { adminCtx } from "@/core/admin";
 import { getSettingByLocale, getSetting } from "@/core/settings";
 import { systemTimezone, TIMEZONE_SETTING } from "@/core/siteTime";
-import { FESTIVE_CHOICES, FESTIVE_SETTING, parseFestivePreference } from "@/core/adminFestive";
+import { FESTIVE_SETTING, parseFestivePreference } from "@/core/adminFestive";
 import { KNOWN_LOCALES, localeName } from "@/core/i18n/locales";
 import { UI_LOCALES } from "@/core/i18n/dictionary";
 import { ActionForm } from "@/components/admin/ActionForm";
@@ -25,6 +25,7 @@ import { hasRole } from "@/core/permissions";
 import { getMailConfig } from "@/core/services/mail";
 import { getAiBlocking, getSiteEntity, isLlmsTxtEnabled } from "@/core/seoSettings";
 import { saveSettings } from "./actions";
+import { IdentitySection } from "./IdentitySection";
 
 import { saveMail, sendTestMail } from "./mail-actions";
 import { saveSearch } from "./search-actions";
@@ -76,33 +77,6 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   const sound = await getSoundConfig();
   const festive = parseFestivePreference(await getSetting(FESTIVE_SETTING));
 
-  // Icône de l'onglet et image de partage : dans la grille en mode avancé, sous « Plus d'images » en mode simple (sans eux le site se débrouille).
-  const extraLogos = (
-    <>
-              <div className="space-y-1"><ImageField svg name="favicon" label={t("settings.favicon")} defaultValue={config.favicon} uploadLabel={t("action.upload")} help={t("settings.faviconHelp")} /></div>
-              <div className="space-y-1"><ImageField name="logoShare" label={t("settings.logoShare")} defaultValue={config.logos.share} uploadLabel={t("action.upload")} help={t("settings.logoShareHelp")} /></div>
-    </>
-  );
-
-  const aboutFields = (
-    <>
-      {config.locales.map((l) => (
-        <TextArea key={l} name={`site.about__${l}`} label={`${t("settings.about")}${config.locales.length > 1 ? ` — ${localeName(l)}` : ""}`} help={t("settings.aboutHelp")} rows={4} defaultValue={String(values["site.about"]?.[l] ?? "")} />
-      ))}
-    </>
-  );
-
-  const contactFields = (
-    <>
-      <input type="hidden" name="__contact" value="1" />
-      <TextField name="contactEmail" type="email" label={t("settings.contactEmail")} help={t("settings.contactEmailHelp")} defaultValue={config.contactEmail} />
-      {advanced && <TextField name="timezone" label={t("settings.timezone")} help={t("settings.timezoneHelp", { zone: systemTimezone() })} defaultValue={timezoneSaved} placeholder="Europe/Brussels" autoComplete="off" />}
-      {config.locales.map((l) => (
-        <TextField key={l} name={`footer.text__${l}`} label={`${t("settings.footerText")}${config.locales.length > 1 ? ` — ${localeName(l)}` : ""}`} defaultValue={String(values["footer.text"]?.[l] ?? "")} />
-      ))}
-    </>
-  );
-
   return (
     <div className="space-y-6">
       <header>
@@ -115,61 +89,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
       <div data-tab="site languages privacy">
       <ActionForm action={saveSettings} floating={floatingLabels(t)} submitLabel={t("action.save")} className="space-y-8" submitTabs="site languages privacy">
         {advanced && <input type="hidden" name="__adv" value="1" />}
-        <section data-tab="site" className="space-y-5">
-          <div className={`${ui.card} space-y-5`}>
-            <h3 className="font-semibold">{t("settings.who")}</h3>
-            <Segmented name="entityType" label={t("settings.entity")} help={t("settings.entityHelp")} defaultValue={entity}
-              options={[{ value: "organization", label: t("settings.entity.organization") }, { value: "person", label: t("settings.entity.person") }]} />
-            {config.locales.map((l) => (
-              <fieldset key={l} className="space-y-4">
-                {config.locales.length > 1 && <legend className="mb-2 text-sm font-medium text-muted">{localeName(l)}</legend>}
-                <TextField name={`site.name__${l}`} label={t("settings.siteName")} defaultValue={String(values["site.name"]?.[l] ?? "")} />
-                <TextField name={`site.tagline__${l}`} label={t("settings.tagline")} help={t("settings.taglineHelp")} defaultValue={String(values["site.tagline"]?.[l] ?? "")} />
-              </fieldset>
-            ))}
-            {advanced ? aboutFields : (
-              <MoreOptions title={t("settings.about")} defaultOpen={Object.values(values["site.about"] ?? {}).some(Boolean)}>{aboutFields}</MoreOptions>
-            )}
-          </div>
-          <div className={`${ui.card} space-y-4`}>
-            <h3 className="font-semibold">{t("settings.logos")}</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1"><ImageField svg name="logoWide" label={t("settings.logoWide")} defaultValue={config.logos.wide} uploadLabel={t("action.upload")} help={t("settings.logoWideHelp")} /></div>
-              <div className="space-y-1"><ImageField svg name="logo" label={t("settings.logoSquare")} defaultValue={logo} uploadLabel={t("action.upload")} help={t("settings.logoSquareHelp")} /></div>
-              {advanced && extraLogos}
-            </div>
-            {!advanced && (
-              <MoreOptions title={t("settings.logosMore")} summary={t("settings.logosMoreSummary")} defaultOpen={Boolean(config.favicon || config.logos.share)}>
-                <div className="grid gap-4 sm:grid-cols-2">{extraLogos}</div>
-              </MoreOptions>
-            )}
-            <details className="rounded-xl border border-line p-3" open={!!(config.logos.wideDark || config.logos.squareDark)}>
-              <summary className="cursor-pointer text-sm font-medium">{t("settings.logosDark")}</summary>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                <ImageField svg name="logoWideDark" help={t("settings.logosDarkHelp")} label={t("settings.logoWideDark")} defaultValue={config.logos.wideDark} uploadLabel={t("action.upload")} />
-                <ImageField svg name="logoDark" label={t("settings.logoSquareDark")} defaultValue={config.logos.squareDark} uploadLabel={t("action.upload")} />
-              </div>
-            </details>
-          </div>
-          {/* Contact et pied de page : des réglages de tous les jours (la politique de confidentialité et la Santé du site s'y réfèrent), donc aussi en mode simple. Seul le fuseau horaire reste avancé. */}
-          {advanced ? (
-            <div className={`${ui.card} space-y-4`}>
-              <h3 className="font-semibold">{t("settings.contactCard")}</h3>
-              {contactFields}
-            </div>
-          ) : (
-            <MoreOptions title={t("settings.contactCard")} summary={config.contactEmail || undefined} defaultOpen={Boolean(config.contactEmail || Object.values(values["footer.text"] ?? {}).some(Boolean))}>
-              {contactFields}
-            </MoreOptions>
-          )}
-          {/* Advanced only (R7): the festive decoration of the admin (December), on by default; "Off" turns it off for the whole team. */}
-          {advanced && (
-            <div className={ui.card} data-testid="settings-admin-festive">
-              <Segmented name="adminFestive" label={t("settings.adminFestive")} defaultValue={festive}
-                options={FESTIVE_CHOICES.map((v) => ({ value: v, label: t(`settings.adminFestive.${v}`), ...(v === "auto" ? { tip: t("settings.adminFestive.autoTip") } : {}) }))} />
-            </div>
-          )}
-        </section>
+        <IdentitySection t={t} config={config} advanced={advanced} values={values} logo={logo} entity={entity} festive={festive} timezoneSaved={timezoneSaved} systemZone={systemTimezone()} />
 
         <section data-tab="languages" className="space-y-5">
           <div className={`${ui.card} space-y-5`}>

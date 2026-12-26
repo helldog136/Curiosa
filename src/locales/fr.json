@@ -1642,6 +1642,8 @@
   "instances.multi.exact.one": "Cochez exactement {n} case.",
   "settings.who": "Qui êtes-vous ?",
   "settings.taglineHelp": "Une phrase courte qui résume le site.",
+  "settings.langEmpty": "vide",
+  "settings.langFix": "à corriger",
   "settings.contactCard": "Contact et pied de page",
   "settings.contactEmailHelp": "Sert d'adresse de contact dans la page de confidentialité et pour les messages du site.",
   "settings.languagesMore": "Interface et détection",
