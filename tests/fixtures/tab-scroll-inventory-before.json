@@ -1,0 +1,347 @@
+{
+ "owner": {
+  "settings": {
+   "tablists": [
+    null
+   ],
+   "tabs": [
+    {
+     "text": "Nom et logo",
+     "selected": "true",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Langues",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Confidentialité",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Recherche",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Son de fond",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Statistiques",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Visibilité dans les IA",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "E-mail",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    }
+   ]
+  },
+  "fiche": {
+   "tablists": [
+    "Sections de Boutique (bêta)"
+   ],
+   "tabs": [
+    {
+     "text": "Utiliser",
+     "selected": "true",
+     "controls": "tabpanel-use",
+     "id": "tab-use",
+     "group": "content",
+     "tabindex": "0"
+    },
+    {
+     "text": "Codes promo",
+     "selected": "false",
+     "controls": "tabpanel-promos",
+     "id": "tab-promos",
+     "group": "content",
+     "tabindex": "-1"
+    },
+    {
+     "text": "Atelier",
+     "selected": "false",
+     "controls": "tabpanel-workshop",
+     "id": "tab-workshop",
+     "group": "content",
+     "tabindex": "-1"
+    },
+    {
+     "text": "Boutiques jumelées",
+     "selected": "false",
+     "controls": "tabpanel-pairings",
+     "id": "tab-pairings",
+     "group": "content",
+     "tabindex": "-1"
+    },
+    {
+     "text": "ModuleRéglages",
+     "selected": "false",
+     "controls": "tabpanel-settings",
+     "id": "tab-settings",
+     "group": "module",
+     "tabindex": "-1"
+    },
+    {
+     "text": "ModuleGénéral",
+     "selected": "false",
+     "controls": "tabpanel-general",
+     "id": "tab-general",
+     "group": "module",
+     "tabindex": "-1"
+    },
+    {
+     "text": "ModuleHistorique",
+     "selected": "false",
+     "controls": "tabpanel-history",
+     "id": "tab-history",
+     "group": "module",
+     "tabindex": "-1"
+    }
+   ]
+  }
+ },
+ "administration": {
+  "settings": {
+   "tablists": [
+    null
+   ],
+   "tabs": [
+    {
+     "text": "Nom et logo",
+     "selected": "true",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Langues",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Confidentialité",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Recherche",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Son de fond",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Statistiques",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Visibilité dans les IA",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    }
+   ]
+  },
+  "fiche": {
+   "tablists": [
+    "Sections de Boutique (bêta)"
+   ],
+   "tabs": [
+    {
+     "text": "Utiliser",
+     "selected": "true",
+     "controls": "tabpanel-use",
+     "id": "tab-use",
+     "group": "content",
+     "tabindex": "0"
+    },
+    {
+     "text": "Codes promo",
+     "selected": "false",
+     "controls": "tabpanel-promos",
+     "id": "tab-promos",
+     "group": "content",
+     "tabindex": "-1"
+    },
+    {
+     "text": "Atelier",
+     "selected": "false",
+     "controls": "tabpanel-workshop",
+     "id": "tab-workshop",
+     "group": "content",
+     "tabindex": "-1"
+    },
+    {
+     "text": "Boutiques jumelées",
+     "selected": "false",
+     "controls": "tabpanel-pairings",
+     "id": "tab-pairings",
+     "group": "content",
+     "tabindex": "-1"
+    },
+    {
+     "text": "ModuleRéglages",
+     "selected": "false",
+     "controls": "tabpanel-settings",
+     "id": "tab-settings",
+     "group": "module",
+     "tabindex": "-1"
+    },
+    {
+     "text": "ModuleGénéral",
+     "selected": "false",
+     "controls": "tabpanel-general",
+     "id": "tab-general",
+     "group": "module",
+     "tabindex": "-1"
+    },
+    {
+     "text": "ModuleHistorique",
+     "selected": "false",
+     "controls": "tabpanel-history",
+     "id": "tab-history",
+     "group": "module",
+     "tabindex": "-1"
+    }
+   ]
+  }
+ },
+ "owner-advanced": {
+  "settings": {
+   "tablists": [
+    null
+   ],
+   "tabs": [
+    {
+     "text": "Nom et logo",
+     "selected": "true",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Langues",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Confidentialité",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Recherche",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Son de fond",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Statistiques",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Visibilité dans les IA",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "E-mail",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    },
+    {
+     "text": "Adresse web",
+     "selected": "false",
+     "controls": null,
+     "id": null,
+     "group": null,
+     "tabindex": null
+    }
+   ]
+  }
+ }
+}
