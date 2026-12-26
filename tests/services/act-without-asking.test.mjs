@@ -372,10 +372,10 @@ test("the screens: the choice is drawn only when the switch is on, for a key tha
   const card = fs.readFileSync("src/app/admin/(panel)/account/MyAccessesCard.tsx", "utf8");
   assert.match(card, /allowDirect && o\.key && o\.strict && o\.state !== "inert"/);
   assert.match(card, /o\.fullPowers \? \{ fullPowers:/);
-  const tab = fs.readFileSync("src/app/admin/(panel)/assistants/RequestsTab.tsx", "utf8");
+  const tab = fs.readFileSync("src/app/admin/(panel)/assistants/AssistantList.tsx", "utf8");
   assert.match(tab, /\{owner && \(/);
   const page = fs.readFileSync("src/app/admin/(panel)/assistants/page.tsx", "utf8");
-  assert.match(page, /owner=\{owner\}/);
+  assert.match(page, /owner=\{isOwner\(ctx\.user\)\}/);
   const sheet = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
   assert.match(sheet, /approvalView\(user\.id, row\)/);
   assert.match(sheet, /\{!revoked && \(\s*<section[^\n]*data-testid="maintenance-approval">/, "the choice is drawn under full powers too");

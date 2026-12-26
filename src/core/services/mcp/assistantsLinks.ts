@@ -1,28 +1,20 @@
 /**
- * Adresses de la section « Assistants IA » de l'admin, et correspondance avec les anciennes pages (API & MCP, Maintenance par IA).
- * Logique pure (aucune dépendance) : toutes les pages, actions, e-mails et redirections passent par ici, aucune adresse n'est écrite ailleurs.
+ * Addresses of the « AI assistants » area of the admin, and what the old ones became (API & MCP, Maintenance by AI, the `?tab=` views).
+ * Pure logic (no dependency): every page, action, e-mail and redirection goes through here; no address is written anywhere else.
  */
 import { ASSISTANTS_HREF, MAINTENANCE_IA_LEGACY_HREF, MCP_LEGACY_HREF, USERS_HREF } from "../../adminLinks";
 
 export { ASSISTANTS_HREF };
 
-/** Les vues de la page, dans l'ordre d'affichage. */
-export const ASSISTANT_TABS = ["access", "owners", "requests", "history"] as const;
+/** The views of the area, in display order. Each one is a page with its own address (the access table reads the address, never `?tab=`). The list is the landing page. */
+export const ASSISTANT_TABS = ["list", "requests", "history", "settings"] as const;
 export type AssistantTab = (typeof ASSISTANT_TABS)[number];
 
-/** Un onglet inconnu ou absent ouvre toujours « Accès » : une adresse périmée ne mène jamais à une page vide. */
-export function parseTab(value: unknown): AssistantTab {
-  const v = Array.isArray(value) ? value[0] : value;
-  return ASSISTANT_TABS.find((t) => t === v) ?? "access";
-}
-
-/** Adresse d'un onglet ; « Accès » est la vue par défaut, donc sans paramètre. */
+/** Address of a view. */
 export function assistantsTabHref(tab: AssistantTab, extra: Record<string, string> = {}): string {
-  const q = new URLSearchParams();
-  if (tab !== "access") q.set("tab", tab);
-  for (const [k, v] of Object.entries(extra)) q.set(k, v);
-  const s = q.toString();
-  return s ? `${ASSISTANTS_HREF}?${s}` : ASSISTANTS_HREF;
+  const path = tab === "list" ? ASSISTANTS_HREF : `${ASSISTANTS_HREF}/${tab}`;
+  const s = new URLSearchParams(extra).toString();
+  return s ? `${path}?${s}` : path;
 }
 
 /** Page d'un accès. */
@@ -42,15 +34,36 @@ export function newAccessHref(maintenance = false): string {
 
 export type RawQuery = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-/** Avertissements que la vue « Demandes à valider » sait afficher (liste fermée : rien d'autre ne passe dans l'adresse). */
+/** The notices the « Requests to approve » view can show (closed list: nothing else goes into the address). */
 export const REQUEST_NOTICES = ["busy", "expired", "not-pending", "unknown", "forbidden"] as const;
 
+/** Only a known notice goes on into an address. */
+const noticeOf = (query: RawQuery): Record<string, string> => {
+  const notice = REQUEST_NOTICES.find((n) => n === first(query.notice));
+  return notice ? { notice } : {};
+};
+
+/** The old tabs (`/admin/assistants?tab=…`, before each view had its own address) and the view that holds the same things today. */
+const OLD_TABS: Record<string, AssistantTab> = { access: "settings", owners: "list", requests: "requests", history: "history" };
+
 /**
- * Anciennes adresses → nouvelle vue, paramètres utiles conservés :
- *   /admin/mcp                → Assistants IA › Réglages (?profile=maintenance : le formulaire d'ajout de l'Équipe, type Entretien déjà choisi)
- *   /admin/mcp/<id>           → page de cet accès
- *   /admin/maintenance-ia     → Assistants IA › Demandes à valider (?notice=… conservé)
- * Null pour une adresse qui n'est pas une ancienne page.
+ * Where an old address of the page goes: `?tab=…` to the view that replaced it (`&notice=…` kept), `?profile=maintenance` to the form of the Team page. An unknown tab goes
+ * to the list. Null: today's address of the list, nothing to redirect. A `#fragment` never reaches the server: the browser puts it back after the redirection.
+ */
+export function oldTabTarget(query: RawQuery): string | null {
+  const asked = first(query.tab);
+  const tab = asked === undefined ? undefined : Object.hasOwn(OLD_TABS, asked) ? OLD_TABS[asked] : "list";
+  if (first(query.profile) === "maintenance" && (tab === undefined || tab === "settings")) return newAccessHref(true);
+  if (tab === undefined) return null;
+  return assistantsTabHref(tab, tab === "requests" ? noticeOf(query) : {});
+}
+
+/**
+ * Old pages → today's view, useful parameters kept:
+ *   /admin/mcp                → AI assistants, the list (?profile=maintenance: the form of the Team page, with the upkeep type already chosen)
+ *   /admin/mcp/<id>           → the page of that access
+ *   /admin/maintenance-ia     → AI assistants, Requests to approve (?notice=… kept)
+ * Null for an address that is not an old page.
  */
 export function legacyAssistantsTarget(pathname: string, query: RawQuery = {}): string | null {
   const path = pathname.replace(/\/+$/, "");
@@ -58,8 +71,7 @@ export function legacyAssistantsTarget(pathname: string, query: RawQuery = {}): 
   const one = new RegExp(`^${MCP_LEGACY_HREF}/([^/]+)$`).exec(path);
   if (one) return `${ASSISTANTS_HREF}/${one[1]}`;
   if (path === MAINTENANCE_IA_LEGACY_HREF) {
-    const notice = REQUEST_NOTICES.find((n) => n === first(query.notice));
-    return assistantsTabHref("requests", notice ? { notice } : {});
+    return assistantsTabHref("requests", noticeOf(query));
   }
   return null;
 }

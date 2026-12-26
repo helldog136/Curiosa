@@ -37,7 +37,7 @@ import { AddMember } from "@/components/admin/AddMember";
 import { McpTokenCreator } from "@/components/admin/McpTokenCreator";
 import { GUIDE_KEYS, type GuideTexts } from "@/components/admin/McpConnectGuide";
 import { siteUrl } from "@/core/config";
-import { ASSISTANTS_HREF, ADD_ASSISTANT_ANCHOR, assistantsTabHref } from "@/core/services/mcp/assistantsLinks";
+import { ADD_ASSISTANT_ANCHOR, assistantsTabHref } from "@/core/services/mcp/assistantsLinks";
 import { memberFilter } from "@/core/services/mcp/teamView";
 import { createTokenAction } from "../assistants/actions";
 import { creatorLabels } from "../assistants/creatorLabels";
@@ -316,7 +316,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         {ai && (
           <div className="space-y-3" data-testid="assistants-team">
             <p className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              <a href={ASSISTANTS_HREF} className="text-accent underline underline-offset-2" data-testid="assistants-settings-link">{t("team.ai.allSettings")}</a>
+              <a href={assistantsTabHref("settings")} className="text-accent underline underline-offset-2" data-testid="assistants-settings-link">{t("team.ai.allSettings")}</a>
               {ai.waiting > 0 && <a href={assistantsTabHref("requests")} className="font-medium text-accent underline underline-offset-2" data-testid="assistants-requests-link">{t("team.ai.requests", { n: ai.waiting })}</a>}
             </p>
             {ai.stopped.length > 0 && (
