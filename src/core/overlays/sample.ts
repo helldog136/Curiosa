@@ -19,13 +19,21 @@ body{position:relative;background:linear-gradient(135deg,#1d2b53 0%,#7e2553 38%,
 body:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 78% 24%,rgba(255,236,39,.5),transparent 22%),repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 14px,transparent 14px 38px)}
 .s{position:absolute;box-sizing:border-box;padding:.55em .8em;color:var(--ov-fg,#fff);background:var(--ov-surface,transparent);border:1px solid var(--ov-border,transparent);border-radius:var(--ov-radius,12px);font-size:13px;line-height:1.3}
 .s p{margin:0}.s ul{list-style:none;margin:0;padding:0}
-.a{left:22px;top:16px;width:292px}.c{right:22px;top:16px;width:150px;text-align:center}.f{right:22px;top:112px;width:268px}.l{left:22px;top:116px;width:292px}.b{left:22px;right:22px;bottom:16px;height:62px}
-.row{display:flex;gap:10px;align-items:center}.av{width:34px;height:34px;border-radius:50%;background:var(--ov-accent,#e8a23b);flex:none}
-.t{font-weight:700;font-size:1.08em}.m{opacity:.85;font-size:.88em}.tk{margin-top:.45em;height:9px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden}.bf{height:100%;width:64%;background:var(--ov-accent,#e8a23b)}
-.bd{display:inline-block;margin-top:.4em;padding:.1em .6em;border-radius:99px;background:var(--ov-accent,#e8a23b);color:var(--ov-accent-fg,#111);font-size:.78em;font-weight:700}
-.v{font-size:2em;font-weight:800;line-height:1.05}.li{display:flex;justify-content:space-between;gap:8px;padding:.18em 0}
+.a{left:22px;top:16px;width:360px;padding:.7em .9em}.c{right:22px;top:16px;width:150px;text-align:center}.l{left:22px;top:140px;width:184px}.f{right:22px;top:140px;width:262px;padding:.65em .8em;display:flex;align-items:center;gap:.5em}.b{left:22px;max-width:596px;bottom:16px;padding:.25em .9em;font-size:calc(13px*.9);line-height:1.25;display:flex;gap:.6em;align-items:baseline;white-space:nowrap;overflow:hidden}
+.b p{overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;gap:10px;align-items:center}.f .row{flex:1;min-width:0}.av{width:34px;height:34px;border-radius:50%;background:var(--ov-accent,#e8a23b);flex:none}.a .av{width:42px;height:42px}
+.t{font-weight:700;font-size:1em}.a .t{font-size:1.25em;line-height:1.2}.m{opacity:.85;font-size:.88em}.tk{margin-top:.6em;height:10px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden}.bf{height:100%;width:64%;background:var(--ov-accent,#e8a23b)}
+.bd{display:inline-block;margin-top:.5em;padding:.1em .6em;border-radius:99px;background:var(--ov-accent,#e8a23b);color:var(--ov-accent-fg,#111);font-size:.78em;font-weight:700}
+.v{font-size:2em;font-weight:800;line-height:1.05}.li{display:flex;justify-content:space-between;gap:8px;padding:.12em 0}
 .pop{animation:ovs-pop .5s ease-out}@keyframes ovs-pop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.f .av{background:rgba(128,128,128,.45);background:color-mix(in srgb,currentColor 30%,transparent)}.f .bd{margin:0;white-space:nowrap}.f p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [hidden]{display:none!important}`;
+
+/**
+ * Written AFTER the skin's sheet and stronger than its rules (the core maps `--ov-accent` onto every badge): the alert is the one block that takes the accent fill, so the small
+ * "Live" pill of the featured card keeps only its outline. The skin still decides the frame (surface, border, radius, shadow) of every block.
+ */
+const SCENE_TAIL = `html[data-ov-region="element"] .s.f .bd{background:transparent;color:inherit;box-shadow:inset 0 0 0 1px currentColor}`;
 
 const SCRIPT = `(function(){var rm=matchMedia("(prefers-reduced-motion: reduce)").matches;if(rm)return;
 var q=function(s){return document.querySelector(s)},on=false,timers=[],loop=0;
@@ -48,7 +56,7 @@ if(location.search.indexOf("autoplay=1")>=0)play();
 
 export function renderSample(payload: SkinPayload | null, t: Translator, lang: string, nonce: string): string {
   const attrs = payload ? ` data-ov-skin="${esc(payload.id)}"` : "";
-  const css = `${SCENE_CSS}${payload ? "" : tokensCss({ ...DEFAULT_STYLE, background: "soft" })}\n${payload?.css ?? ""}`;
+  const css = `${SCENE_CSS}${payload ? "" : tokensCss({ ...DEFAULT_STYLE, background: "soft" })}\n${payload?.css ?? ""}\n${SCENE_TAIL}`;
   const texts = { b: [t("ovp.sample.message"), t("ovp.sample.message2")], n: ["1 284", "1 285"], f: [t("ovp.sample.featured"), t("ovp.sample.featured2")] };
   const body = `<div class="s a" data-s="alert" data-ov-part="panel"><div class="row"><span class="av" data-ov-part="avatar"></span><div><p class="t" data-ov-part="title">${esc(t("ovp.sample.title"))}</p><p class="m" data-ov-part="subtitle">${esc(t("ovp.sample.subtitle"))}</p></div></div><div class="tk" data-ov-part="track"><div class="bf" data-ov-part="bar-fill"></div></div><span class="bd" data-ov-part="badge">${esc(t("ovp.sample.badge"))}</span></div>`
     + `<div class="s c" data-ov-part="card"><p class="m" data-ov-part="label">${esc(t("ovp.sample.label"))}</p><p class="v" data-s="value" data-ov-part="value">1 284</p></div>`

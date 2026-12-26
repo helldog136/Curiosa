@@ -353,6 +353,7 @@ function processRule(node: Rule, state: State, motionOk: boolean): Out | null {
   let infinite = false;
   let durations: number[] = [];
   let count = 0;
+  let clamp: { value: string; line?: number } | null = null;
   const reach = brandReach(list);
   const focusSubject = list.some((x) => x.compounds[x.compounds.length - 1]!.pseudos.some((p) => ["focus-visible", "focus", "focus-within"].includes(p.name)));
   for (const child of node.nodes ?? []) {
@@ -380,6 +381,10 @@ function processRule(node: Rule, state: State, motionOk: boolean): Out | null {
       reporter(state, child)("kit-brand-restyled", { prop: safeName(propName) });
       continue;
     }
+    if (d.prop === "line-clamp") {
+      clamp = { value: d.value, line: child.source?.start?.line };
+      continue;
+    }
     const entry: DeclOut = { prop: d.prop, value: d.value, line: child.source?.start?.line };
     decls.push(entry);
     infinite ||= d.infinite;
@@ -388,6 +393,12 @@ function processRule(node: Rule, state: State, motionOk: boolean): Out | null {
     trackFocus(d.prop, d.value, entry.line, focusSubject, state);
   }
   if (infinite && durations.some((ms) => ms < BOUNDS.minLoopMs)) report("animation-too-fast");
+  // `line-clamp` : le cœur écrit lui-même ce que le navigateur exige, après les autres déclarations de la règle (le skin ne pose jamais `display: -webkit-box`).
+  if (clamp) {
+    for (const [prop, value] of [["display", "-webkit-box"], ["-webkit-box-orient", "vertical"], ["overflow", "hidden"], ["-webkit-line-clamp", clamp.value], ["line-clamp", clamp.value]] as const) {
+      decls.push({ prop, value, line: clamp.line });
+    }
+  }
   return decls.length ? { type: "rule", selectors, decls } : null;
 }
 

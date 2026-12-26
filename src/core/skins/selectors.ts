@@ -382,6 +382,8 @@ export type Subject = {
   part: string | null;
   /** Le sujet est un menu fermé : `[data-open="false"]` ou `:not([data-open="true"])`. */
   closed: boolean;
+  /** Une pièce `card` ou `list-item` figure dans le sélecteur (le sujet y est, ou en est un descendant) : seul endroit où `line-clamp` est permis. */
+  inCard: boolean;
 };
 
 export function analyzeSubject(x: Complex): Subject {
@@ -402,6 +404,12 @@ export function analyzeSubject(x: Complex): Subject {
     region: a.region ?? null,
     part: a.part ?? null,
     closed,
+    // la carte est un ANCÊTRE du sujet (combinateurs « descendant » ou « enfant » seulement) : un frère `+` / `~` n'est pas dans la carte
+    inCard: x.compounds.some((c, i) => {
+      const k = anchorOf(c).part;
+      if (k !== "card" && k !== "list-item") return false;
+      return x.combinators.slice(i).every((m) => m === " " || m === ">");
+    }),
   };
 }
 
