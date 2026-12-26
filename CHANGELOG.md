@@ -7,6 +7,44 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.67.0 — 2026-12-26
+
+**En bref.** Les écrans d'administration montrent d'abord l'essentiel : un seul bouton plein par écran, des listes régulières, des onglets qui défilent, un sélecteur de langue pour le nom du site. Les assistants IA gagnent une liste complète, des textes exacts et un réglage « agir sans demander » mieux protégé. Aucun droit déjà acquis n'est retiré.
+
+**In short.** Administration screens now show the essential first: one filled button per screen, even lists, scrollable tabs, a language switch for the site name. AI assistants get a complete list, exact texts and a better protected "act without asking" setting. No right already acquired is removed.
+
+### Nouveautés
+
+- **Un seul bouton plein par écran.** Catalogue : « Découvrir » devient discret, « Installer » reste le seul bouton plein. Tableau de bord : la première chose à régler a le bouton plein, les autres sont des liens ; rien n'est retiré.
+- **(English) One filled button per screen.** Catalogue: "Discover" becomes quiet, "Install" stays the only filled button. Dashboard: the first thing to do has the filled button, the others are links; nothing is removed.
+- **Les modules installés se lisent sur téléphone.** Le nom n'est plus coupé, les pastilles passent sous le nom et les boutons sous le texte. Les liens « Ajoute des réglages à… » du catalogue sont plus faciles à toucher.
+- **(English) Installed modules read well on a phone.** The name is no longer cut, the pills sit under the name and the buttons under the text. The "Adds settings to" links of the catalogue are easier to tap.
+- **Une seule recherche visible dans le menu.** « Aller à… » reste large ; la recherche dans les réglages et le contenu est une loupe qui s'ouvre sur place. Les actions du pied de menu ont toutes le même style.
+- **(English) One visible search in the menu.** "Go to…" stays wide; the search in settings and content is a magnifier that opens in place. The actions at the foot of the menu all share one style.
+- **La liste des entrées est plus régulière.** Filtres et recherche tiennent sur une ligne, le filtre choisi est en gris foncé avec une coche, et chaque ligne a la même hauteur.
+- **(English) The entries list is more even.** Filters and search fit on one line, the chosen filter is dark grey with a check, and every row has the same height.
+- **La page d'une entrée dit où vous en êtes.** « Enregistré à 14:02 » ou « Modifications non enregistrées » en haut ; le bouton Enregistrer est visible dès l'ouverture ; la suppression est à part, en lien discret, avec son avertissement.
+- **(English) An entry page tells you where you stand.** "Saved at 14:02" or "Unsaved changes" at the top; the Save button is in sight from the start; deletion is apart, as a quiet link, with its warning.
+- **Les onglets de Réglages et de la fiche d'un module défilent.** Une seule ligne, avec une flèche et un fondu du côté où d'autres onglets sont cachés. Le nom et le logo du site se règlent langue par langue, avec un sélecteur : toutes les langues sont enregistrées.
+- **(English) The tabs of Settings and of a module sheet scroll.** One line, with an arrow and a fade on the side where other tabs are hidden. The site name and logo are set language by language, with a switch: every language is saved.
+- **Un accueil vide propose d'ajouter un bloc.** Seulement aux personnes qui peuvent régler l'accueil ; les autres ne voient rien de plus. La scène d'exemple des overlays met l'alerte en avant.
+- **(English) An empty home page offers to add a block.** Only to people who can set the home page; others see nothing more. The example scene of the overlays puts the alert first.
+- **Les assistants IA : la liste est complète et les textes sont exacts.** Chaque assistant est listé avec la personne à qui il appartient et son réglage ; celle-ci choisit sur sa fiche. La confirmation de « Agir sans demander » dit tout ce qui change, dont l'adresse publique du site.
+- **(English) AI assistants: the list is complete and the texts are exact.** Each assistant is listed with the person it belongs to and its setting; that person chooses on its sheet. The confirmation of "Act without asking" says everything that changes, including the public address of the site.
+- **« Agir sans demander » est mieux protégé.** Deux changements simultanés ne s'annulent plus ; un « agir » ancien ne revient pas quand on rallume l'interrupteur ou qu'un assistant reçoit un propriétaire ; une restauration de sauvegarde laisse l'interrupteur éteint. L'interrupteur reste éteint par défaut.
+- **(English) "Act without asking" is better protected.** Two simultaneous changes no longer cancel one another; an old "act" does not come back when the switch is turned on again or an assistant is given an owner; restoring a backup leaves the switch off. The switch stays off by default.
+
+### Pour les développeurs
+
+- `ctx.can(droit)` est obligatoire dans `ModuleContext` (présent depuis le cœur 0.2.0) : un module l'appelle sans garde, et le faux contexte du kit de test le fournit (faux par défaut).
+- **(English)** `ctx.can(right)` is required in `ModuleContext` (present since core 0.2.0): a module calls it without a guard, and the fake context of the test kit provides it (false by default).
+- Le kit de skins accepte `line-clamp` (3 à 6 lignes) sur les titres de cartes et de liens. Nouveaux : `TabScroller`, `LanguageSwitch` (`Segmented` accepte `value`/`onChange`), `FilterChips`, `ui.btnLink`, option `keepBar` de `ActionForm`.
+- **(English)** The skins kit accepts `line-clamp` (3 to 6 lines) on card and link headings. New: `TabScroller`, `LanguageSwitch` (`Segmented` takes `value`/`onChange`), `FilterChips`, `ui.btnLink`, the `keepBar` option of `ActionForm`.
+- Le réglage d'approbation d'un accès s'écrit par une seule porte (`personalAi/approvalService.ts`), en écriture conditionnelle sérialisée (SQLite) ; `approvalContext` lit le choix en dernier. Table des droits avant/après : `tests/fixtures/approval-decisions.json`.
+- **(English)** The approval setting of an access is written through one door (`personalAi/approvalService.ts`), as a serialized conditional write (SQLite); `approvalContext` reads the choice last. Rights table before/after: `tests/fixtures/approval-decisions.json`.
+- Décision : [ADR 0013](docs/adr/0013-one-model-for-ai-assistants.md) (modèle unique des assistants IA, quatre verrous avant d'allumer l'interrupteur). Une portée plus large de « agir sans demander » aura son propre ADR.
+- **(English)** Decision: [ADR 0013](docs/adr/0013-one-model-for-ai-assistants.md) (one model for AI assistants, four locks before the switch is turned on). A wider reach of "act without asking" will have its own ADR.
+
 ## 0.66.0 — 2026-12-24
 
 **En bref.** Les assistants IA montrent ce qu'ils peuvent vraiment faire, et seuls la personne qui possède un assistant et le propriétaire du site peuvent encore augmenter ses droits. La page « introuvable » propose les pages les plus lues, et une adresse qui n'existe pas n'est plus comptée comme une visite. Le reste est de l'entretien interne, utile aux personnes qui écrivent des modules.
