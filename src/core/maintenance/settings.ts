@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/core/db";
 
 /**
@@ -22,10 +23,18 @@ async function write(key: string, value: unknown): Promise<void> {
   await prisma.setting.upsert({ where: { key_locale: { key, locale: "" } }, create: { key, locale: "", value: json }, update: { value: json } });
 }
 
-export async function getApprovalModes(): Promise<Record<string, ApprovalMode>> {
-  const v = await read<Record<string, unknown>>(KEYS.approval);
+/** The stored text of the approval setting, read as a list of the accesses set to "direct". Anything unreadable is an empty list: "ask first" for everyone. */
+function approvalModesOf(text: string | undefined): Record<string, ApprovalMode> {
+  let v: unknown;
+  try { v = text === undefined ? undefined : JSON.parse(text); } catch { v = undefined; }
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   return Object.fromEntries(Object.entries(v).filter(([, m]) => m === "direct")) as Record<string, ApprovalMode>;
+}
+
+const approvalText = async (): Promise<string | undefined> => (await prisma.setting.findUnique({ where: { key_locale: { key: KEYS.approval, locale: "" } } }))?.value;
+
+export async function getApprovalModes(): Promise<Record<string, ApprovalMode>> {
+  return approvalModesOf(await approvalText());
 }
 
 /** Sans réglage explicite : validation humaine. */
@@ -33,10 +42,48 @@ export async function getApprovalMode(tokenId: string | undefined): Promise<Appr
   return tokenId && (await getApprovalModes())[tokenId] === "direct" ? "direct" : "human";
 }
 
-export async function setApprovalMode(tokenId: string, mode: ApprovalMode): Promise<void> {
-  const all = await getApprovalModes();
-  if (mode === "direct") all[tokenId] = "direct"; else delete all[tokenId];
-  await write(KEYS.approval, all);
+/** How many times a change starts again when someone else wrote the setting in between. Each round lets at least one writer through. */
+const APPROVAL_TRIES = 60;
+class NotAllowed extends Error {}
+
+/**
+ * THE ONLY WRITE of the approval setting (ADR 0013, step 3a). The setting is ONE row for every access, so a change is a read, a computation and a write that must not lose what
+ * another request, or another process, wrote in between: the row is written only if it still holds exactly the text the change was computed from; otherwise the change
+ * starts again from the new text.
+ *  - `change` gets the current list and returns the new one, or null when there is nothing to write. It may run several times.
+ *  - `allowed` is asked in the same transaction, AFTER the write: the database lock is then held, so what it reads (through `tx` only) cannot change before the commit. "No" undoes the write.
+ * Returns false when `allowed` said no. Throws when the row never stopped changing: in both cases nothing was written.
+ */
+export async function changeApprovalModes(change: (modes: Record<string, ApprovalMode>) => Promise<Record<string, ApprovalMode> | null>, allowed?: (tx: Prisma.TransactionClient) => Promise<boolean>): Promise<boolean> {
+  const key = KEYS.approval;
+  for (let i = 1; i <= APPROVAL_TRIES; i++) {
+    const text = await approvalText();
+    const next = await change(approvalModesOf(text));
+    if (!next) return true;
+    const value = JSON.stringify(next);
+    try {
+      const written = await prisma.$transaction(async (tx) => {
+        if (text === undefined) await tx.setting.create({ data: { key, locale: "", value } });
+        else if ((await tx.setting.updateMany({ where: { key, locale: "", value: text }, data: { value } })).count !== 1) return false;
+        if (allowed && !(await allowed(tx))) throw new NotAllowed();
+        return true;
+      });
+      if (written) return true;
+    } catch (e) {
+      if (e instanceof NotAllowed) return false;
+      if ((e as { code?: string })?.code !== "P2002") throw e; // P2002: someone else created the row first
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.random() * Math.min(2 * i, 40)));
+  }
+  throw new Error("The approval setting kept changing while it was being written: nothing was changed. Try again.");
+}
+
+/** One access. False: `allowed` said no and nothing was written. */
+export async function setApprovalMode(tokenId: string, mode: ApprovalMode, allowed?: (tx: Prisma.TransactionClient) => Promise<boolean>): Promise<boolean> {
+  return changeApprovalModes(async (all) => {
+    if (mode === "direct") all[tokenId] = "direct"; else delete all[tokenId];
+    return all;
+  }, allowed);
 }
 
 export async function getNotifyMode(): Promise<NotifyMode> {

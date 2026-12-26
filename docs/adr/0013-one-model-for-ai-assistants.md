@@ -34,6 +34,13 @@ A legacy or independent access set to "act" ignores the site switch: with the sw
 
 Aligning such an access on the switch would withdraw rights that are active today; it is not done.
 
+## Follow-ups before the switch is turned on on a real site
+
+Two locks, decided on 2026-12-26 after the security review of step 2. The site switch (`allowDirect`) is not turned on on a real site before both are in place:
+
+1. **The consent text says what the contact e-mail is** (step 3b, not done yet). It must say that the contact e-mail is the PUBLIC address of the site: it is shown to the public, in `llms.txt` and in the brand of the site. Naming the field is not enough: an assistant set to "act" can replace the address people write to.
+2. **The approval setting is written one change at a time** (step 3a). It is one row for every access; two simultaneous changes could undo one another, and an "act" could outlive the moment the switch is turned off, then come back when it is turned on again. Every change is now a conditional write that starts again when the row changed in between, and "act" on a strict personal access is stored only if the switch is still on in the same transaction. No decision and no right changes.
+
 ## Out of scope: a wider "Act without asking"
 
 The owner decided on 2026-12-26 that "Act without asking" should one day cover every ticked tool of the assistant, including updates of the core, uninstalling and deleting, installing modules and skins, adding a copy and updating skins, with OAuth still asking first and the exclusions of SECURITE.md and MAINTENANCE-IA.md kept. That changes the whitelist of SECURITE.md ("Acting without asking…") and lets code from the catalogue run without a person's agreement: it needs **its own ADR** (the risk, the limits per hour that stay, official catalogue only, never a free address), reviewed before any code. It is never set by a migration.
