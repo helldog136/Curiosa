@@ -36,8 +36,8 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 
 ### Pour les développeurs
 
-- `ctx.can(droit)` est obligatoire dans `ModuleContext` (présent depuis le cœur 0.2.0) : un module l'appelle sans garde, et le faux contexte du kit de test le fournit (faux par défaut).
-- **(English)** `ctx.can(right)` is required in `ModuleContext` (present since core 0.2.0): a module calls it without a guard, and the fake context of the test kit provides it (false by default).
+- `ctx.can(droit)` est obligatoire dans `ModuleContext` (présent depuis le cœur 0.2.0, devenu obligatoire dans le cœur 0.66.0, non annoncé alors) : un module l'appelle sans garde, et le faux contexte du kit de test le fournit (faux par défaut).
+- **(English)** `ctx.can(right)` is required in `ModuleContext` (present since core 0.2.0, made required in core 0.66.0, not announced then): a module calls it without a guard, and the fake context of the test kit provides it (false by default).
 - Le kit de skins accepte `line-clamp` (3 à 6 lignes) sur les titres de cartes et de liens. Nouveaux : `TabScroller`, `LanguageSwitch` (`Segmented` accepte `value`/`onChange`), `FilterChips`, `ui.btnLink`, option `keepBar` de `ActionForm`.
 - **(English)** The skins kit accepts `line-clamp` (3 to 6 lines) on card and link headings. New: `TabScroller`, `LanguageSwitch` (`Segmented` takes `value`/`onChange`), `FilterChips`, `ui.btnLink`, the `keepBar` option of `ActionForm`.
 - Le réglage d'approbation d'un accès s'écrit par une seule porte (`personalAi/approvalService.ts`), en écriture conditionnelle sérialisée (SQLite) ; `approvalContext` lit le choix en dernier. Table des droits avant/après : `tests/fixtures/approval-decisions.json`.
