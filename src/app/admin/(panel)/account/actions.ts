@@ -21,6 +21,7 @@ import { cookies } from "next/headers";
 import { ARM_COOKIE, WINDOW_MS, armWindow, mcpAddress } from "@/core/oauth/flow";
 import { OAUTH_CARD_READY } from "@/core/oauth/ready";
 import { convertOwnAccess, setOwnAreaLevels, setOwnToolException, type OwnFailure } from "@/core/personalAi/areas";
+import { accessHref, ASSISTANTS_HREF } from "@/core/services/mcp/assistantsLinks";
 import { CHOICE_TEXT, KEPT_TEXT } from "../assistants/areaLabels";
 import { MY_BLOCK_TEXT } from "./myAreaLabels";
 import { createPersonalAccess, pauseOwnPersonalAccess, renameOwnPersonalAccess, resumeOwnPersonalAccess, revokeOwnPersonalAccess, setOwnAccessLevel, setOwnPersonalApproval, type PersonalFailure } from "@/core/personalAi/service";
@@ -205,6 +206,9 @@ export async function setMyAccessApprovalAction(tokenId: string, mode: string): 
   const { user, t } = await adminCtx("member");
   const r = await setOwnPersonalApproval(user.id, String(tokenId), mode === "direct" ? "direct" : "human");
   revalidatePath(ACCOUNT_HREF);
+  // The same choice is drawn on the AI assistants section (the list and the page of the access).
+  revalidatePath(ASSISTANTS_HREF);
+  revalidatePath(accessHref(String(tokenId)));
   // The control shows the refusal under itself and goes back to its earlier choice.
   return r.ok ? { ok: true } : { error: failureText(t, r.reason) };
 }

@@ -341,7 +341,7 @@ test("page: the editor by area replaces the editor by instance for an access in 
   assert.match(page, /const toolAreas = screen && \(advanced \|\| toolsFilter\) \? exceptionAreas\(screen\.access, catalogue\) : null;/);
   assert.match(page, /\{!fullPowers && !toolAreas && <GrantsEditor/, "an access of the old model keeps the editor by instance, unchanged");
   assert.match(page, /exceptionsHref=\{`\$\{accessHref\(id\)\}\?tools=exception#tool-exceptions`\}/);
-  assert.match(page, /data-testid="tool-exceptions-approval">[\s\S]{0,200}\{approvalBlock\}/, "the approval choice stays on the page");
+  assert.match(page, /\{!revoked && \(\s*<section[^\n]*data-testid="maintenance-approval">/, "the approval choice is on the page whatever the editor");
   const editor = fs.readFileSync("src/components/admin/ToolExceptionsEditor.tsx", "utf8");
   assert.match(editor, /<LiveSearch scope="tool-exceptions"/);
   assert.match(editor, /<MoreOptions id=\{`tool-area-\$\{a\.area\}`\}[^>]*defaultOpen=\{a\.open\}/);
