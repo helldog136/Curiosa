@@ -377,8 +377,8 @@ test("the screens: the choice is drawn only when the switch is on, for a key tha
   const page = fs.readFileSync("src/app/admin/(panel)/assistants/page.tsx", "utf8");
   assert.match(page, /owner=\{owner\}/);
   const sheet = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
-  assert.match(sheet, /row\.kind !== "key"\)/);
-  assert.match(sheet, /fullPowers && !revoked && !askOnly/, "the choice is drawn under full powers too");
+  assert.match(sheet, /approvalView\(user\.id, row\)/);
+  assert.match(sheet, /\{!revoked && \(\s*<section[^\n]*data-testid="maintenance-approval">/, "the choice is drawn under full powers too");
   // the confirmation names the identity list and never the list of what needs no approval
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8"));
   for (const k of ["actalone.dialog.body", "myai.approval.confirm"]) {
@@ -491,11 +491,12 @@ test("review of #402 (option A of the chef): creating an access never stores \"a
   assert.match(form, /name="notify"/, "the rest of the maintenance options stays");
 });
 
-test("review of #402: the access sheet does not offer a choice that the server refuses (a personal key shows its state; the choice is made by the person, on their own screen)", () => {
+test("review of #402: the access sheet does not offer a choice that the server refuses (a personal key shows its state, and its choice only to the person it belongs to: rendered in ai-approval-screens.test.mjs)", () => {
   const page = fs.readFileSync("src/app/admin/(panel)/assistants/[id]/page.tsx", "utf8");
-  assert.match(page, /data-testid="personal-approval-state"/);
-  assert.match(page, /revoked \|\| askOnly \|\| personalKey \?/, "no ApprovalChoice for a personal key in the rights editor");
-  assert.match(page, /personalKey\s*\? <p className="text-muted" data-testid="personal-approval-state">/, "nor under full powers");
+  assert.match(page, /approval\.control === "read" \? <p [^>]*data-testid="approval-state">/);
+  assert.doesNotMatch(page, /<ApprovalChoice|setApprovalAction|setMyAccessApprovalAction/, "only through ApprovalSetting, which follows approvalView");
+  const piece = fs.readFileSync("src/app/admin/(panel)/assistants/ApprovalSetting.tsx", "utf8");
+  assert.match(piece, /view\.control === "own"\) return <ApprovalChoice current=\{view\.mode\} onChange=\{setMyAccessApprovalAction\.bind\(null, id\)\}/);
   const en = JSON.parse(fs.readFileSync("src/locales/en.json", "utf8")), fr = JSON.parse(fs.readFileSync("src/locales/fr.json", "utf8"));
   for (const k of ["aim.approval.personalAsk", "aim.approval.personalAct"]) assert.ok(en[k] && fr[k], k);
 });

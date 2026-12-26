@@ -1,26 +1,22 @@
-import { prisma } from "@/core/db";
-import { listMcpToolCatalogue } from "@/core/platform";
-import { canUse, parseGrants } from "@/core/services/mcp/access";
-import { fullPowersIds } from "@/core/services/mcp/fullPowers";
+import { siteOwnerName, upkeepAccesses, type UpkeepAccess } from "@/core/personalAi/approvalView";
 import { accessHref, newAccessHref } from "@/core/services/mcp/assistantsLinks";
 import { isMailConfigured } from "@/core/services/mail";
 import { listRequests } from "@/core/maintenance/requests";
-import { getApprovalModes, getNotifyMode } from "@/core/maintenance/settings";
+import { getNotifyMode } from "@/core/maintenance/settings";
 import { moduleNames } from "@/core/modules/updateStatus";
 import type { Translator } from "@/core/i18n/dictionary";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { Callout, EmptyState, Panel } from "@/components/admin/Page";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { ui } from "@/components/admin/ui";
-import { approveRequestAction, denyRequestAction, saveNotifyAction, setApprovalAction } from "./requestsActions";
+import { approveRequestAction, denyRequestAction, saveNotifyAction } from "./requestsActions";
 import { describeRequest, requestValues, VALUE_FOLD } from "./requestsShared";
 import { PendingButton } from "@/components/admin/PendingButton";
-import { ApprovalChoice } from "@/components/admin/ApprovalChoice";
 import { Segmented } from "@/components/admin/Segmented";
 import { LiveSearch } from "@/components/admin/LiveSearch";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { searchText } from "@/core/adminkit/search";
-import { approvalLabels } from "./[id]/grantsLabels";
+import { ACT_ALONE_ANCHOR, ActAloneOff, ApprovalSetting } from "./ApprovalSetting";
 import { ActAloneSwitch } from "@/components/admin/ActAloneSwitch";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { setActAloneAction } from "./fullPowersActions";
@@ -29,22 +25,22 @@ import { setActAloneAction } from "./fullPowersActions";
  * Onglet « Demandes à valider » : ce que vos IA veulent faire et qui attend votre accord, puis les réglages de cette validation
  * (qui décide pour chaque assistant d'entretien, comment être prévenu). Propriétaire seulement (la page l'exige).
  */
-export async function RequestsTab({ t, locale, defaultLocale, notice, owner = false }: { t: Translator; locale: string; defaultLocale: string; notice?: string; /** The signed-in person is the OWNER of the site: only then is the site switch drawn (R35: nobody sees a control they cannot use). */ owner?: boolean }) {
-  const [requests, names, notify, mailOk, approval, catalogue, tokens, fullIds] = await Promise.all([
-    listRequests(), moduleNames(locale, defaultLocale), getNotifyMode(), isMailConfigured(), getApprovalModes(),
-    listMcpToolCatalogue(), prisma.apiToken.findMany({ where: { revokedAt: null, ownerId: null }, orderBy: { createdAt: "desc" } }), fullPowersIds(),
+export async function RequestsTab({ t, locale, defaultLocale, notice, viewerId, owner = false }: { t: Translator; /** The signed-in person: an access of theirs shows its choice, anyone else's shows its state. */ viewerId: string; locale: string; defaultLocale: string; notice?: string; /** The signed-in person is the OWNER of the site: only then is the site switch drawn (R35: nobody sees a control they cannot use). */ owner?: boolean }) {
+  const [requests, names, notify, mailOk, accesses, policy] = await Promise.all([
+    listRequests(), moduleNames(locale, defaultLocale), getNotifyMode(), isMailConfigured(), upkeepAccesses(viewerId), getPersonalPolicy(),
   ]);
-  const actAlone = owner ? (await getPersonalPolicy()).allowDirect : false;
+  const actAlone = policy.allowDirect;
+  // The site switch only matters for a strict personal key.
+  const switchedOff = !actAlone && (owner || accesses.some((a) => a.approval.switchedOff));
   const name = (id: string) => names.get(id) ?? id;
   const when = (ms: number) => new Date(ms).toLocaleString(locale);
   const pending = requests.filter((r) => r.status === "pending");
 
-  // Les accès qui ont au moins une action d'entretien autorisée (type « Entretien du site » ou droit accordé à la main).
-  const upkeepTools = catalogue.filter((x) => x.source === "maintenance" || x.request);
-  const mine = tokens
-    .map((k) => ({ row: k, token: { scope: k.scope === "write" ? ("write" as const) : ("read" as const), grants: parseGrants(k.grants), fullPowers: k.scope === "write" && fullIds.includes(k.id) } }))
-    .filter((k) => upkeepTools.some((x) => canUse(x, k.token)))
-    .map((k) => ({ ...k, risky: upkeepTools.some((x) => (x.destructive || x.request) && canUse(x, k.token)) }));
+  // The state of an access that this viewer does not set here, with who chooses in the "?" (nothing to add for one's own key while the switch is off: the line above says it).
+  const stateWord = (a: UpkeepAccess) => t(a.approval.mode === "direct" ? "assistants.approval.act" : "assistants.approval.ask");
+  const stateHelp = (a: UpkeepAccess) => a.approval.oauth ? t("myai.approval.err.oauth")
+    : !a.approval.strict ? t("aim.approval.askHelp")
+    : [a.approval.mode === "direct" && t("aim.approval.personalAct"), a.ownerId !== viewerId && a.ownerName && t("assistants.approval.ownerChooses", { name: a.ownerName })].filter(Boolean).join(" ");
 
   return (
     <div className="space-y-8" data-testid="assistants-requests">
@@ -99,30 +95,38 @@ export async function RequestsTab({ t, locale, defaultLocale, notice, owner = fa
 
       <Panel title={t("assistants.approval.title")} help={t("assistants.approval.help")} testid="ai-tokens">
         {owner && (
-          <div className="mb-4 border-b border-line pb-3">
+          <div id={ACT_ALONE_ANCHOR} className="scroll-mt-4">
             <ActAloneSwitch initial={actAlone} change={setActAloneAction}
               labels={{ label: t("actalone.label"), help: t("actalone.help"), title: t("actalone.dialog.title"), body: t("actalone.dialog.body"), password: t("actalone.dialog.password"), submit: t("actalone.dialog.submit"), cancel: t("actalone.dialog.cancel"), close: t("actalone.dialog.close"), failed: t("grants.failed") }} />
           </div>
         )}
-        {mine.length === 0 ? (
+        {switchedOff && <ActAloneOff t={t} owner={owner} ownerName={owner ? null : await siteOwnerName()} here />}
+        {accesses.length === 0 ? (
           <EmptyState icon="🛠️" title={t("assistants.approval.none")} action={<a href={newAccessHref(true)} className={ui.btnPrimary}>{t("assistants.approval.create")}</a>} />
         ) : (
           <div className="space-y-3">
             <LiveSearch scope="approval" placeholder={t("assistants.approval.search")} noneLabel={t("search.none")} clearLabel={t("search.clear")} />
             <ul className="divide-y divide-line" aria-label={t("assistants.approval.title")}>
-              {mine.map((k) => {
-                const mode = approval[k.row.id] === "direct" ? "direct" : "human";
-                return (
-                  <li key={k.row.id} className="space-y-3 py-4 first:pt-0 last:pb-0" data-live-item="approval" data-search={searchText([k.row.name])} data-testid="ai-token-row">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="break-words font-medium">{k.row.name}</p>
-                      <a href={accessHref(k.row.id)} className={ui.btn}>{t("assistants.manage")}<span className="sr-only"> {k.row.name}</span></a>
+              {accesses.map((a) => (
+                <li key={a.id} className="space-y-3 py-4 first:pt-0 last:pb-0" data-live-item="approval" data-search={searchText([a.name, a.ownerName, a.approval.control === "read" && stateWord(a)])} data-testid="ai-token-row" data-control={a.approval.control}>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="break-words font-medium">{a.name}</p>
+                      <p className="break-words text-sm text-muted" data-testid="ai-token-owner">{a.ownerName ?? t("owners.state.none")}</p>
                     </div>
-                    {!k.risky && <StatusPill tone="info" title={t("assistants.approval.noRisk")}>{t("assistants.approval.noRiskPill")}</StatusPill>}
-                    <ApprovalChoice current={mode} onChange={setApprovalAction.bind(null, k.row.id)} labels={approvalLabels(t, k.row.name)} />
-                  </li>
-                );
-              })}
+                    <a href={accessHref(a.id)} className={ui.btn}>{t("assistants.manage")}<span className="sr-only"> {a.name}</span></a>
+                  </div>
+                  {(a.approval.control === "read" || !a.risky || a.state !== "active") && (
+                    <p className="flex flex-wrap items-center gap-1.5">
+                      {a.approval.control === "read" && <StatusPill tone={a.approval.mode === "direct" ? "warn" : "neutral"} testid="ai-token-mode">{stateWord(a)}</StatusPill>}
+                      {a.approval.control === "read" && <HelpTip always name={`${stateWord(a)}, ${a.name}`} help={stateHelp(a)} />}
+                      {a.state !== "active" && <StatusPill tone="warn" title={a.state === "stopped" ? t("owners.state.stoppedWhy") : undefined} testid="ai-token-stopped">{t(`owners.state.${a.state}`)}</StatusPill>}
+                      {!a.risky && <StatusPill tone="info" title={t("assistants.approval.noRisk")}>{t("assistants.approval.noRiskPill")}</StatusPill>}
+                    </p>
+                  )}
+                  <ApprovalSetting t={t} id={a.id} name={a.name} view={a.approval} />
+                </li>
+              ))}
             </ul>
           </div>
         )}

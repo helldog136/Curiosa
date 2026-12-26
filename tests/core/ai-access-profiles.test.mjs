@@ -258,7 +258,9 @@ test("approbation des actions à risque : deux choix côte à côte, l'état cou
   assert.match(c, /min-h-11/);
   assert.match(c, /labels\.installNote/);
   const page = read("src/app/admin/(panel)/assistants/[id]/page.tsx");
-  assert.match(page, /<ApprovalChoice current=\{approval\}/);
+  // Drawn for whoever may choose, through the shared piece (the list and the page of an access use the same one).
+  assert.match(page, /<ApprovalSetting t=\{t\} id=\{id\} name=\{row\.name\} view=\{approval\}/);
+  assert.match(read("src/app/admin/(panel)/assistants/ApprovalSetting.tsx"), /<ApprovalChoice current=\{view\.mode\}/);
   assert.doesNotMatch(page, /aim\.approval\.direct"\)\}<\/ConfirmButton>|aim\.approval\.human"\)\}<\/PendingButton>/, "plus de bouton-verbe");
   assert.match(read("src/app/admin/(panel)/assistants/requestsActions.ts"), /setApprovalModeAs\(user\.id, row\.id, next\)/, "même réglage, même valeur stockée");
   assert.match(en["aim.approval.installNote"], /Installing a module or adding another copy always asks for your approval, whatever you choose\./);

@@ -21,6 +21,14 @@ export function grantsLabels(t: Translator): GrantsLabels {
   };
 }
 
+/**
+ * What "Manage" or "All risky actions" means for this access NOW (`approvalContext`): a strict personal access that acts without asking does so for three actions only
+ * (`PERSONAL_DIRECT_ALLOWED`), never for updates, removals or publishing.
+ */
+export function riskyApprovalText(t: Translator, now: { strict: boolean; mode: "human" | "direct" }): string {
+  return t(now.mode === "human" ? "grants.risky.approval.human" : now.strict ? "grants.risky.approval.personalDirect" : "grants.risky.approval.direct");
+}
+
 export function approvalLabels(t: Translator, name: string): ApprovalLabels {
   return {
     group: t("aim.approval.group"), ask: t("aim.approval.ask"), act: t("aim.approval.act"), askHelp: t("aim.approval.askHelp"), actHelp: t("aim.approval.actHelp"),
