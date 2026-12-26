@@ -480,7 +480,8 @@ test("I5: a legacy access keeps its stored 'act without asking' choice and its o
   const src = fs.readFileSync("src/core/maintenance/actions.ts", "utf8");
   assert.match(src, /isStrictPersonalToken\(actor\.tokenId\)/);
   assert.match(fs.readFileSync("src/core/maintenance/slots.ts", "utf8"), /isStrictPersonalToken\(tokenId\)/);
-  const sheet = fs.readFileSync("src/app/admin/(panel)/assistants/requestsActions.ts", "utf8");
+  // the check moved with the write into the one service of the setting (ADR 0013)
+  const sheet = fs.readFileSync("src/app/admin/(panel)/assistants/requestsActions.ts", "utf8") + fs.readFileSync("src/core/personalAi/approvalService.ts", "utf8");
   assert.ok(!/row\.revokedAt \|\| row\.ownerId\)/.test(sheet), "an owned access is no longer refused by the approval action (B2)");
   assert.match(sheet, /isStrictPersonalToken\(row\.id\)/);
 });

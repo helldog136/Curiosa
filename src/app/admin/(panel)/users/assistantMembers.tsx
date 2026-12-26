@@ -7,7 +7,7 @@ import { accessHref, assistantsTabHref } from "@/core/services/mcp/assistantsLin
 import { assistantFlags, assistantHistoryHref, lastActivity, memberFilter, summarizeRights } from "@/core/services/mcp/teamView";
 import { accessOfRow, isMcpEnabled } from "@/core/services/mcp/tokens";
 import { fullPowersIds } from "@/core/services/mcp/fullPowers";
-import { getApprovalModes } from "@/core/maintenance/settings";
+import { getApprovalModes } from "@/core/personalAi/approvalService";
 import { listRequests } from "@/core/maintenance/requests";
 import type { Translator } from "@/core/i18n/dictionary";
 import { BADGE, Badge } from "@/components/admin/Badge";

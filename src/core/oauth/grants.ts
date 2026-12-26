@@ -3,7 +3,7 @@ import { prisma } from "@/core/db";
 import { resolvePersonalOwner } from "@/core/personalAi/owner";
 import { isAccessLevel, levelsFor, personalLevelGrants } from "@/core/personalAi/service";
 import { revokeAccess } from "@/core/personalAi/revoke";
-import { setApprovalMode } from "@/core/maintenance/settings";
+import { startAskingFirst } from "@/core/personalAi/approvalService";
 import { createGrantAccessRow, OAUTH_KIND, revokeOAuthOfAccessRow } from "@/core/services/mcp/tokens";
 import { isOAuthOn, normaliseResource } from "@/core/services/mcp/oauthSwitch";
 import { assistantFor, oauthJournal } from "./journal";
@@ -96,7 +96,7 @@ export async function exchangeCode(params: Map<string, string>, now = Date.now()
   const { scope, grants, categoryLevels } = await personalLevelGrants(user.id, level);
   const grantId = random(16);
   const apiTokenId = await createGrantAccessRow({ grantId, clientId, identity: client.identity, ownerId: user.id, ownerName: user.name, scope, grants, createdBy: user.email, ...(categoryLevels ? { categoryLevels } : {}) });
-  await setApprovalMode(apiTokenId, "human");   // C2: always "ask me first" at birth (it is also the default of a new id); only the admin can change it later, as for a key
+  await startAskingFirst(apiTokenId);   // C2: always "ask me first" at birth (it is also the default of a new id), and a connection can never leave it
   const grant = await prisma.oAuthGrant.create({
     data: { id: grantId, clientId, apiTokenId, userId: user.id, identity: client.identity, resource: row.resource, scope, createdAt: new Date(now), absoluteExpiresAt: new Date(now + row.days * DAY_MS) },
   });

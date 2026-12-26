@@ -80,7 +80,7 @@ export async function myAccess(actor: { name: string; tokenId?: string }): Promi
     },
     approvalSetting: {
       value: approval === "direct" ? "act_without_asking" : "ask_first",
-      meaning: t(approval === "direct" ? "aim.my.approval.direct" : "aim.my.approval.ask"),
+      meaning: t(approval !== "direct" ? "aim.my.approval.ask" : isStrictPersonal(token) ? "aim.my.approval.personalDirect" : "aim.my.approval.direct"),
       alwaysAskedWhateverTheSetting: alwaysAskedTools(isStrictPersonal(token)),
     },
     hourlyLimits: {

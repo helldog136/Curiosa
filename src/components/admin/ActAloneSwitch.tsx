@@ -13,9 +13,9 @@ export type ActAloneLabels = { label: string; help: string; title: string; body:
 export type ActAloneResult = { on?: boolean; ok?: string; error?: string; errors?: { password?: string } };
 
 /**
- * THE SITE SWITCH "Let an assistant act without asking" (owner only, off by default; the page decides who sees it and the server action checks the owner again).
- * Turning it OFF is one click and takes effect at once. Turning it ON opens a window that says exactly what changes (the name, the contact e-mail, the menu and the home page;
- * never the list of what already needs no approval) and asks for the owner's password again: the switch only moves once the server agreed. The state is told by the position,
+ * THE SITE SWITCH "Let personal accesses act without asking" (owner only, off by default; the page decides who sees it and the server action checks the owner again).
+ * Turning it OFF is one click and takes effect at once. Turning it ON opens a window that says exactly what changes (everything the site settings tool, the menu
+ * and the home page tools change; never the list of what already needs no approval) and asks for the owner's password again: the switch only moves once the server agreed. The state is told by the position,
  * the colour and the shape of the switch (R37), with no sentence beside it.
  */
 export function ActAloneSwitch({ initial, labels, change }: { initial: boolean; labels: ActAloneLabels; change: (on: boolean, password?: string) => Promise<ActAloneResult> }) {
@@ -71,7 +71,7 @@ export function ActAloneSwitch({ initial, labels, change }: { initial: boolean; 
             </div>
           }>
           <form id={`${id}-form`} onSubmit={(e) => { e.preventDefault(); confirm(); }} autoComplete="off" {...MANAGER_IGNORE} className="space-y-4">
-            <p role="alert" className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm font-medium leading-5 text-danger sm:p-4 sm:leading-normal" data-testid="act-alone-body">{labels.body}</p>
+            <p role="alert" className="whitespace-pre-line rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm font-medium leading-5 text-danger sm:p-4 sm:leading-normal" data-testid="act-alone-body">{labels.body}</p>
             <div>
               <label htmlFor={`${id}-pw`} className={ui.label}>{labels.password}</label>
               <input id={`${id}-pw`} type="password" value={password} onChange={(e) => { setPassword(e.target.value); setProblem(null); }} autoComplete="current-password" required

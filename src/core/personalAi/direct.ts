@@ -1,12 +1,12 @@
 import { prisma } from "@/core/db";
-import { getApprovalModes, setApprovalMode } from "@/core/maintenance/settings";
 import { record } from "../auditRecord";
+import { resetPersonalApprovals } from "./approvalService";
 import { resolvePersonalOwner } from "./owner";
 import { getPersonalPolicy, setPersonalPolicy } from "./policy";
 import { checkPersonalPassword, type PersonalResult } from "./service";
 
 /**
- * THE SITE SWITCH "Let an assistant act without asking" (T-038). It is the `allowDirect` option of the personal policy (policy.ts), off by default, and this file is the ONLY
+ * THE SITE SWITCH "Let personal accesses act without asking" (T-038). It is the `allowDirect` option of the personal policy (policy.ts), off by default, and this file is the ONLY
  * way to change it: no MCP tool, no module and no other action imports `turnActWithoutAskingOn` / `turnActWithoutAskingOff` (a test reads the source tree).
  *
  *   - Who: the OWNER of the site, nobody else (not the administration, not the technical coordination). Checked here again, not only in the admin action.
@@ -41,12 +41,9 @@ export async function turnActWithoutAskingOff(userId: string): Promise<PersonalR
   if (!user) return { ok: false, reason: "not_allowed" };
   const was = (await getPersonalPolicy()).allowDirect;
   if (was) await setPersonalPolicy({ allowDirect: false });
-  const modes = await getApprovalModes();
-  const direct = Object.keys(modes).filter((id) => modes[id] === "direct");
-  const strict = direct.length ? await prisma.apiToken.findMany({ where: { id: { in: direct }, ownerId: { not: null }, coarseCeiling: false }, select: { id: true } }) : [];
-  for (const row of strict) await setApprovalMode(row.id, "human");
-  if (was || strict.length) {
-    await record({ actor: user.email, kind: "person", action: "mcp.personal.policy", target: `${user.name} stopped assistants from acting without asking; ${strict.length} ${strict.length === 1 ? "access went" : "accesses went"} back to asking first` }, { max: { target: 300 } });
+  const reset = await resetPersonalApprovals();
+  if (was || reset) {
+    await record({ actor: user.email, kind: "person", action: "mcp.personal.policy", target: `${user.name} stopped assistants from acting without asking; ${reset} ${reset === 1 ? "access went" : "accesses went"} back to asking first` }, { max: { target: 300 } });
   }
-  return { ok: true, reset: strict.length };
+  return { ok: true, reset };
 }

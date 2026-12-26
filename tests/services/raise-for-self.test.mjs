@@ -9,7 +9,8 @@ import { useTestDb } from "../helpers/db.mjs";
 const db = await useTestDb();
 const { prisma } = db;
 const { createAccess } = await import("@/core/mcpAccess");
-const { saveGrantsAs, setApprovalModeAs } = await import("@/core/mcpGrantWrites");
+const { saveGrantsAs } = await import("@/core/mcpGrantWrites");
+const { setApprovalAsManager } = await import("@/core/personalAi/approvalService");
 const { mayRaise, mayCreateFor } = await import("@/core/personalAi/raise");
 const { writeAreaLevels, writeToolException, writeConversion } = await import("@/core/mcpAreaWrites");
 const { getTokenGrants, saveTokenGrants } = await import("@/core/services/mcp/tokens");
@@ -84,8 +85,12 @@ test("raising: only the owner of the access or the owner of the site; ownerless:
   assert.equal(await saveGrantsAs(U.coord.id, hers.id, Object.fromEntries(catalogue.map((x) => [x.name, false]))), "ok");
   assert.equal(await saveGrantsAs(U.editor.id, hers.id, everything), "ok", "its owner raises it (within their own ceiling)");
   // approval: "act without asking" is a raise
-  assert.equal(await setApprovalModeAs(U.coord.id, hers.id, "direct"), false);
-  assert.equal(await setApprovalModeAs(U.coord.id, hers.id, "human"), true);
+  assert.deepEqual(await setApprovalAsManager(U.coord, orphan.id, "direct"), { ok: false, reason: "raise" });
+  assert.deepEqual(await setApprovalAsManager(U.coord, orphan.id, "human"), { ok: true });
+  assert.equal(await getApprovalMode(orphan.id), "human");
+  // a newer personal access: the choice of its own person only (the server action always refused it; the check now lives in the service)
+  assert.deepEqual(await setApprovalAsManager(U.coord, hers.id, "direct"), { ok: false, reason: "owner_chooses" });
+  assert.deepEqual(await setApprovalAsManager(U.coord, hers.id, "human"), { ok: true });
   assert.equal(await getApprovalMode(hers.id), "human");
 });
 
@@ -96,13 +101,14 @@ test("the owner of the site: before/after identical on every raise (writes go th
   assert.equal(await saveGrantsAs(U.owner.id, hers.id, everything), "ok");
   assert.deepEqual(JSON.parse((await rowOf(hers.id)).grants), everything, "exactly what was asked is stored, as the page stored it before");
   await saveTokenGrants(hers.id, {});
-  assert.equal(await setApprovalModeAs(U.owner.id, hers.id, "direct"), true);
-  assert.equal(await getApprovalMode(hers.id), "direct");
+  assert.deepEqual(await setApprovalAsManager(U.owner, hers.id, "direct"), { ok: false, reason: "owner_chooses" }, "a newer personal access: as the server action always answered");
   // a legacy access of the owner (coarse, full powers kept): untouched by the guard
   const legacy = await prisma.apiToken.create({ data: { name: "Legacy", hash: "h4", prefix: "p", scope: "write", createdBy: "x", ownerId: U.owner.id, coarseCeiling: true } });
   const read = (await getTokenGrants(legacy.id));
   assert.equal(read.coarse, true);
   assert.equal(await saveGrantsAs(U.owner.id, legacy.id, { x: true }), "ok");
+  assert.deepEqual(await setApprovalAsManager(U.owner, legacy.id, "direct"), { ok: true });
+  assert.equal(await getApprovalMode(legacy.id), "direct");
 });
 
 test("areas: a level or an exception that gives more is refused to someone who may not raise; going down is accepted; the owner is unchanged", async () => {

@@ -12,7 +12,7 @@ import { getActiveInstances } from "@/core/modules/registry";
 import { getPersonalPolicy } from "@/core/personalAi/policy";
 import { toolAlwaysAsks, approvalSubject, isStrictPersonal, resolveApproval } from "./approval";
 import { getSiteConfig } from "@/core/settings";
-import { getApprovalMode } from "./settings";
+import { getApprovalMode } from "@/core/personalAi/approvalService";
 
 /**
  * `maintenance_available_operations` (level 1, read): EVERY operation this site could offer to this access, the ones its rights do not allow included, so that an assistant can say

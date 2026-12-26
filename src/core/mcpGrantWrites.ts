@@ -2,8 +2,6 @@ import { prisma } from "@/core/db";
 import { listMcpToolCatalogue } from "@/core/platform";
 import { raisesRights, mayRaise } from "@/core/personalAi/raise";
 import { getTokenGrants, saveGrantsIfUnchanged } from "@/core/services/mcp/tokens";
-import { setApprovalMode } from "@/core/maintenance/settings";
-import type { ApprovalMode } from "@/core/maintenance/settings";
 import type { Grants } from "@/core/services/mcp/access";
 
 /**
@@ -19,13 +17,4 @@ export async function saveGrantsAs(actorId: string, tokenId: string, grants: Gra
   if (!row || !before) return "changed";
   if (!(await mayRaise(actorId, tokenId)) && raisesRights(before, { ...before, grants }, catalogue)) return "raise";
   return (await saveGrantsIfUnchanged(tokenId, row, grants)) ? "ok" : "changed";
-}
-
-/** "Act without asking" is a raise: only whoever may raise the access sets it (asking first is always accepted). */
-export async function setApprovalModeAs(actorId: string, tokenId: string, mode: ApprovalMode): Promise<boolean> {
-  if (mode === "direct" && !(await mayRaise(actorId, tokenId))) return false;
-  const row = await prisma.apiToken.findUnique({ where: { id: tokenId }, select: { id: true } });
-  if (!row) return false;
-  await setApprovalMode(tokenId, mode);
-  return true;
 }
