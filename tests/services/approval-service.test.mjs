@@ -170,6 +170,41 @@ test("the consent and every text of the reach name each field of site_settings_s
   }
 });
 
+/** The texts by which someone CONSENTS to an access acting without asking, and what each says about the contact e-mail. ADR 0013, lock 1: the field is named AND said to be the public address. */
+const CONSENT = ["actalone.dialog.body", "myai.approval.confirm", "aim.approval.directConfirm"];
+const PUBLIC_ADDRESS = { en: /contact e-mail is the public address of the site\. [^\n]*privacy page[^\n]*llms\.txt/, fr: /courriel de contact est l'adresse publique du site\. [^\n]*page de confidentialité[^\n]*llms\.txt/ };
+const ALL_PUBLIC = { en: /All of this is public: visitors see it on the site\./, fr: /Tout ceci est public : les personnes qui visitent le site le voient\./ };
+
+test("the consent says the contact e-mail is the PUBLIC address of the site, where it is shown, in FR and EN (ADR 0013, lock 1)", () => {
+  for (const l of ["en", "fr"]) {
+    for (const k of CONSENT) {
+      assert.match(TEXTS[l][k], PUBLIC_ADDRESS[l], `${l} ${k}: the contact e-mail is not said to be the public address, with where it is shown`);
+      // the line sits right after the list it comments on, never before the name of the field
+      assert.ok(TEXTS[l][k].indexOf(FIELD_WORDS[l].contactEmail[0]) < TEXTS[l][k].search(PUBLIC_ADDRESS[l]), `${l} ${k}: order`);
+    }
+    // every field of the two switch and personal dialogs is shown to the public: one sentence for all of them
+    for (const k of ["actalone.dialog.body", "myai.approval.confirm"]) assert.match(TEXTS[l][k], ALL_PUBLIC[l], `${l} ${k}`);
+    // the older-access confirmation also lists updates, uninstalls and deletions: it never says that "all" of it is public
+    assert.doesNotMatch(TEXTS[l]["aim.approval.directConfirm"], ALL_PUBLIC[l]);
+  }
+  // the parity of the lines: the same number of lines and bullets in both languages
+  for (const k of CONSENT) assert.deepEqual(TEXTS.en[k].split("\n").map((x) => x.startsWith("•")), TEXTS.fr[k].split("\n").map((x) => x.startsWith("•")), k);
+});
+
+test("what the consent announces is what the code does: the privacy page, llms.txt and the module brand read the contact e-mail; nothing else shows it to the public", () => {
+  const src = (f) => fs.readFileSync(f, "utf8");
+  assert.match(src("src/app/(site)/privacy/page.tsx"), /contactEmail: config\.contactEmail/);
+  assert.match(src("src/core/privacy.ts"), /privacy\.whoContact/);
+  assert.match(src("src/core/llms.ts"), /config\.contactEmail/);
+  assert.match(src("src/core/brand.ts"), /contactEmail: config\.contactEmail/);
+  assert.match(src("src/core/services/mail.ts"), /site\.contactEmail/);
+  // the only readers of the setting in the core: a new place that shows it must be listed in the texts first
+  const readers = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.(ts|tsx)$/.test(e.name) && /\bcontactEmail\b|site\.contactEmail/.test(src(f))) readers.push(f.split(path.sep).join("/")); } };
+  walk("src");
+  assert.deepEqual(readers.filter((f) => !f.startsWith("src/app/admin/")).sort(), ["src/app/(site)/privacy/page.tsx", "src/core/brand.ts", "src/core/llms.ts", "src/core/maintenance/content/scan.ts", "src/core/maintenance/siteSettings.ts", "src/core/modules/coreSections.ts", "src/core/modules/types.ts", "src/core/privacy.ts", "src/core/services/mail.ts", "src/core/settings.ts"].sort(), "a file now reads the contact e-mail: say in the consent if it shows it to the public");
+});
+
 /** Every level 3 action that an older access, or one without an owner, runs alone when it is set to act. A new action has no words: the test fails until the texts name it. */
 const ACTION_WORDS = {
   core_update: [/updates? (of )?the site|site and (the |of )?modules/i, /jour (le|du) site/i], module_update: [/and (the |of )?modules/i, /et (les|des) modules/i], modules_update_all: [/and (the |of )?modules/i, /et (les|des) modules/i],
@@ -220,7 +255,7 @@ test("what an assistant reads of its own setting is true for its kind of access"
 
 test("the texts keep the rules of the admin: same variables in both languages, sentences of 20 words at most, no jargon, no reassurance, neutral", () => {
   const vars = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
-  const keys = [...REACH, "actalone.label", "actalone.dialog.title", "actalone.done.on", "actalone.done.off", "aim.approval.directConfirm", "aim.approval.actHelp", "aim.approval.installNote", "myai.approval.group", "myai.approval.actHelp", "myai.approval.installNote", "myai.approval.err.off", ...SHORT];
+  const keys = [...REACH, ...CONSENT, "actalone.label", "actalone.dialog.title", "actalone.done.on", "actalone.done.off", "aim.approval.directConfirm", "aim.approval.actHelp", "aim.approval.installNote", "myai.approval.group", "myai.approval.actHelp", "myai.approval.installNote", "myai.approval.err.off", ...SHORT];
   for (const k of keys) {
     assert.ok(TEXTS.en[k] && TEXTS.fr[k] && TEXTS.en[k] !== TEXTS.fr[k], k);
     assert.equal(vars(TEXTS.en[k]), vars(TEXTS.fr[k]), k);
