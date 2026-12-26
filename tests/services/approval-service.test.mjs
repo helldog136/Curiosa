@@ -132,9 +132,16 @@ test("one door: no other file of src writes the setting, names its key or import
   assert.deepEqual(holders(/import \* as \w+ from "[^"]*maintenance\/settings"|import\("[^"]*maintenance\/settings"\)/), [], "no import that hides what it takes");
   // the raw writer does not leave the service by another name
   assert.ok(!Object.keys(SV).includes("setApprovalMode"));
-  assert.deepEqual(Object.keys(SV).sort(), ["getApprovalMode", "getApprovalModes", "resetPersonalApprovals", "setApprovalAsManager", "setOwnPersonalApproval", "startAskingFirst"]);
+  assert.deepEqual(Object.keys(SV).sort(), ["askFirstForNewOwner", "getApprovalMode", "getApprovalModes", "resetPersonalApprovals", "resetPersonalApprovalsIn", "setApprovalAsManager", "setOwnPersonalApproval", "startAskingFirst"]);
   assert.deepEqual(holders(/\bsetApprovalAsManager\b/), ["src/app/admin/(panel)/assistants/requestsActions.ts", DOOR]);
   assert.deepEqual(holders(/\bresetPersonalApprovals\b/), [DOOR, "src/core/personalAi/direct.ts"].sort());
+  // (step 3c) the same reset when the switch is turned on, and an access that is given an owner; the part of the store they use only takes an "act" away
+  assert.deepEqual(holders(/\bresetPersonalApprovalsIn\b/), [DOOR, "src/core/personalAi/direct.ts"].sort());
+  assert.deepEqual(holders(/\baskFirstForNewOwner\b/), [DOOR, "src/core/personalAi/owners.ts"].sort());
+  assert.deepEqual(holders(/\baskFirstIn\b/), [STORE, DOOR]);
+  // the switch goes on by one way only, the one that resets
+  assert.deepEqual(holders(/\bturnAllowDirectOn\b/), ["src/core/personalAi/direct.ts", "src/core/personalAi/policy.ts"]);
+  assert.deepEqual(holders(/setPersonalPolicy\(\{[^}]*allowDirect: (?!false)/), []);
   assert.deepEqual(holders(/\bstartAskingFirst\b/), ["src/core/oauth/grants.ts", DOOR].sort());
 });
 

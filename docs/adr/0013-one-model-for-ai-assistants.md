@@ -41,7 +41,12 @@ Three locks, the first two decided on 2026-12-26 after the security review of st
 1. **The consent text says what the contact e-mail is** (step 3b, not done yet). It must say that the contact e-mail is the PUBLIC address of the site: it is shown to the public, in `llms.txt` and in the brand of the site. Naming the field is not enough: an assistant set to "act" can replace the address people write to.
 2. **The approval setting is written one change at a time** (step 3a). It is one row for every access; two simultaneous changes could undo one another, and an "act" could outlive the moment the switch is turned off, then come back when it is turned on again. Every change is now a conditional write that starts again when the row changed in between, and "act" on a strict personal access is stored only if the switch is still on in the same transaction. No decision and no right changes.
 
-3. **An "act" never comes back by itself** (step 3c, not done yet). Reproduced in the review: an independent access set to "act" that is given an owner while the switch is off becomes strict and keeps its stored "act": it asks while the switch is off and acts as soon as the switch is turned on, though its person never chose it. The fix: on every change of the switch from off to on, the personal approvals are reset to "ask first" before it is turned on; and giving an access an owner (not by the migration) puts it back on "ask first". A test replays the sequence.
+3. **An "act" never comes back by itself** (done in step 3c). Reproduced in the review: an independent access set to "act" that is given an owner while the switch is off becomes strict and keeps its stored "act": it asks while the switch is off and acts as soon as the switch is turned on, though its person never chose it; with the switch already on, it acts at once. Now:
+   - when the switch goes from off to on, every strict personal access still on "act" is put back on "ask first" in the transaction that turns it on;
+   - giving an owner to an access that had none puts it back on "ask first" in the same transaction, whatever the switch says. This includes an access older than 0.47.0: from then on it belongs to a person who did not make that choice. The 0.49 migration moves no setting;
+   - a manager's "act" is refused if the access was given an owner between the check and the write, and a run reads the stored choice last.
+
+   Legacy accesses that have an owner and accesses without one keep their "act" when the switch moves (see "Known gap"). No stored setting moves on upgrade. Tests replay both sequences (`tests/services/approval-no-revive.test.mjs`).
 
 The serialized write is proved for the SQLite provider the core uses; another database needs its own proof.
 
