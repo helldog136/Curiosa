@@ -52,7 +52,8 @@ test("formulaires admin : la confirmation reste demandée, les mots de passe son
 });
 
 test("réglages : une page à onglets (site, langues, confidentialité, e-mail) au lieu d'une page interminable ; un seul formulaire, onglets mémorisés dans l'adresse", () => {
-  const page = fs.readFileSync("src/app/admin/(panel)/settings/page.tsx", "utf8");
+  // The "site" tab's fields live in IdentitySection.tsx (moved out of the page by the language switch, I5): the two files together are the page.
+  const page = fs.readFileSync("src/app/admin/(panel)/settings/page.tsx", "utf8") + fs.readFileSync("src/app/admin/(panel)/settings/IdentitySection.tsx", "utf8");
   for (const id of ["site", "languages", "privacy", "mail"]) assert.match(page, new RegExp(`data-tab="${id}"`));
   assert.match(page, /submitTabs="site languages privacy"/, "pas de bouton « Enregistrer » sur l'onglet e-mail (autre formulaire)");
   // What that prop does: the send button of the form is only in the tabs listed (data-tab), so it is absent from the mail tab.

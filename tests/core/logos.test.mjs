@@ -55,7 +55,7 @@ test("logos : branchés — en-tête (horizontal / icône), favicon, partage, do
   assert.match(read("src/core/brand.ts"), /listLogos\(config\.logos\)/);
   const actions = read("src/app/admin/(panel)/settings/actions.ts");
   for (const f of ["logoWide", "logoDark", "logoWideDark", "logoShare", "favicon"]) assert.ok(actions.includes(`"${f}"`), f);
-  const page = read("src/app/admin/(panel)/settings/page.tsx");
+  const page = read("src/app/admin/(panel)/settings/page.tsx") + read("src/app/admin/(panel)/settings/IdentitySection.tsx"); // the tab's fields moved to IdentitySection (language switch, I5)
   for (const f of ["logoWide", "logo\"", "logoShare", "logoWideDark", "logoDark", "favicon"]) assert.ok(page.includes(`name="${f.replace('"', "")}"`), f);
 });
 
@@ -102,7 +102,7 @@ test("logos SVG : jamais proposé comme image de partage ; adresse valable pour 
   const read = (p) => fs.readFileSync(p, "utf8");
   assert.match(read("src/app/uploads/[name]/route.ts"), /content-security-policy[\s\S]*default-src 'none'[\s\S]*sandbox/);
   assert.match(read("src/app/api/admin/upload/route.ts"), /form\.get\("kind"\) === "logo" && looksLikeSvg/, "autres envois : toujours pas de SVG");
-  const page = read("src/app/admin/(panel)/settings/page.tsx");
+  const page = read("src/app/admin/(panel)/settings/IdentitySection.tsx"); // the tab's fields moved here (language switch, I5)
   assert.ok(!/<ImageField svg name="logoShare"/.test(page), "pas de SVG pour l'image de partage");
   assert.match(page, /<ImageField svg name="logoWide"/);
 });

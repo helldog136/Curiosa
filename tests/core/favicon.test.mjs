@@ -24,7 +24,7 @@ test("favicon : l'image envoyée l'emporte, sinon /icon ; câblé dans le site, 
   assert.equal(faviconUrl(null), "/icon");
   assert.match(fs.readFileSync("src/app/(site)/layout.tsx", "utf8"), /icons: siteIconLinks\(pickLogo\(config\.logos, "favicon", false\)/);
   assert.match(fs.readFileSync("src/app/admin/layout.tsx", "utf8"), /icons: \{ icon: faviconUrl\(/);
-  assert.match(fs.readFileSync("src/app/admin/(panel)/settings/page.tsx", "utf8"), /name="favicon"/);
+  assert.match(fs.readFileSync("src/app/admin/(panel)/settings/IdentitySection.tsx", "utf8"), /name="favicon"/); // the tab's fields moved there (language switch, I5)
   const actions = fs.readFileSync("src/app/admin/(panel)/settings/actions.ts", "utf8");
   assert.match(actions, /v\.startsWith\("\/uploads\/"\) \|\| \/\^https:/, "uploads ou https seulement (jamais http, javascript:…)");
   for (const f of ["src/app/icon/route.ts", "src/app/favicon.ico/route.ts"]) assert.ok(fs.existsSync(f), f);

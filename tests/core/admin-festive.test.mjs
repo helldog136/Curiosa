@@ -261,7 +261,7 @@ test("Preferences: the festive group is NOT rendered out of the period; during i
 });
 
 test("site setting: one control, advanced mode only, saved as 'off' or removed (default auto)", async () => {
-  const page = read("src/app/admin/(panel)/settings/page.tsx");
+  const page = read("src/app/admin/(panel)/settings/IdentitySection.tsx"); // the tab's fields moved there (language switch, I5)
   assert.match(page, /\{advanced && \(\s*<div className=\{ui\.card\} data-testid="settings-admin-festive">\s*<Segmented name="adminFestive"/);
   assert.equal((page.match(/name="adminFestive"/g) ?? []).length, 1);
   globalThis.curiosaTestSession = { user: { id: owner.id, sv: 0, role: "owner" } };

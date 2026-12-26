@@ -65,8 +65,11 @@ export function validatableFields(form: HTMLFormElement): NativeField[] {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) continue;
     if (el.disabled || !el.name || (el as HTMLInputElement).type === "hidden") continue;
     const folded = el.closest("details:not([open])");
-    const shown = folded || el.offsetParent !== null || getComputedStyle(el).position === "fixed" || el.classList.contains("sr-only");
-    if (!shown || el.closest("[hidden]")) continue;
+    // A language that is not shown (`LanguageSwitch`) is checked like the one that is: its pane is hidden only to keep the page short, and the switch shows it on an error.
+    // (A pane inside a hidden tab stays unchecked, like everything else in that tab.)
+    const pane = el.closest<HTMLElement>("[data-lang-pane][hidden]");
+    const shown = folded || el.offsetParent !== null || getComputedStyle(el).position === "fixed" || el.classList.contains("sr-only") || (pane !== null && pane.parentElement?.offsetParent != null);
+    if (!shown || (pane ? pane.parentElement?.closest("[hidden]") : el.closest("[hidden]"))) continue;
     list.push(el);
   }
   return list;
