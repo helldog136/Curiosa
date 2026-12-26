@@ -7,7 +7,7 @@ const form = read("src/components/admin/ActionForm.tsx");
 
 test("barre flottante : n'apparaît que s'il y a des modifications, avec Enregistrer et Annuler, en bas au centre, sans masquer la page", () => {
   assert.match(form, /floating && visible/);
-  assert.match(form, /const visible = !!floating && \(dirty \|\| recent !== null\)/);
+  assert.match(form, /const visible = !!floating && \(dirty \|\| recent !== null \|\| !!keepBar\)/, "only the edit page of an entry keeps the bar from the start (`keepBar`, see entry-save-state.test.mjs)");
   const bar = read("src/components/admin/StickyActionBar.tsx");
   assert.match(bar, /fixed left-1\/2 z-\[60\][\s\S]*-translate-x-1\/2/, "au-dessus de la fenêtre d'Extensions (z-50) : la barre est rendue à la racine de la page");
   assert.match(form, /<StickyActionBar label=\{floating\.dirty\}>/, "la barre est le composant partagé");

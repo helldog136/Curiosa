@@ -11,6 +11,9 @@ import { ui } from "@/components/admin/ui";
 import { saveEntry } from "./actions";
 import { entryHref, entryNewHref } from "@/core/adminLinks";
 
+/** The id of the edit form: the status line in the header of the page reads the state of the form by it. */
+export const ENTRY_FORM_ID = "entry-form";
+
 export type EntryFormData = {
   id?: string;
   status: string;
@@ -90,7 +93,8 @@ export function EntryForm({ t, collection, locales, locale, data, advanced, refO
         <p className="rounded-lg border border-line bg-surface p-3 text-sm">{t("entries.newVersionHint", { lang: localeName(locale) })}</p>
       )}
 
-      <ActionForm action={saveEntry} floating={floatingLabels(t)} submitLabel={data.id ? t("action.save") : t("entries.create")}>
+      {/* An entry that exists: its one main button ("Save the entry") is in the bar from the start, and the form tells the status line of the page where it stands (by its id). */}
+      <ActionForm action={saveEntry} floating={floatingLabels(t)} id={data.id ? ENTRY_FORM_ID : undefined} keepBar={!!data.id} submitLabel={data.id ? t("entries.saveEntry") : t("entries.create")}>
         <input type="hidden" name="id" value={data.id ?? ""} />
         <input type="hidden" name="instanceId" value={collection.id} />
         <input type="hidden" name="locale" value={locale} />

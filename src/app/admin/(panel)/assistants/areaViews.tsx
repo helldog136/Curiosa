@@ -11,6 +11,7 @@ import type { ToolAreaView } from "@/components/admin/ToolExceptionsEditor";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { CHOICE_TEXT, EFFECT_TEXT, START_TEXT } from "./areaLabels";
+import { riskyApprovalText } from "./[id]/grantsLabels";
 
 /**
  * (T-095 part 10) WHAT THE SCREENS BY AREA SHOW, built once for the page of an access (Assistants IA) and for the page of a person's own access (Account): the rows of
@@ -52,7 +53,7 @@ export const PERSONAL_STARTS: readonly StartingPoint[] = ["readAll", "prepare", 
  * The table « By area »: one view per row, the levels of each starting point (each clipped by the server's own rule), the starting point the stored levels match,
  * and the texts. `limitText`: why a list stops (read-only, the ceiling, no owner), said in the title of the list and in a "?".
  */
-export function areaEditorView(t: Translator, rows: readonly AreaRow[], opts: { scope: "read" | "write"; approval: "human" | "direct"; limitText: Record<CeilingReason, string>; toolWords: (tool: Pick<AreaTool, "name">) => string; starts?: readonly StartingPoint[] }) {
+export function areaEditorView(t: Translator, rows: readonly AreaRow[], opts: { scope: "read" | "write"; approval: { strict: boolean; mode: "human" | "direct" }; limitText: Record<CeilingReason, string>; toolWords: (tool: Pick<AreaTool, "name">) => string; starts?: readonly StartingPoint[] }) {
   const rowViews: AreaRowView[] = rows.map((r) => {
     const counts = MCP_LEVELS.map((l) => { const c = areaCount(r, l); return { allowed: c.allowed, pending: c.pending }; });
     const fixed = areaCount(r, r.level);
@@ -75,7 +76,7 @@ export function areaEditorView(t: Translator, rows: readonly AreaRow[], opts: { 
     exceptionsOne: t("assistants.areas.screen.exceptions.one"), exceptionsMany: t("assistants.areas.screen.exceptions"), exceptionsTitle: t("assistants.areas.exceptionsName"),
     pending: t("assistants.areas.screen.pending"), more: t("assistants.areas.screen.more"), preview: t("assistants.areas.screen.preview"),
     selectName: t("assistants.areas.screen.selectName"), manageQuestion: t("assistants.areas.screen.manageQuestion"),
-    manageApproval: t(opts.approval === "human" ? "grants.risky.approval.human" : "grants.risky.approval.direct"),
+    manageApproval: riskyApprovalText(t, opts.approval),
     manageConfirm: t("assistants.areas.screen.manageConfirm"), manageCancel: t("assistants.areas.screen.manageCancel"),
   };
   return { rowViews, starts, initialStart, labels };

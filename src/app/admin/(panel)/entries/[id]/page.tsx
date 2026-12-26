@@ -6,10 +6,9 @@ import { prisma } from "@/core/db";
 import { parseTags } from "@/core/content/entries";
 import { entryState } from "@/core/content/state";
 import { getInstanceLabeler } from "@/core/modules/labels";
-import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import { getRefOptions } from "@/core/services/topics";
-import { ui } from "@/components/admin/ui";
 import { EntryForm } from "../EntryForm";
+import { EntryDangerZone, EntryHeader } from "./EntryPageParts";
 import { EntryPanels } from "@/components/admin/EntryPanels";
 import { deleteEntry, deleteTranslation } from "../actions";
 import { pageSkinOptions } from "@/core/skins/pageSkin";
@@ -18,7 +17,6 @@ import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
-const CHIP = { draft: ui.chipWarn, scheduled: ui.chip, expired: ui.chipWarn, published: ui.chipOk } as const;
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ locale?: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -60,13 +58,7 @@ export default async function EditEntryPage({ params, searchParams }: {
   for (const f of collection.fieldSchema) if (f.type === "ref" && f.topic) refOptions[f.topic] = await getRefOptions(collection.id, f.topic, config.defaultLocale);
   return (
     <div className="space-y-6">
-      <div>
-        <a href={entriesHref(collection.key)} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-accent">← {t("entries.backTo", { name })}</a>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{title ?? t("entries.new")}</h1>
-          <span className={CHIP[state]}>{t(`entries.state.${state}`)}</span>
-        </div>
-      </div>
+      <EntryHeader t={t} backHref={entriesHref(collection.key)} backName={name} title={title} stateKey={state} updatedAt={entry.updatedAt.toISOString()} adminLocale={adminLocale} />
       {created === "template" && <p role="status" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700" data-testid="created-from-template">{t("entries.createdFromTemplate")}</p>}
       {created === "1" && <p role="status" className="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-3 text-sm text-emerald-700">{t("entries.created")}</p>}
       <EntryForm
@@ -79,21 +71,10 @@ export default async function EditEntryPage({ params, searchParams }: {
       />
       {/* Sections ajoutées par d'autres modules (hors du formulaire ci-dessus : chacune s'enregistre seule, sans quitter la page). */}
       <EntryPanels entryId={entry.id} locale={adminLocale} defaultLocale={config.defaultLocale} view={{ advanced, role: panelRole(user) }} viewer={user} t={t} />
-      {/* Zone à part, loin de « Enregistrer » : on n'y arrive jamais par hasard, et chaque bouton demande confirmation. */}
-      <section aria-label={t("entries.dangerTitle")} className="mt-10 space-y-3 rounded-2xl border border-red-500/30 p-5">
-        <h2 className="text-[15px] font-semibold text-red-700">{t("entries.dangerTitle")}</h2>
-        <div className="flex flex-wrap items-center gap-3">
-          {exists && entry.translations.length > 1 && (
-            <form action={deleteTranslation.bind(null, entry.id, locale)}>
-              <ConfirmButton message={t("entries.deleteVersionConfirm")}>{t("entries.deleteVersion")}</ConfirmButton>
-            </form>
-          )}
-          <form action={deleteEntry.bind(null, entry.id)}>
-            <ConfirmButton message={t("entries.deleteConfirm", { title: title ?? "" })}>{t("entries.delete")}</ConfirmButton>
-          </form>
-        </div>
-        <p className="text-[13px] text-muted">{t("entries.dangerHelp")}</p>
-      </section>
+      {/* Zone à part, loin du bouton d'enregistrement (voir EntryDangerZone). */}
+      <EntryDangerZone t={t} title={title ?? ""}
+        deleteVersion={exists && entry.translations.length > 1 ? deleteTranslation.bind(null, entry.id, locale) : undefined}
+        deleteEntry={deleteEntry.bind(null, entry.id)} />
     </div>
   );
 }

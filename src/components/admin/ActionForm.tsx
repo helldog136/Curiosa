@@ -15,6 +15,7 @@ import { useTrackedRun } from "./useTrackedRun";
 import { SecretReveal, type OneTimeSecret } from "./OneTimeSecret";
 import { collectNativeErrors, validatableFields, type InvalidKey } from "./nativeValidation";
 import { StickyActionBar } from "./StickyActionBar";
+import { forgetFormState, publishFormState } from "./formSaveState";
 import { ActionStatus } from "./ActionStatus";
 import { needsFixFieldsLine, statusFromAnswer, statusLifetime, type ActionStatusValue } from "./actionStatus";
 
@@ -47,6 +48,11 @@ type Props = {
    * descendre dans une longue page de réglages. Pour les formulaires qui MODIFIENT quelque chose (réglages, menu, accueil, entrée), pas pour ceux qui créent.
    */
   floating?: FloatingLabels;
+  /**
+   * With `floating`: the bar is there from the start, not only once something changed. The save button is in it from the first moment, inactive while there is nothing to
+   * save. For the edit page of something that exists (an entry), where the one main button must be in sight without scrolling.
+   */
+  keepBar?: boolean;
   /** Texte du bouton pendant l'envoi (« Création… ») ; à défaut « Enregistrement… » (barre flottante) ou « Je m'en occupe… ». */
   pendingLabel?: string;
   /** Type d'opération suivie (`install`, `restore`…) : une barre d'étapes RÉELLE s'affiche pendant l'envoi (l'action lit l'identifiant dans le champ `_op`). */
@@ -66,6 +72,7 @@ const registry = new Map<string, { form: HTMLFormElement; dirty: boolean }>();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+const never = () => () => {};
 function show(id: string, on: boolean, form?: HTMLFormElement | null, dirty = false) {
   if (on && form) registry.set(id, { form, dirty }); else registry.delete(id);
   const i = shown.indexOf(id);
@@ -82,7 +89,7 @@ function snapshot(form: HTMLFormElement): string {
 }
 
 /** Formulaire branché sur une action serveur, avec retour d'erreur / succès. */
-export function ActionForm({ action, children, submitLabel, className = "space-y-4", hideSubmit, secondary, danger, confirm: confirmMessage, reset = false, submitTabs, floating, pendingLabel, track, id: formId, submitDisabled, onSaved }: Props) {
+export function ActionForm({ action, children, submitLabel, className = "space-y-4", hideSubmit, secondary, danger, confirm: confirmMessage, reset = false, submitTabs, floating, keepBar, pendingLabel, track, id: formId, submitDisabled, onSaved }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
   const p = useProgressText();
   const tracker = useTrackedRun();
@@ -136,6 +143,8 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
   const latest = useRef<unknown>(null);
   useEffect(() => { latest.current = state; }, [state]);
   const slot = useSyncExternalStore(subscribe, () => shown.indexOf(id), () => -1);
+  // The bar goes in the page only once it is in the browser: a bar kept from the start (`keepBar`) must not be drawn while the page is being hydrated (the server never draws it).
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
   useEffect(() => {
     if (!floating) return;
     const form = ref.current;
@@ -177,9 +186,22 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
   }, [state]);
   const status: ActionStatusValue = pending ? null : clientErrors ? (needsFixFieldsLine(Object.keys(clientErrors).length, messageShown) ? { tone: "error", text: p("fixFields") } : null) : faded === state ? null : answered;
   const recent: "ok" | "error" | null = state && state !== seen ? (state.ok ? "ok" : state.error || state.errors ? "error" : null) : null;
-  const visible = !!floating && (dirty || recent !== null);
+  const visible = !!floating && (dirty || recent !== null || !!keepBar);
   useEffect(() => { show(id, visible, ref.current, dirty); }, [id, visible, dirty]);
-  const anyDirty = slot === 0 && [...registry.values()].some((r) => r.dirty);
+  // A form with an `id` tells the rest of the page where it stands (the status line in the header of the edit page): changed, sending, last saved.
+  const published = !!floating && !!formId;
+  useEffect(() => {
+    if (!published || !formId) return;
+    publishFormState(formId, { dirty, pending });
+  }, [published, formId, dirty, pending]);
+  useEffect(() => {
+    if (!published || !formId || !state?.ok || state.error || state.errors) return;
+    publishFormState(formId, { savedAt: Date.now() });
+  }, [published, formId, state]);
+  useEffect(() => () => { if (formId) forgetFormState(formId); }, [formId]);
+  // Read through the store, so the bar follows the moment the form is saved (a plain read of the registry in the render would stay out of date until the next render).
+  const anyChanged = useSyncExternalStore(subscribe, () => [...registry.values()].some((r) => r.dirty), () => false);
+  const anyDirty = slot === 0 && anyChanged;
   const saveAll = () => { for (const r of [...registry.values()]) if (r.dirty) r.form.requestSubmit(); };
 
   return (
@@ -200,14 +222,18 @@ export function ActionForm({ action, children, submitLabel, className = "space-y
       ) : <ActionStatus status={status} testid="action-form-status" className={floating && status?.tone !== "error" ? "sr-only" : "block"} />}
       {floating && <div aria-hidden="true" className="h-20" />}
       {/* La barre est rendue à la racine de la page : un formulaire peut se trouver dans un onglet masqué (page en onglets), sa barre reste visible. */}
-      {floating && visible && slot <= 0 && typeof document !== "undefined" && createPortal(
+      {floating && visible && slot <= 0 && inBrowser && createPortal(
         <StickyActionBar label={floating.dirty}>
           {dirty || anyDirty ? (
             <>
-              <span className="hidden text-sm text-muted sm:inline">{floating.dirty}</span>
+              {/* With the bar kept from the start, the page already says "unsaved changes" in its own status line: said once (R33.7). */}
+              {!keepBar && <span className="hidden text-sm text-muted sm:inline">{floating.dirty}</span>}
               <button type="button" className={`${ui.btn} min-h-11`} disabled={pending} onClick={() => { if (window.confirm(floating.discardConfirm)) { leaving.current = true; window.location.reload(); } }}>{floating.discard}</button>
               <PendingButton type="button" onClick={saveAll} pending={pending} pendingLabel={busyLabel} variant="primary">{submitLabel}</PendingButton>
             </>
+          ) : keepBar && recent !== "error" ? (
+            // Nothing to save: the same button, inactive. The answer ("Saved at 14:02") is written by the status line of the page.
+            <PendingButton type="button" pending={pending} pendingLabel={busyLabel} variant="primary" disabled>{submitLabel}</PendingButton>
           ) : recent === "ok" ? (
             <span className="text-sm font-medium text-ok-text">✓ {floating.saved}</span>
           ) : (

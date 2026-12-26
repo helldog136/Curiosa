@@ -84,7 +84,7 @@ test("le point d'extension est neutre : aucun module cité, la décision pure n'
 
 test("l'éditeur d'entrée place les sections HORS du formulaire de l'entrée (un formulaire ne s'imbrique pas) et avant la zone de suppression", () => {
   const page = read("src/app/admin/(panel)/entries/[id]/page.tsx");
-  const form = page.indexOf("<EntryForm"), panels = page.indexOf("<EntryPanels"), danger = page.indexOf("entries.dangerTitle");
+  const form = page.indexOf("<EntryForm"), panels = page.indexOf("<EntryPanels"), danger = page.indexOf("<EntryDangerZone");
   assert.ok(form > 0 && panels > form && danger > panels);
   assert.match(page.slice(form, panels), /\/>\s*\{\/\*/, "EntryForm est refermé avant les sections");
   const ui = read("src/components/admin/EntryPanels.tsx");

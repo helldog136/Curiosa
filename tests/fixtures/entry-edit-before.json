@@ -1,0 +1,28 @@
+{
+ "_note": "Controls of the content of the edit page of an entry (inside <main>) taken from the REAL page of the core before the change (dev b1e3a3a8, blog entry with a French and an English version, administration in French): kind | accessible name | destination. `bar`: what the floating bar held at rest (nothing).",
+ "main": [
+  "a | ← Retour à Blog | /admin/entries?c=blog",
+  "a | English | /admin/entries/e1?locale=en",
+  "a | Français | /admin/entries/e1?locale=fr",
+  "input[text] | Titre | title",
+  "button[button] | Gras | button",
+  "button[button] | Italique | button",
+  "button[button] | Titre | button",
+  "button[button] | Liste | button",
+  "button[button] | Citation | button",
+  "button[button] | Lien | button",
+  "textarea | Contenu (Markdown) | body",
+  "summary | Voir avec mon skin (« Skin de base ») | ",
+  "a | Changer de skin ou de couleurs | /admin/appearance",
+  "input[text] | Image de couverture | ",
+  "input[file] | Téléverser | ",
+  "input[radio] | BrouillonSeulement visible ici. Rien n'apparaît sur le site : prenez votre temps. | status",
+  "input[radio] | PubliéVisible par tout le monde sur le site. | status",
+  "summary | ›Optionsfacultatif | ",
+  "button[button] | Aide : Résumé | button",
+  "textarea | Résumé | summary",
+  "button[submit] | Supprimer cette version linguistiqueJe m'en occupe… | submit",
+  "button[submit] | Supprimer toute l'entréeJe m'en occupe… | submit"
+ ],
+ "bar": []
+}
