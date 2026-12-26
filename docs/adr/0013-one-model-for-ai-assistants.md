@@ -22,15 +22,17 @@ What the code does today (facts, read on `dev` at 0.66.0; the same in 0.65.0):
 2. **One approval choice per assistant**, written on the assistant's page and in the list: "Ask me first" or "Act without asking". It is chosen by the person the access belongs to, with the same server action and the same checks as today. Anyone else reads it; the administration can only put it back on "Ask me first". The owner of the site limits what an assistant can reach by the ceilings and roles of the people of the team: an assistant never goes beyond its owner.
 3. **One site switch**, "Let an assistant act without asking" (`allowDirect`), kept, off by default, with its password check, moved into the same page. Turning it off puts the strict personal accesses back on "Ask me first", as today. It is not removed.
 4. **Nothing widens here.** What "Act without asking" covers, the whitelist, `ALWAYS_HUMAN`, the always-ask rule for OAuth and the exclusions of SECURITE.md (managing access, rights, powers and security; reading secrets; restoring a backup; going past the hourly limits; the trial version) are unchanged by this decision.
-5. **Migration without loss.** No stored setting is rewritten. The marker `@profile:maintenance` is kept, invisible (removing it from a legacy access would open the default tools of the modules). A test computes the table of every approval decision and every write (who, which access, which action, which setting, switch on or off) on the old rule, commits it, and compares it after each step: identical.
+5. **Migration without loss, in both directions.** No existing access loses a right that is active today, and none gains one (the wider reach below is never set by a migration). No stored setting is rewritten. The marker `@profile:maintenance` is kept, invisible (removing it from a legacy access would open the default tools of the modules). A test computes the table of every approval decision and every write (who, which access, which action, which setting, switch on or off) on the old rule, commits it, and compares it after each step: identical, and the check fails closed at the slightest doubt (an unreadable setting counts as "ask first").
 6. **The consent text says exactly what the tools change.** The confirmation of "Act without asking" names everything `site_settings_set`, `navigation_set` and `home_sections_set` change (name, tagline, presentation, contact e-mail, logos, menu, home page, animations, background sound). It is written before any widening and in step 2 of the plan at the latest.
 
-## Known gap, not changed here
+## Known gap, kept by decision
 
-A legacy access set to "act" ignores the site switch: it updates, uninstalls and deletes without asking, while the switch is off. The new list shows it. Two options, to be chosen by the owner of the sites:
+A legacy or independent access set to "act" ignores the site switch: with the switch off it still runs its actions (core updates, uninstalling, deleting, publishing: 17 actions) without a person. The new list shows it. The owner decided on 2026-12-26 to **keep it**: accesses are migrated to the new system without removing a right that is already active. So:
 
-- **Keep it** (nothing changes today): the rights that are active stay active; the text on the page says so.
-- **Align it on the switch**: it would ask first while the switch is off; rights that are active today on existing sites would be withdrawn until the switch is turned on.
+- the access is migrated as it is, and its exact reach is written on its page;
+- the texts that say otherwise are corrected to tell the truth (an old or independent access set to "act" runs its actions without the switch): `actalone.done.off`, `actalone.help` and the sentence of the switch, in step 2 of the plan at the latest and before the switch is turned on on a real site.
+
+Aligning such an access on the switch would withdraw rights that are active today; it is not done.
 
 ## Out of scope: a wider "Act without asking"
 
