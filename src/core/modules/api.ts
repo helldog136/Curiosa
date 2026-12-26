@@ -4,6 +4,7 @@ import { placementOf } from "../overlays/presence";
 import type { AdminUser } from "../auth/access";
 import { getBrand } from "@/core/brand";
 import { moduleAdminTheme } from "@/core/adminTheme";
+import { libraryForModules } from "@/core/fonts/moduleView";
 import { siteUrl } from "@/core/config";
 import { moduleJsonLd } from "@/core/seo";
 import { measuredHref } from "@/core/redirectMeasure";
@@ -52,7 +53,7 @@ import { socialProfile } from "./socialLink";
  *     (MCP : pas d'appel côté module ; un module déclare ses actions `mcp`, le cœur les expose)
  *
  *   LECTURE DU SITE (en lecture seule, pour que les modules s'articulent avec le reste)
- *     site, brand (identité visuelle), adminTheme (apparence de l'admin pour les pages secrètes), instances, entries
+ *     site, brand (identité visuelle), adminTheme (apparence de l'admin pour les pages secrètes), fonts (bibliothèque de polices du cœur), instances, entries
  *
  * Voir docs/PLATFORM.md.
  */
@@ -234,6 +235,8 @@ export function makeApi(instance: InstanceView, locale: string, permissions: rea
     },
     brand: (loc) => getBrand(loc ?? locale),
     adminTheme: (opts) => moduleAdminTheme(opts),
+    // (after core 0.67.0, no permission) The core's font library with its public addresses; never an uploaded font (fonts/moduleView.ts).
+    fonts: { library: () => libraryForModules() },
     instances: {
       async list({ locale: loc, module } = {}) {
         const config = await getSiteConfig();

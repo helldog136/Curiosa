@@ -5,6 +5,7 @@
  * Utilisé par `src/app/(site)/layout.tsx` seulement : l'administration, les overlays et les pages autonomes n'ont jamais de skin.
  */
 import { createHash } from "node:crypto";
+import { cache } from "react";
 import { backgroundRules, BACKGROUND_BASE_CSS, effectiveLayers, type Layer } from "../background";
 import { glowCss, isGlowLevel, type GlowLevel } from "../glow";
 import { isHeaderLayout, type HeaderLayout } from "../header";
@@ -21,6 +22,7 @@ import { loadInstalledSkin } from "./service";
 import { renderSheet } from "./sheet";
 import { loadStagedSkin } from "./uploadService";
 import { loadResolved } from "./customizeStore";
+import { exposeLayers, type ExposedLayer, type ThemeBackground } from "./pageBackground";
 import type { SkinDefinition } from "./types";
 
 export type SkinLook = {
@@ -28,6 +30,8 @@ export type SkinLook = {
   /** Feuille à mettre dans le `<head>` : jetons, halo, fond, puis la feuille assainie du skin. */
   sheet: string;
   layers: Layer[];
+  /** (after core 0.67.0) The skin's `pageBackground` as a module may read it (pictures at the address the skin's files are served at); never drawn by the core. */
+  skinBackground: ExposedLayer[];
   headerLayout: HeaderLayout;
   /** Pour l'en-tête : fond effectif sombre (logo) et bascule clair/sombre. */
   appearance: { dark: boolean; modeSwitch: boolean };
@@ -116,6 +120,7 @@ export async function resolveLook(localized: SiteConfig, opts: { previewSkinId?:
     const first = composed.modes[0]!;
     hit = {
       composed, sheet, layers, headerLayout,
+      skinBackground: isBasic ? [] : exposeLayers(skin.pageBackground ?? [], `/skins/${skin.id}/${skin.version}/`),
       // le fond sombre : celui du mode unique ; avec la bascule, la variante de logo est choisie par le CSS du cœur (le mode « clair » sert de valeur de base)
       appearance: { dark: isBasic ? (preview ? true : isDarkBackground(localized.background)) : composed.modes.length === 1 ? first.darkBackground : false, modeSwitch: composed.switchAvailable },
     };
@@ -124,3 +129,13 @@ export async function resolveLook(localized: SiteConfig, opts: { previewSkinId?:
   }
   return { ...hit, modeScriptUrl: hit.composed.switchAvailable ? MODE_SCRIPT_URL : null };
 }
+
+/**
+ * What `ctx.theme.background` gives a module: the layers `.cbg` draws (the person's setting, else the skin's `defaults.background`: the SAME `layers` the page computes) and the
+ * `pageBackground` of the ACTIVE skin of the site, which the skin's style sheet paints on top. Read from the cached look of the public page (one source of truth), for the site's
+ * skin as saved: never a preview, never a page's own skin. Per request when called while rendering a page.
+ */
+export const siteBackground = cache(async (localized: SiteConfig): Promise<ThemeBackground> => {
+  const look = await resolveLook(localized);
+  return { layers: exposeLayers(look.layers), skin: look.skinBackground.map((l) => structuredClone(l)) };
+});

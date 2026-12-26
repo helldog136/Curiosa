@@ -15,6 +15,7 @@ import { sanitizeSvg } from "../svg";
 import { FONT_PATH_RE, IMAGE_PATH_RE, SKIN_ID_RE } from "./allowlist";
 import { BASIC_ID, FILE_LIMITS } from "./constants";
 import { parseSkinManifest, type SkinManifest } from "./manifest";
+import { pageBackgroundFiles } from "./pageBackground";
 import { makeIssue, type IssueCode, type Params, type SkinIssue } from "./messages";
 import { checkReadability, type Mode, type ModulePair, type ReadabilityIssue } from "./readability";
 import { sanitizeSkinCss, sanitizeTokenValue } from "./sanitize";
@@ -211,6 +212,8 @@ function run(dir: string, opts: ValidateOptions): SkinValidation {
     const re = a.kind === "font" ? FONT_PATH_RE : IMAGE_PATH_RE;
     if (declare(a.file, a.kind, re)) assets.push(a);
   }
+  // `pageBackground` pictures are files of the skin: each one must be DECLARED in `assets` (same rule as `url(skin:…)` in the style sheet).
+  for (const file of pageBackgroundFiles(m.pageBackground ?? [])) if (!m.assets.some((a) => a.kind === "image" && a.file === file)) add("asset-not-declared", { path: file });
   const previews = [];
   for (const p of m.previews ?? []) if (declare(p.file, "preview", PREVIEW_PATH_RE)) previews.push(p);
   for (const f of found) {

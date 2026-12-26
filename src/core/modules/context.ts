@@ -26,6 +26,9 @@ export async function buildContext(mod: LoadedModule, instance: InstanceView, lo
 
   const localized = await getSiteConfig(loc);
   const theme = buildTheme(localized.background, localized.accent, localized.font, themeExtraOf(localized));
+  // (after core 0.67.0) the site's background as the page paints it: read from the same cached look as the page (skins/render.ts); a failure leaves it out, never breaks a module
+  const { siteBackground } = await import("@/core/skins/render");
+  const background = await siteBackground(localized).catch(() => undefined);
 
   const values: Record<string, unknown> = {};
   for (const field of mod.manifest.settings) {
@@ -56,7 +59,7 @@ export async function buildContext(mod: LoadedModule, instance: InstanceView, lo
     // Fuseau du site (réglage `site.timezone`, sinon celui du serveur) : toujours un nom valide (voir siteTime.ts).
     timezone: await siteTimezone(),
     setting: <T = string>(key: string) => values[key] as T | undefined,
-    theme,
+    theme: background ? { ...theme, background: structuredClone(background) } : theme,
     visit: { lastVisit: lastVisit ?? (await currentVisit().catch(() => ({ lastVisit: new Date(0) }))).lastVisit },
     t(key, vars) {
       let text = dict(loc)[key] ?? dict(config.defaultLocale)[key] ?? dict("en")[key];

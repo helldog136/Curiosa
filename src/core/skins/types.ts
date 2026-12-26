@@ -1,6 +1,7 @@
 /**
  * Types communs du mécanisme de skins (docs/SKINS.md §3-§5). Aucune dépendance à Next ni à la base de données.
  */
+import type { Layer } from "../background";
 import type { GlowLevel } from "../glow";
 import type { HeaderLayout } from "../header";
 import type { Text } from "./messages";
@@ -43,6 +44,8 @@ export type SkinDefinition = {
   tokens: SkinTokensFile;
   /** Feuille de style assainie (préfixée par `:root[data-skin="<id>"]`) ; vide pour basic. */
   css: string;
+  /** (added after core 0.67.0) The checked `pageBackground` layers of the manifest (a picture's `src` is still `skin:images/…`); absent for basic and for a skin that declares none. Never drawn by the core. */
+  pageBackground?: Layer[];
   defaults: SkinDefaults;
   options: SkinOption[];
   /** (core 0.44.0) What the owner may customize in this skin (cleaned declaration), or null. */
