@@ -147,3 +147,55 @@ test("fond : la couche « spots » accepte une couleur (jeton du thème ou #rrgg
   assert.ok(token.includes("hsla("));
   assert.match(bad([{ type: "spots", color: "rouge" }]), /couleur/);
 });
+
+/* ───────────── lignes répétées (stripes) et dégradé limité en hauteur (linear.height / from) ───────────── */
+
+test("fond : « stripes » est validé et borné (pas 2..200, épaisseur 1..pas, opacité de la couleur, côté et portée comme la grille)", () => {
+  const [s] = ok([{ type: "stripes", angle: 0, pitch: 3, thickness: 1, color: "fg", a: 3 }]);
+  assert.deepEqual(s, { type: "stripes", angle: 0, pitch: 3, thickness: 1, color: "fg", a: 3, opacity: 100, side: "full", span: 40 });
+  const [w] = ok([{ type: "stripes", angle: 999, pitch: 1, thickness: 50, color: "#112233", a: 400, side: "top", span: 0 }]);
+  assert.deepEqual([w.angle, w.pitch, w.thickness, w.a, w.side, w.span], [360, 2, 2, 100, "top", 5], "valeurs hors limites ramenées ; épaisseur jamais au-delà du pas");
+  const [big] = ok([{ type: "stripes", pitch: 9999, thickness: 9999 }]);
+  assert.deepEqual([big.pitch, big.thickness, big.color], [200, 200, "fg"]);
+  assert.match(bad([{ type: "stripes", color: "rouge" }]), /couleur/);
+  assert.match(bad([{ type: "stripes", pitch: "gros" }]), /nombre attendu/);
+  assert.match(bad([{ type: "stripes", side: "diagonale" }]), /side/);
+  assert.match(bad([{ type: "stripes", color: "accent; background:red" }]), /couleur/);
+});
+
+test("fond : CSS de « stripes » — dégradé répété, alpha de la couleur, jetons du thème, estompage latéral", () => {
+  const css = B.backgroundCss(ok([
+    { type: "stripes", angle: 0, pitch: 3, thickness: 1, color: "fg", a: 3 },
+    { type: "stripes", angle: 90, pitch: 88, thickness: 1, color: "#000000", a: 28, opacity: 50, side: "left", span: 60 },
+  ]), theme);
+  assert.match(css, /nth-child\(1\)\{background-image:repeating-linear-gradient\(0deg,rgba\(\d+,\d+,\d+,0\.03\) 0 1px,transparent 1px 3px\);\}/);
+  assert.match(css, /nth-child\(2\)\{opacity:0\.5;background-image:repeating-linear-gradient\(90deg,rgba\(0,0,0,0\.28\) 0 1px,transparent 1px 88px\);-webkit-mask-image:linear-gradient\(to right,#000 0%,transparent 60%\)/);
+});
+
+test("fond : « linear » limité en hauteur — height (rem 1..200) ancré en haut ou en bas ; sans height la couche est exactement celle d'avant", () => {
+  const stops = [{ color: "accent", at: 0, a: 38 }, { color: "accent", at: 100, a: 0 }];
+  const [plain] = ok([{ type: "linear", angle: 180, stops }]);
+  assert.deepEqual(Object.keys(plain).sort(), ["angle", "opacity", "stops", "type"], "aucune nouvelle clé sans height");
+  assert.deepEqual(ok([{ type: "linear", angle: 180, stops, from: "bottom" }])[0], plain, "from sans height : ignoré");
+  const [top] = ok([{ type: "linear", angle: 180, stops, height: 26 }]);
+  assert.deepEqual([top.height, top.from], [26, "top"]);
+  const [low] = ok([{ type: "linear", angle: 180, stops, height: 9999, from: "bottom" }, ]);
+  assert.deepEqual([low.height, low.from], [200, "bottom"]);
+  assert.equal(ok([{ type: "linear", stops, height: 0 }])[0].height, 1);
+  assert.match(bad([{ type: "linear", stops, height: "haut" }]), /nombre attendu/);
+  assert.match(bad([{ type: "linear", stops, height: 5, from: "left" }]), /from : top ou bottom/);
+  const before = B.backgroundCss([plain], theme);
+  assert.ok(!/background-size|no-repeat/.test(before), "CSS d'avant inchangé : " + before);
+  assert.match(B.backgroundCss([top], theme), /nth-child\(1\)\{background-image:linear-gradient\(180deg,[^;]*\);background-size:100% 26rem;background-repeat:no-repeat;background-position:center top;\}/);
+  assert.match(B.backgroundCss([low], theme), /background-size:100% 200rem;background-repeat:no-repeat;background-position:center bottom;/);
+});
+
+test("fond : « stripes » est accepté dans un fond de personne ; l'image d'un skin n'est permise que dans le mode « skin »", () => {
+  assert.equal(B.parseBackground([{ type: "stripes" }]).ok, true);
+  const skinImg = [{ type: "image", src: "skin:images/grain.png" }];
+  assert.equal(B.parseBackground(skinImg).ok, false, "un fond de personne ne cite jamais un fichier de skin");
+  assert.equal(B.parseBackground(skinImg, { images: "skin" }).ok, true);
+  for (const src of ["/uploads/123e4567-e89b-12d3-a456-426614174000.png", "https://ok.example/a.png", "skin:../x.png", "skin:fonts/a.woff2", "skin:images/a.txt", "skin:images/../a.png", "skin:images/A.png", "skin:/images/a.png"])
+    assert.equal(B.parseBackground([{ type: "image", src }], { images: "skin" }).ok, false, src);
+  assert.equal(B.parseBackground([{ type: "image", src: "skin:images/pierre.svg" }], { images: "skin" }).ok, true);
+});

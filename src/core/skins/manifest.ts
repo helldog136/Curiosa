@@ -11,6 +11,8 @@ import { makeIssue, type SkinIssue } from "./messages";
 import { SEMVER_RE } from "./semver";
 import { readCustomize } from "./customizeRead";
 import { CUSTOMIZE_CONTRACT, type CustomizeDecl } from "./customizeSpec";
+import type { Layer } from "../background";
+import { readPageBackground } from "./pageBackground";
 
 const localized = (max: number) => z.object({ fr: z.string().trim().min(1).max(max), en: z.string().trim().min(1).max(max) });
 const OPTION_ID_RE = /^[a-z][a-z0-9-]{0,30}$/;
@@ -85,6 +87,11 @@ export const skinManifestSchema = z.object({
     background: z.union([z.string().max(40), z.array(z.record(z.string(), z.unknown())).max(6)]).optional(),
   }).optional(),
   options: z.array(option).max(6).optional(),
+  /**
+   * (site skins, added after core 0.67.0) The background the skin's style sheet paints on the page region, described with the layers of `defaults.background`: data only, read by
+   * pageBackground.ts (a bad layer refuses the manifest), never drawn by the core. No contract change: an older core sees an unknown key (a warning, never an error).
+   */
+  pageBackground: z.unknown().optional(),
   /** (core 0.44.0, site skins of contract 4) What the owner may customize: data only, read by customizeRead.ts (tolerant reader), never by this schema. */
   customize: z.unknown().optional(),
   breakpoints: z.array(z.number().int().min(320).max(2560)).max(4).optional(),
@@ -92,7 +99,7 @@ export const skinManifestSchema = z.object({
 });
 
 export type SkinAssetDecl = z.infer<typeof asset>;
-export type SkinManifest = Omit<z.infer<typeof skinManifestSchema>, "author" | "tags" | "assets" | "modes" | "kind" | "customize"> & { /** The cleaned `customize` declaration (null: none, or unusable). */ customize: CustomizeDecl | null; author?: { name: string; url?: string }; tags: string[]; assets: SkinAssetDecl[]; modes: ("light" | "dark")[]; kind: "site" | "overlay" };
+export type SkinManifest = Omit<z.infer<typeof skinManifestSchema>, "author" | "tags" | "assets" | "modes" | "kind" | "customize" | "pageBackground"> & { /** The checked layers of `pageBackground` (`src` of a picture still `skin:images/…`); absent when the skin declares none. */ pageBackground?: Layer[]; /** The cleaned `customize` declaration (null: none, or unusable). */ customize: CustomizeDecl | null; author?: { name: string; url?: string }; tags: string[]; assets: SkinAssetDecl[]; modes: ("light" | "dark")[]; kind: "site" | "overlay" };
 
 const KNOWN_KEYS = new Set(Object.keys(skinManifestSchema.shape));
 
@@ -145,7 +152,17 @@ export function parseSkinManifest(json: unknown): ManifestParse {
       customize = read.decl;
     }
   }
-  const { customize: _declared, ...rest } = m;
-  void _declared;
-  return { ok: true, manifest: { ...rest, customize, kind, modes: m.modes ?? ["dark"], author, tags, assets: m.assets ?? [] }, warnings };
+  // page background (site skins only): the layers of the skin's own look, checked like `defaults.background` but strictly (a bad layer refuses the manifest)
+  let pageBackground: Layer[] | undefined;
+  if (m.pageBackground !== undefined) {
+    if (kind === "overlay") warnings.push(makeIssue("manifest-unknown-key", { field: "pageBackground" }));
+    else {
+      const read = readPageBackground(m.pageBackground);
+      if (!read.ok) return { ok: false, issues: [makeIssue("page-background-bad", { where: read.where })] };
+      if (read.layers.length > 0) pageBackground = read.layers;
+    }
+  }
+  const { customize: _declared, pageBackground: _page, ...rest } = m;
+  void _declared; void _page;
+  return { ok: true, manifest: { ...rest, customize, kind, modes: m.modes ?? ["dark"], author, tags, assets: m.assets ?? [], ...(pageBackground ? { pageBackground } : {}) }, warnings };
 }

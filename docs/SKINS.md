@@ -401,9 +401,29 @@ Un dépôt peut contenir plusieurs skins (comme `modules/` dans `curiosa-extras`
 | `previews` | 1 à 4 images `webp` ≤ 150 Ko, **1280 × 800** (ordinateur) **ou 390 × 844** (téléphone) : montrées **seulement** dans l'administration (copiées et servies par le site, jamais chargées depuis GitHub chez une personne qui visite), réduites à la largeur de l'écran (mobile d'abord). `alt` obligatoire. Le cœur ne mesure pas les dimensions (il vérifie le format, la signature et le poids) ; c'est `skin:check` qui avertit (`kit-preview-size`) hors de ces deux formats, et `skin:bench --previews` produit le format ordinateur. `width` (facultatif) ne sert qu'à décrire la capture. Les planches du banc (`--shots`, 390 à 1920 px) sont d'autres images : ne les mettez pas dans `previews/`. |
 | `assets` | **toute** police ou image embarquée est listée ; sa `license` (texte libre), son `licenseFile`, son `author` et sa `source` sont **facultatifs** (montrés quand ils existent, jamais exigés ni contrôlés ; le kit donne seulement un conseil). Un fichier de `fonts/` ou `images/` non listé = refus. |
 | `defaults` | valeurs de départ de ce que la personne peut retoucher : `headerLayout` (`classic`/`twoRows`/`centered`/`minimal`), `font` (`sans`/`serif`/`mono`/`skin` : `skin` = la police du skin), `glow` (`none`/`soft`/`strong`), `background` (`"none"`, `"dusk"`, `"grid"` ou un tableau de couches au format de `src/core/background.ts`). Ce sont les valeurs que les retouches remplacent. |
+| `pageBackground` | (optional, site skins; added after core 0.67.0) The background that the skin's style sheet paints on the page region, **described** as a list of at most 6 layers in the format of `defaults.background` ([BACKGROUND.md](BACKGROUND.md): `linear`, `radial`, `dots`, `grid`, `stripes`, `spots`, `svg`, `image`). The core **does not draw it**: the style sheet stays the only source of the look. It lets a module (a business card, a share picture) reproduce the background; see "§5.2.1". An older core sees an unknown key (a warning, never an error): no change of `skinContract`. |
 | `options` | §3.4. |
 | `breakpoints` | largeurs (px) où la mise en page change : le banc d'essai les capture en plus de 390, 768, 1280, 1920. 4 au plus. |
 | `supports.reducedMotion` | `true` obligatoire si la feuille contient des animations. |
+
+### 5.2.1 `pageBackground`: the skin's own background, described
+
+`defaults.background` is the **start** of `.cbg`, the background the core draws and the person may replace (Appearance). `pageBackground` is different: it is **the look of the skin**, never replaceable by the person, and the core never draws it. Your style sheet paints the real thing on the page region (`shell`, `main`); `pageBackground` only says, in data, what that is, so that a module can read it with `ctx.theme.background.skin` ([MODULES.md](MODULES.md)). Painting order of the page: the `bg` colour, then the layers of `.cbg`, then your style sheet's background on top; a module reproduces the same order (`bg`, `layers`, `skin`).
+
+```json
+"assets": [ { "file": "images/stone.svg", "kind": "image", "license": "CC0-1.0" } ],
+"pageBackground": [
+  { "type": "linear", "angle": 180, "height": 26, "stops": [ { "color": "accent", "at": 0, "a": 38 }, { "color": "accent", "at": 100, "a": 0 } ] },
+  { "type": "stripes", "angle": 0, "pitch": 3, "thickness": 1, "color": "fg", "a": 3 },
+  { "type": "image", "src": "skin:images/stone.svg", "fit": "tile", "opacity": 20 }
+]
+```
+
+- **Layers**: the format of [BACKGROUND.md](BACKGROUND.md), 6 at most, colours are theme tokens (`bg`, `fg`, `accent`, `accent2`, `surface`, `muted`, `line`) or `#rrggbb`. A bad layer (7th layer, unknown type, unknown colour, bad value of a field) **refuses the manifest** with the problem `page-background-bad`, which says which layer and field.
+- **Pictures**: `"src": "skin:images/<file>"`, **the same rule as `url(skin:…)` in your style sheet**: a file **declared in `assets`** (kind `image`), under `images/`, an image extension (`png`, `webp`, `avif`, `jpg`, `svg`), no `..`. An address `https://…` or `/uploads/…` is refused; a file that is not declared is refused (`asset-not-declared`). The core rewrites it, at exposure, to the address the skin's files are served at (`/skins/<id>/<version>/images/<file>`). A `svg` layer (markup checked by the core, as for a person's background) is allowed.
+- **Not the same as `defaults.background`**: that one is a start the person may change; `pageBackground` is never changed by them. A skin may have both.
+- **Nothing declared = nothing changes**: a skin without the key behaves exactly as before. `stripes` and the `height` / `from` fields of `linear` exist only in a core that has them; a skin that uses them in `pageBackground` should ask `minCore` for that core.
+- **Limits of the description**: no mask, no blend mode, no condition on the width: describe the closest approximation (or leave the layer out); the style sheet still paints the real thing.
 
 ### 5.3 Dossier du skin, plafonds
 
