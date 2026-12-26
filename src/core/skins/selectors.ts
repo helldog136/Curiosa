@@ -404,9 +404,11 @@ export function analyzeSubject(x: Complex): Subject {
     region: a.region ?? null,
     part: a.part ?? null,
     closed,
-    inCard: x.compounds.some((c) => {
+    // la carte est un ANCÊTRE du sujet (combinateurs « descendant » ou « enfant » seulement) : un frère `+` / `~` n'est pas dans la carte
+    inCard: x.compounds.some((c, i) => {
       const k = anchorOf(c).part;
-      return k === "card" || k === "list-item";
+      if (k !== "card" && k !== "list-item") return false;
+      return x.combinators.slice(i).every((m) => m === " " || m === ">");
     }),
   };
 }

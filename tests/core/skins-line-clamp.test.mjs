@@ -48,6 +48,15 @@ test("hors titre/lien de carte : refusé (prose, bouton, carte elle-même, nav, 
   }
 });
 
+test("frères d'une carte (+ et ~) : refusés ; descendant et enfant : acceptés", () => {
+  for (const sel of [`${CARD} + [data-skin-part="heading"]`, `${CARD} ~ [data-skin-part="link"]`, `${CARD} [data-skin-part="prose"] + [data-skin-part="heading"]`]) {
+    const r = run(`${sel}{line-clamp:3}`);
+    assert.equal(r.ok, false, sel);
+    assert.ok(codes(r).includes("line-clamp-scope"), `${sel}: ${codes(r)}`);
+  }
+  for (const sel of [`${CARD} > [data-skin-part="heading"]`, `${CARD} [data-skin-part="card-body"] > [data-skin-part="link"]`]) assert.equal(run(`${sel}{line-clamp:3}`).ok, true, sel);
+});
+
 test("la forme préfixée et ses compagnons restent refusés quand le skin les écrit", () => {
   for (const d of ["-webkit-line-clamp:3", "-webkit-box-orient:vertical", "display:-webkit-box"]) {
     const r = run(`${CARD} [data-skin-part="heading"]{${d}}`);
