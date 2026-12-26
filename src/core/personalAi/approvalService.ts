@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/core/db";
 import { record } from "@/core/auditRecord";
-import { approvalSubject, directRefusal } from "@/core/maintenance/approval";
+import { approvalSubject, directRefusal, isStrictPersonal } from "@/core/maintenance/approval";
 import { askFirstIn, changeApprovalModes, getApprovalMode, getApprovalModes, setApprovalMode, type ApprovalMode } from "@/core/maintenance/settings";
 import { isStrictPersonalToken } from "@/core/services/mcp/tokens";
 import { resolvePersonalOwner } from "./owner";
@@ -15,6 +15,7 @@ import type { PersonalResult } from "./service";
  *
  *   who                                            what                                                            function
  *   the person the access belongs to               "ask first" always; "act" for a key, while the site switch is on  setOwnPersonalApproval
+ *                                                  (never for an older access: `direct_old`; one that already acts is left as it is)
  *   a holder of `core:mcp.tokens` (caller checks)   "ask first" always; "act" only for a legacy or independent         setApprovalAsManager
  *                                                  access that this person may raise (raise.ts)
  *   the site switch turned off (direct.ts)          every strict personal access back on "ask first"                  resetPersonalApprovals
@@ -46,6 +47,13 @@ export async function setOwnPersonalApproval(userId: string, tokenId: string, mo
   if (!(await resolvePersonalOwner(user.id)).active) return { ok: false, reason: "not_allowed" };
   if (mode === "direct") {
     const subject = await approvalSubject(row.id);
+    // An OLDER access (it has an owner but predates owners: not strict) never goes from "ask first" to "act" by this door: the screen never offers it, and the server says the same. One that already
+    // acts is not touched (nothing is taken away, nothing is written). The refusal is in the journal in plain words.
+    if (!isStrictPersonal(subject)) {
+      if ((await getApprovalMode(row.id)) === "direct") return { ok: true };
+      await record({ actor: user.email, kind: "person", action: "mcp.personal.approval", target: `${user.name}: ${row.name} is an older access: it cannot be set to act without asking` }, { max: { target: 300 } });
+      return { ok: false, reason: "direct_old" };
+    }
     const refusal = directRefusal(subject, (await getPersonalPolicy()).allowDirect);
     if (refusal) return { ok: false, reason: refusal };
     // Asked again at the write: the switch may have been turned off since the line above.

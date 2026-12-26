@@ -24,7 +24,7 @@ import { record } from "../auditRecord";
  *   - never a secret address, never full powers; the grants are always clipped to what the owner can do now (the runtime ceiling is the real gate, canUse in access.ts);
  *   - the journal gets names and counts, never a code.
  */
-export type PersonalFailure = "not_allowed" | "password" | "limited" | "missing" | "direct_off" | "direct_oauth";
+export type PersonalFailure = "not_allowed" | "password" | "limited" | "missing" | "direct_off" | "direct_oauth" | "direct_old";
 export type PersonalResult<T = object> = ({ ok: true } & T) | { ok: false; reason: PersonalFailure };
 
 async function journal(actor: string, action: string, target: string): Promise<void> {

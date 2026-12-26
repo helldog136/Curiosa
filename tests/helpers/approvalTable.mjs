@@ -73,3 +73,19 @@ export async function approvalTable(db) {
   signedIn(null);
   return table;
 }
+
+/**
+ * T-161: the ONLY change of rights of this step. An older access (it has an owner but predates owners: kind "legacy") could be moved from "ask first" to "act" by the person it belongs to, through
+ * the action of My account; the server now refuses it (`direct_old`). Everything else of the table `before` (dev b1e3a3a8, tests/fixtures/approval-decisions.json) is unchanged. Returns the
+ * table expected now, and the keys that differ, so that a test says both at once.
+ */
+export const CLOSED_FOR_OLD_ACCESS = ["off", "on"].map((sw) => `legacy of the coordinator | switch ${sw} | coordinator | account`);
+export function expectedAfterClosingOldAct(before) {
+  const { actions, decisions, setters } = JSON.parse(JSON.stringify(before));
+  const expected = { actions, decisions, setters };
+  for (const key of CLOSED_FOR_OLD_ACCESS) {
+    if (JSON.stringify(expected.setters[key]) !== JSON.stringify(["direct", "human"])) throw new Error(`the table before does not hold what T-161 closes: ${key}`);
+    expected.setters[key] = ["human"];
+  }
+  return expected;
+}
