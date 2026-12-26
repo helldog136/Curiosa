@@ -38,8 +38,8 @@ export function SearchField({ value, onChange, onClear, placeholder, clearLabel,
  * Le compte des résultats, annoncé aux lecteurs d'écran (région `status` polie, toujours présente pour que l'annonce soit lue quand le texte change) : « 3 sur 12 »,
  * « Recherche en cours… ». Une seule brique pour les listes du cœur et le bloc `table` ; `text` vide = rien d'écrit (la région reste, elle garde sa hauteur).
  */
-export function ResultCount({ text }: { text: string }) {
-  return <p className="min-h-5 text-sm text-muted" role="status" aria-live="polite" aria-atomic="true" data-testid="result-count">{text}</p>;
+export function ResultCount({ text, inline }: { text: string; /** On a toolbar line: no row of its own when empty (the region stays, read aloud when text arrives), written next to the controls when not. */ inline?: boolean }) {
+  return <p className={inline ? "whitespace-nowrap text-sm text-muted empty:sr-only" : "min-h-5 text-sm text-muted"} role="status" aria-live="polite" aria-atomic="true" data-testid="result-count">{text}</p>;
 }
 
 /** Une rangée de pastilles de filtre (une seule active) : le nombre de lignes de chacune est écrit dedans. */
@@ -88,10 +88,15 @@ type Props = {
   request?: { id: number; key: string; value: string } | null;
   /** Page mode: a token that changes when the rows of the list change, so the filter is applied to the new rows too. */
   watch?: string;
+  /**
+   * (visual audit I8) The filters of the list (a row of quiet chips), drawn on the SAME line as the search field when the page is wide enough (two stacked lines otherwise, the
+   * chips scrolling sideways in theirs). The count of results is written on that line too, and takes no room when there is nothing to say.
+   */
+  lead?: React.ReactNode;
   className?: string;
 };
 
-export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLabel, filters = [], mode = "page", action, keep = {}, param = "q", initialQuery = "", busyLabel, serverCount, initialPills, request, watch, className = "" }: Props) {
+export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLabel, filters = [], mode = "page", action, keep = {}, param = "q", initialQuery = "", busyLabel, serverCount, initialPills, request, watch, lead, className = "" }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [pills, setPills] = useState<Record<string, string>>(initialPills ?? {});
@@ -168,13 +173,28 @@ export function LiveSearch({ scope, placeholder, noneLabel, clearLabel, countLab
   }
 
   const count = counts && countLabel && (query || Object.values(pills).some((v) => v !== "all")) ? countLabel.replace("{shown}", String(counts.shown)).replace("{total}", String(counts.total)) : "";
+  const search = <SearchField value={query} onChange={change} onClear={clear} placeholder={placeholder} clearLabel={clearLabel} busy={busy} inputRef={input} hideClear={none || serverNone} />;
+  const pillRows = filters.map((f) => (
+    <Pills key={f.key} pillKey={f.key} label={f.label ?? f.allLabel} allLabel={f.allLabel} options={f.options} value={pills[f.key] ?? "all"} onChange={(v) => setPills((p) => ({ ...p, [f.key]: v }))} />
+  ));
+  const countText = busy && busyLabel ? busyLabel : mode === "server" ? (serverNone ? "" : serverCount ?? "") : none ? "" : count;
   return (
     <div className={`space-y-3 ${className}`} data-live-search={scope}>
-      <SearchField value={query} onChange={change} onClear={clear} placeholder={placeholder} clearLabel={clearLabel} busy={busy} inputRef={input} hideClear={none || serverNone} />
-      {filters.map((f) => (
-        <Pills key={f.key} pillKey={f.key} label={f.label ?? f.allLabel} allLabel={f.allLabel} options={f.options} value={pills[f.key] ?? "all"} onChange={(v) => setPills((p) => ({ ...p, [f.key]: v }))} />
-      ))}
-      <ResultCount text={busy && busyLabel ? busyLabel : mode === "server" ? (serverNone ? "" : serverCount ?? "") : none ? "" : count} />
+      {lead ? (
+        // One line from 48 rem of room (the width of the list, not of the screen: the side menu takes its share): filters, count, search. Below, the filters first, then the search.
+        <div className="@container"><div className="flex flex-col gap-2 @3xl:flex-row @3xl:items-center @3xl:gap-3" data-testid="live-toolbar">
+          {lead}
+          <ResultCount text={countText} inline />
+          <div className="@3xl:ml-auto @3xl:w-60 @3xl:shrink-0">{search}</div>
+        </div></div>
+      ) : (
+        <>
+          {search}
+          {pillRows}
+          <ResultCount text={countText} />
+        </>
+      )}
+      {lead && pillRows}
       {none && (
         <div role="status" className={`${ui.card} space-y-2 text-[15px]`} data-testid="live-search-none">
           <p className="font-medium">{noneLabel}</p>
