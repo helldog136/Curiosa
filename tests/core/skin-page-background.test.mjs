@@ -318,3 +318,16 @@ test("ctx.api.fonts is wired in the context and needs no permission", async () =
   assert.equal(typeof c.api.fonts.library, "function");
   assert.ok(c.api.fonts.library().length >= 20);
 });
+
+// ── docs ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("docs: MODULES.md, SKINS.md, POLICES.md and BACKGROUND.md describe the new surface (and what is never exposed)", () => {
+  const read = (f) => fs.readFileSync(path.join("docs", f), "utf8");
+  const modules = read("MODULES.md");
+  for (const needle of ["ctx.theme.background", "ctx.api.fonts.library()", "absent on an older core", "then `layers`, then `skin` on top", "external: true", "`/fonts/u-…`", "no permission"]) assert.ok(modules.includes(needle), needle);
+  const skins = read("SKINS.md");
+  for (const needle of ["`pageBackground`", "skin:images/", "`defaults.background`", "does not draw it", "asset-not-declared"]) assert.ok(skins.includes(needle), needle);
+  assert.ok(read("POLICES.md").includes("ctx.api.fonts.library()"));
+  const bg = read("BACKGROUND.md");
+  for (const needle of ["`stripes`", "`height`", "`from`", "An older core refuses a background that contains `stripes`"]) assert.ok(bg.includes(needle), needle);
+});

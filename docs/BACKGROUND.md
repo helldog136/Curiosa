@@ -27,12 +27,15 @@ Une description est **une liste de couches** (6 au plus), de la plus basse à la
 
 | Type | Ce que ça dessine | Champs (valeurs par défaut) |
 |---|---|---|
-| `linear` | dégradé linéaire | `angle` 0–360 (180), `stops` |
+| `linear` | dégradé linéaire | `angle` 0–360 (180), `stops` ; facultatif : `height` en rem 1–200 et `from` `top` / `bottom` (top) : the gradient covers only that height from that edge (absent: the whole page) |
 | `radial` | tache ou dégradé radial | `x`, `y` en % (50, 50) ; `w`, `h` en rem, 10–200 (60, 40) ; `stops` |
 | `dots` | trame de points | `color` (#ffffff), `size` = **rayon** en px 1–12 (2), `gap` = pas en px 8–80 (28), `stagger` (`false`), `side`, `span`, `edge` |
 | `grid` | fine grille | `color` (fg), `gap` en px 16–160 (48), `opacity` (10), `side`, `span` |
+| `stripes` | lignes répétées | `angle` 0–360 (0 = lignes horizontales, 90 = verticales), `pitch` = pas en px 2–200 (4), `thickness` en px 1 to the pitch (1), `color` (fg), `a` = opacité de la couleur en % (100), `opacity`, `side`, `span` |
 | `spots` | halo de taches | `count` 1–8, `size` 30–120 (rem), `variance` 0–100, `hue` 0–180, `intensity` 5–50, `seed` 1–9999, `color` (`#rrggbb` ou jeton ; absent = l'accent) |
 | `image` | une image | `src` (envoi du site `/uploads/…` ou adresse `https://…`), `fit` `cover` / `contain` / `tile` (cover), `position` (center) |
+
+**Added after core 0.67.0** (English, like the rows above for `stripes` and `height`): `stripes` and the `height` / `from` fields of `linear` are new. An older core refuses a background that contains `stripes` (unknown type) and ignores `height` and `from`: a person's own background should use them only once the site runs a core that has them. A layer without these fields is exactly what it always was.
 
 **Quinconce** (`dots`) : avec `"stagger": true`, une ligne de points sur deux est décalée d'un demi-pas (trame de demi-teintes) ; par défaut les points forment une grille régulière.
 
@@ -70,7 +73,17 @@ Une description est **une liste de couches** (6 au plus), de la plus basse à la
 [ { "type": "image", "src": "/uploads/<fichier envoyé>.webp", "fit": "cover", "position": "top" } ]
 ```
 
+**Lignes fines et dégradé sur les 26 premiers rem** :
+
+```json
+[
+  { "type": "linear", "angle": 180, "height": 26, "stops": [ { "color": "accent", "at": 0, "a": 38 }, { "color": "accent", "at": 100, "a": 0 } ] },
+  { "type": "stripes", "angle": 0, "pitch": 3, "thickness": 1, "color": "fg", "a": 3 }
+]
+```
+
 ## Pour un module ou un thème
 
 Le fond est le réglage de site `theme.bgCustom` (texte JSON), `theme.bgPreset` (`none`, `dusk`, `grid`, `custom`) et `theme.bgImage`. La validation est faite par `parseBackground` (`src/core/background.ts`), qui ne lève jamais d'exception et renvoie `{ ok, layers }` ou `{ ok: false, error }`.
+A module reads the effective layers (and the skin's `pageBackground`) with `ctx.theme.background`: see [MODULES.md](MODULES.md), "Theme of the site". A skin describes the background its style sheet paints with the `pageBackground` key (same format, pictures `skin:images/…`): see [SKINS.md](SKINS.md) §5.2.
 Le fond est dessiné par des éléments `.cbg > i`, fixes, placés **derrière** le contenu : il ne gêne ni la lecture ni les clics.
