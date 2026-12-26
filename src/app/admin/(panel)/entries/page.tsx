@@ -19,6 +19,7 @@ import { loadEntrySwitches } from "@/core/modules/entrySwitchesLoad";
 import { switchName } from "@/core/modules/entrySwitches";
 import type { BadgeTone } from "@/core/blocks";
 import { LiveSearch, NoResults } from "@/components/admin/LiveSearch";
+import { FilterChips } from "@/components/admin/FilterChips";
 import { Pagination } from "@/components/site/Pagination";
 import { ENTRIES_HREF, entriesHref, entryHref, entryNewHref, entryTemplatesHref, instanceHref } from "@/core/adminLinks";
 import type { Metadata } from "next";
@@ -86,68 +87,72 @@ export default async function EntriesPage({ searchParams }: { searchParams: Prom
             </div>
           </div>
           {list.titleSortCapped && <p className={`${ui.card} border-amber-500/40 text-sm`} role="status" data-testid="title-sort-capped">{t("entries.titleSortCapped")}</p>}
-          <nav aria-label={t("entries.stateLabel")} data-testid="entries-state-chips" className="flex flex-wrap gap-2">
-            {chips.map((st) => (
-              <a key={st} href={chipHref(st)} aria-current={state === st ? "true" : undefined} data-state={st}
-                className={`${ui.btn} ${state === st ? "!border-accent !bg-accent/10 font-semibold" : ""}`}>{t(`entries.chip.${st}`)} <span className="text-muted">{counts[st]}</span></a>
-            ))}
-          </nav>
+          {/* One line (visual audit I8): the state filters and the live search side by side; the chosen filter is neutral, not the colour of the main button. */}
           <LiveSearch mode="server" scope="entries" action={ENTRIES_HREF} keep={{ c: collection.key, ...(state !== "all" ? { state } : {}) }} initialQuery={q}
-            serverCount={filtered ? t("search.count", { shown: list.total, total: counts.all }) : undefined} placeholder={t("entries.searchPlaceholder")} noneLabel={t("search.none")} clearLabel={t("search.clear")} busyLabel={t("search.busy")} />
+            serverCount={filtered ? t("search.count", { shown: list.total, total: counts.all }) : undefined} placeholder={t("entries.searchPlaceholder")} noneLabel={t("search.none")} clearLabel={t("search.clear")} busyLabel={t("search.busy")}
+            lead={<FilterChips label={t("entries.stateLabel")} testid="entries-state-chips" chips={chips.map((st) => ({ key: st, href: chipHref(st), label: t(`entries.chip.${st}`), count: counts[st], current: state === st }))} />} />
           {entries.length === 0 && <NoResults message={t("entries.noMatch")} clearLabel={t("search.clear")} href={entriesHref(collection.key, state !== "all" ? { state } : {})} />}
-          {entries.length > 0 && switches.length > 0 && (
-            // One heading per switch column, written once (R14), above the switches: same fixed widths and same right edge as the rows (from 640 px; below, each row
-            // names its switches itself because the headings cannot sit above them).
-            <div className="hidden justify-end gap-x-4 px-[calc(1.5rem+1px)] text-xs text-muted sm:flex" data-testid="entry-switch-heads">
-              {switches.map((s) => <span key={`${s.instanceId}-${s.switchId}`} className="inline-flex w-28 items-center justify-center gap-1">{s.label}<HelpTip help={s.help} name={s.label} always /></span>)}
-              <span className="w-24" aria-hidden="true" />
+          {entries.length > 0 && (
+            // (visual audit I8) Every row has the SAME height and the same places: from 36 rem of room (the width of the list, not of the screen) one line: title, state, languages,
+            // switches, Edit; below, two or three fixed lines: title and Edit, then state and languages, then the switches. The long title is cut with "…" (its link carries the whole title).
+            <div className="@container space-y-2">
+              {switches.length > 0 && (
+                // One heading per switch column, written once (R14), above the switches: same fixed widths and same right edge as the rows (from 36 rem; below, each row
+                // names its switches itself because the headings cannot sit above them).
+                <div className="hidden justify-end gap-x-4 px-[calc(1.5rem+1px)] text-xs text-muted @xl:flex" data-testid="entry-switch-heads">
+                  {switches.map((s) => <span key={`${s.instanceId}-${s.switchId}`} className="inline-flex w-28 items-center justify-center gap-1">{s.label}<HelpTip help={s.help} name={s.label} always /></span>)}
+                  <span className="w-24" aria-hidden="true" />
+                </div>
+              )}
+              <ul className={`${ui.card} divide-y divide-line !p-0`} data-testid="entries-list">
+                {entries.map(({ e, main }) => {
+                  const state = entryState(e);
+                  const note =
+                    state === "scheduled" && e.publishedAt ? t("entries.scheduledFor", { date: fmt.format(e.publishedAt) })
+                    : state === "expired" && e.expiresAt ? t("entries.expiredOn", { date: fmt.format(e.expiresAt) })
+                    : state === "published" && e.expiresAt ? t("entries.expiresOn", { date: fmt.format(e.expiresAt) })
+                    : null;
+                  return (
+                    <li key={e.id} data-testid="entry-row"
+                      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3 ${switches.length > 0 ? "grid-rows-[1.5rem_1rem_2rem_2.75rem]" : "grid-rows-[1.5rem_1rem_2.75rem]"} @xl:flex @xl:h-[4.5rem] @xl:gap-x-4 @xl:px-6 @xl:py-0`}>
+                      {/* Below 36 rem the title takes the whole first line (cut with "…"), the date and the languages the second, the state and Edit the third (the switches get a fourth line, with Edit). */}
+                      <div className="contents @xl:block @xl:min-w-0 @xl:flex-1">
+                        <a href={entryHref(e.id)} className="col-span-2 row-start-1 block truncate font-medium hover:text-accent" title={main?.title || undefined}>
+                          {e.featured && <span title={t("field.featured")} aria-label={t("field.featured")}>★ </span>}{main?.title ?? "—"}
+                        </a>
+                        <p className="col-start-1 row-start-2 min-w-0 truncate text-xs text-muted @xl:mt-0.5">{t("entries.updatedOn", { date: fmt.format(e.updatedAt) })}</p>
+                      </div>
+                      {/* Only what sets the row apart (R14): "Published" is the norm, and the active state filter already says it. */}
+                      <div className="col-start-1 row-start-3 flex min-w-0 items-center gap-2 @xl:w-44 @xl:flex-none @xl:flex-col @xl:items-start @xl:justify-center @xl:gap-0.5" data-testid="entry-status-zone">
+                        {state !== "published" && state !== stateFilter && <StatusPill tone={TONE[state]} testid="entry-state">{t(`entries.state.${state}`)}</StatusPill>}
+                        {note && <span className="line-clamp-2 min-w-0 text-xs leading-4 text-muted" title={note}>{note}</span>}
+                      </div>
+                      {config.locales.length > 1 && (
+                        <div className="col-start-2 row-start-2 flex shrink-0 items-center justify-end gap-1" style={{ minWidth: `${config.locales.length * 2.4}rem` }} data-testid="entry-locales">
+                          {e.translations.map((tr) => (
+                            <a key={tr.locale} href={entryHref(e.id, { locale: tr.locale })} title={localeName(tr.locale)} className="rounded bg-bg px-1.5 py-0.5 text-xs uppercase hover:text-accent">{tr.locale}</a>
+                          ))}
+                        </div>
+                      )}
+                      {switches.length > 0 && (
+                        // The same group on every row (own line below 36 rem, fixed columns above): equal rows, and each switch sits under its heading.
+                        <div className="col-start-1 row-start-4 flex items-center gap-x-4 overflow-x-auto @xl:flex-none @xl:overflow-visible" data-testid="entry-switch-group">
+                          {switches.map((s) => (
+                            <div key={`${s.instanceId}-${s.switchId}`} className="flex shrink-0 items-center gap-2 @xl:w-28 @xl:justify-center">
+                              <span className="text-xs text-muted @xl:hidden" title={s.label}>{s.label}</span>
+                              <EntrySwitchCell instanceId={s.instanceId} switchId={s.switchId} entryId={e.id} on={s.states[e.id] === true}
+                                name={switchName(t("entries.switch.name"), main?.title ?? "", s.label)} onText={t("entries.switch.on")} offText={t("entries.switch.off")} failedText={t("entries.switch.failed")} />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <a href={entryHref(e.id)} className={`${ui.btn} col-start-2 w-24 shrink-0 self-center ${switches.length > 0 ? "row-start-4" : "row-start-3"}`}>{t("entries.edit")}</a>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
-          {entries.length > 0 && <ul className={`${ui.card} divide-y divide-line !p-0`}>
-            {entries.map(({ e, main }) => {
-              const state = entryState(e);
-              const note =
-                state === "scheduled" && e.publishedAt ? t("entries.scheduledFor", { date: fmt.format(e.publishedAt) })
-                : state === "expired" && e.expiresAt ? t("entries.expiredOn", { date: fmt.format(e.expiresAt) })
-                : state === "published" && e.expiresAt ? t("entries.expiresOn", { date: fmt.format(e.expiresAt) })
-                : null;
-              return (
-                <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 sm:px-6">
-                  <div className="min-w-0 flex-1 basis-56">
-                    <a href={entryHref(e.id)} className="block truncate font-medium hover:text-accent" title={main?.title || undefined}>
-                      {e.featured && <span title={t("field.featured")} aria-label={t("field.featured")}>★ </span>}{main?.title ?? "—"}
-                    </a>
-                    <p className="mt-0.5 text-xs text-muted">{t("entries.updatedOn", { date: fmt.format(e.updatedAt) })}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {/* Only what sets the row apart (R14): "Published" is the norm, and the active state filter already says it. */}
-                    {state !== "published" && state !== stateFilter && <StatusPill tone={TONE[state]} testid="entry-state">{t(`entries.state.${state}`)}</StatusPill>}
-                    {note && <span className="text-xs text-muted">{note}</span>}
-                  </div>
-                  {config.locales.length > 1 && (
-                    <div className="flex gap-1">
-                      {e.translations.map((tr) => (
-                        <a key={tr.locale} href={entryHref(e.id, { locale: tr.locale })} title={localeName(tr.locale)} className="rounded bg-bg px-1.5 py-0.5 text-xs uppercase hover:text-accent">{tr.locale}</a>
-                      ))}
-                    </div>
-                  )}
-                  {switches.length > 0 ? (
-                    // The same group on every row (own line below 640 px, fixed columns above): equal rows, and each switch sits under its heading.
-                    <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto sm:w-auto sm:flex-nowrap" data-testid="entry-switch-group">
-                      {switches.map((s) => (
-                        <div key={`${s.instanceId}-${s.switchId}`} className="flex items-center gap-2 sm:w-28 sm:justify-center">
-                          <span className="text-xs text-muted sm:hidden" title={s.label}>{s.label}</span>
-                          <EntrySwitchCell instanceId={s.instanceId} switchId={s.switchId} entryId={e.id} on={s.states[e.id] === true}
-                            name={switchName(t("entries.switch.name"), main?.title ?? "", s.label)} onText={t("entries.switch.on")} offText={t("entries.switch.off")} failedText={t("entries.switch.failed")} />
-                        </div>
-                      ))}
-                      <a href={entryHref(e.id)} className={`${ui.btn} ml-auto sm:ml-0 sm:w-24 sm:justify-center`}>{t("entries.edit")}</a>
-                    </div>
-                  ) : <a href={entryHref(e.id)} className={ui.btn}>{t("entries.edit")}</a>}
-                </li>
-              );
-            })}
-          </ul>}
           <Pagination page={list.page} pages={list.pages} base={base} t={t} label={t("entries.pagesLabel")} />
         </>
       )}
