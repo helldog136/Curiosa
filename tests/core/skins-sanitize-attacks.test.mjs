@@ -186,7 +186,7 @@ for (const sel of [
 // ---------- propriétés hors liste blanche
 for (const prop of [
   "behavior", "-moz-binding", "-ms-behavior", "zoom", "all", "visibility", "clip", "content-visibility", "will-change", "contain", "container", "perspective", "transform-style", "backface-visibility",
-  "direction", "unicode-bidi", "writing-mode", "text-orientation", "text-overflow", "line-clamp", "-webkit-line-clamp", "-webkit-text-fill-color", "-webkit-text-stroke", "text-stroke", "-webkit-box-orient",
+  "direction", "unicode-bidi", "writing-mode", "text-orientation", "text-overflow", "-webkit-line-clamp", "-webkit-text-fill-color", "-webkit-text-stroke", "text-stroke", "-webkit-box-orient",
   "src", "unicode-range", "font-display", "size-adjust", "speak", "speak-as", "pause", "cue", "voice-family", "orphans", "widows", "page", "page-break-before", "break-before", "break-inside",
   "counter-reset", "counter-increment", "counter-set", "marker", "marker-start", "list-style-image", "cursor-image", "pointer", "touch-action", "scroll-snap-type", "scroll-snap-align", "overscroll-behavior",
   "interpolate-size", "view-transition-name", "anchor-name", "position-anchor", "position-area", "animation-timeline", "animation-range", "offset-path", "offset", "shape-outside", "mask", "mask-border", "-webkit-mask",

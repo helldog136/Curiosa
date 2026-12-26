@@ -94,7 +94,7 @@ test("toutes les propriétés de la liste blanche sont acceptées avec une valeu
     assert.equal(r.ok, true, `${prop}: ${value} -> ${JSON.stringify(codes(r))}`);
   }
   // chaque propriété listée est couverte par l'échantillon ou par un test dédié
-  const missing = [...ALLOWED_PROPERTIES].filter((p) => !(p in sample) && !/^(margin|padding|border|outline|inset|scroll-margin|scroll-padding|grid|place|align|justify|column|flex|animation|transition|font-variant|text-decoration|content|background)/.test(p));
+  const missing = [...ALLOWED_PROPERTIES].filter((p) => !(p in sample) && !/^(margin|padding|border|outline|inset|scroll-margin|scroll-padding|grid|place|align|justify|column|flex|animation|transition|font-variant|text-decoration|content|background|line-clamp)/.test(p)); // line-clamp : test dédié, tests/core/skins-line-clamp.test.mjs
   assert.deepEqual(missing, [], `propriétés non échantillonnées : ${missing.join(", ")}`);
 });
 
