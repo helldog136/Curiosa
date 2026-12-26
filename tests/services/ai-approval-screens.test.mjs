@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useTestDb } from "../helpers/db.mjs";
-import { accessOfKind, approvalTable, people, signedIn } from "../helpers/approvalTable.mjs";
+import { accessOfKind, approvalTable, CLOSED_FOR_OLD_ACCESS, expectedAfterClosingOldAct, people, signedIn } from "../helpers/approvalTable.mjs";
 
 // The screens of "ask me first / act without asking": the list of Admin > AI assistants shows every access whoever it belongs to (one list since ADR 0013: the choice itself is on the page of each access), the page of an access offers the choice to
 // the person it belongs to, the texts say what the setting does, and the site switch says that it is off. NO RIGHT CHANGES: the first test compares every decision and every
@@ -45,7 +45,9 @@ test("NO RIGHT CHANGED: every decision (access x action x setting x site switch)
   const now = await approvalTable(db);
   assert.equal(Object.keys(before.decisions).length, 28);
   assert.equal(Object.keys(before.setters).length, 112);
-  assert.deepEqual(now, { actions: before.actions, decisions: before.decisions, setters: before.setters });
+  // The one change of rights is T-161 (an older access cannot be moved to "act" by its person): exactly these two writes, nothing else.
+  assert.deepEqual(now, expectedAfterClosingOldAct(before));
+  assert.deepEqual(Object.keys(now.setters).filter((k) => JSON.stringify(now.setters[k]) !== JSON.stringify(before.setters[k])).sort(), [...CLOSED_FOR_OLD_ACCESS].sort());
 });
 
 test("the list shows every access that is not removed, whoever it belongs to, with the name of the person and the setting that applies", async () => {

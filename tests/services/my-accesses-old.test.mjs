@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useTestDb } from "../helpers/db.mjs";
-import { accessOfKind, approvalTable, people, signedIn } from "../helpers/approvalTable.mjs";
+import { accessOfKind, approvalTable, CLOSED_FOR_OLD_ACCESS, expectedAfterClosingOldAct, people, signedIn } from "../helpers/approvalTable.mjs";
 import { cardOf, controlsOf, myAccessInventory, rowOf } from "../helpers/myAccessInventory.mjs";
 
 // My account › My AI accesses says that an OLDER access acts without asking (it ignores the site switch), and offers the way back to "ask first". Nothing else changes: no right, no
@@ -164,7 +164,10 @@ test("what is drawn is accepted: a person who may no longer have an access sees 
 test("NO RIGHT CHANGED: the table of decisions and writes is the one of dev", async () => {
   const before = JSON.parse(fs.readFileSync("tests/fixtures/approval-decisions.json", "utf8"));
   assert.deepEqual([Object.keys(before.decisions).length, Object.keys(before.setters).length], [28, 112]);
-  assert.deepEqual(await approvalTable(db), { actions: before.actions, decisions: before.decisions, setters: before.setters });
+  const now = await approvalTable(db);
+  // The one change of rights is T-161 (an older access cannot be moved to "act" by its person): exactly these two writes, nothing else.
+  assert.deepEqual(now, expectedAfterClosingOldAct(before));
+  assert.deepEqual(Object.keys(now.setters).filter((k) => JSON.stringify(now.setters[k]) !== JSON.stringify(before.setters[k])).sort(), [...CLOSED_FOR_OLD_ACCESS].sort());
 });
 
 async function tr() { return (await (await import("@/core/i18n/request")).getAdminTranslator(null)).t; }

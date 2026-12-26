@@ -4064,6 +4064,7 @@
   "myai.approval.confirm": "Let “{name}” change this without asking you first?\n• Name, tagline, presentation and contact e-mail\n• Logos, browser tab icon and share image\n• Animations and background sound\n• Menu and home page\nAll of this is public: visitors see it on the site.\nThe contact e-mail is the public address of the site. Visitors read it on the privacy page and in the file for AIs (llms.txt). Modules can show it too. It also receives the site's notices.\nEach change is written in the journal.",
   "myai.approval.err.off": "Acting without asking is off for personal accesses.",
   "myai.approval.err.oauth": "A connection always asks first.",
+  "myai.approval.err.old": "An older access cannot be set to act without asking.",
   "myai.fullpowers.pill": "Full powers",
   "myai.fullpowers.why": "The owner of the site gave this access all your rights, including rights added later. Still excluded: managing accesses, roles, the team and security, and restoring a backup. Every request waits for approval, except those for the site settings, menu and home page if you chose that. The settings are the name, tagline, presentation, contact e-mail, logos, browser tab icon, share image, animations and background sound.",
   "myai.old.actsWhy": "Within its rights, it can update, publish and delete without approval. The site switch does not stop it.",

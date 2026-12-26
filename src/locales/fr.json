@@ -4064,6 +4064,7 @@
   "myai.approval.confirm": "Laisser « {name} » changer ceci sans vous demander ?\n• Nom, accroche, présentation et courriel de contact\n• Logos, icône de l'onglet et image de partage\n• Animations et son de fond\n• Menu et page d'accueil\nTout ceci est public : les personnes qui visitent le site le voient.\nLe courriel de contact est l'adresse publique du site. Elle s'affiche sur la page de confidentialité et dans le fichier pour les IA (llms.txt). Les modules peuvent l'afficher aussi. Elle reçoit aussi les messages du site.\nChaque changement est écrit au journal.",
   "myai.approval.err.off": "Agir sans demander est éteint pour les accès personnels.",
   "myai.approval.err.oauth": "Une connexion demande toujours d'abord.",
+  "myai.approval.err.old": "Un ancien accès ne peut pas être réglé sur agir sans demander.",
   "myai.fullpowers.pill": "Tous les pouvoirs",
   "myai.fullpowers.why": "La personne propriétaire du site a donné à cet accès tous vos droits, y compris ceux ajoutés plus tard. Restent exclus : gérer les accès, les rôles, l'équipe et la sécurité, et restaurer une sauvegarde. Chaque demande attend un accord, sauf celles des réglages du site, du menu et de l'accueil si vous l'avez choisi. Les réglages : nom, accroche, présentation, courriel de contact, logos, icône de l'onglet, image de partage, animations et son de fond.",
   "myai.old.actsWhy": "Selon ses droits, il peut mettre à jour, publier et supprimer sans accord. L'interrupteur du site ne l'arrête pas.",
