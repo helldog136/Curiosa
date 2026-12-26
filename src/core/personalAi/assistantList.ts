@@ -10,7 +10,8 @@ import { levelOfRow, type AccessLevel } from "./service";
 
 /**
  * THE ONE LIST of the AI assistants for the people who manage them (ADR 0013, decision 1): every access that is not removed, whoever it belongs to and whatever it may do,
- * once. Reading only: nothing here decides or changes a right. The caller has checked `core:mcp.tokens`.
+ * once. It changes no right and no setting, but reading it starts the safety sweep first (`sweepOrphanedAccesses`): an access whose person no longer exists is revoked then.
+ * The caller has checked `core:mcp.tokens`.
  */
 export type AssistantState = "active" | "paused" | "stopped" | "ended" | "none";
 export type AssistantRow = {
@@ -18,7 +19,7 @@ export type AssistantRow = {
   owner: { id: string; name: string; email: string } | null;
   /** none: it never had an owner; paused; stopped: its person may no longer have one; ended: a connection past its end; active. */
   state: AssistantState;
-  /** A pause does something: the access is not paused and its person may have one. */
+  /** A pause does something: the access is neither paused nor a connection past its end, and its person may have one. */
   pausable: boolean;
   /** It has at least one upkeep action, or one that asks (the two actions every access has do not count). */
   upkeep: boolean;
@@ -46,8 +47,8 @@ export async function assistantList(viewerId: string): Promise<AssistantRow[]> {
     // `personal` as the person is now, the pause aside; left out when the person may no longer have an access (their ceiling is then empty, not lower).
     const token: AccessToken = { ...(await accessOfRow(row)), personal: person?.active ? person : undefined };
     const has = tools.filter((x) => canUse(x, token));
-    const pausable = !!row.ownerId && !row.pausedAt && person?.active === true;
     const ended = row.kind === OAUTH_KIND && connections.get(row.id)?.live !== true;
+    const pausable = !!row.ownerId && !ended && !row.pausedAt && person?.active === true;
     out.push({
       id: row.id, name: row.name, level: levelOfRow(row), owner: (row.ownerId && people.get(row.ownerId)) || null, pausable,
       state: !row.ownerId ? "none" : ended ? "ended" : row.pausedAt ? "paused" : pausable ? "active" : "stopped",

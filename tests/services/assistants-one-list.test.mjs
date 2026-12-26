@@ -49,17 +49,18 @@ const MOVED = {
     "Requests to approve 1 AI request waiting -> /admin/assistants?tab=requests", "Requests to approve -> /admin/assistants?tab=requests",
     "Open the Team page → -> /admin/users" /* the list itself is here; « Add an AI assistant » opens the same page */],
   // the choice is drawn on the page of each assistant (tested below); the counts of the pills follow the merged list; "Active 8" counted an ended connection
-  buttons: ["Active 8", "Help: Changes to the site settings, menu and home page", "Help: Who decides for each Maintenance assistant?", "✓ Act without asking", "✓ Ask me first (recommended)", "✓ Let the AI act without asking"],
+  buttons: ["Active 8", "Help: Changes to the site settings, menu and home page", "Help: Who decides for each Maintenance assistant?", "✓ Act without asking", "✓ Ask me first (recommended)", "✓ Let the AI act without asking",
+    "Pause Connexion finie progress.working" /* an ended connection: the pause did nothing */, "Help: Asks first, Pause", "Help: Asks first, Veille" /* now "Help: No risky action, …": one message per row */],
   fields: ["Search an assistant" /* one search for the one list */],
   columns: ["Access" /* now "Assistant" */, "Level" /* written under the name */],
   headings: ["AI accesses by person", "All assistants" /* with its state */, "Your AI assistants are on the Team page",
     "Who decides for each Maintenance assistant? ? For each assistant that looks after the site, choose what happens when it wants to do something risky."],
-  tips: [],
+  tips: ["This assistant has no risky action: this setting only matters if you allow one." /* now in the "?" of the pill, with the setting that would apply */],
   texts: ["AI accesses by person", "Access", "By person", "Choose the owners", "Level", "Open the Team page →", "Who decides for each Maintenance assistant?", "Your AI assistants are on the Team page",
     "No Maintenance assistant. Connect one: it will first only be able to look and diagnose.", "For each assistant that looks after the site, choose what happens when it wants to do something risky."],
 };
 const ADDED = {
-  links: ["Add an AI assistant -> /admin/users#add-assistant", "Assistants -> /admin/assistants", "Choose which assistants ask first → -> /admin/assistants", "History -> /admin/assistants/history",
+  links: ["Add an AI assistant -> /admin/users#add-assistant", "Assistants -> /admin/assistants", "See which assistants ask first → -> /admin/assistants", "History -> /admin/assistants/history",
     "Requests to approve 1 AI request waiting -> /admin/assistants/requests", "Requests to approve -> /admin/assistants/requests", "See these accesses -> /admin/assistants?state=none", "Settings -> /admin/assistants/settings",
     // two accesses that the second list left out: their page already opened from the Team page, for the same people
     "View and adjust Connexion finie -> /admin/assistants/<fini>", "View and adjust Contenu seul -> /admin/assistants/<contenu>"],
@@ -75,7 +76,7 @@ test("inventory before / after: every link, button, field, column and text of th
   }
   for (const who of MANAGERS) for (const kind of KINDS) {
     const lost = minus(union(fixture[who], kind), union(now[who], kind)).filter((x) => !MOVED[kind].includes(x));
-    assert.deepEqual(kind === "texts" ? lost.filter((x) => !sheets[who === "coordinator" ? who : "owner"].has(x)) : lost, [], `${who}: ${kind} lost`);
+    assert.deepEqual(kind === "texts" ? lost.filter((x) => !sheets[who === "coordinator" ? who : "owner"].has(x) && ![...union(now[who], kind)].some((y) => y.endsWith(` ${x}`)) /* or at the end of a longer "?" */) : lost, [], `${who}: ${kind} lost`);
   }
   for (const who of MANAGERS) assert.deepEqual(minus(union(now[who], "links"), union(fixture[who], "links")).filter((x) => !ADDED.links.includes(x)), [], `${who}: a new link`);
 });
@@ -104,14 +105,14 @@ test("one list: every access that is not removed, once, of whatever kind, with i
   assert.equal(rows.length, 11);
   assert.ok(!html.includes(">Jadis<"), "a removed access is not listed");
   const connection = live.find((r) => r.kind === "oauth" && r.name.startsWith("claude.ai")).name;
-  const facts = (name) => { const r = rowOf(html, name); return [r.match(/data-mode="(\w+)"/)[1], r.match(/data-live-state="(\w+)[ "]/)[1], /data-testid="assistant-no-risk"/.test(r), /data-testid="assistant-pause"/.test(r)]; };
+  const facts = (name) => { const r = rowOf(html, name); return [r.match(/data-mode="(\w+)"/)[1], r.match(/data-live-state="(\w+)[ "]/)[1], r.match(/data-risky="(\w+)"/)[1] === "false", /data-testid="assistant-pause"/.test(r)]; };
   assert.deepEqual(facts("Matin"), ["human", "active", false, true]);
   assert.deepEqual(facts("Atelier"), ["direct", "active", false, true]);
   assert.deepEqual(facts("Nuit"), ["direct", "active", false, true]);
   assert.deepEqual(facts("Pouvoirs"), ["human", "active", false, true]);
   assert.deepEqual(facts("Seul"), ["human", "none", false, false], "no owner: no pause, as before");
   assert.deepEqual(facts(connection), ["human", "active", false, true]);
-  assert.deepEqual(facts("Connexion finie"), ["human", "ended", false, true], "an ended connection says so, and keeps the actions it had");
+  assert.deepEqual(facts("Connexion finie"), ["human", "ended", false, false], "an ended connection says so, and offers no pause: it would do nothing");
   assert.deepEqual(facts("Pause"), ["human", "paused", true, false], "its person holds no right on the site: nothing risky to allow");
   assert.deepEqual(facts("Perdu"), ["human", "stopped", false, false]);
   assert.deepEqual(facts("Veille"), ["human", "active", true, true], "upkeep, reading only: nothing risky");
@@ -120,6 +121,36 @@ test("one list: every access that is not removed, once, of whatever kind, with i
   // R16, R37: the same two things on every row, the rest in the menu; no control changes the setting or the owner here
   for (const r of rows) { assert.match(r, /data-testid="assistant-open"/); assert.match(r, /Remove the access/); assert.doesNotMatch(r, /role="radio|<select/); }
   assert.equal((html.match(/<table/g) ?? []).length, 1, "R30: one table");
+});
+
+test("one message about risky actions per row: an access with none says so, in a neutral tone, whatever its setting; the orange pill, its filter and the search are for those that do act", async () => {
+  const S = await import("@/core/maintenance/settings");
+  await S.setApprovalMode(ids.Veille, "direct");
+  try {
+    await as("etoile_nord");
+    const { html } = await open("page.tsx");
+    const pillsOf = (name) => rowOf(html, name).match(/data-testid="assistant-approval"[^]*?<\/td>/)[0];
+    const quiet = pillsOf("Veille");
+    assert.match(quiet, /data-mode="direct"/);
+    assert.deepEqual([...quiet.matchAll(/data-pill-glyph="(\w+)"/g)].map((m) => m[1]), ["neutral"], "one pill, neutral");
+    assert.match(quiet, /No risky action/);
+    assert.match(quiet, /role="tooltip"[^>]*>If you allow one, the setting “Acts without asking” will apply\./, "the setting is not hidden: the ? says it");
+    assert.match(rowOf(html, "Veille"), /data-live-state="active"/);
+    assert.match(pillsOf("Nuit"), /data-pill-glyph="warn"[^]*Acts without asking/);
+    for (const r of rowsOf(html)) assert.equal((r.match(/data-testid="assistant-mode"/g) ?? []).length, 1);
+    assert.match(html, /Acts without asking<span[^>]*>2</, "the filter counts the two that act");
+  } finally { await S.setApprovalMode(ids.Veille, "human"); }
+});
+
+test("\"no risky action\" is never said of an access that can do something which may go without a person: every such action counts as risky", async () => {
+  const { LEVEL3 } = await import("@/core/maintenance/level3Registry");
+  const { toolOfAction } = await import("@/core/services/mcp/coreTools");
+  const { dangerousUnderFullPowers } = await import("@/core/services/mcp/access");
+  const { listMcpToolCatalogue } = await import("@/core/platform");
+  const names = new Set(LEVEL3.flatMap((d) => [toolOfAction(d.name), d.name, `maintenance_${d.name}`]));
+  const asked = (await listMcpToolCatalogue()).filter((x) => names.has(x.name));
+  assert.ok(asked.length >= 12, `${asked.length} tools`);
+  assert.deepEqual(asked.filter((x) => !dangerousUnderFullPowers(x)).map((x) => x.name), []);
 });
 
 test("the choice \"ask me first / act without asking\" is on the page of each assistant, for exactly the people who had it in the list", async () => {
@@ -218,4 +249,34 @@ test("pause, from the menu of a row: the same rule and journal line as before, a
   assert.deepEqual(await pauseAccessAction(ids.Matin), { ok: "Paused" });
   assert.equal(await paused(), true);
   assert.equal(await db.prisma.auditLog.count({ where: { action: "mcp.personal.pause", target: "Matin" } }), 1);
+});
+
+// ── real Chromium, with the CSS of the core ──
+let pw = null;
+try { const lib = await import("../../scripts/visual/lib/playwright.mjs"); pw = { chromium: lib.loadPlaywright().chromium, path: lib.chromiumPath(), args: lib.CHROMIUM_ARGS }; } catch { pw = null; }
+
+test("real browser: a name is read in full (two lines when it needs them), and a longer one keeps its full text in the title; at 1024 and 390 px, nothing scrolls sideways", { skip: pw ? false : "Chromium or playwright not found: real render not tried", timeout: 180000 }, async () => {
+  const names = { Matin: "Claude du matin", Nuit: "Entretien de nuit", Seul: "Atelier sans attache", Veille: "Perplexity veille" };
+  for (const [from, name] of Object.entries(names)) await db.prisma.apiToken.update({ where: { id: ids[from] }, data: { name } });
+  await as("etoile_nord");
+  const { html } = await open("page.tsx");
+  const table = html.match(/<table[^]*?<\/table>/)[0];
+  const css = await (await import("../../testsupport/skins/bench/corecss.mjs")).coreCss();
+  const browser = await pw.chromium.launch({ executablePath: pw.path, args: pw.args });
+  try {
+    // the room the table really has: 638 px beside the side menu at 1024, 298 px on a phone
+    for (const [width, room] of [[1024, 638], [390, 298]]) {
+      const p = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
+      await p.setContent(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width"><style>${css}</style></head><body><main style="width:${room}px">${table}</main></body></html>`);
+      const seen = await p.evaluate(() => [...document.querySelectorAll('[data-testid="assistant-row"]')].map((r) => {
+        const e = r.querySelector(".font-medium");
+        return { name: e.textContent, cut: e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1, lines: Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight)), title: e.closest("td").title };
+      }));
+      assert.equal(seen.length, 11);
+      for (const s of seen) { assert.equal(s.title, s.name, `${width}: full name in the title`); assert.ok(s.lines <= 2, `${width} ${s.name}: ${s.lines} lines`); }
+      for (const name of Object.values(names)) assert.equal(seen.find((s) => s.name === name).cut, false, `${width}: « ${name} » is read in full`);
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `${width}: no sideways scroll`);
+      await p.context().close();
+    }
+  } finally { await browser.close(); }
 });

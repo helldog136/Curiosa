@@ -34,18 +34,22 @@ export async function AssistantList({ t, viewerId, owner = false, state: asked }
   const [rows, policy] = await Promise.all([assistantList(viewerId), getPersonalPolicy()]);
   // The site switch only matters for a strict personal key.
   const switchedOff = !policy.allowDirect && (owner || rows.some((r) => r.approval.switchedOff));
+  // One message per row: with no risky action the setting changes nothing today, so the pill says that, and its "?" says which setting would apply.
+  const acts = (r: AssistantRow) => r.risky && r.approval.mode === "direct";
   const modeText = (r: AssistantRow) => t(r.approval.mode === "direct" ? "assistants.approval.act" : "assistants.approval.ask");
   // What the setting covers and, for someone else's key, who chooses (nothing to add for one's own key that asks first).
-  const modeHelp = (r: AssistantRow) => r.approval.oauth ? t("myai.approval.err.oauth")
+  const chooser = (r: AssistantRow) => r.approval.strict && !r.approval.oauth && r.owner && r.owner.id !== viewerId && t("assistants.approval.ownerChooses", { name: r.owner.name });
+  const modeHelp = (r: AssistantRow) => !r.risky ? [t("assistants.approval.noRisk", { mode: modeText(r) }), chooser(r)].filter(Boolean).join(" ")
+    : r.approval.oauth ? t("myai.approval.err.oauth")
     : !r.approval.strict ? t(r.approval.mode === "direct" ? "aim.approval.actHelp" : "aim.approval.askHelp")
-    : [r.approval.mode === "direct" && t("aim.approval.personalAct"), r.owner && r.owner.id !== viewerId && t("assistants.approval.ownerChooses", { name: r.owner.name })].filter(Boolean).join(" ");
+    : [r.approval.mode === "direct" && t("aim.approval.personalAct"), chooser(r)].filter(Boolean).join(" ");
   const stateText = (s: AssistantState) => (s === "ended" ? t("assistants.state.expired") : t(`owners.state.${s}`));
   const count = (test: (r: AssistantRow) => boolean) => rows.filter(test).length;
 
   const owners = [...new Map(rows.flatMap((r) => (r.owner ? [[r.owner.id, r.owner.name] as const] : [])))];
   const pills = owners.length > 1 && owners.length <= OWNER_PILLS_MAX;
   const states = STATES.filter((s) => rows.some((r) => r.state === s));
-  const acting = count((r) => r.approval.mode === "direct");
+  const acting = count(acts);
   // One group for the state and « acts without asking » (a row answers to both pills): two groups would push the list below the fold on a phone.
   const filters: LiveFilter[] = [
     { key: "state", allLabel: t("owners.filter.all"), label: t("owners.col.state"), options: states.map((s) => ({ value: s as string, label: stateText(s), count: count((r) => r.state === s) })).concat(acting > 0 ? [{ value: "direct", label: t("assistants.approval.act"), count: acting }] : []) },
@@ -53,19 +57,18 @@ export async function AssistantList({ t, viewerId, owner = false, state: asked }
   ];
 
   const tableRows: TableRow[] = rows.map((r) => {
-    const mode = modeText(r), level = t(`myai.level.${r.level}`), why = STATE_WHY[r.state];
+    const mode = r.risky ? modeText(r) : t("assistants.approval.noRiskPill"), level = t(`myai.level.${r.level}`), why = STATE_WHY[r.state];
     return {
       key: r.id, testid: "assistant-row",
-      search: [r.name, r.owner?.name, r.owner?.email, level, mode, !r.risky && t("assistants.approval.noRiskPill"), stateText(r.state)],
-      filters: { state: r.approval.mode === "direct" ? `${r.state} direct` : r.state, ...(pills && r.owner ? { owner: r.owner.id } : {}) },
+      search: [r.name, r.owner?.name, r.owner?.email, level, mode, stateText(r.state)],
+      filters: { state: acts(r) ? `${r.state} direct` : r.state, ...(pills && r.owner ? { owner: r.owner.id } : {}) },
       titles: { access: r.name, owner: r.owner ? `${r.owner.name} — ${r.owner.email}` : undefined },
       cells: {
-        access: <><span className="block truncate font-medium">{r.name}</span><span className="block truncate text-muted" data-testid="assistant-level">{level}</span></>,
-        owner: r.owner ? <><span className="block truncate">{r.owner.name}</span><span className="block truncate text-muted">{r.owner.email}</span></> : <span className="text-muted">—</span>,
+        access: <><span className="line-clamp-2 break-words font-medium">{r.name}</span><span className="line-clamp-2 text-muted" data-testid="assistant-level">{level}</span></>,
+        owner: r.owner ? <><span className="line-clamp-2 break-words">{r.owner.name}</span><span className="block truncate text-muted">{r.owner.email}</span></> : <span className="text-muted">—</span>,
         approval: (
-          <span className="flex flex-col items-start gap-1 max-sm:items-end" data-testid="assistant-approval" data-mode={r.approval.mode}>
-            <span className="inline-flex items-center gap-1.5 max-xl:max-w-full max-xl:flex-wrap max-sm:justify-end max-xl:[&>span]:whitespace-normal"><StatusPill tone={r.approval.mode === "direct" ? "warn" : "neutral"} testid="assistant-mode">{mode}</StatusPill><HelpTip always name={`${mode}, ${r.name}`} help={modeHelp(r)} /></span>
-            {!r.risky && <span className="text-xs text-muted" title={t("assistants.approval.noRisk")} data-testid="assistant-no-risk">{t("assistants.approval.noRiskPill")}</span>}
+          <span className="inline-flex items-center gap-1.5 max-xl:max-w-full max-xl:flex-wrap max-sm:justify-end max-xl:[&>span]:whitespace-normal" data-testid="assistant-approval" data-mode={r.approval.mode} data-risky={r.risky}>
+            <StatusPill tone={acts(r) ? "warn" : "neutral"} testid="assistant-mode">{mode}</StatusPill><HelpTip always name={`${mode}, ${r.name}`} help={modeHelp(r)} />
           </span>
         ),
         state: <span className="inline-flex max-xl:max-w-full max-xl:[&>span]:px-1.5 max-xl:[&>span]:whitespace-normal"><StatusPill tone={TONE[r.state]} title={why && t(why)} testid="assistant-state">{stateText(r.state)}</StatusPill></span>,
@@ -99,12 +102,12 @@ export async function AssistantList({ t, viewerId, owner = false, state: asked }
         <>
           <LiveSearch scope="assistants" placeholder={t("owners.search")} noneLabel={t("search.none")} clearLabel={t("search.clear")} countLabel={t("search.count")} filters={filters}
             {...(states.some((s) => s === asked) ? { initialPills: { state: asked! } } : {})} />
-          <RowTable scope="assistants" actionsLabel={t("users.actions")} testid="assistants-table" actionsWidth="w-[13rem]"
+          <RowTable scope="assistants" actionsLabel={t("users.actions")} testid="assistants-table" actionsWidth="w-[13rem] max-xl:w-[12.25rem]"
             columns={[
-              { key: "access", label: t("assistants.col.name"), width: "w-[17%]" },
-              { key: "owner", label: t("owners.col.owner"), width: "w-[16%]" },
-              { key: "approval", label: t("assistants.col.approval"), width: "w-[24%]" },
-              { key: "state", label: t("owners.col.state"), width: "w-[18.5%]" },
+              { key: "access", label: t("assistants.col.name"), width: "w-[17%] max-xl:w-[19%]" },
+              { key: "owner", label: t("owners.col.owner"), width: "w-[16%] max-xl:w-[15%]" },
+              { key: "approval", label: t("assistants.col.approval"), width: "w-[24%] max-xl:w-[18%]" },
+              { key: "state", label: t("owners.col.state"), width: "w-[18.5%] max-xl:w-[17%]" },
             ]} rows={tableRows} />
           <p className="flex flex-wrap items-center gap-x-4 gap-y-2">{add}{upkeep}</p>
         </>
