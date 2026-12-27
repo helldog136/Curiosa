@@ -22,7 +22,7 @@ import { sanitizeSkinCss, sanitizeTokenValue } from "./sanitize";
 import { checkToken } from "../overlays/skinTokens";
 import { sanitizeOverlayCss } from "../overlays/skinCss";
 import { checkSkinTokens } from "../overlays/skinSheet";
-import { OVERLAY_FONTS_MIN_CORE, OVERLAY_PATTERNS_MIN_CORE, OVERLAY_SKIN_CONTRACT, OVERLAY_SKIN_CONTRACT_V3, OVERLAY_SKIN_CONTRACT_V4, OVERLAY_SKIN_CONTRACT_V5, OVERLAY_SKIN_CONTRACT_V6, OVERLAY_SKIN_CONTRACT_V7 } from "./constants";
+import { BACKGROUND_STRIPES_MIN_CORE, OVERLAY_FONTS_MIN_CORE, OVERLAY_PATTERNS_MIN_CORE, OVERLAY_SKIN_CONTRACT, OVERLAY_SKIN_CONTRACT_V3, OVERLAY_SKIN_CONTRACT_V4, OVERLAY_SKIN_CONTRACT_V5, OVERLAY_SKIN_CONTRACT_V6, OVERLAY_SKIN_CONTRACT_V7 } from "./constants";
 import { fontCtx } from "../overlays/skinFonts";
 import { checkWoff2 } from "../fonts/woff2";
 import { checkScene, type SceneAssetInfo } from "../animate/scene";
@@ -187,6 +187,9 @@ function run(dir: string, opts: ValidateOptions): SkinValidation {
   if (m.twinOf && (m.twinOf === m.id || m.twinOf === BASIC_ID)) add("twin-self");
   if (hasErrors(issues)) return fail();   // le reste dépend d'un manifeste sain
   if (m.kind === "overlay") return runOverlay(m, found, byRel, issues, fail);
+
+  // (core 0.68.0) `stripes`, or `height` on a `linear` layer, in `defaults.background`: an older core refuses or ignores them, so the skin must ask for core 0.68.0. Not `pageBackground`.
+  if (usesNewBackgroundLayers(m.defaults?.background) && (!m.minCore || !coreSatisfies(BACKGROUND_STRIPES_MIN_CORE, m.minCore))) add("background-mincore");
 
   // ---- 3. Quels fichiers sont prévus ? Tout le reste est refusé.
   const kinds = new Map<string, FileKind>([["skin.json", "manifest"]]);
@@ -411,6 +414,16 @@ function typedCheck(name: string, value: string, skinId: string, issues: SkinIss
   if (r.ok) return true;
   for (const i of r.issues) if (i.severity === "error") issues.push({ ...i, line: undefined, column: undefined });
   return false;
+}
+
+/** (core 0.68.0) Does this `defaults.background` use what only a core 0.68.0 or later reads: a `stripes` layer, or a `linear` layer with a `height` (same test as `parseLayers`)? */
+export function usesNewBackgroundLayers(background: unknown): boolean {
+  if (!Array.isArray(background)) return false;
+  return background.some((l) => {
+    if (typeof l !== "object" || l === null) return false;
+    const o = l as Record<string, unknown>;
+    return o.type === "stripes" || (o.type === "linear" && o.height !== undefined && o.height !== null && o.height !== "");
+  });
 }
 
 /**

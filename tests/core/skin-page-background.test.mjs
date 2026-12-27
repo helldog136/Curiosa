@@ -137,6 +137,54 @@ test("messages: the new problem has FR/EN text with the same {variables}", () =>
   const e = M.catalogEntry("page-background-bad");
   assert.deepEqual(e.fr.match(/\{\w+\}/g), e.en.match(/\{\w+\}/g));
   assert.deepEqual(e.hintFr.match(/\{\w+\}/g) ?? [], e.hintEn.match(/\{\w+\}/g) ?? []);
+  const m = M.catalogEntry("background-mincore");
+  assert.ok(m.fr.trim() && m.en.trim() && m.hintFr.trim() && m.hintEn.trim());
+  assert.deepEqual(m.fr.match(/\{\w+\}/g) ?? [], m.en.match(/\{\w+\}/g) ?? []);
+  assert.deepEqual(m.hintFr.match(/\{\w+\}/g) ?? [], m.hintEn.match(/\{\w+\}/g) ?? []);
+});
+
+// ── (a2) minCore of a skin whose defaults.background needs core 0.68.0 ────────────────────────────────────────────
+
+test("minCore: stripes (or a height-limited linear) in defaults.background needs minCore 0.68.0; pageBackground never does", () => {
+  const checkAt = (dir) => V.validateSkinFolder(dir, { coreVersion: "0.68.0", folderName: path.basename(dir) });
+  const codes = (r) => r.issues.map((i) => i.code);
+  const withBg = (background, minCore) => mk((m) => { m.defaults.background = background; if (minCore === undefined) delete m.minCore; else m.minCore = minCore; });
+  const stripes = [layer("stripes", { pitch: 6, a: 10 })];
+  const limited = [layer("linear", { angle: 180, height: 20, from: "bottom", stops: STOPS })];
+  // refused with an older minCore, or none
+  for (const [what, bg] of [["stripes", stripes], ["linear with height", limited], ["stripes among others", [layer("grid"), ...stripes]]]) {
+    for (const minCore of ["0.67.0", "0.4.0", undefined]) {
+      const r = checkAt(withBg(bg, minCore));
+      assert.equal(r.ok, false, `${what} / ${minCore}`);
+      assert.ok(codes(r).includes("background-mincore"), `${what} / ${minCore}: ${codes(r)}`);
+    }
+  }
+  const refusedIssue = checkAt(withBg(stripes, "0.67.0")).issues.find((i) => i.code === "background-mincore");
+  assert.equal(refusedIssue.severity, "error");
+  assert.match(refusedIssue.message.en, /0\.68\.0/);
+  assert.match(refusedIssue.message.fr, /0\.68\.0/);
+  // accepted from 0.68.0 on
+  for (const bg of [stripes, limited]) {
+    const r = checkAt(withBg(bg, "0.68.0"));
+    assert.equal(codes(r).includes("background-mincore"), false);
+    assert.equal(r.ok, true, JSON.stringify(r.issues));
+    assert.equal(V.validateSkinFolder(withBg(bg, "0.69.1"), { coreVersion: "0.70.0", folderName: "page-bg" }).issues.some((i) => i.code === "background-mincore"), false);
+  }
+  // `stripes` only in pageBackground: an older core ignores the whole key with a warning, so nothing is asked (the fixture itself declares them with minCore 0.4.0)
+  const onlyPage = check(mk((m) => { m.defaults.background = [layer("grid")]; m.minCore = "0.4.0"; m.pageBackground = [layer("stripes", { pitch: 5 }), layer("linear", { height: 30, stops: STOPS })]; }));
+  assert.equal(onlyPage.ok, true, JSON.stringify(onlyPage.issues));
+  assert.equal(onlyPage.issues.some((i) => i.code === "background-mincore"), false);
+  // layers that an older core reads as they are: nothing asked ("from" alone changes nothing; a plain linear, a preset, "none")
+  for (const bg of [[layer("linear", { stops: STOPS }), layer("grid")], [layer("linear", { from: "bottom", stops: STOPS })], "dusk", "none"]) {
+    const r = check(withBg(bg, "0.4.0"));
+    assert.equal(r.issues.some((i) => i.code === "background-mincore"), false, JSON.stringify(bg));
+  }
+  assert.equal(V.usesNewBackgroundLayers(undefined), false);
+  assert.equal(V.usesNewBackgroundLayers([null, 3, "x"]), false);
+  assert.equal(V.usesNewBackgroundLayers([{ type: "linear", height: "" }]), false);
+  assert.equal(V.usesNewBackgroundLayers([{ type: "linear", height: 12 }]), true);
+  // the shipped fixtures are untouched by the rule
+  for (const name of fs.readdirSync(FIXTURES)) assert.equal(V.usesNewBackgroundLayers(manifestOf(name).defaults?.background), false, name);
 });
 
 // ── pure exposure helpers ────────────────────────────────────────────────────────────────────────────────────────
