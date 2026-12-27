@@ -56,7 +56,7 @@ test("fichiers : présents, ≤ 40 Ko, bonne empreinte, vraies polices WOFF2 ; a
   }
   assert.deepEqual(fs.readdirSync(path.join(dir, "files")).sort(), [...listed].sort());
   assert.ok(total <= MAX_TOTAL, `bibliothèque : ${total} octets (budget ${MAX_TOTAL})`);
-  assert.match(fs.readFileSync("docs/POLICES.md", "utf8"), new RegExp(`${lib.families.reduce((n, f) => n + f.files.length, 0)} fichiers`), "le budget documenté est celui du dépôt");
+  assert.match(fs.readFileSync("docs/POLICES.md", "utf8"), new RegExp(`${lib.families.reduce((n, f) => n + f.files.length, 0)} files`), "the documented budget is the one of the repository");
 });
 
 test("adresses : une empreinte de dix caractères, uniques, relues du disque ; une bibliothèque absente est vide, sans erreur", () => {
