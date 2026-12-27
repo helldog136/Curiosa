@@ -19,6 +19,18 @@ export { instanceSettingKey };
 /** Qui, parmi les contextes construits, porte les droits d'une personne pour `asCaller` (rempli par `forViewer` avec l option carryRights seulement). */
 const CALLERS = new WeakMap<object, CallerRef>();
 
+/** One server log line a minute at most when the site background cannot be read for a module context (never a flood: every context asks for it). */
+const BACKGROUND_TRACE_EVERY_MS = 60_000;
+let lastBackgroundTrace = 0;
+function traceBackgroundFailure(error: unknown): void {
+  const now = Date.now();
+  if (lastBackgroundTrace !== 0 && now - lastBackgroundTrace < BACKGROUND_TRACE_EVERY_MS) return;
+  lastBackgroundTrace = now;
+  console.error("[modules] site background unavailable:", error instanceof Error ? error.message : String(error));
+}
+/** For tests: forget when the last trace was written. */
+export function resetBackgroundTraceForTests(): void { lastBackgroundTrace = 0; }
+
 /** Contexte d'exécution d'un module pour une instance donnée. */
 export async function buildContext(mod: LoadedModule, instance: InstanceView, locale?: string, lastVisit?: Date): Promise<ModuleContext> {
   const config = await getSiteConfig();
@@ -26,9 +38,9 @@ export async function buildContext(mod: LoadedModule, instance: InstanceView, lo
 
   const localized = await getSiteConfig(loc);
   const theme = buildTheme(localized.background, localized.accent, localized.font, themeExtraOf(localized));
-  // (after core 0.67.0) the site's background as the page paints it: read from the same cached look as the page (skins/render.ts); a failure leaves it out, never breaks a module
+  // (after core 0.67.0) the site's background as the page paints it: read from the same cached look as the page (skins/render.ts); a failure leaves it out (one log line a minute at most), never breaks a module
   const { siteBackground } = await import("@/core/skins/render");
-  const background = await siteBackground(localized).catch(() => undefined);
+  const background = await siteBackground(localized, loc).catch((error: unknown) => { traceBackgroundFailure(error); return undefined; });
 
   const values: Record<string, unknown> = {};
   for (const field of mod.manifest.settings) {
