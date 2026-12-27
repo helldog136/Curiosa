@@ -189,7 +189,11 @@ function run(dir: string, opts: ValidateOptions): SkinValidation {
   if (m.kind === "overlay") return runOverlay(m, found, byRel, issues, fail);
 
   // (core 0.68.0) `stripes`, or `height` on a `linear` layer, in `defaults.background`: an older core refuses or ignores them, so the skin must ask for core 0.68.0. Not `pageBackground`.
-  if (usesNewBackgroundLayers(m.defaults?.background) && (!m.minCore || !coreSatisfies(BACKGROUND_STRIPES_MIN_CORE, m.minCore))) add("background-mincore");
+  // Reading a skin that is ALREADY installed (`opts.reading`) only warns: a skin installed before this rule (its `height` was ignored then) must not become invalid when the core is updated.
+  if (usesNewBackgroundLayers(m.defaults?.background) && (!m.minCore || !coreSatisfies(BACKGROUND_STRIPES_MIN_CORE, m.minCore))) {
+    const issue = makeIssue("background-mincore");
+    issues.push(opts.reading ? { ...issue, severity: "warning" } : issue);
+  }
 
   // ---- 3. Quels fichiers sont prévus ? Tout le reste est refusé.
   const kinds = new Map<string, FileKind>([["skin.json", "manifest"]]);

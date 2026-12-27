@@ -165,6 +165,11 @@ test("minCore: stripes (or a height-limited linear) in defaults.background needs
   }
   const refusedIssue = checkAt(withBg(stripes, "0.67.0")).issues.find((i) => i.code === "background-mincore");
   assert.equal(refusedIssue.severity, "error");
+  // a skin that is ALREADY installed is only warned about when it is read again (the core was updated, the skin was not): it never becomes invalid
+  const reread = V.validateSkinFolder(withBg(stripes, "0.67.0"), { coreVersion: "0.68.0", folderName: "page-bg", reading: true });
+  const rereadIssue = reread.issues.find((i) => i.code === "background-mincore");
+  assert.equal(rereadIssue.severity, "warning");
+  assert.equal(reread.ok, true, JSON.stringify(reread.issues.filter((i) => i.severity === "error")));
   assert.match(refusedIssue.message.en, /0\.68\.0/);
   assert.match(refusedIssue.message.fr, /0\.68\.0/);
   // accepted from 0.68.0 on
