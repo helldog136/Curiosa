@@ -1,49 +1,49 @@
-# Fond de page : le format de description
+# Page background: the description format
 
-Le fond du site se règle dans **Réglages → Apparence**. Trois niveaux, du plus simple au plus libre :
+The site's background is set in **Settings → Appearance**. Three levels, from the simplest to the freest:
 
-| Niveau | Où | Pour qui |
+| Level | Where | For whom |
 |---|---|---|
-| **Halo de couleur** | liste « Halo de couleur en fond de page » (+ réglages fins en mode avancé : nombre de taches, taille, variation de taille, décalage de teinte maximal, intensité, disposition) | tout le monde |
-| **Préréglage de fond** | liste « Fond de page » : *Lueur d'aube*, *Grille fine* | tout le monde |
-| **Description personnalisée** | « Fond de page » → *Personnalisé*, puis le champ « Description du fond (JSON) » | mode avancé |
-| **Image de fond** | champ « Image de fond » (envoi d'un fichier png, jpg, webp ou gif ≤ 5 Mo) | tout le monde ; se place **sous** les autres couches |
+| **Colour glow** | the "Colour glow on the page background" list (+ fine settings in advanced mode: number of spots, size, size variation, maximum hue shift, intensity, layout) | everyone |
+| **Background preset** | the "Page background" list: *Dawn glow*, *Fine grid* | everyone |
+| **Custom description** | "Page background" → *Custom*, then the "Background description (JSON)" field | advanced mode |
+| **Background image** | the "Background image" field (upload of a png, jpg, webp or gif file ≤ 5 MB) | everyone; it is placed **under** the other layers |
 
-Le halo, les préréglages, la description personnalisée et l'image s'**additionnent** : l'image est la couche du bas, puis les couches du fond, le halo étant peint sur la page elle-même.
+The glow, the presets, the custom description and the image **add up**: the image is the bottom layer, then the layers of the background, the glow being painted on the page itself.
 
-Le framework ne livre volontairement que des préréglages **neutres**. Le style propre à un site (son identité visuelle) est une **donnée du site** : on la décrit dans « Personnalisé » ou dans l'image de fond, elle fait partie de sa sauvegarde et n'est jamais embarquée dans le framework.
+The framework deliberately ships **neutral** presets only. The style of a site (its visual identity) is **site data**: you describe it in "Custom" or in the background image, it is part of the site's backup and is never shipped inside the framework.
 
-## Pourquoi un format plutôt que du CSS
+## Why a format rather than CSS
 
-Le framework **n'accepte aucun CSS brut** : une description de fond est du JSON, validée champ par champ, bornée, puis traduite en CSS par le framework. On ne peut donc pas casser le site, ni y glisser du code, ni charger autre chose qu'une image. C'est aussi un format qu'un assistant IA, un module ou un thème peut produire ou modifier sans risque.
+The framework **accepts no raw CSS**: a background description is JSON, checked field by field, bounded, then translated into CSS by the framework. So nobody can break the site, slip code into it, or load anything other than an image. It is also a format that an AI assistant, a module or a theme can produce or change without risk.
 
-## Le format
+## The format
 
-Une description est **une liste de couches** (6 au plus), de la plus basse à la plus haute. On peut aussi écrire `{ "layers": [ … ] }`. Un champ omis prend sa valeur par défaut ; une valeur hors limites est ramenée à la limite la plus proche ; une erreur de structure refuse l'enregistrement avec un message précis (rien n'est alors enregistré).
+A description is **a list of layers** (at most 6), from the lowest to the highest. You can also write `{ "layers": [ … ] }`. An omitted field takes its default value; an out-of-range value is brought back to the nearest limit; a structure error refuses the save with a precise message (nothing is saved then).
 
-**Couleurs** : `"#rrggbb"` ou un jeton du thème du site — `accent`, `bg`, `fg`, `muted`, `surface`, `line`. Avec un jeton, le fond **suit** les couleurs du site si vous les changez.
-**Étapes de dégradé** (`stops`, de 2 à 6) : `{ "color": …, "at": 0–100, "a": 0–100, "hue": -180–180 }` — `at` = position en %, `a` = opacité en %, `hue` = décalage de teinte en degrés.
-**Toutes les couches** acceptent `"opacity": 0–100` (100 par défaut).
+**Colours**: `"#rrggbb"` or a token of the site's theme — `accent`, `bg`, `fg`, `muted`, `surface`, `line`. With a token, the background **follows** the site's colours if you change them.
+**Gradient stops** (`stops`, 2 to 6): `{ "color": …, "at": 0–100, "a": 0–100, "hue": -180–180 }` — `at` = position in %, `a` = opacity in %, `hue` = hue shift in degrees.
+**All layers** accept `"opacity": 0–100` (100 by default).
 
-| Type | Ce que ça dessine | Champs (valeurs par défaut) |
+| Type | What it draws | Fields (default values) |
 |---|---|---|
-| `linear` | dégradé linéaire | `angle` 0–360 (180), `stops` ; facultatif : `height` en rem 1–200 et `from` `top` / `bottom` (top) : the gradient covers only that height from that edge (absent: the whole page) |
-| `radial` | tache ou dégradé radial | `x`, `y` en % (50, 50) ; `w`, `h` en rem, 10–200 (60, 40) ; `stops` |
-| `dots` | trame de points | `color` (#ffffff), `size` = **rayon** en px 1–12 (2), `gap` = pas en px 8–80 (28), `stagger` (`false`), `side`, `span`, `edge` |
-| `grid` | fine grille | `color` (fg), `gap` en px 16–160 (48), `opacity` (10), `side`, `span` |
-| `stripes` | lignes répétées | `angle` 0–360 (0 = lignes horizontales, 90 = verticales), `pitch` = pas en px 2–200 (4), `thickness` en px 1 to the pitch (1), `color` (fg), `a` = opacité de la couleur en % (100), `opacity`, `side`, `span` |
-| `spots` | halo de taches | `count` 1–8, `size` 30–120 (rem), `variance` 0–100, `hue` 0–180, `intensity` 5–50, `seed` 1–9999, `color` (`#rrggbb` ou jeton ; absent = l'accent) |
-| `image` | une image | `src` (envoi du site `/uploads/…` ou adresse `https://…`), `fit` `cover` / `contain` / `tile` (cover), `position` (center) |
+| `linear` | linear gradient | `angle` 0–360 (180), `stops`; optional: `height` in rem 1–200 and `from` `top` / `bottom` (top): the gradient covers only that height from that edge (absent: the whole page) |
+| `radial` | spot or radial gradient | `x`, `y` in % (50, 50); `w`, `h` in rem, 10–200 (60, 40); `stops` |
+| `dots` | dot pattern | `color` (#ffffff), `size` = **radius** in px 1–12 (2), `gap` = step in px 8–80 (28), `stagger` (`false`), `side`, `span`, `edge` |
+| `grid` | fine grid | `color` (fg), `gap` in px 16–160 (48), `opacity` (10), `side`, `span` |
+| `stripes` | repeated lines | `angle` 0–360 (0 = horizontal lines, 90 = vertical), `pitch` = step in px 2–200 (4), `thickness` in px 1 to the pitch (1), `color` (fg), `a` = opacity of the colour in % (100), `opacity`, `side`, `span` |
+| `spots` | glow of spots | `count` 1–8, `size` 30–120 (rem), `variance` 0–100, `hue` 0–180, `intensity` 5–50, `seed` 1–9999, `color` (`#rrggbb` or a token; absent = the accent) |
+| `image` | a picture | `src` (an upload of the site `/uploads/…` or an address `https://…`), `fit` `cover` / `contain` / `tile` (cover), `position` (center) |
 
-**Added after core 0.67.0** (English, like the rows above for `stripes` and `height`): `stripes` and the `height` / `from` fields of `linear` are new. An older core refuses a background that contains `stripes` (unknown type) and ignores `height` and `from`: a person's own background should use them only once the site runs a core that has them. A layer without these fields is exactly what it always was.
+**Added after core 0.67.0**: `stripes` and the `height` / `from` fields of `linear` are new. An older core refuses a background that contains `stripes` (unknown type) and ignores `height` and `from`: a person's own background should use them only once the site runs a core that has them. A layer without these fields is exactly what it always was.
 
-**Quinconce** (`dots`) : avec `"stagger": true`, une ligne de points sur deux est décalée d'un demi-pas (trame de demi-teintes) ; par défaut les points forment une grille régulière.
+**Staggering** (`dots`): with `"stagger": true`, every other row of dots is shifted by half a step (halftone pattern); by default the dots form a regular grid.
 
-**Estompage** (`dots` et `grid`) : `side` vaut `full` (partout, par défaut), `left`, `right`, `top` ou `bottom` ; avec un côté, la couche est pleine au bord de ce côté et s'efface complètement à `span` % de la largeur (ou de la hauteur), 5–100. Pour les points, `"edge": "hard"` coupe la trame net à `span` % au lieu de l'estomper (`"soft"`, par défaut).
+**Fading** (`dots` and `grid`): `side` is `full` (everywhere, the default), `left`, `right`, `top` or `bottom`; with a side, the layer is full at the edge of that side and fades out completely at `span` % of the width (or of the height), 5–100. For dots, `"edge": "hard"` cuts the pattern sharply at `span` % instead of fading it (`"soft"`, the default).
 
-## Exemples
+## Examples
 
-**Un dégradé et une trame de points qui s'estompent en bas de page** (couleurs fixes, indépendantes du thème) :
+**A gradient and a dot pattern that fade out at the bottom of the page** (fixed colours, independent of the theme):
 
 ```json
 [
@@ -52,7 +52,7 @@ Une description est **une liste de couches** (6 au plus), de la plus basse à la
 ]
 ```
 
-**Lueur d'aube : l'accent monte du bas** (le préréglage *Lueur d'aube*) :
+**Dawn glow: the accent rises from the bottom** (the *Dawn glow* preset):
 
 ```json
 [
@@ -61,19 +61,19 @@ Une description est **une liste de couches** (6 au plus), de la plus basse à la
 ]
 ```
 
-**Taches de couleurs variées** (cinq taches de tailles et de teintes différentes autour de l'accent) :
+**Spots of varied colours** (five spots of different sizes and hues around the accent):
 
 ```json
 [ { "type": "spots", "count": 5, "size": 55, "variance": 50, "hue": 60, "intensity": 26, "seed": 12 } ]
 ```
 
-**Un dessin à vous** : envoyez l'image dans « Image de fond », ou référencez-la dans une couche :
+**A drawing of your own**: upload the picture in "Background image", or reference it in a layer:
 
 ```json
-[ { "type": "image", "src": "/uploads/<fichier envoyé>.webp", "fit": "cover", "position": "top" } ]
+[ { "type": "image", "src": "/uploads/<uploaded file>.webp", "fit": "cover", "position": "top" } ]
 ```
 
-**Lignes fines et dégradé sur les 26 premiers rem** :
+**Fine lines and a gradient over the first 26 rem**:
 
 ```json
 [
@@ -82,8 +82,8 @@ Une description est **une liste de couches** (6 au plus), de la plus basse à la
 ]
 ```
 
-## Pour un module ou un thème
+## For a module or a theme
 
-Le fond est le réglage de site `theme.bgCustom` (texte JSON), `theme.bgPreset` (`none`, `dusk`, `grid`, `custom`) et `theme.bgImage`. La validation est faite par `parseBackground` (`src/core/background.ts`), qui ne lève jamais d'exception et renvoie `{ ok, layers }` ou `{ ok: false, error }`.
+The background is the site setting `theme.bgCustom` (JSON text), `theme.bgPreset` (`none`, `dusk`, `grid`, `custom`) and `theme.bgImage`. The validation is done by `parseBackground` (`src/core/background.ts`), which never throws and returns `{ ok, layers }` or `{ ok: false, error }`.
 A module reads the effective layers (and the skin's `pageBackground`) with `ctx.theme.background`: see [MODULES.md](MODULES.md), "Theme of the site". A skin describes the background its style sheet paints with the `pageBackground` key (same format, pictures `skin:images/…`): see [SKINS.md](SKINS.md) §5.2.
-Le fond est dessiné par des éléments `.cbg > i`, fixes, placés **derrière** le contenu : il ne gêne ni la lecture ni les clics.
+The background is drawn by fixed `.cbg > i` elements placed **behind** the content: it gets in the way of neither reading nor clicks.

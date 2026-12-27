@@ -38,6 +38,11 @@ export const OVERLAY_FONTS_MIN_CORE = "0.47.0";
 export const OVERLAY_SKIN_CONTRACT_V7 = 7;
 /** (core 0.48.0) The core that introduces contract 7: a skin that ships patterns must ask for at least this `minCore`. */
 export const OVERLAY_PATTERNS_MIN_CORE = "0.48.0";
+/**
+ * (core 0.68.0) The core that reads `stripes` layers and the `height` / `from` of a `linear` layer in a skin's `defaults.background`: an older core refuses `stripes` (unknown type)
+ * and ignores `height`, so such a skin must ask for at least this `minCore` (`background-mincore`). Not asked of `pageBackground`: an older core ignores that whole key with a warning.
+ */
+export const BACKGROUND_STRIPES_MIN_CORE = "0.68.0";
 /** The highest contract this core understands for a skin of this kind. */
 export const maxSkinContract = (kind: unknown): number => (kind === "overlay" ? OVERLAY_SKIN_CONTRACT_V7 : SKIN_CONTRACT);
 
