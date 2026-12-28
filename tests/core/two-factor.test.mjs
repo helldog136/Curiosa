@@ -121,11 +121,28 @@ test("jetons signés : étape « mot de passe » (5 min) et billet de connexion 
   const [payload, sig] = ticket.split(".");
   const forged = Buffer.from(JSON.stringify({ p: "ticket", u: "admin", b: "", e: now + 99_999_999, n: "x" })).toString("base64url");
   assert.equal(F.readToken("ticket", `${forged}.${sig}`, "", now + 1000), null, "charge modifiée, signature d'avant");
-  assert.equal(F.readToken("ticket", `${payload}.${sig.slice(0, -2)}aa`, "", now + 1000), null);
+  // A forged signature must DIFFER from the real one: replacing the last two characters by a fixed value is the real one 1 time in 256 (the token carries a random nonce, so the
+  // signature is different each run), and the test then failed by chance. Here the last character is always changed.
+  const tamper = (token) => { const [pl, sg] = token.split("."); return `${pl}.${sg.slice(0, -1)}${sg.at(-1) === "0" ? "1" : "0"}`; };
+  const tampered = tamper(ticket);
+  assert.notEqual(tampered, ticket, "the forged ticket is not the real one");
+  assert.equal(F.readToken("ticket", tampered, "", now + 1000), null);
   for (const junk of ["", "abc", "a.b", undefined, null]) assert.equal(F.readToken("ticket", junk, "", now), null);
   assert.equal(F.peekToken(pwd), "u1");
   assert.equal(F.peekToken("n'importe quoi"), null);
   assert.notEqual(F.signToken("ticket", "u1", "", now), ticket, "chaque billet est unique");
+});
+
+test("jetons signés : un billet dont la signature est modifiée (n'importe quel dernier caractère) est toujours refusé, sur beaucoup de billets", () => {
+  const now = 1_000_000;
+  for (let i = 0; i < 600; i++) {
+    const ticket = F.signToken("ticket", "u1", "", now);
+    const [payload, sig] = ticket.split(".");
+    for (const c of "0123456789abcdef") {
+      if (c === sig.at(-1)) { assert.equal(F.readToken("ticket", ticket, "", now + 1000), "u1", "the real signature is accepted"); continue; }
+      assert.equal(F.readToken("ticket", `${payload}.${sig.slice(0, -1)}${c}`, "", now + 1000), null, `last character ${c}`);
+    }
+  }
 });
 
 test("branchements : le mot de passe seul n'ouvre jamais un compte protégé (ni par /api/auth), billet pour entrer, exigence d'équipe, réservé au propriétaire", () => {
