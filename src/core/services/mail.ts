@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { prisma } from "@/core/db";
-import { getSetting, setSetting } from "@/core/settings";
+import { deleteSetting, getSetting, setSetting } from "@/core/settings";
 import { record } from "../auditRecord";
 
 /**
@@ -50,6 +50,34 @@ export async function saveMailConfig(input: { host: string; port: number; secure
   await setSetting(KEYS.user, input.user.trim());
   if (input.pass) await setSetting(KEYS.pass, input.pass);
   await setSetting(KEYS.from, input.from.trim());
+  // New settings: what the last test said is about the old ones.
+  await deleteSetting(LAST_TEST_KEY);
+}
+
+// ── The last test e-mail (the "Degraded" state of the settings page) ─────────────────────────────────────────────────────────────────────
+// ONE setting in the table that already holds the e-mail settings. Written by the "test" button only (a real send by a module never writes it), erased when the
+// server settings are saved (the answer would be about the old ones), replaced by the next test (a success brings back "Configured").
+export const LAST_TEST_KEY = "mail.lastTest";
+export type MailTestCause = MailCause | "rate_limited";
+export type MailTest = { ok: true; at: number } | { ok: false; cause: MailTestCause; at: number };
+/** What each cause says on the page, in one sentence (translation keys; never the server's own text). */
+export const MAIL_TEST_FAIL_KEY = { login: "settings.mailTestFailLogin", unreachable: "settings.mailTestFailUnreachable", refused: "settings.mailTestFailRefused", unknown: "settings.mailTestFail", rate_limited: "settings.mailTestFailRate" } as const;
+const CAUSES: readonly string[] = ["login", "unreachable", "refused", "unknown", "rate_limited"];
+
+export async function getMailTest(): Promise<MailTest | null> {
+  const v = await getSetting<{ ok?: unknown; cause?: unknown; at?: unknown }>(LAST_TEST_KEY);
+  if (!v || typeof v !== "object" || typeof v.at !== "number") return null;
+  if (v.ok === true) return { ok: true, at: v.at };
+  return v.ok === false && typeof v.cause === "string" && CAUSES.includes(v.cause) ? { ok: false, cause: v.cause as MailTestCause, at: v.at } : null;
+}
+export async function recordMailTest(result: { ok: true } | { ok: false; cause: MailTestCause }, now = Date.now()): Promise<void> {
+  await setSetting(LAST_TEST_KEY, result.ok ? { ok: true, at: now } : { ok: false, cause: result.cause, at: now });
+}
+
+/** The three words of the page: configured, degraded (the last test failed and nothing was saved since), not configured. Pure. */
+export function mailState(configured: boolean, test: MailTest | null): "configured" | "degraded" | "notConfigured" {
+  if (!configured) return "notConfigured";
+  return test && !test.ok ? "degraded" : "configured";
 }
 
 type Transport = { sendMail(message: Record<string, unknown>): Promise<unknown> };
