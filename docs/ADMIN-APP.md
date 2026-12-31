@@ -1,0 +1,9 @@
+# The administration as an app on a phone
+
+The administration can be installed from the browser (Android, computers: a button in **My account**; iPhone: Share, then "Add to Home Screen", three steps written there). It needs **https** (a site in http, except on `localhost`, can neither install nor register the worker, and shows no button).
+
+- **What is installed:** the administration only. The manifest is `/manifest.webmanifest` (`start_url` and `scope` are `/admin`, standalone window, the administration's own light colour). The public site stays a normal site.
+- **Icons:** `/app-icon/192.png`, `512.png`, `512-maskable.png`, `180.png` (iPhone), made on the server from the site's icon (favicon, else square logo, else the icon generated from the site colours). Change the logo and the icons follow within five minutes.
+- **Service worker:** `/app-sw.js` keeps **nothing**: no `fetch` handler, no cache, it deletes any copy a former version kept. An installed app therefore always shows the page of the moment; it is never stale and never serves the administration from a copy. Notifications (a later step) will add `push` and `notificationclick` to it, nothing else.
+- **A known edge:** the scope is the text `/admin`, which is a prefix of any path that starts with it. A public page whose address begins with `admin` (for example `/administrateur`) opened from the administration shows inside the app window, without an address bar. It does nothing worse; no address is reserved for it.
+- **Code:** `src/core/pwa.ts` (manifest, colours, worker text and headers), `src/core/appIcon.ts` (icons), the routes `src/app/manifest.webmanifest`, `src/app/app-sw.js`, `src/app/app-icon/[file]`, the card `src/components/admin/InstallApp.tsx`. Tests: `tests/core/pwa.test.mjs` (the worker has no `fetch` listener and no cache call).
