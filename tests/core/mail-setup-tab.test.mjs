@@ -119,7 +119,7 @@ test("the test e-mail has its own hourly allowance: repeating it never uses up t
 });
 
 test("a failed test is said ONCE: the button says it failed, the card says why (never the same sentence twice)", () => {
-  assert.match(actions, /await recordMailTest\(\{ ok: false, cause \}\);[\s\S]*return \{ error: t\("settings\.mailTestFailed"\) \}/, "recorded failure: short word on the button");
+  assert.match(actions, /await recordMailTestFor\(sentWith, \{ ok: false, cause \}\);[\s\S]*return \{ error: t\("settings\.mailTestFailed"\) \}/, "recorded failure: short word on the button");
   assert.match(actions, /cause === "rate_limited"\) return \{ error: t\(MAIL_TEST_FAIL_KEY\.rate_limited\) \}/, "not recorded (limit): the sentence stays on the button, the card shows nothing");
   for (const l of ["en", "fr"]) for (const k of ["login", "unreachable", "refused"]) assert.notEqual(dict[l]["settings.mailTestFailed"], dict[l][`settings.mailTestFail${k[0].toUpperCase()}${k.slice(1)}`]);
   assert.match(page, /MAIL_TEST_FAIL_KEY\[degraded\.cause\]/, "the card carries the reason");
@@ -130,7 +130,7 @@ test("the line under a form with several wrong fields does not count them", () =
 });
 
 test("a successful test is recorded: the next card reads Configured again (the action writes the success before answering)", () => {
-  assert.match(actions, /if \(result\.ok\) \{\s*await recordMailTest\(\{ ok: true \}\);\s*revalidatePath\(SETTINGS_HREF\);\s*return \{ ok: t\("settings\.mailTestOk"/, "success: recorded, page refreshed, then the answer");
+  assert.match(actions, /if \(result\.ok\) \{\s*await recordMailTestFor\(sentWith, \{ ok: true \}\);\s*revalidatePath\(SETTINGS_HREF\);\s*return \{ ok: t\("settings\.mailTestOk"/, "success: recorded, page refreshed, then the answer");
   // And what is recorded does bring the page back: a success replaces the failure that made it degraded (the same two calls the action makes).
   return (async () => {
     await setUp();
@@ -139,4 +139,33 @@ test("a successful test is recorded: the next card reads Configured again (the a
     await M.recordMailTest({ ok: true }, 2);
     assert.equal(M.mailState(true, await M.getMailTest()), "configured");
   })();
+});
+
+test("a test answered after the settings were saved is not recorded (its answer is about the old settings)", async () => {
+  await setUp();
+  const sentWith = await M.getMailConfig();
+  // The settings change while the test is on its way: saving erased the former answer…
+  await M.saveMailConfig({ host: "other.example.com", port: 587, secure: false, user: "u", pass: "p", from: "Mon site <contact@example.org>" });
+  // …and the late answer must not come back.
+  assert.equal(await M.recordMailTestFor(sentWith, { ok: false, cause: "login" }, 5), false);
+  assert.equal(await M.getMailTest(), null);
+  assert.equal(M.mailState(true, await M.getMailTest()), "configured");
+  // Settings unchanged: recorded as before.
+  assert.equal(await M.recordMailTestFor(await M.getMailConfig(), { ok: false, cause: "login" }, 6), true);
+  assert.deepEqual(await M.getMailTest(), { ok: false, cause: "login", at: 6 });
+  assert.notEqual(M.mailFingerprint(sentWith), M.mailFingerprint(await M.getMailConfig()));
+  assert.equal(M.mailFingerprint(null), "");
+  assert.ok(!M.mailFingerprint(sentWith).includes(sentWith.pass), "the fingerprint never carries the password");
+});
+
+test("saving the server is all or nothing: a failure half-way keeps the former settings whole", async () => {
+  await setUp();
+  const before = await M.getMailConfig();
+  // A port that cannot be written makes the third write fail: nothing of the new host may remain.
+  const { setSettingsTogether } = await import("@/core/settings");
+  await assert.rejects(setSettingsTogether([{ key: "mail.host", value: "half.example.com" }, { key: "mail.port", value: 465 }, { key: null, value: 1 }]));
+  assert.deepEqual(await M.getMailConfig(), before);
+  await M.recordMailTest({ ok: false, cause: "login" }, 1);
+  await assert.rejects(setSettingsTogether([{ key: "mail.host", value: "half.example.com" }, { key: null, value: 1 }], [M.LAST_TEST_KEY]));
+  assert.notEqual(await M.getMailTest(), null, "the erasure goes with the writes: not done either");
 });

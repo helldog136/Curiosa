@@ -22,6 +22,11 @@ export function isPlainSvg(text: string): boolean {
   return /<svg[\s>]/i.test(text) && !/<\s*(image|script|foreignObject|iframe|object|embed|animate|set)\b/i.test(text) && !/@import|\bhref\s*=\s*["'](?!#)|url\(\s*["']?(?!#)/i.test(text);
 }
 
+/** Bump when the drawing changes: it is part of the ETag, so a phone never keeps an icon drawn the old way behind a "304". */
+export const ICON_RENDER_VERSION = 1;
+/** The ETag key of one icon: what it was made from, its file, its background and the way it is drawn. */
+export const iconKey = (source: Uint8Array, file: string, background: string, version = ICON_RENDER_VERSION): string =>
+  crypto.createHash("sha1").update(source).update(file).update(background).update(`v${version}`).digest("hex");
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const cache = new Map<string, { body: Buffer; etag: string }>();
 const MAX_CACHED = 12;
@@ -41,7 +46,7 @@ export async function renderAppIcon(config: Pick<SiteConfig, "logos" | "accent" 
     if (icon.mime === "image/svg+xml" ? isPlainSvg(bytes.toString("utf8")) : /^image\/(png|jpeg|webp)$/.test(icon.mime)) source = bytes;
   }
   const background = HEX.test(config.background) ? config.background : "#121214";
-  const key = `${crypto.createHash("sha1").update(source).update(file).update(background).digest("hex")}`;
+  const key = iconKey(source, file, background);
   const hit = cache.get(key);
   if (hit) return hit;
   const made = await slot(async () => {
