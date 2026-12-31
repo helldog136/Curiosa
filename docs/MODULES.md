@@ -2340,6 +2340,8 @@ Garde-fous du cœur : texte brut uniquement (20 000 caractères au plus), objet 
 `replyTo` doit être une adresse valide, 10 envois par heure et par instance et 40 par heure pour tout le site (`rate_limited` au-delà),
 chaque envoi consigné dans le journal d'audit (sans contenu).
 
+**Dashboard card.** While no e-mail server is set up, the owner's dashboard shows a card "Site e-mail is not set up" that names every running module declaring `mail`, with one button to *Settings › E-mail*; it disappears as soon as the server is set up. The core reads only the `mail` permission, never a module name: declare it if (and only if) your module calls `ctx.api.mail.send`, even when the e-mail is a bonus for it.
+
 
 ## Sealed secrets: `ctx.api.secrets` (core 0.48.0, permission `secrets`, `"minCore": "0.48.0"`)
 
