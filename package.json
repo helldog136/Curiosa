@@ -27,6 +27,7 @@
     "migrations:freeze": "node scripts/migrations-freeze.mjs",
     "migrations:sunset": "node scripts/migrations-sunset.mjs",
     "test": "node scripts/test.mjs",
+    "test:extras": "node scripts/test-extras.mjs",
     "test:watch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/helpers/register.mjs --test --watch \"tests/**/*.test.mjs\"",
     "import:grav": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/helpers/register.mjs scripts/import-grav.mjs",
     "visual:prepare": "node scripts/visual/site.mjs prepare",

@@ -185,7 +185,7 @@ test("served tools: the module provider and the content engine put the area (and
 // ── Every module of the catalogue ────────────────────────────────────────────────────────────────────────────────────────
 
 const extras = findExtrasDir();
-const skipExtras = extras ? false : "SKIPPED: no checkout of the modules repository (set CURIOSA_EXTRAS_DIR to a folder that holds modules/)";
+const skipExtras = extras ? false : "SKIPPED: no checkout of the modules repository (set CURIOSA_EXTRAS_DIR to a folder that holds modules/, or run `npm run test:extras`)";
 
 /** The two people tools whose names cite a platform: their modules put them in people, the core list does not name them (categories.ts). */
 const PEOPLE_BY_MODULE_ONLY = ["twitch_events_list", "youtube_live_journal"];

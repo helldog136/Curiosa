@@ -36,7 +36,7 @@ const old = legacy();
 
 const candidates = [process.env.CURIOSA_EXTRAS_DIR, "/dev/shm/extras-030", "/home/user/curiosa-extras"].filter(Boolean);
 const root = candidates.find((d) => fs.existsSync(path.join(d, "modules")));
-const skip = root ? false : "dépôt de modules absent (CURIOSA_EXTRAS_DIR) : rien à comparer";
+const skip = root ? false : "dépôt de modules absent (CURIOSA_EXTRAS_DIR, ou `npm run test:extras`) : rien à comparer";
 
 test("catalogue entier : le rangement (menu, rubrique, famille) de chaque module est celui de la 0.2.13 ; les modules qui ne disent pas eux-mêmes où ils vont (ni « family », ni « menuGroup », ni « adminMenu »)", { skip }, () => {
   const dirs = fs.readdirSync(path.join(root, "modules")).filter((d) => fs.existsSync(path.join(root, "modules", d, "module.json")));
