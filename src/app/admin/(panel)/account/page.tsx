@@ -1,4 +1,5 @@
 import { HelpTip } from "@/components/admin/HelpTip";
+import { InstallApp } from "@/components/admin/InstallApp";
 import { adminCtx } from "@/core/admin";
 import { localeName } from "@/core/i18n/locales";
 import { UI_LOCALES } from "@/core/i18n/dictionary";
@@ -94,6 +95,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <MyAccessesCard t={t} userId={user.id} locale={locale} />
       <ConnectAssistantCard t={t} userId={user.id} />
+
+      <InstallApp labels={{ title: t("app.install.title"), button: t("app.install.button"), ios: [t("app.install.ios1"), t("app.install.ios2"), t("app.install.ios3")] }} />
 
       <Panel title={t("account.devicesTitle")} help={t("account.sessionsHelp")} id="devices" testid="sessions-card">
         <DangerZone title={t("account.sessionsZone")}>

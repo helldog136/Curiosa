@@ -41,6 +41,7 @@ import { CropLabelsProvider } from "@/components/admin/CropLabels";
 import { HelpTipProvider } from "@/components/admin/HelpTip";
 import { CROP_LABEL_KEYS } from "@/components/admin/cropLabelKeys";
 import { cookies } from "next/headers";
+import { AppWorker } from "@/components/admin/AppWorker";
 import { ACCOUNT_LINKS, CONNECTIONS_LINK, DASHBOARD_LINK, SECTION_STATE_ID, SECTIONS_CLOSED_BY_DEFAULT, adminLink, capEntries, entryAlso, entryHref, entryIconKey, entryTargets, groupIconKey, initialOf, moreStateId, siteLinks, unpinnedPageTargets, type MenuIconKey, type SidebarLink } from "@/core/adminSidebar";
 import { ADMIN_HREF, LOGIN_HREF, OVERLAY_PAGES_HREF } from "@/core/adminLinks";
 
@@ -176,6 +177,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex min-h-screen flex-col">
+      <AppWorker />
       <SkipLink label={t("nav.skip")} />
       <div className="flex flex-1 flex-col md:flex-row">
       <MobileMenu
