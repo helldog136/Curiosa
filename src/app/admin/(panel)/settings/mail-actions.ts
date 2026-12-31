@@ -4,7 +4,7 @@ import { SETTINGS_HREF } from "@/core/adminLinks";
 import { revalidatePath } from "next/cache";
 import { adminCtx } from "@/core/admin";
 import { audit } from "@/core/permissions";
-import { getMailConfig, saveMailConfig, sendCoreMail } from "@/core/services/mail";
+import { getMailConfig, MAIL_TEST_FAIL_KEY, recordMailTest, saveMailConfig, sendCoreMail, type MailTestCause } from "@/core/services/mail";
 import type { ActionState } from "@/components/admin/ActionForm";
 
 const FROM_RE = /^(?:[^<>@\r\n]*<)?[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+>?$/;
@@ -36,9 +36,18 @@ export async function saveMail(_prev: ActionState, formData: FormData): Promise<
 export async function sendTestMail(): Promise<ActionState> {
   const { user, t, config } = await adminCtx("owner");
   if (!(await getMailConfig())) return { error: t("settings.mailStatusOff") };
-  const result = await sendCoreMail({ to: user.email, subject: t("settings.mailTestSubject", { site: config.name }), text: t("settings.mailTestBody") }, "notice");
-  if (result.ok) return { ok: t("settings.mailTestOk", { email: user.email }) };
-  if (result.reason === "rate_limited") return { error: t("settings.mailTestFailRate") };
-  const cause = "cause" in result ? result.cause : "unknown";
-  return { error: t(cause === "login" ? "settings.mailTestFailLogin" : cause === "unreachable" ? "settings.mailTestFailUnreachable" : cause === "refused" ? "settings.mailTestFailRefused" : "settings.mailTestFail") };
+  const result = await sendCoreMail({ to: user.email, subject: t("settings.mailTestSubject", { site: config.name }), text: t("settings.mailTestBody") }, "test");
+  if (result.ok) {
+    await recordMailTest({ ok: true });
+    revalidatePath(SETTINGS_HREF);
+    return { ok: t("settings.mailTestOk", { email: user.email }) };
+  }
+  const cause: MailTestCause = result.reason === "rate_limited" ? "rate_limited" : "cause" in result ? result.cause : "unknown";
+  // A test refused only because of the hourly limit says nothing about the server: it is not recorded.
+  if (cause === "rate_limited") return { error: t(MAIL_TEST_FAIL_KEY.rate_limited) };
+  // The card says WHY (R33.7: said once); the button only says that it failed.
+  await recordMailTest({ ok: false, cause });
+  revalidatePath(SETTINGS_HREF);
+  return { error: t("settings.mailTestFailed") };
 }
+

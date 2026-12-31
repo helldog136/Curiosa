@@ -22,12 +22,14 @@ import { Tabs } from "@/components/admin/Tabs";
 import { ui } from "@/components/admin/ui";
 import { MoreOptions } from "@/components/admin/MoreOptions";
 import { hasRole } from "@/core/permissions";
-import { getMailConfig } from "@/core/services/mail";
+import { getMailConfig, getMailTest, mailState } from "@/core/services/mail";
+import { AccountDialog } from "@/components/admin/AccountDialog";
+import { MailCard, MailFields, MAIL_CLOSE_HREF } from "./MailSection";
 import { getAiBlocking, getSiteEntity, isLlmsTxtEnabled } from "@/core/seoSettings";
 import { saveSettings } from "./actions";
 import { IdentitySection } from "./IdentitySection";
 
-import { saveMail, sendTestMail } from "./mail-actions";
+import { saveMail } from "./mail-actions";
 import { saveSearch } from "./search-actions";
 import { saveSound } from "./sound-actions";
 import { getSoundConfig } from "@/core/backgroundSound";
@@ -65,6 +67,8 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   const search = await getSearchSettings();
   const searchTypes = await searchableTypes(locale);
   const mail = await getMailConfig();
+  const mailTest = mail ? await getMailTest() : null;
+  const editMail = Boolean(mail) && (await searchParams)?.edit === "mail";
   const isOwner = hasRole(user, "owner");
   const values: Record<string, Record<string, unknown>> = {};
   for (const key of TRANSLATABLE) values[key] = await getSettingByLocale(key);
@@ -85,7 +89,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
       </header>
       <CoreAnchors map={CORE_ANCHORS} />
       <LegacyHash map={{ appearance: APPEARANCE_HREF, header: NAVIGATION_HEADER_HREF }} />
-      <Tabs tabs={[{ id: "site", label: t("settings.identity") }, { id: "languages", label: t("settings.languages") }, { id: "privacy", label: t("settings.privacy") }, { id: "search", label: t("settings.search") }, { id: "sound", label: t("settings.sound") }, { id: "stats", label: t("stats.tab") }, { id: "ai", label: t("settings.ai") }, ...(hasRole(user, "owner") ? [{ id: "mail", label: t("settings.mail") }] : []), ...(advanced ? [{ id: "address", label: t("settings.address") }] : [])]}>
+      <Tabs initial={editMail ? "mail" : undefined} tabs={[{ id: "site", label: t("settings.identity") }, { id: "languages", label: t("settings.languages") }, { id: "privacy", label: t("settings.privacy") }, { id: "search", label: t("settings.search") }, { id: "sound", label: t("settings.sound") }, { id: "stats", label: t("stats.tab") }, { id: "ai", label: t("settings.ai") }, ...(hasRole(user, "owner") ? [{ id: "mail", label: t("settings.mail") }] : []), ...(advanced ? [{ id: "address", label: t("settings.address") }] : [])]}>
       <div data-tab="site languages privacy">
       <ActionForm action={saveSettings} floating={floatingLabels(t)} submitLabel={t("action.save")} className="space-y-8" submitTabs="site languages privacy">
         {advanced && <input type="hidden" name="__adv" value="1" />}
@@ -227,40 +231,23 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
 
       {isOwner && (
         <section data-tab="mail" className="space-y-5">
-          <p><span className={mail ? ui.chipOk : ui.chipWarn}>{mail ? t("settings.mailStatusOn") : t("settings.mailStatusOff")}</span></p>
-          <ActionForm action={saveMail} floating={floatingLabels(t)} submitLabel={t("settings.mailSave")} className="space-y-5">
-            <div className={`${ui.card} space-y-4`}>
-              <h3 className="font-semibold">{t("settings.mailServer")}</h3>
-              {/* Mode simple : le serveur seul ; le port et la connexion sécurisée (réglés d'avance sur les valeurs courantes) sont rangés sous « Plus d'options ». Les champs repliés partent avec le formulaire : rien n'est perdu. */}
-              {advanced ? (
-                <>
-                  <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-                    <TextField name="mailHost" label={t("settings.mailHost")} example={t("settings.mailHostExample")} defaultValue={mail?.host ?? ""} placeholder="smtp.example.com" autoComplete="off" />
-                    <TextField name="mailPort" type="number" label={t("settings.mailPort")} defaultValue={mail?.port ?? 587} />
-                  </div>
-                  <Checkbox name="mailSecure" label={t("settings.mailSecure")} defaultChecked={mail?.secure ?? false} />
-                </>
-              ) : (
-                <>
-                  <TextField name="mailHost" label={t("settings.mailHost")} help={t("settings.mailHostHelp")} example={t("settings.mailHostExample")} defaultValue={mail?.host ?? ""} placeholder="smtp.example.com" autoComplete="off" />
-                  <MoreOptions title={t("settings.mailMore")} summary={mail ? t("settings.mailMoreSummary", { port: mail.port ?? 587 }) : undefined} defaultOpen={Boolean(mail && ((mail.port ?? 587) !== 587 || mail.secure))}>
-                    <TextField name="mailPort" type="number" label={t("settings.mailPort")} defaultValue={mail?.port ?? 587} />
-                    <Checkbox name="mailSecure" label={t("settings.mailSecure")} defaultChecked={mail?.secure ?? false} />
-                  </MoreOptions>
-                </>
+          {!mail ? (
+            <>
+              <p><span className={ui.chipWarn}>{t("connection.state.notConfigured")}</span></p>
+              <ActionForm action={saveMail} floating={floatingLabels(t)} submitLabel={t("settings.mailSave")} className="space-y-5">
+                <MailFields t={t} mail={mail} advanced={advanced} />
+              </ActionForm>
+            </>
+          ) : (
+            <>
+              <MailCard t={t} locale={locale} mail={mail} state={mailState(true, mailTest) === "degraded" ? "degraded" : "configured"} test={mailTest} />
+              {editMail && (
+                <AccountDialog title={t("settings.mailEditTitle")} closeLabel={t("modal.close")} cancelLabel={t("editDialog.cancel")} closeHref={MAIL_CLOSE_HREF}
+                  guard={{ message: t("editDialog.message"), discard: t("editDialog.discard"), keep: t("editDialog.keep") }} action={saveMail} submitLabel={t("settings.mailSave")}>
+                  <MailFields t={t} mail={mail} advanced={advanced} />
+                </AccountDialog>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <TextField name="mailUser" label={t("settings.mailUser")} example={t("settings.mailUserExample")} defaultValue={mail?.user ?? ""} autoComplete="off" />
-                <TextField name="mailPass" type="password" noManager label={t("settings.mailPass")} help={mail?.pass ? t("settings.mailPassHelp") : undefined} placeholder={mail?.pass ? "••••••••" : undefined} autoComplete="new-password" />
-              </div>
-            </div>
-            <div className={`${ui.card} space-y-4`}>
-              <h3 className="font-semibold">{t("settings.mailSender")}</h3>
-              <TextField name="mailFrom" label={t("settings.mailFrom")} help={t("settings.mailFromHelp")} defaultValue={mail?.from ?? ""} />
-            </div>
-          </ActionForm>
-          {mail && (
-            <ActionForm action={sendTestMail} submitLabel={t("settings.mailTest")} pendingLabel={t("progress.sending")} className="space-y-3">{null}</ActionForm>
+            </>
           )}
         </section>
       )}
