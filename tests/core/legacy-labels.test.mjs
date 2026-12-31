@@ -11,7 +11,7 @@ import { findExtrasDir } from "../helpers/extras.mjs";
 const { settingKeysReadByCore } = await import("@/core/modules/manifest");
 
 const root = findExtrasDir();
-const skip = root ? false : "dépôt de modules absent (CURIOSA_EXTRAS_DIR) : rien à vérifier";
+const skip = root ? false : "dépôt de modules absent (CURIOSA_EXTRAS_DIR, ou `npm run test:extras`) : rien à vérifier";
 
 /** Mots interdits dans un libellé ou une aide visible (français et anglais). Mot entier : « anciens chiffres » (pluriel, au sens « plus vieux ») reste permis. */
 export const FORBIDDEN = [

@@ -129,3 +129,13 @@ test("the install card exists only when there is something to do: no 'installed'
   for (const k of ["title", "button", "ios1", "ios2", "ios3"]) { assert.ok(en[`app.install.${k}`] && fr[`app.install.${k}`], k); assert.notEqual(en[`app.install.${k}`], fr[`app.install.${k}`]); }
   assert.ok(Object.keys(en).filter((k) => k.startsWith("app.install.")).every((k) => !/installed|installée/i.test(en[k] + fr[k])), "no sentence that says it is installed");
 });
+
+test("an icon's ETag carries the way it is drawn: a fix to the drawing is never hidden behind a 304", () => {
+  const bytes = Buffer.from("<svg/>");
+  const a = Icon.iconKey(bytes, "192.png", "#102030", 1), b = Icon.iconKey(bytes, "192.png", "#102030", 2);
+  assert.notEqual(a, b, "another version of the drawing, another ETag");
+  assert.equal(a, Icon.iconKey(bytes, "192.png", "#102030", 1), "the same inputs, the same ETag");
+  assert.notEqual(a, Icon.iconKey(bytes, "512.png", "#102030", 1));
+  assert.notEqual(a, Icon.iconKey(bytes, "192.png", "#203040", 1));
+  assert.equal(typeof Icon.ICON_RENDER_VERSION, "number");
+});

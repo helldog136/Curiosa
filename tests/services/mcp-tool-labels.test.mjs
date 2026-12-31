@@ -132,7 +132,7 @@ test("served tools: the module provider carries the label, the content engine it
 // ── The modules repository (warning list, never a failure) ───────────────────────────────────────────────────────────────
 
 const extras = findExtrasDir();
-const skipExtras = extras ? false : "SKIPPED: no checkout of the modules repository (set CURIOSA_EXTRAS_DIR to a folder that holds modules/)";
+const skipExtras = extras ? false : "SKIPPED: no checkout of the modules repository (set CURIOSA_EXTRAS_DIR to a folder that holds modules/, or run `npm run test:extras`)";
 
 test("modules repository: every declared label is valid; the actions still without a label are listed (a warning, not a failure)", { skip: skipExtras }, (t) => {
   const ids = fs.readdirSync(path.join(extras, "modules")).filter((id) => fs.existsSync(path.join(extras, "modules", id, "module.json"))).sort();

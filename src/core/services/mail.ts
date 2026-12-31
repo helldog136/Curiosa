@@ -1,6 +1,7 @@
+import crypto from "node:crypto";
 import nodemailer from "nodemailer";
 import { prisma } from "@/core/db";
-import { deleteSetting, getSetting, setSetting } from "@/core/settings";
+import { getSetting, setSetting, setSettingsTogether } from "@/core/settings";
 import { record } from "../auditRecord";
 
 /**
@@ -44,14 +45,16 @@ export async function isMailConfigured(): Promise<boolean> {
 
 /** Enregistre la configuration. Un mot de passe vide conserve l'ancien (il n'est jamais réaffiché). */
 export async function saveMailConfig(input: { host: string; port: number; secure: boolean; user: string; pass?: string; from: string }): Promise<void> {
-  await setSetting(KEYS.host, input.host.trim());
-  await setSetting(KEYS.port, Math.min(65535, Math.max(1, Math.trunc(input.port) || 587)));
-  await setSetting(KEYS.secure, input.secure);
-  await setSetting(KEYS.user, input.user.trim());
-  if (input.pass) await setSetting(KEYS.pass, input.pass);
-  await setSetting(KEYS.from, input.from.trim());
-  // New settings: what the last test said is about the old ones.
-  await deleteSetting(LAST_TEST_KEY);
+  // All together or not at all: a failure half-way never leaves a server with the host of the new settings and the sender of the old ones. New settings also erase what the
+  // last test said (the answer was about the old ones).
+  await setSettingsTogether([
+    { key: KEYS.host, value: input.host.trim() },
+    { key: KEYS.port, value: Math.min(65535, Math.max(1, Math.trunc(input.port) || 587)) },
+    { key: KEYS.secure, value: input.secure },
+    { key: KEYS.user, value: input.user.trim() },
+    ...(input.pass ? [{ key: KEYS.pass, value: input.pass }] : []),
+    { key: KEYS.from, value: input.from.trim() },
+  ], [LAST_TEST_KEY]);
 }
 
 // ── The last test e-mail (the "Degraded" state of the settings page) ─────────────────────────────────────────────────────────────────────
@@ -69,6 +72,17 @@ export async function getMailTest(): Promise<MailTest | null> {
   if (!v || typeof v !== "object" || typeof v.at !== "number") return null;
   if (v.ok === true) return { ok: true, at: v.at };
   return v.ok === false && typeof v.cause === "string" && CAUSES.includes(v.cause) ? { ok: false, cause: v.cause as MailTestCause, at: v.at } : null;
+}
+/** A fingerprint of the server settings (never the password itself): two equal ones = the same settings. */
+export const mailFingerprint = (c: MailConfig | null): string => (c ? crypto.createHash("sha256").update(JSON.stringify([c.host, c.port, c.secure, c.user, c.pass, c.from])).digest("hex") : "");
+/**
+ * Records the answer of a test ONLY IF the settings are still the ones it was sent with: a save made while the test was on its way erased the former answer, and the
+ * late answer (about the old settings) must not come back. Returns whether it was recorded.
+ */
+export async function recordMailTestFor(sentWith: MailConfig | null, result: { ok: true } | { ok: false; cause: MailTestCause }, now = Date.now()): Promise<boolean> {
+  if (mailFingerprint(sentWith) !== mailFingerprint(await getMailConfig())) return false;
+  await recordMailTest(result, now);
+  return true;
 }
 export async function recordMailTest(result: { ok: true } | { ok: false; cause: MailTestCause }, now = Date.now()): Promise<void> {
   await setSetting(LAST_TEST_KEY, result.ok ? { ok: true, at: now } : { ok: false, cause: result.cause, at: now });
