@@ -30,13 +30,15 @@ test("a failed test e-mail names its cause: the service answers the word, the ac
   assert.doesNotMatch(actions, /mailCause|\.message/, "the server's text is never shown");
 });
 
-test("a refused field is written under its field, with an example", () => {
+test("a refused field is written under its field, above the example line", () => {
   assert.match(actions, /errors\.mailHost = t\("settings\.mailHostError"\)/);
   assert.match(actions, /errors\.mailFrom = t\("settings\.mailFromError"\)/);
   assert.doesNotMatch(actions, /settings\.mailInvalid/, "no more one banner for two fields");
   for (const l of ["en", "fr"]) {
-    assert.match(dict[l]["settings.mailHostError"], /smtp\.example\.com/);
-    assert.match(dict[l]["settings.mailFromError"], /contact@example\.org/);
+    // The example is the line written right under the field (said once: the error does not repeat it).
+    assert.match(dict[l]["settings.mailHostExample"], /smtp\.example\.com/);
+    assert.doesNotMatch(dict[l]["settings.mailHostError"], /example/);
+    assert.doesNotMatch(dict[l]["settings.mailFromError"], /example/);
     assert.equal(dict[l]["settings.mailInvalid"], undefined);
   }
 });
@@ -114,4 +116,15 @@ test("the test e-mail has its own hourly allowance: repeating it never uses up t
   assert.equal((await M.sendCoreMail(mail, "onboarding")).ok, true, "all 60 security messages were possible after 10 tests");
   assert.equal((await M.sendCoreMail(mail, "notice")).ok, false, "the shared core cap (60) still holds for them");
   assert.match(fs.readFileSync("src/app/admin/(panel)/settings/mail-actions.ts", "utf8"), /\}, "test"\);/, "the button uses the test kind");
+});
+
+test("a failed test is said ONCE: the button says it failed, the card says why (never the same sentence twice)", () => {
+  assert.match(actions, /await recordMailTest\(\{ ok: false, cause \}\);[\s\S]*return \{ error: t\("settings\.mailTestFailed"\) \}/, "recorded failure: short word on the button");
+  assert.match(actions, /cause === "rate_limited"\) return \{ error: t\(MAIL_TEST_FAIL_KEY\.rate_limited\) \}/, "not recorded (limit): the sentence stays on the button, the card shows nothing");
+  for (const l of ["en", "fr"]) for (const k of ["login", "unreachable", "refused"]) assert.notEqual(dict[l]["settings.mailTestFailed"], dict[l][`settings.mailTestFail${k[0].toUpperCase()}${k.slice(1)}`]);
+  assert.match(page, /MAIL_TEST_FAIL_KEY\[degraded\.cause\]/, "the card carries the reason");
+});
+
+test("the line under a form with several wrong fields does not count them", () => {
+  for (const l of ["en", "fr"]) assert.doesNotMatch(dict[l]["progress.fixFields"], /\b(un|one|a)\b/i, l);
 });

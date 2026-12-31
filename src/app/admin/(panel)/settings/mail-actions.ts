@@ -44,7 +44,10 @@ export async function sendTestMail(): Promise<ActionState> {
   }
   const cause: MailTestCause = result.reason === "rate_limited" ? "rate_limited" : "cause" in result ? result.cause : "unknown";
   // A test refused only because of the hourly limit says nothing about the server: it is not recorded.
-  if (cause !== "rate_limited") { await recordMailTest({ ok: false, cause }); revalidatePath(SETTINGS_HREF); }
-  return { error: t(MAIL_TEST_FAIL_KEY[cause]) };
+  if (cause === "rate_limited") return { error: t(MAIL_TEST_FAIL_KEY.rate_limited) };
+  // The card says WHY (R33.7: said once); the button only says that it failed.
+  await recordMailTest({ ok: false, cause });
+  revalidatePath(SETTINGS_HREF);
+  return { error: t("settings.mailTestFailed") };
 }
 
