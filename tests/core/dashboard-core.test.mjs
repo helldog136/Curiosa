@@ -223,10 +223,13 @@ test("e-mail : seuls les modules qui déclarent la permission « mail » sont no
   assert.deepEqual(Mn.modulesDeclaringMail([mailManifest("blog-x", "Blog", ["storage"])], "fr", "en"), [], "aucun module n'envoie d'e-mail : rien");
 });
 
-test("e-mail : rien à lire quand le serveur d'e-mail est réglé, ni quand aucun module ne tourne", async () => {
-  assert.deepEqual(await Mn.loadMailNeeds("fr", "en"), [], "non réglé mais aucun module actif : pas de carte");
+test("e-mail : rien à lire quand le serveur d'e-mail est réglé, même avec des modules actifs qui déclarent « mail »", async () => {
+  const running = async () => [mailManifest("shop-x", { fr: "Boutique", en: "Shop" }, ["mail"]), mailManifest("blog-x", "Blog", ["storage"])];
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en", async () => []), [], "non réglé mais aucun module actif : pas de carte");
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en", running), ["Boutique"], "non réglé, un module actif déclare « mail » : il est nommé");
   await saveMailConfig({ host: "smtp.example.org", port: 587, secure: false, user: "", from: "site@example.org" });
-  assert.deepEqual(await Mn.loadMailNeeds("fr", "en"), [], "réglé : pas de carte");
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en", running), [], "réglé : aucune carte, même avec ce module actif");
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en"), [], "réglé, modules réels : aucune carte");
 });
 
 test("e-mail : la carte n'existe que pour la personne propriétaire, avec un seul bouton vers l'onglet E-mail", async () => {
@@ -240,8 +243,8 @@ test("e-mail : la carte n'existe que pour la personne propriétaire, avec un seu
   assert.deepEqual(await mailOf(owner, { mailNeeds: [] }), [], "aucun module concerné : pas de carte");
   assert.deepEqual(await mailOf(owner, { mailNeeds: undefined }), [], "rien d'annoncé : pas de carte");
   const many = (await mailOf(owner, { mailNeeds: ["A", "B", "C", "D", "E"] }))[0];
-  assert.equal(many.detail, "Les e-mails de A, B et C et de 2 autres ne peuvent pas partir.");
-  assert.equal((await mailOf(owner, { mailNeeds: ["A", "B", "C", "D"] }))[0].detail, "Les e-mails de A, B et C et d'1 autre ne peuvent pas partir.");
+  assert.equal(many.detail, "Les e-mails de A, B, C et de 2 autres ne peuvent pas partir.");
+  assert.equal((await mailOf(owner, { mailNeeds: ["A", "B", "C", "D"] }))[0].detail, "Les e-mails de A, B, C et d'1 autre ne peuvent pas partir.");
 });
 
 // ── Mise en route ──────────────────────────────────────────────────────────────────────────────────────────────────

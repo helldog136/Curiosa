@@ -18,9 +18,13 @@ export function modulesDeclaringMail(manifests: readonly MailNeedModule[], local
 }
 
 /** Les noms des modules actifs qui envoient des e-mails, SEULEMENT quand aucun serveur d'e-mail n'est réglé (sinon : liste vide). */
-export async function loadMailNeeds(locale: string, defaultLocale: string): Promise<string[]> {
+export async function loadMailNeeds(locale: string, defaultLocale: string, running: () => Promise<readonly MailNeedModule[]> = runningManifests): Promise<string[]> {
   if (await isMailConfigured()) return [];
+  return modulesDeclaringMail(await running(), locale, defaultLocale);
+}
+
+/** The manifests of the modules that really run (an instance of a loadable module). */
+async function runningManifests(): Promise<MailNeedModule[]> {
   const { getActiveInstances } = await import("../modules/registry");
-  const active = await getActiveInstances();
-  return modulesDeclaringMail(active.map((a) => a.mod.manifest), locale, defaultLocale);
+  return (await getActiveInstances()).map((a) => a.mod.manifest);
 }

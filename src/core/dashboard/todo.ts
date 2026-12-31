@@ -115,7 +115,8 @@ export async function loadCoreTodo(env: TodoEnv): Promise<TodoItem[]> {
   const mailNames = hasRole(user, "owner") ? [...(env.mailNeeds ?? [])] : [];
   if (mailNames.length > 0) {
     const shown = mailNames.slice(0, MAIL_NAMES_SHOWN), more = mailNames.length - shown.length;
-    const names = new Intl.ListFormat(env.locale, { style: "long", type: "conjunction" }).format(shown);
+    // With a "and n more" tail the names are only separated by commas (a second "and" would follow the first one).
+    const names = more > 0 ? shown.join(", ") : new Intl.ListFormat(env.locale, { style: "long", type: "conjunction" }).format(shown);
     out.push({ id: "mail", kind: "mail", icon: "✉️", label: t("dash.todo.mail"), detail: more > 0 ? t("dash.todo.mailReasonMore", { names, n: more }) : t("dash.todo.mailReason", { names }), href: SETTINGS_MAIL_HREF });
   }
   for (const s of env.toSetUp ?? []) out.push({ id: `setup-${s.id}`, kind: "setup", icon: s.icon, label: t("dash.todo.setup", { name: s.name }), detail: s.summary, href: instanceHref(s.id) });
