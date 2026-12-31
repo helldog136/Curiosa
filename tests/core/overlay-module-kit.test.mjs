@@ -96,9 +96,13 @@ test("modules repository: every module that offers elements passes both advice r
     const m = await loadModuleDir(path.join(extras, "modules", id));
     for (const r of ["overlay.idle", "overlay.readable"]) { const res = await rule(r).run(m); if (Array.isArray(res) && res.length) found.push(`${id} ${r}: ${res.join("; ")}`); }
   }
-  // The generative maze always plays (an accepted exception). Five elements written after the readability advice do not read the tokens yet: a RATCHET, not a skip: the list may only
-  // shrink (fixing one makes this test ask for it to be removed here), a new element that does not read them fails. They are the modules' to fix (a change in the modules repository).
-  const unreadable = found.filter((f) => !f.startsWith("maze-overlay overlay.idle")).flatMap((f) => [...f.matchAll(/element "([^"]+)"/g)].map((m) => `${f.split(" ")[0]} ${m[1]}`));
+  // "Invisible at rest" (advice) has two modes: in a real browser the page's script runs and only the generative maze (it always plays) is reported; WITHOUT a browser (the CI) the
+  // rule reads the markup alone and also reports the countdown, whose markup says "0 days 0 hours…" until its script hides it. Those two are known; any other element fails.
+  const IDLE_KNOWN = ["maze-overlay", "countdown"];
+  assert.deepEqual(found.filter((f) => / overlay\.idle: /.test(f) && !IDLE_KNOWN.includes(f.split(" ")[0])), [], "a new element that paints something at rest");
+  // "Readable" (advice): five elements written after the readability advice do not read the tokens yet: a RATCHET, not a skip: the list may only shrink (fixing one makes this test ask for
+  // it to be removed here), a new element that does not read them fails. They are the modules' to fix (a change in the modules repository).
+  const unreadable = found.filter((f) => / overlay\.readable: /.test(f)).flatMap((f) => [...f.matchAll(/element "([^"]+)"/g)].map((m) => `${f.split(" ")[0]} ${m[1]}`));
   assert.deepEqual([...new Set(unreadable)].sort(), KNOWN_UNREADABLE, "elements whose text and panels do not read the readability tokens (var(--ov-fg), var(--ov-surface))");
-  assert.deepEqual(found.filter((f) => !f.startsWith("maze-overlay overlay.idle") && !/overlay\.readable/.test(f)), [], "nothing else fails");
+  assert.deepEqual(found.filter((f) => !/ overlay\.(idle|readable): /.test(f)), [], "nothing else fails");
 });

@@ -42,6 +42,7 @@ test("catalogue entier : le rangement (menu, rubrique, famille) de chaque module
   const dirs = fs.readdirSync(path.join(root, "modules")).filter((d) => fs.existsSync(path.join(root, "modules", d, "module.json")));
   assert.ok(dirs.length >= 40, `au moins une quarantaine de modules lus (${dirs.length})`);
   const diffs = [];
+  let compared = 0;
   for (const d of dirs) {
     const raw = JSON.parse(fs.readFileSync(path.join(root, "modules", d, "module.json"), "utf8"));
     // A module that says itself where it goes (`family` 0.2.14, `menuGroup` 0.7.0, `adminMenu` 0.13.0: all published after the 0.2.13 rule copied above) is not what this test compares.
@@ -49,11 +50,14 @@ test("catalogue entier : le rangement (menu, rubrique, famille) de chaque module
     const parsed = parseManifest(raw);
     if (!parsed.ok) continue;   // un manifeste plus récent que ce cœur : hors sujet ici
     const m = parsed.manifest;
+    compared++;
     const got = { placement: P.defaultPlacement(m), section: P.defaultSection(m), family: F.extensionFamily(m) };
     const want = { placement: old.placement(m), section: old.section(m), family: old.family(m) };
     if (JSON.stringify(got) !== JSON.stringify(want)) diffs.push(`${d}: ${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`);
   }
   assert.deepEqual(diffs, []);
+  // Modules that say themselves where they go are left out: keep a floor, so that the comparison never quietly becomes a comparison of nothing.
+  assert.ok(compared >= 25, `${compared} modules compared with the 0.2.13 rule`);
 });
 
 test("règle sans « family » : identique à la 0.2.13 sur une grille de manifestes (catégorie × contenu × permissions × page × sections × mcp)", () => {

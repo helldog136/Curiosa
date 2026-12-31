@@ -27,6 +27,6 @@ jobs:
         run: |
           ref=$(node -p "require('./tests/extras-pin.json').ref")
           repo=$(node -p "require('./tests/extras-pin.json').repository")
-          git clone --depth 1 --branch "$ref" "$repo" "$RUNNER_TEMP/curiosa-extras"
+          git clone --depth 1 --branch "$ref" -- "$repo" "$RUNNER_TEMP/curiosa-extras"
           echo "CURIOSA_EXTRAS_DIR=$RUNNER_TEMP/curiosa-extras" >> "$GITHUB_ENV"
       - run: npm test

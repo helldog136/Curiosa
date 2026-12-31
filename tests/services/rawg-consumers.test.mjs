@@ -110,13 +110,14 @@ else {
   test("module installé mais sans clé (site qui n'utilisait pas RAWG) : « no-key » du module, le repli ctx.api.rawg répond « no-key » aussi, rien ne lève", async () => {
     for (const id of NEEDED) await publishReal(id);
     for (const id of ["game-covers", "game-suggestions", "planning", "stream-story"]) await install(id);
-    // Only with the relay present: the consumers no longer run without `ctx.api.rawg` when the module has no answer (they call the core API members directly, and their manifest asks for the `rawg` permission); "absent" is covered above, where the module answers.
-    for (const rawg of ["keep"]) {
+    for (const rawg of ["keep", "absent"]) {
       const r = await asks(rawg);
       assert.deepEqual(r.has, [false, false, false], rawg);
-      assert.deepEqual(r.cover[0], { status: "no_key", url: null });
-      assert.deepEqual(r.cover[1], { status: "no_key", url: null });
-      assert.equal(r.cover[2].cover, ""); assert.equal(r.cover[2].coverState, "no_key");
+      // With the relay the module's "no key" comes back as "no_key"; without `ctx.api.rawg` the consumers (which now call the core members directly) say "down": still no exception.
+      const state = rawg === "keep" ? "no_key" : "down";
+      assert.deepEqual(r.cover[0], { status: state, url: null }, rawg);
+      assert.deepEqual(r.cover[1], { status: state, url: null }, rawg);
+      assert.equal(r.cover[2].cover, ""); assert.equal(r.cover[2].coverState, "no_key", `stream-story (${rawg}): its own words`);
     }
   });
 
@@ -124,13 +125,13 @@ else {
     for (const id of NEEDED.filter((x) => x !== "game-covers")) await publishReal(id);   // le catalogue n'a (encore) pas le module : les consommateurs s'installent sans lui
     for (const id of ["game-suggestions", "planning", "stream-story"]) await install(id);
     await publishReal("game-covers");
-    // Only with the relay present: the consumers no longer run without `ctx.api.rawg` when the module has no answer (they call the core API members directly, and their manifest asks for the `rawg` permission); "absent" is covered above, where the module answers.
-    for (const rawg of ["keep"]) {
+    for (const rawg of ["keep", "absent"]) {
       const r = await quiet(() => asks(rawg));
       assert.deepEqual(r.has, [false, false, false], rawg);
-      assert.deepEqual(r.cover[0], { status: "no_key", url: null });
-      assert.deepEqual(r.cover[1], { status: "no_key", url: null });
-      assert.equal(r.cover[2].coverState, "no_key");
+      const state = rawg === "keep" ? "no_key" : "down";   // same words as above: without `ctx.api.rawg` the consumers say "down", never an exception
+      assert.deepEqual(r.cover[0], { status: state, url: null }, rawg);
+      assert.deepEqual(r.cover[1], { status: state, url: null }, rawg);
+      assert.equal(r.cover[2].coverState, "no_key", `stream-story (${rawg}): its own words`);
     }
     assert.equal(await (await import("@/core/modules/registry")).getModule("game-covers"), null, "le cœur n'installe plus le module de lui-même");
     await install("game-covers");
