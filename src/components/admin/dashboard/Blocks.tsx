@@ -7,6 +7,7 @@ import { statsEnabled, statsSummary } from "@/core/stats";
 import { ui } from "@/components/admin/ui";
 import { loadInstanceStatuses } from "@/core/modules/integrations";
 import { EXTENSIONS_ADD_HREF } from "@/core/modules/extensionsLinks";
+import { loadMailNeeds } from "@/core/dashboard/mailNeeds";
 import { loadCoreTodo, mergeTodo, type TodoItem, type TodoNavItem } from "@/core/dashboard/todo";
 import { moduleActions, moduleCards, moduleTasks, type DashboardEnv } from "@/core/dashboard/modules";
 import { coreQuickActions, mergeQuick } from "@/core/dashboard/quick";
@@ -219,7 +220,7 @@ export async function StorageBlock({ c }: { c: BlockCtx }) {
 // ── À faire ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** How serious each kind of line is: a missing backup or a module to set up blocks something; an update can wait (the tone is also a shape, never colour alone). */
-const TODO_TONE: Record<TodoItem["kind"], AttentionTone> = { ai: "warn", setup: "warn", backup: "warn", drafts: "info", "update-core": "info", "update-modules": "info", "update-skins": "info", badge: "info", module: "info", health: "warn" };
+const TODO_TONE: Record<TodoItem["kind"], AttentionTone> = { ai: "warn", mail: "warn", setup: "warn", backup: "warn", drafts: "info", "update-core": "info", "update-modules": "info", "update-skins": "info", badge: "info", module: "info", health: "warn" };
 /** Lines shown at once; the rest is one fold away (R33: the first screen holds what matters most). */
 export const TODO_VISIBLE = 5;
 
@@ -227,8 +228,10 @@ export async function TodoBlock({ c, withHealth = false }: { c: BlockCtx; /** Th
   const { t } = c;
   const statuses = hasRole(c.user, "admin") ? await loadInstanceStatuses(c.locale, c.defaultLocale).catch(() => null) : null;
   const toSetUp = c.nav.flatMap((i) => { const s = statuses?.get(i.id); return s?.state === "setup" ? [{ id: i.id, name: i.name, icon: i.icon, summary: s.missing.slice(0, 3).join(", ") }] : []; });
+  // Only the owner sets the e-mail up (R35): nobody else reads the modules for this card.
+  const mailNeeds = hasRole(c.user, "owner") ? await loadMailNeeds(c.locale, c.defaultLocale).catch(() => []) : [];
   const [core, mods, health] = await Promise.all([
-    loadCoreTodo({ user: c.user, t, locale: c.locale, defaultLocale: c.defaultLocale, nav: c.nav, toSetUp, skipDrafts: true }).catch(() => []),
+    loadCoreTodo({ user: c.user, t, locale: c.locale, defaultLocale: c.defaultLocale, nav: c.nav, toSetUp, mailNeeds, skipDrafts: true }).catch(() => []),
     moduleTasks(env(c)).catch(() => []),
     withHealth ? loadHealth(c.user, t, c.locale).catch(() => null) : Promise.resolve(null),
   ]);

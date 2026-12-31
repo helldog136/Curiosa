@@ -63,6 +63,7 @@ export const REDIRECTS_HREF = "/admin/redirects";
 export const SETTINGS_SITE_HREF = `${SETTINGS_HREF}#site`;
 export const SETTINGS_LANGUAGES_HREF = `${SETTINGS_HREF}#languages`;
 export const SETTINGS_AI_HREF = `${SETTINGS_HREF}#ai`;
+export const SETTINGS_MAIL_HREF = `${SETTINGS_HREF}#mail`;
 export const SETTINGS_ADDRESS_TAB_HREF = `${SETTINGS_HREF}#address`;
 export const SETTINGS_PRIVACY_HREF = `${SETTINGS_HREF}#privacy`;
 export const APPEARANCE_FONTS_HREF = `${APPEARANCE_HREF}/touches#polices`;
