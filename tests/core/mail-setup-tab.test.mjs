@@ -1,0 +1,51 @@
+// SETTINGS > E-MAIL, read as a person who sets it up for the first time: what a failed test says, what a refused field says, what each field shows.
+import test, { beforeEach, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { useTestDb } from "../helpers/db.mjs";
+
+const db = await useTestDb();
+const M = await import("@/core/services/mail");
+beforeEach(() => db.reset());
+after(() => { M.setMailTransportFactory(); return db.close(); });
+
+const actions = fs.readFileSync("src/app/admin/(panel)/settings/mail-actions.ts", "utf8");
+const page = fs.readFileSync("src/app/admin/(panel)/settings/page.tsx", "utf8");
+const dict = Object.fromEntries(["en", "fr"].map((l) => [l, JSON.parse(fs.readFileSync(`src/locales/${l}.json`, "utf8"))]));
+
+test("a failed test e-mail names its cause: the service answers the word, the action maps each word to its own sentence", async () => {
+  await M.saveMailConfig({ host: "smtp.example.com", port: 587, secure: false, user: "u", pass: "p", from: "Mon site <contact@example.org>" });
+  const failWith = (error) => M.setMailTransportFactory(() => ({ sendMail: async () => { throw Object.assign(new Error("secret server text"), error); } }));
+  const cause = async () => { const r = await M.sendCoreMail({ to: "a@example.org", subject: "s", text: "t" }, "notice"); assert.equal(r.ok, false); return r.cause; };
+  failWith({ code: "EAUTH", responseCode: 535 }); assert.equal(await cause(), "login");
+  failWith({ code: "ECONNREFUSED" }); assert.equal(await cause(), "unreachable");
+  failWith({ code: "EENVELOPE", responseCode: 550 }); assert.equal(await cause(), "refused");
+  failWith({}); assert.equal(await cause(), "unknown");
+  // The action turns each word into a different sentence (never the server's own text), in both languages.
+  const keys = ["settings.mailTestFailLogin", "settings.mailTestFailUnreachable", "settings.mailTestFailRefused", "settings.mailTestFail", "settings.mailTestFailRate"];
+  for (const k of keys) { assert.ok(actions.includes(`"${k}"`), k); assert.notEqual(dict.fr[k], dict.en[k], k); }
+  assert.equal(new Set(keys.map((k) => dict.en[k])).size, keys.length, "five different sentences");
+  assert.doesNotMatch(actions, /mailCause|\.message/, "the server's text is never shown");
+});
+
+test("a refused field is written under its field, with an example", () => {
+  assert.match(actions, /errors\.mailHost = t\("settings\.mailHostError"\)/);
+  assert.match(actions, /errors\.mailFrom = t\("settings\.mailFromError"\)/);
+  assert.doesNotMatch(actions, /settings\.mailInvalid/, "no more one banner for two fields");
+  for (const l of ["en", "fr"]) {
+    assert.match(dict[l]["settings.mailHostError"], /smtp\.example\.com/);
+    assert.match(dict[l]["settings.mailFromError"], /contact@example\.org/);
+    assert.equal(dict[l]["settings.mailInvalid"], undefined);
+  }
+});
+
+test("every free field has an example; the saved password is never an unexplained empty field", () => {
+  for (const f of ["mailHost", "mailUser", "mailFrom"]) assert.match(page, new RegExp(`name="${f}"[^>]*(example|help)=`), f);
+  assert.match(page, /name="mailUser"[^>]*example=\{t\("settings\.mailUserExample"\)\}/);
+  assert.match(page, /name="mailPass"[^>]*help=\{mail\?\.pass \? t\("settings\.mailPassHelp"\) : undefined\}[^>]*placeholder=\{mail\?\.pass \? "••••••••" : undefined\}/, "the keep-the-current-one line and the dots exist only when a password is saved");
+  for (const l of ["en", "fr"]) for (const k of ["settings.mailHostExample", "settings.mailUserExample"]) assert.match(dict[l][k], /example\./, k);
+});
+
+test("the e-mail tab writes \"e-mail\" the same way everywhere in English", () => {
+  for (const [k, v] of Object.entries(dict.en)) if (/^settings\.mail/.test(k)) assert.doesNotMatch(v.replace(/\{\w+\}/g, ""), /(?<![-\w])email(?![-\w])/i, `${k}: ${v}`);
+});

@@ -235,14 +235,14 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               {advanced ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-                    <TextField name="mailHost" label={t("settings.mailHost")} defaultValue={mail?.host ?? ""} placeholder="smtp.example.com" autoComplete="off" />
+                    <TextField name="mailHost" label={t("settings.mailHost")} example={t("settings.mailHostExample")} defaultValue={mail?.host ?? ""} placeholder="smtp.example.com" autoComplete="off" />
                     <TextField name="mailPort" type="number" label={t("settings.mailPort")} defaultValue={mail?.port ?? 587} />
                   </div>
                   <Checkbox name="mailSecure" label={t("settings.mailSecure")} defaultChecked={mail?.secure ?? false} />
                 </>
               ) : (
                 <>
-                  <TextField name="mailHost" label={t("settings.mailHost")} help={t("settings.mailHostHelp")} defaultValue={mail?.host ?? ""} placeholder="smtp.example.com" autoComplete="off" />
+                  <TextField name="mailHost" label={t("settings.mailHost")} help={t("settings.mailHostHelp")} example={t("settings.mailHostExample")} defaultValue={mail?.host ?? ""} placeholder="smtp.example.com" autoComplete="off" />
                   <MoreOptions title={t("settings.mailMore")} summary={mail ? t("settings.mailMoreSummary", { port: mail.port ?? 587 }) : undefined} defaultOpen={Boolean(mail && ((mail.port ?? 587) !== 587 || mail.secure))}>
                     <TextField name="mailPort" type="number" label={t("settings.mailPort")} defaultValue={mail?.port ?? 587} />
                     <Checkbox name="mailSecure" label={t("settings.mailSecure")} defaultChecked={mail?.secure ?? false} />
@@ -250,8 +250,8 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
                 </>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField name="mailUser" label={t("settings.mailUser")} defaultValue={mail?.user ?? ""} autoComplete="off" />
-                <TextField name="mailPass" type="password" noManager label={t("settings.mailPass")} help={t("settings.mailPassHelp")} autoComplete="new-password" />
+                <TextField name="mailUser" label={t("settings.mailUser")} example={t("settings.mailUserExample")} defaultValue={mail?.user ?? ""} autoComplete="off" />
+                <TextField name="mailPass" type="password" noManager label={t("settings.mailPass")} help={mail?.pass ? t("settings.mailPassHelp") : undefined} placeholder={mail?.pass ? "••••••••" : undefined} autoComplete="new-password" />
               </div>
             </div>
             <div className={`${ui.card} space-y-4`}>
