@@ -98,3 +98,20 @@ test("the page: one card with the state, the summary, one Edit button that opens
   assert.match(settingsPage, /\(await searchParams\)\?\.edit === "mail"/);
   assert.doesNotMatch(page, /settings\.mailStatus/, "no sentence that says all is well");
 });
+
+test("the test e-mail has its own hourly allowance: repeating it never uses up the share of a security message", async () => {
+  await setUp();
+  M.resetMailLimits();
+  const outbox = [];
+  M.setMailTransportFactory(() => ({ sendMail: async (m) => { outbox.push(m); } }));
+  const mail = { to: "a@example.org", subject: "s", text: "t" };
+  for (let i = 0; i < 10; i++) assert.equal((await M.sendCoreMail(mail, "test")).ok, true, `test ${i + 1}`);
+  const eleventh = await M.sendCoreMail(mail, "test");
+  assert.deepEqual([eleventh.ok, eleventh.reason], [false, "rate_limited"], "the 11th test of the hour is refused");
+  // The security kinds are untouched: their own per-kind allowance (30) and the shared core allowance (60) are still whole.
+  for (let i = 0; i < 30; i++) assert.equal((await M.sendCoreMail(mail, "reset")).ok, true, `reset ${i + 1}`);
+  for (let i = 0; i < 29; i++) assert.equal((await M.sendCoreMail(mail, "notice")).ok, true, `notice ${i + 1}`);
+  assert.equal((await M.sendCoreMail(mail, "onboarding")).ok, true, "all 60 security messages were possible after 10 tests");
+  assert.equal((await M.sendCoreMail(mail, "notice")).ok, false, "the shared core cap (60) still holds for them");
+  assert.match(fs.readFileSync("src/app/admin/(panel)/settings/mail-actions.ts", "utf8"), /\}, "test"\);/, "the button uses the test kind");
+});

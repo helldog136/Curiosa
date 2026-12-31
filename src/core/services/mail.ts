@@ -102,9 +102,18 @@ export function resetMailLimits(): void { sent.clear(); }
 /** Core mail about people ("core.onboarding", "core.reset", "core.notice") has its OWN site-wide bucket, apart from the one every module shares: a module cannot use up the invitations, nor the other way round. */
 const PER_SITE_CORE = 60;
 const isCoreKind = (actor: string) => actor.startsWith("core.");
+/** The settings page's "test" button has its own hourly allowance, counted nowhere else: repeating it can never use up the share of a security message (sign-in, recovery, invitations). */
+const TEST_ACTOR = "core.test";
+const PER_TEST = 10;
 function allow(actor: string, perActor = PER_INSTANCE): boolean {
   const now = Date.now();
   const recent = (key: string) => (sent.get(key) ?? []).filter((t) => now - t < WINDOW);
+  if (actor === TEST_ACTOR) {
+    const mine = recent(actor);
+    if (mine.length >= PER_TEST) return false;
+    sent.set(actor, [...mine, now]);
+    return true;
+  }
   const bucket = isCoreKind(actor) ? "core:*" : "*";
   const cap = isCoreKind(actor) ? PER_SITE_CORE : PER_SITE;
   const mine = recent(actor), all = recent(bucket);
@@ -196,6 +205,6 @@ const PER_ONBOARDING_KIND = 30;
  * ("onboarding", "reset", "notice"): each kind has its own hourly limit, so a flood of reset requests never uses the invitations' share. Same sender, same
  * audit row (never the content). The caller decides what to say about a refusal; a token in `text` is never logged here.
  */
-export function sendCoreMail(request: MailRequest, kind: "onboarding" | "reset" | "notice"): Promise<MailResultWithCause> {
-  return deliver(request, `core.${kind}`, undefined, PER_ONBOARDING_KIND);
+export function sendCoreMail(request: MailRequest, kind: "onboarding" | "reset" | "notice" | "test"): Promise<MailResultWithCause> {
+  return deliver(request, `core.${kind}`, undefined, kind === "test" ? PER_TEST : PER_ONBOARDING_KIND);
 }

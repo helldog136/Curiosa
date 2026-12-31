@@ -36,7 +36,7 @@ export async function saveMail(_prev: ActionState, formData: FormData): Promise<
 export async function sendTestMail(): Promise<ActionState> {
   const { user, t, config } = await adminCtx("owner");
   if (!(await getMailConfig())) return { error: t("settings.mailStatusOff") };
-  const result = await sendCoreMail({ to: user.email, subject: t("settings.mailTestSubject", { site: config.name }), text: t("settings.mailTestBody") }, "notice");
+  const result = await sendCoreMail({ to: user.email, subject: t("settings.mailTestSubject", { site: config.name }), text: t("settings.mailTestBody") }, "test");
   if (result.ok) {
     await recordMailTest({ ok: true });
     revalidatePath(SETTINGS_HREF);
