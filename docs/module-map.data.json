@@ -1,5 +1,5 @@
 {
-  "catalogueVersion": "1.130.0",
+  "catalogueVersion": "1.136.1",
   "modules": {
     "alerts-overlay": {
       "offers": [
@@ -53,6 +53,15 @@
       ],
       "consumes": []
     },
+    "business-card": {
+      "offers": [],
+      "requires": [],
+      "requiresOptional": [],
+      "provides": [],
+      "consumes": [
+        "core.user"
+      ]
+    },
     "calendar-ical": {
       "offers": [],
       "requires": [],
@@ -89,7 +98,8 @@
       ],
       "requires": [],
       "requiresOptional": [
-        "contact.book"
+        "contact.book",
+        "testimonials.invite"
       ],
       "provides": [],
       "consumes": []
@@ -311,6 +321,7 @@
       "offers": [],
       "requires": [],
       "requiresOptional": [
+        "planning.next",
         "twitch.live",
         "youtube.live"
       ],
@@ -371,7 +382,9 @@
       "provides": [
         "partnership.partner"
       ],
-      "consumes": []
+      "consumes": [
+        "sponsor.card"
+      ]
     },
     "patreon": {
       "offers": [],
@@ -414,7 +427,9 @@
       "consumes": []
     },
     "planning": {
-      "offers": [],
+      "offers": [
+        "planning.next"
+      ],
       "requires": [],
       "requiresOptional": [
         "contact.book",
@@ -460,11 +475,38 @@
     },
     "shop": {
       "offers": [
-        "payment.consumer"
+        "payment.consumer",
+        "shop.network",
+        "shop.settlement.consumer"
       ],
       "requires": [],
       "requiresOptional": [
-        "payment.provider"
+        "payment.provider",
+        "shop.settlement",
+        "shop.workshop"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "shop-settle-invoice": {
+      "offers": [
+        "shop.settlement"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "shop.settlement.consumer"
+      ],
+      "provides": [],
+      "consumes": []
+    },
+    "shop-settle-paylink": {
+      "offers": [
+        "shop.settlement"
+      ],
+      "requires": [],
+      "requiresOptional": [
+        "payment.provider",
+        "shop.settlement.consumer"
       ],
       "provides": [],
       "consumes": []
@@ -496,7 +538,9 @@
       ],
       "consumes": [
         "core.entry",
+        "partnership.partner",
         "sponsor.card",
+        "sponsor.command",
         "sponsor.promo"
       ]
     },
@@ -508,7 +552,8 @@
         "sponsor.card"
       ],
       "consumes": [
-        "partnership.partner"
+        "partnership.partner",
+        "sponsor.card"
       ]
     },
     "spotify": {
@@ -598,7 +643,9 @@
       "consumes": []
     },
     "testimonials": {
-      "offers": [],
+      "offers": [
+        "testimonials.invite"
+      ],
       "requires": [],
       "requiresOptional": [],
       "provides": [
@@ -666,6 +713,7 @@
         "chat.remove",
         "chat.status",
         "home.actions",
+        "sponsor.command",
         "sponsor.promo",
         "streamerbot.actions"
       ],

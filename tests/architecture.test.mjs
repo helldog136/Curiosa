@@ -15,7 +15,8 @@ import { catalogueIds } from "./helpers/extras.mjs";
  */
 const FALLBACK_MODULE_IDS = ["blog", "links", "codes", "pages", "hero", "partnerships", "sponsors", "maze-overlay"];
 /** Exceptions EXPLIQUÉES (audit B2) : le relais `ctx.api.rawg` (services/rawgRelay.ts, déprécié depuis la 0.3.0) nomme le module « Jaquettes de jeux » (`game-covers`) vers lequel il relaie les anciens modules ; la reprise finale qui citait aussi `game-suggestions` et `planning` est retirée (plancher 0.6.18). Il disparaît avec le relais. Une entrée = un fichier + les identifiants tolérés. */
-const KNOWN_CITATIONS = { "src/core/services/rawgRelay.ts": ["game-covers"] };
+// `categories.ts` writes the word "audience" (one of the ten fixed MCP themes) and `store.ts` the word "collection" (what `ctx.api.store` calls a group of records): words of the vocabulary, not references to the modules of the same names, which were added to the catalogue later.
+const KNOWN_CITATIONS = { "src/core/services/rawgRelay.ts": ["game-covers"], "src/core/services/mcp/categories.ts": ["audience"], "src/core/services/store.ts": ["collection"] };
 function moduleIdsKnownToNobody(t) {
   const fromCatalogue = catalogueIds();
   if (fromCatalogue) return fromCatalogue;

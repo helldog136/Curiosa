@@ -190,7 +190,8 @@ const skipExtras = extras ? false : "SKIPPED: no checkout of the modules reposit
 /** The two people tools whose names cite a platform: their modules put them in people, the core list does not name them (categories.ts). */
 const PEOPLE_BY_MODULE_ONLY = ["twitch_events_list", "youtube_live_journal"];
 /** Tools that their module ranges in another area and that the core forces into people (on the closed list): pinned, so that a change is seen. */
-const FORCED_OVER_THE_MODULE = ["testimonials.testimonials_delete"];
+// Empty since the testimonials module ranges `testimonials_delete` in people itself (module 1.8.0 or older than the pin): nothing is forced over a module any more. A new entry here is a change to look at.
+const FORCED_OVER_THE_MODULE = [];
 
 test("catalogue: every published module is accepted, and every tool resolves to a valid area and level", { skip: skipExtras }, () => {
   const ids = fs.readdirSync(path.join(extras, "modules")).filter((id) => fs.existsSync(path.join(extras, "modules", id, "module.json"))).sort();
