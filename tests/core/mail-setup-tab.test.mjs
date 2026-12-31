@@ -128,3 +128,15 @@ test("a failed test is said ONCE: the button says it failed, the card says why (
 test("the line under a form with several wrong fields does not count them", () => {
   for (const l of ["en", "fr"]) assert.doesNotMatch(dict[l]["progress.fixFields"], /\b(un|one|a)\b/i, l);
 });
+
+test("a successful test is recorded: the next card reads Configured again (the action writes the success before answering)", () => {
+  assert.match(actions, /if \(result\.ok\) \{\s*await recordMailTest\(\{ ok: true \}\);\s*revalidatePath\(SETTINGS_HREF\);\s*return \{ ok: t\("settings\.mailTestOk"/, "success: recorded, page refreshed, then the answer");
+  // And what is recorded does bring the page back: a success replaces the failure that made it degraded (the same two calls the action makes).
+  return (async () => {
+    await setUp();
+    await M.recordMailTest({ ok: false, cause: "login" }, 1);
+    assert.equal(M.mailState(true, await M.getMailTest()), "degraded");
+    await M.recordMailTest({ ok: true }, 2);
+    assert.equal(M.mailState(true, await M.getMailTest()), "configured");
+  })();
+});
