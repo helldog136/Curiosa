@@ -16,3 +16,13 @@ The full publication procedure is in [INSTALL.md](INSTALL.md) ("Publier une rele
 ## Catalogue release (curiosa-extras)
 
 1. **Same refresh before tagging a module that adds, removes or renames an `offers`, `requires`, `provides` or `consumes` entry**: run the command above from the core checkout and open the pull request on the core.
+
+## After a catalogue release (curiosa-extras): move the pin in the core
+
+The core CI clones the catalogue at the version written in `tests/extras-pin.json` and runs against it the tests that compare the core with the modules (`admin-map`, `module-map`, `module-family`, `mcp-manifest-areas`, `rawg-consumers`, `architecture`). They are no longer skipped on the CI, so a pin that is never moved is a catalogue the core no longer follows. After each catalogue release that you want the core to follow:
+
+1. Put the new tag in `tests/extras-pin.json` (`ref`).
+2. From the core checkout, with the catalogue at that tag next to it: `node scripts/module-map.mjs --from ../curiosa-extras` and `node scripts/admin-map.mjs --extras ../curiosa-extras --write-baseline`; commit the files they write.
+3. Run `npm test` with `CURIOSA_EXTRAS_DIR=../curiosa-extras`. A red test names what the catalogue changed; fix the test or the core, never skip it.
+4. Open one pull request for the three steps. `tests/core/extras-pin.test.mjs` fails when the pin and the map of services disagree.
+
