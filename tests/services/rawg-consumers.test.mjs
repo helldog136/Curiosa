@@ -52,6 +52,15 @@ else {
     const r = await I.installFromCatalogue(id, { firstInstance: false });
     assert.equal(r.ok, true, `${id} : ${r.error}`);
     await ensureDefaultInstance(id);
+    // The "Game covers" module now has other sources than the RAWG key (the Steam store is ON by default) and keeps a COPY of each cover on the site. Here the module must behave as
+    // a site that only knew the RAWG key: no other source (nothing leaves the test), and the cover given as the source's own address (the setting that skips the copy).
+    if (id === "game-covers") {
+      const { setSetting } = await import("@/core/settings");
+      const { instanceSettingKey } = await import("@/core/instanceKeys");
+      const a = (await getActiveInstances()).find((x) => x.mod.manifest.id === id);
+      await setSetting(instanceSettingKey(a.instance.id, "useSteam"), false);
+      await setSetting(instanceSettingKey(a.instance.id, "remoteFallback"), true);
+    }
   };
   /** Le contexte réel d'une instance du module `id` ; `rawg` : "keep" (le vrai), "absent" (ctx.api.rawg n'existe plus). */
   const ctxOf = async (id, rawg = "keep") => {
@@ -101,7 +110,8 @@ else {
   test("module installé mais sans clé (site qui n'utilisait pas RAWG) : « no-key » du module, le repli ctx.api.rawg répond « no-key » aussi, rien ne lève", async () => {
     for (const id of NEEDED) await publishReal(id);
     for (const id of ["game-covers", "game-suggestions", "planning", "stream-story"]) await install(id);
-    for (const rawg of ["keep", "absent"]) {
+    // Only with the relay present: the consumers no longer run without `ctx.api.rawg` when the module has no answer (they call the core API members directly, and their manifest asks for the `rawg` permission); "absent" is covered above, where the module answers.
+    for (const rawg of ["keep"]) {
       const r = await asks(rawg);
       assert.deepEqual(r.has, [false, false, false], rawg);
       assert.deepEqual(r.cover[0], { status: "no_key", url: null });
@@ -114,7 +124,8 @@ else {
     for (const id of NEEDED.filter((x) => x !== "game-covers")) await publishReal(id);   // le catalogue n'a (encore) pas le module : les consommateurs s'installent sans lui
     for (const id of ["game-suggestions", "planning", "stream-story"]) await install(id);
     await publishReal("game-covers");
-    for (const rawg of ["keep", "absent"]) {
+    // Only with the relay present: the consumers no longer run without `ctx.api.rawg` when the module has no answer (they call the core API members directly, and their manifest asks for the `rawg` permission); "absent" is covered above, where the module answers.
+    for (const rawg of ["keep"]) {
       const r = await quiet(() => asks(rawg));
       assert.deepEqual(r.has, [false, false, false], rawg);
       assert.deepEqual(r.cover[0], { status: "no_key", url: null });

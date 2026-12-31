@@ -20,4 +20,13 @@ jobs:
       # la release n'est possible que si le build et les tests passent aussi
       - run: npx prisma generate
       - run: npm run build
+      # The tests that compare the core with the catalogue of modules (the map of the administration, the map of services, the placement of every module, the tool areas, the
+      # covers relay) read the modules repository. The CI clones the version written in tests/extras-pin.json, so that they RUN here instead of skipping.
+      # To move the pin: docs/RELEASE-CHECKLIST.md, "After a catalogue release".
+      - name: Modules repository (pinned version)
+        run: |
+          ref=$(node -p "require('./tests/extras-pin.json').ref")
+          repo=$(node -p "require('./tests/extras-pin.json').repository")
+          git clone --depth 1 --branch "$ref" "$repo" "$RUNNER_TEMP/curiosa-extras"
+          echo "CURIOSA_EXTRAS_DIR=$RUNNER_TEMP/curiosa-extras" >> "$GITHUB_ENV"
       - run: npm test

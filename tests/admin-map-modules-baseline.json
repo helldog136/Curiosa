@@ -61,6 +61,18 @@
    "dashboard": {
     "quickActions": 1
    },
+   "rights": 1
+  },
+  "blog-cards": {
+   "placement": "integrations",
+   "section": "content",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": false,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
    "rights": 0
   },
   "bluesky": {
@@ -78,6 +90,18 @@
    "dashboard": null,
    "rights": 0
   },
+  "business-card": {
+   "placement": "integrations",
+   "section": "community",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": false,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 2
+  },
   "calendar-ical": {
    "placement": "integrations",
    "section": "connections",
@@ -93,7 +117,7 @@
    "rights": 0
   },
   "calendar-manual": {
-   "placement": "integrations",
+   "placement": "menu",
    "section": "tools",
    "menuPath": null,
    "content": false,
@@ -106,6 +130,20 @@
    "dashboard": {
     "quickActions": 1
    },
+   "rights": 0
+  },
+  "chat-overlay": {
+   "placement": "overlays",
+   "section": "tools",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": false,
+   "fullyPlaced": true,
+   "placeSections": [
+    "obs.chat"
+   ],
+   "placeIssues": [],
+   "dashboard": null,
    "rights": 0
   },
   "codes": {
@@ -218,6 +256,32 @@
    "placeIssues": [],
    "dashboard": null,
    "rights": 2
+  },
+  "curiosa": {
+   "placement": "integrations",
+   "section": "connections",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": false,
+   "fullyPlaced": true,
+   "placeSections": [
+    "networks.accounts"
+   ],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 0
+  },
+  "cv": {
+   "placement": "menu",
+   "section": "content",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": true,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 0
   },
   "daily-game": {
    "placement": "menu",
@@ -595,7 +659,7 @@
    "dashboard": {
     "quickActions": 1
    },
-   "rights": 0
+   "rights": 1
   },
   "partnerships": {
    "placement": "menu",
@@ -611,7 +675,7 @@
    "dashboard": {
     "tasks": 1
    },
-   "rights": 0
+   "rights": 1
   },
   "patreon": {
    "placement": "integrations",
@@ -626,6 +690,30 @@
    "placeIssues": [],
    "dashboard": null,
    "rights": 0
+  },
+  "payment-mollie": {
+   "placement": "menu",
+   "section": "connections",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": true,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 1
+  },
+  "payment-sumup": {
+   "placement": "menu",
+   "section": "connections",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": true,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 1
   },
   "pinterest": {
    "placement": "integrations",
@@ -714,6 +802,44 @@
    "dashboard": null,
    "rights": 0
   },
+  "shop": {
+   "placement": "menu",
+   "section": "tools",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": true,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": {
+    "tasks": 6
+   },
+   "rights": 6
+  },
+  "shop-settle-invoice": {
+   "placement": "menu",
+   "section": "tools",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": true,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 1
+  },
+  "shop-settle-paylink": {
+   "placement": "menu",
+   "section": "tools",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": true,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 1
+  },
   "snapchat": {
    "placement": "integrations",
    "section": "connections",
@@ -750,11 +876,12 @@
    "ownSidebarEntry": false,
    "fullyPlaced": true,
    "placeSections": [
+    "obs.overlays.sponsors",
     "obs.overlays.sponsors"
    ],
    "placeIssues": [],
    "dashboard": null,
-   "rights": 0
+   "rights": 1
   },
   "sponsors": {
    "placement": "menu",
@@ -768,7 +895,7 @@
    ],
    "placeIssues": [],
    "dashboard": null,
-   "rights": 0
+   "rights": 1
   },
   "spotify": {
    "placement": "integrations",
@@ -827,6 +954,18 @@
    "placeIssues": [],
    "dashboard": null,
    "rights": 0
+  },
+  "streamerbot": {
+   "placement": "integrations",
+   "section": "connections",
+   "menuPath": null,
+   "content": false,
+   "ownSidebarEntry": false,
+   "fullyPlaced": false,
+   "placeSections": [],
+   "placeIssues": [],
+   "dashboard": null,
+   "rights": 3
   },
   "supporters": {
    "placement": "integrations",
@@ -981,7 +1120,10 @@
    "content": false,
    "ownSidebarEntry": true,
    "fullyPlaced": false,
-   "placeSections": [],
+   "placeSections": [
+    "networks.twitch.events",
+    "networks.twitch.events"
+   ],
    "placeIssues": [],
    "dashboard": null,
    "rights": 0
@@ -1546,6 +1688,7 @@
    "modules": [
     "bandcamp",
     "bluesky",
+    "curiosa",
     "facebook",
     "github",
     "instagram",
@@ -1611,6 +1754,15 @@
     "twitch-connector"
    ]
   },
+  "/admin/networks/twitch/events": {
+   "group": "networks",
+   "page": "twitch",
+   "tab": "events",
+   "firstTab": false,
+   "modules": [
+    "twitch-events"
+   ]
+  },
   "/admin/networks/youtube": {
    "group": "networks",
    "page": "youtube",
@@ -1619,6 +1771,15 @@
    "modules": [
     "youtube-channel",
     "youtube-connector"
+   ]
+  },
+  "/admin/obs/chat": {
+   "group": "obs",
+   "page": "chat",
+   "tab": "main",
+   "firstTab": true,
+   "modules": [
+    "chat-overlay"
    ]
   },
   "/admin/obs/overlays": {

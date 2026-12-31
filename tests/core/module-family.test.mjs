@@ -38,13 +38,14 @@ const candidates = [process.env.CURIOSA_EXTRAS_DIR, "/dev/shm/extras-030", "/hom
 const root = candidates.find((d) => fs.existsSync(path.join(d, "modules")));
 const skip = root ? false : "dépôt de modules absent (CURIOSA_EXTRAS_DIR) : rien à comparer";
 
-test("catalogue entier : le rangement (menu, rubrique, famille) de chaque module est celui de la 0.2.13 ; aucun module du catalogue ne déclare encore « family »", { skip }, () => {
+test("catalogue entier : le rangement (menu, rubrique, famille) de chaque module est celui de la 0.2.13 ; les modules qui ne disent pas eux-mêmes où ils vont (ni « family », ni « menuGroup », ni « adminMenu »)", { skip }, () => {
   const dirs = fs.readdirSync(path.join(root, "modules")).filter((d) => fs.existsSync(path.join(root, "modules", d, "module.json")));
   assert.ok(dirs.length >= 40, `au moins une quarantaine de modules lus (${dirs.length})`);
   const diffs = [];
   for (const d of dirs) {
     const raw = JSON.parse(fs.readFileSync(path.join(root, "modules", d, "module.json"), "utf8"));
-    if (raw.family !== undefined) continue;   // un module qui déclare « family » (publié après ce test) choisit lui-même
+    // A module that says itself where it goes (`family` 0.2.14, `menuGroup` 0.7.0, `adminMenu` 0.13.0: all published after the 0.2.13 rule copied above) is not what this test compares.
+    if (raw.family !== undefined || raw.menuGroup !== undefined || raw.adminMenu !== undefined) continue;
     const parsed = parseManifest(raw);
     if (!parsed.ok) continue;   // un manifeste plus récent que ce cœur : hors sujet ici
     const m = parsed.manifest;
