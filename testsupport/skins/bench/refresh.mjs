@@ -49,6 +49,12 @@ async function render(element, prefix) {
 // ── données de démonstration (neutres : aucun nom réel) ────────────────────────────────────────────────────────────
 const img = (n) => `/uploads/00000000-0000-4000-8000-00000000000${n}.png`;
 const DATE = (d) => new Date(`2026-0${d}-12T10:00:00.000Z`);
+/** Runs `fn` with `new Date()` (no argument) fixed on the demo date; every other use of Date is untouched. */
+async function atFixedClock(fn) {
+  const Real = globalThis.Date, fixed = DATE(1).getTime();
+  globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(fixed); } static now() { return fixed; } };
+  try { return await fn(); } finally { globalThis.Date = Real; }
+}
 const TEXT = {
   fr: {
     entries: [
@@ -153,7 +159,8 @@ async function fragmentsFor(L) {
   for (const sw of [false, true]) add(`${L}/header-minimal-open${sw ? "-switch" : ""}`, await render(h(await Header({ config: CFG(L, { header: { ...CFG(L).header, layout: "minimal" } }), locale: L, appearance: ap(sw) }).then((x) => () => x)), pre(`h-mo${sw}`)));
   globalThis.__benchMenuOpen = false;
 
-  add(`${L}/footer`, await render(h(await Footer({ config: CFG(L), locale: L }).then((x) => () => x)), pre("f")));
+  // The footer writes the current year: the fragment is rendered with a clock fixed in the year of the other demo dates, so it never goes out of date on 1 January.
+  add(`${L}/footer`, await atFixedClock(async () => render(h(await Footer({ config: CFG(L), locale: L }).then((x) => () => x)), pre("f"))));
   const labels = Object.fromEntries(TRAY_TEXT_KEYS.map((k) => [k, t(`cookies.${k}`)]));
   const privacyHref = L === "fr" ? "/privacy#cookies" : "/en/privacy#cookies";
   add(`${L}/tray`, await render(h(CookieTray, { labels, privacyHref, initialOpen: true }), pre("t")));
