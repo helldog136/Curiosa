@@ -123,9 +123,9 @@ export async function readSources(): Promise<Source[]> {
 
 /* ───────────── The scan ───────────── */
 
-const read = (file: string, max = 64 * 1024): unknown => { try { const st = fs.statSync(file); if (!st.isFile() || st.size > max) return null; return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
+const read = (file: string, max = 64 * 1024): unknown => { try { const st = fs.lstatSync(file); if (!st.isFile() || st.size > max) return null; return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 
-/** Every skin folder of a checkout: the root, `skins/<name>/`, then `<name>/` (symbolic links and hidden folders are never followed). */
+/** Every skin folder of a checkout: the root, `skins/<name>/`, then `<name>/` (symbolic links, files and folders alike, and hidden folders are never followed). */
 export function findSkins(root: string): ScannedSkin[] {
   const out: ScannedSkin[] = [];
   const seen = new Set<string>();

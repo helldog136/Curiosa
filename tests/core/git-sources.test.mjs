@@ -37,7 +37,7 @@ const reset = async () => {
   await db.reset();
   fs.rmSync(path.join(db.dir, "skins"), { recursive: true, force: true });
   await official.clear(); await official.up();
-  fs.rmSync(path.join(priv.dir, "skins"), { recursive: true, force: true });
+  for (const d of ["skins", "autre"]) fs.rmSync(path.join(priv.dir, d), { recursive: true, force: true });
   priv.g("add", "-A"); priv.g("commit", "-q", "--allow-empty", "--no-verify", "-m", "empty");
 };
 beforeEach(reset);
@@ -139,4 +139,47 @@ test("removing a source removes nothing that is installed, nor the access code",
   assert.equal((await R.readRows()).length, 1, "the skin stays installed");
   assert.equal((await A.accessState(PRIVATE_HTTPS)).state, "configured", "the code is removed by its own button");
   assert.ok(!(await S.listCatalogue({ fresh: true, kind: "site" })).items.some((i) => i.origin === "source"), "no longer offered");
+});
+
+test("a skin.json that is a symbolic link to a file outside the repository is never read; the scan and the address check walk the same folders", async () => {
+  publish("etoile-verre");
+  const outside = path.join(db.dir, "outside-skin.json");
+  fs.writeFileSync(outside, JSON.stringify({ id: "etoile-dehors", name: { fr: "Dehors", en: "Outside" }, kind: "site" }));
+  fs.mkdirSync(path.join(priv.dir, "skins", "etoile-dehors"), { recursive: true });
+  fs.symlinkSync(outside, path.join(priv.dir, "skins", "etoile-dehors", "skin.json"));
+  fs.mkdirSync(path.join(priv.dir, "autre"), { recursive: true });
+  fs.writeFileSync(path.join(priv.dir, "autre", "skin.json"), JSON.stringify({ id: "etoile-dossier", name: { fr: "Dossier", en: "Folder" }, kind: "site" }));
+  priv.g("add", "-A"); priv.g("commit", "-q", "--no-verify", "-m", "a link and a folder");
+  const scanned = G.findSkins(priv.dir).map((s) => s.id).sort();
+  assert.ok(!scanned.includes("etoile-dehors"), JSON.stringify(scanned));
+  const added = await G.addSource({ url: PRIVATE_HTTPS }, { trusted: true, actor: "o@example.org", coreVersion: TEST_CORE });
+  assert.equal(added.ok, true);
+  assert.deepEqual((await S.listCatalogue({ fresh: true, kind: "site" })).items.filter((i) => i.origin === "source").map((i) => i.id).sort(), ["etoile-dossier", "etoile-verre"]);
+  // The address check of ONE repository lists exactly what the scan lists (same walk).
+  const checked = await S.inspect(PRIVATE_HTTPS);
+  assert.equal(checked.ok, true, JSON.stringify(checked));
+  assert.deepEqual(checked.candidates.map((c) => c.id).sort(), scanned);
+});
+
+test("a source read once and then unreachable keeps what it offered and says why; two reads less than six hours apart make ONE download", async () => {
+  publish("etoile-verre");
+  await G.addSource({ url: PRIVATE_HTTPS }, { trusted: true, actor: "o@example.org", coreVersion: TEST_CORE });
+  const first = (await getSetting("git.sources.scan"))["etoile_nord/assets-prives"];
+  assert.equal(first.skins.length, 1); assert.ok(!first.error);
+  // A second skin published after the scan: a read without "fresh" must not download again, so it does not see it.
+  publish("etoile-ciel");
+  assert.deepEqual((await S.listCatalogue({ kind: "site" })).items.filter((i) => i.origin === "source").map((i) => i.id), ["etoile-verre"]);
+  assert.equal((await getSetting("git.sources.scan"))["etoile_nord/assets-prives"].at, first.at, "the record was not rewritten: no second download");
+  // The repository disappears: a forced rescan keeps the list and the commit already read, and writes the reason.
+  const away = priv.dir + ".away";
+  fs.renameSync(priv.dir, away);
+  try {
+    const got = (await G.scanSources(TEST_CORE, { force: true }))["etoile_nord/assets-prives"];
+    assert.ok(got.error, "the reason is written");
+    assert.deepEqual(got.skins.map((k) => k.id), ["etoile-verre"]);
+    assert.equal(got.commit, first.commit);
+    S.clearSkinCaches();
+    assert.deepEqual((await S.listCatalogue({ kind: "site" })).items.filter((i) => i.origin === "source").map((i) => i.id), ["etoile-verre"], "still offered");
+    assert.ok(await G.lastScanError(PRIVATE_HTTPS));
+  } finally { fs.renameSync(away, priv.dir); }
 });

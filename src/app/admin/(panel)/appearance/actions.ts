@@ -193,7 +193,7 @@ export async function addSourceAction(url: string, understood: boolean): Promise
   const { addSource } = await import("@/core/gitSources");
   const { getCoreVersion } = await import("@/core/modules/compat");
   const r = await addSource({ url: String(url ?? "").trim() }, { trusted: understood === true, actor: user.email, coreVersion: getCoreVersion() });
-  if (!r.ok) return { ok: false, error: t(r.error === "trust" ? "appearance.personal.mustConfirm" : r.error === "duplicate" ? "appearance.source.addedNone" : "skins.error.url") };
+  if (!r.ok) return { ok: false, error: t(r.error === "trust" ? "appearance.personal.mustConfirm" : r.error === "duplicate" ? "appearance.source.duplicate" : "skins.error.url") };
   skins.clearSkinCaches();
   done();
   return { ok: true, skins: r.skins, message: r.error ? t("appearance.source.scanFailed") : r.skins ? t("appearance.source.added", { n: r.skins }) : t("appearance.source.addedNone") };

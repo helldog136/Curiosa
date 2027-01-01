@@ -36,7 +36,7 @@ import { isGitAccessError } from "../gitAccess";
 import { getCoreVersion } from "../modules/compat";
 import { audit } from "../permissions";
 import { SKIN_ID_RE } from "./allowlist";
-import { lastScanError, rescanSource } from "../gitSources";
+import { findSkins, lastScanError, rescanSource } from "../gitSources";
 import { clearSkinCatalogueCache, readSkinCatalogue, type CatalogueRead, type SkinCatalogueEntry, type SkinOrigin } from "./catalogue";
 import { BASIC_ID } from "./constants";
 import { invalidateSkinCache, onSkinInvalidate } from "./invalidate";
@@ -620,21 +620,11 @@ const readText = (file: string, max: number): { text: string; truncated: boolean
 };
 
 function findCandidates(root: string): { subdir: string; id: string; name: Text }[] {
-  const out: { subdir: string; id: string; name: Text }[] = [];
-  const probe = (rel: string) => {
-    const dir = path.join(root, rel);
-    try {
-      if (!fs.lstatSync(dir).isDirectory()) return;
-      const j = JSON.parse(fs.readFileSync(path.join(dir, "skin.json"), "utf8"));
-      if (typeof j?.id === "string" && SKIN_ID_RE.test(j.id)) out.push({ subdir: rel, id: j.id, name: { fr: String(j.name?.fr ?? j.id).slice(0, 40), en: String(j.name?.en ?? j.id).slice(0, 40) } });
-    } catch { /* pas un skin */ }
-  };
-  for (const base of ["skins", ""]) {
-    let names: string[] = [];
-    try { names = fs.readdirSync(path.join(root, base), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith(".")).map((e) => e.name).sort(); } catch { continue; }
-    for (const n of names) { probe(base ? `${base}/${n}` : n); if (out.length >= 60) return out; }
-  }
-  return out;
+  // One walk for the whole product: the one the scan of a source uses (same folders, same limits, no symbolic link followed).
+  return findSkins(root).filter((k) => k.subdir).map((k) => {
+    const n = (k.name && typeof k.name === "object" ? k.name : {}) as { fr?: unknown; en?: unknown };
+    return { subdir: k.subdir as string, id: k.id, name: { fr: String(n.fr ?? k.id).slice(0, 40), en: String(n.en ?? k.id).slice(0, 40) } };
+  });
 }
 
 /** What a checked skin folder contains, for the summary before adding (the same for an address and for a file). `v` must have a manifest. */
