@@ -18,6 +18,7 @@
  * checked them with (second lock). Texts are drawn with `fillText`, never scaled on one axis, skewed or rotated: a skin can bend a lead line, never a digit.
  */
 export function animateEngine(win: any, SPEC: any): void {
+  var CORE_REFS: any = { fg: 1, accent: 1, surface: 1 };   // a colour a recipe names like a token added later (accent2, celebrate, danger, warn) stays the recipe's own
   var P = SPEC.primitives, TIMING = SPEC.timing, QUALITY = SPEC.quality, GENRES = SPEC.genres, MOTION = SPEC.motion;
   var HEX = /^#[0-9a-fA-F]{6}$/;
   var FONTS: any = {
@@ -97,7 +98,7 @@ export function animateEngine(win: any, SPEC: any): void {
   function colorOf(v: any, d: string, ctx: any): string {
     if (typeof v === "string") {
       if (HEX.test(v)) return v.toLowerCase();
-      if (v.charAt(0) === "@") { var n = v.slice(1); if (ctx.tokens && HEX.test(ctx.tokens[n] || "")) return ctx.tokens[n].toLowerCase(); if (ctx.colors && HEX.test(ctx.colors[n] || "")) return ctx.colors[n].toLowerCase(); }
+      if (v.charAt(0) === "@") { var n = v.slice(1); if (ctx.colors && !CORE_REFS[n] && HEX.test(ctx.colors[n] || "")) return ctx.colors[n].toLowerCase(); if (ctx.tokens && HEX.test(ctx.tokens[n] || "")) return ctx.tokens[n].toLowerCase(); if (ctx.colors && HEX.test(ctx.colors[n] || "")) return ctx.colors[n].toLowerCase(); }
     }
     return d;
   }
@@ -892,11 +893,17 @@ export function animateEngine(win: any, SPEC: any): void {
    * THE FRAME: state + recipe + instant + size → draw list. Pure. `opts`: quality ("full" | "light" | "minimal"), calm (reduced motion), tokens
    * ({ fg, accent, surface } as #rrggbb), font (the skin's font stack), lang ("fr" | "en"), minText (px: the smallest text allowed, TV-scaled).
    */
+  /** The tokens of a frame: what the page gave (hex), else the base table (spec.ts `base`); `accent2` follows the accent and `celebrate` the text colour. */
+  function tokensFor(given: any): any {
+    var g = given || {}, B = SPEC.base, pick = function (k: string, d: string) { return HEX.test(g[k] || "") ? g[k] : d; };
+    var fg = pick("fg", B.fg), accent = pick("accent", B.accent);
+    return { fg: fg, accent: accent, surface: pick("surface", B.surface), accent2: pick("accent2", accent), celebrate: pick("celebrate", fg), danger: pick("danger", B.danger), warn: pick("warn", B.warn) };
+  }
   function frame(stateRaw: any, recipe: any, t: number, size: any, opts: any): any {
     opts = opts || {};
     var s = normState(stateRaw), w = Math.max(40, num(size && size.w, 40, 8192, 640)), h = Math.max(20, num(size && size.h, 20, 8192, 200));
     var qn = QUALITY[opts.quality] ? opts.quality : "full", Q = QUALITY[qn], calm = !!opts.calm;
-    var tokens = { fg: HEX.test((opts.tokens || {}).fg || "") ? opts.tokens.fg : "#ffffff", accent: HEX.test((opts.tokens || {}).accent || "") ? opts.tokens.accent : "#e8a23b", surface: HEX.test((opts.tokens || {}).surface || "") ? opts.tokens.surface : "#14171c" };
+    var tokens = tokensFor(opts.tokens);
     if (isScene(recipe)) return sceneFrame(s, recipe, t, size, opts, stateRaw, w, h, qn, calm, tokens);
     var ok = usable(recipe), rc = ok ? recipe : null, cx: any = { tokens: tokens, colors: rc && rc.colors && typeof rc.colors === "object" ? rc.colors : {}, font: typeof opts.font === "string" ? opts.font : "", lang: opts.lang === "fr" ? "fr" : "en", calm: calm, v: null as any, contract: rc ? rc.animateContract : SPEC.contract, mo: null as any, patterns: rc && rc.patterns && typeof rc.patterns === "object" ? rc.patterns : null };
     var g = s.genre, roles = GENRES[g], lay: any = {};
@@ -1256,7 +1263,7 @@ export function animateEngine(win: any, SPEC: any): void {
     var out: any = {};
     try {
       var cs = win.getComputedStyle(doc.documentElement), probe = doc.createElement("span"); doc.body.appendChild(probe);
-      var names: any = { fg: "--ov-fg", accent: "--ov-accent", surface: "--ov-surface" };
+      var names: any = { fg: "--ov-fg", accent: "--ov-accent", surface: "--ov-surface", accent2: "--ov-accent-2", celebrate: "--ov-celebrate", danger: "--ov-danger", warn: "--ov-warn" };
       for (var k in names) { var raw = cs.getPropertyValue(names[k]).trim(); if (raw) { probe.style.color = raw; var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(win.getComputedStyle(probe).color); if (m) out[k] = hex([+m[1]!, +m[2]!, +m[3]!]); } }
       out.font = cs.getPropertyValue("--ov-font").trim();
       doc.body.removeChild(probe);

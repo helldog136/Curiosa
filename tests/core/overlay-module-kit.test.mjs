@@ -17,11 +17,13 @@ test("tokens(query): the same values as the core page for every common style; em
   for (const text of ["light", "dark"]) for (const surface of ["transparent", "soft"]) for (const corners of ["round", "square"]) {
     const css = K.elementTokens(new URLSearchParams({ "ov-text": text, "ov-surface": surface, "ov-corners": corners }));
     const v = tokenValues({ text, background: surface, corners });
-    assert.equal(css, `:root{--ov-fg:${v["--ov-fg"]};--ov-surface:${v["--ov-surface"]};--ov-radius:${v["--ov-radius"]};--ov-border:${v["--ov-border"]}}`);
+    // (0.69.0) the four style tokens are exactly what they were, after the base layer of the other tokens
+    assert.ok(css.endsWith(`:root{--ov-fg:${v["--ov-fg"]};--ov-surface:${v["--ov-surface"]};--ov-radius:${v["--ov-radius"]};--ov-border:${v["--ov-border"]}}`));
+    assert.ok(css.startsWith("@layer ov-base{:root{--ov-accent:"));
   }
   assert.equal(K.elementTokens("ov-w=10"), "", "an address opened by hand: the module's own fallbacks apply");
   assert.equal(K.elementTokens("?ov-text=dark&ov-surface=weird"), K.elementTokens("ov-text=dark&ov-surface=transparent"), "an unknown surface is transparent");
-  assert.match(K.elementTokens("ov-text=light", '[data-ov-region="element"]'), /^\[data-ov-region="element"\]\{--ov-fg:#ffffff/);
+  assert.match(K.elementTokens("ov-text=light", '[data-ov-region="element"]'), /@layer ov-base\{\[data-ov-region="element"\]\{--ov-accent:.*\}\}\[data-ov-region="element"\]\{--ov-fg:#ffffff/);
   assert.equal(K.elementTokens("ov-text=light", "x}body{color:red"), "");
   assert.equal(K.elementTokens({ "ov-text": "dark" }).includes("#111111"), true, "a plain object works too");
 });
@@ -84,8 +86,35 @@ test("overlay.readable (advice): the 0.16.0 alerts bug (tokens written inline on
   assert.deepEqual(R.readabilityProblems('<html style="--ov-fg:#fff"><div data-ov-region="element" style="--ov-surface:#000" data-ov-part="panel">var(--ov-fg) var(--ov-surface)</div></html>'), [], "tokens on html or on the element node are right");
 });
 
+test("overlay.readable: a page that carries the core's animation engine draws its own text and panels from the tokens (nothing to report); any other page without var() is still reported", () => {
+  const drawn = `<!doctype html><html><body><div id="st" data-ov-part="panel"></div><script>${K.overlayKit.animateScript()}</script><script>var A=window.CuriosaAnimate;A.mount(document.getElementById("st"),{state:{genre:"gauge"}})</script></body></html>`;
+  assert.deepEqual(R.readabilityProblems(drawn), []);
+  assert.match(R.readabilityProblems(drawn.replace(/<script>[\s\S]*<\/script>/, "<script>var A={}</script>")).join(), /never reads var\(--ov-fg\)/, "the engine must really be in the page");
+  assert.match(R.readabilityProblems(drawn.replace(' data-ov-part="panel"', "")).join(), /no part is marked/, "the parts are still asked for");
+});
+
+test("appearance.literal (advice): a colour written as a value is reported; the five allowed cases and the tokens are not", () => {
+  const r = rule("appearance.literal");
+  assert.equal(r.level, "advice", "never refuses a module");
+  const found = (css) => R.appearanceLiterals(`<style>${css}</style>`);
+  assert.equal(found(".a{color:#ffffff;background:rgb(10,20,30)}").length, 2);
+  assert.equal(found(".a{color:var(--ov-fg);background:var(--ov-surface,#14171c);border:1px solid var(--ov-border,rgba(255,255,255,.3))}").length, 0, "tokens, with any fallback, are the right way");
+  assert.equal(found("@layer ov-base{:root{--ov-accent:#e8a23b}} :root{--ov-danger:#ff0000}").length, 0, "declaring a token is not a literal");
+  assert.equal(found("@media print{.a{color:#000;background:#fff}}").length, 0, "1 printing");
+  assert.equal(found("img.pic{background:#222} [data-ov-part=\"media\"]{background:#000} .thumb{border:1px solid #333}").length, 0, "2 the frame of a picture or a video");
+  assert.equal(found(".tw{background:#9146ff} .yt{color:#ff0000}").length, 0, "3 a third-party brand mark");
+  assert.equal(found(":root{--series-1:#4caf50;--chart-grid:#ccc;--data-a:rgb(1,2,3)}").length, 0, "4 the colours of data");
+  assert.equal(found(".veil{background:rgba(0,0,0,.4)} .glow{box-shadow:0 0 8px rgba(255,255,255,.5)}").length, 0, "5 a neutral veil of 50 % or less");
+  assert.equal(found(".veil{background:rgba(0,0,0,.8)}").length, 1, "a heavier black is a panel, it belongs to the surface token");
+  assert.equal(found(".v{background:rgba(20,20,20,.3)}").length, 1, "a tinted veil is not neutral");
+  assert.match(found(".g{color:var(--ov-accent,#9146ff)}").join(), /--ov-accent falls back on #9146ff, the base is #e8a23b/, "a fallback is the core's base value");
+  assert.equal(found(".g{color:var(--ov-accent,#E8A23B);background:var(--ov-danger,#f87171)}").length, 0);
+  assert.equal(R.appearanceLiterals(`<div style="color:#abcdef">x</div>`).length, 1, "inline styles are read too");
+  assert.equal(R.appearanceLiterals(`<script>el.style.color="#abcdef"</script>`).length, 0, "scripts are not read (advice, not a parser)");
+});
+
 // ── The modules repository, when it is next to the core ─────────────────────────────────────────────────────────────────────────────────────
-const KNOWN_UNREADABLE = ["alerts-overlay hype-train", "alerts-overlay session-counter", "sponsor-ticker premium", "stream-goals goal", "stream-goals subathon"];
+const KNOWN_UNREADABLE = ["sponsor-ticker premium"];
 const extras = [process.env.CURIOSA_EXTRAS_DIR].filter(Boolean).find((d) => fs.existsSync(path.join(d, "modules")));
 test("modules repository: every module that offers elements passes both advice rules, except the generative maze (it always plays)", { skip: extras ? false : "set CURIOSA_EXTRAS_DIR to the modules repository (or run `npm run test:extras`) to run it", timeout: 300000 }, async () => {
   const { loadModuleDir } = await import("../../testsupport/loader.mjs");
@@ -100,7 +129,7 @@ test("modules repository: every module that offers elements passes both advice r
   // rule reads the markup alone and also reports the countdown, whose markup says "0 days 0 hours…" until its script hides it. Those two are known; any other element fails.
   const IDLE_KNOWN = ["maze-overlay", "countdown"];
   assert.deepEqual(found.filter((f) => / overlay\.idle: /.test(f) && !IDLE_KNOWN.includes(f.split(" ")[0])), [], "a new element that paints something at rest");
-  // "Readable" (advice): five elements written after the readability advice do not read the tokens yet: a RATCHET, not a skip: the list may only shrink (fixing one makes this test ask for
+  // "Readable" (advice): one element written after the readability advice does not read the tokens yet (the four drawn by the core's animation engine are not in the list: the engine reads the tokens itself): a RATCHET, not a skip: the list may only shrink (fixing one makes this test ask for
   // it to be removed here), a new element that does not read them fails. They are the modules' to fix (a change in the modules repository).
   const unreadable = found.filter((f) => / overlay\.readable: /.test(f)).flatMap((f) => [...f.matchAll(/element "([^"]+)"/g)].map((m) => `${f.split(" ")[0]} ${m[1]}`));
   assert.deepEqual([...new Set(unreadable)].sort(), KNOWN_UNREADABLE, "elements whose text and panels do not read the readability tokens (var(--ov-fg), var(--ov-surface))");

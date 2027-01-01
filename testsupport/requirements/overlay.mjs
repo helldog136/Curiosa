@@ -162,14 +162,100 @@ const requirements = [
       return out;
     },
   },
+  {
+    id: "appearance.literal", level: "advice", group: "overlay",
+    title: "The colours of the element come from the tokens, not from the code",
+    what: "In each element page's CSS (style blocks and inline `style=`), a colour that is written as a value (`#e8a23b`, `rgb(…)`) instead of `var(--ov-…)`, and a `var(--ov-accent|danger|warn, …)` whose fallback is not the core's base value (core 0.69.0). Five cases are allowed and not counted: printing (`@media print`), the frame of a picture or a video, the colour of a third-party brand mark, the colours of data (`--data-*`, `--series-*`, `--chart-*`) and a neutral black or white veil (alpha 50 % or less).",
+    why: "The look of an overlay is the skin's: a colour written in the code does not follow it, and looks wrong beside it. The base of the core (`ctx.overlay.baseTokens`) already gives every token a value, so the element never needs its own.",
+    fix: "Write `var(--ov-accent, #e8a23b)` (the fallback is the core's base value), `var(--ov-danger)`, `var(--ov-warn)`, `var(--ov-muted)`, `var(--ov-bar-track)`, `var(--ov-celebrate)`, `var(--ov-accent-2)`; read them in a script with `getComputedStyle`. A colour that is really data or a brand mark stays as it is.",
+    async run(m) {
+      const decls = m.parsed?.ok ? m.parsed.manifest.overlayElements : null;
+      if (!decls?.length) return { na: "the module offers no overlay page element" };
+      await loadCore();
+      const out = [];
+      for (const d of decls) {
+        if (typeof m.definition?.overlayElements?.[d.id] !== "function") continue;
+        let html;
+        try { html = await Promise.race([idlePage(m, d), new Promise((_, rej) => setTimeout(() => rej(new Error("too slow")), 8000).unref())]); } catch { continue; }
+        if (typeof html !== "string") continue;
+        const found = appearanceLiterals(html);
+        if (found.length) out.push(`element "${d.id}": ${found.length} colour${found.length > 1 ? "s" : ""} written in the code instead of the tokens (first: ${found.slice(0, 3).join("; ")})`);
+      }
+      return out;
+    },
+  },
 ];
+
+/** Third-party brand colours (closed list): a mark of another service keeps its own colour. */
+const BRAND_COLOURS = new Set(["#9146ff", "#772ce8", "#ff0000", "#cc0000", "#5865f2", "#53fc18", "#1da1f2", "#1877f2", "#ff4500", "#ee1d52", "#69c9d0", "#1db954", "#ffdd00", "#f96854"]);
+const MEDIA_SELECTOR = /\b(img|video|canvas|iframe|svg|picture|audio)\b|\[data-ov-part=["']?(media|image|video|cover|thumb|avatar|logo)|\.(media|image|video|cover|thumb|avatar|logo|poster)\b/i;
+/** The base value of the tokens a fallback is written for (overlays/baseTokens.ts `BASE_HEX`). */
+const BASE_FALLBACKS = { "--ov-accent": "#e8a23b", "--ov-danger": "#f87171", "--ov-warn": "#fbbf24" };
+
+const stripBlock = (css, head) => {
+  let out = css, at;
+  while ((at = out.search(head)) !== -1) {
+    const open = out.indexOf("{", at);
+    if (open === -1) break;
+    let depth = 0, i = open;
+    for (; i < out.length; i++) { if (out[i] === "{") depth++; else if (out[i] === "}" && --depth === 0) break; }
+    out = out.slice(0, at) + out.slice(i + 1);
+  }
+  return out;
+};
+const hex6 = (h) => { const v = h.toLowerCase(); return v.length === 4 ? "#" + v.slice(1).split("").map((c) => c + c).join("") : v; };
+
+/** The colours an element page writes in its CSS instead of reading a token, with the five allowed cases left out (exported for tests). Each entry reads `value in selector`. */
+export function appearanceLiterals(html) {
+  const code = String(html);
+  const css = [...code.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n")
+    + "\n" + [...code.matchAll(/\bstyle="([^"]*)"/gi)].map((m) => `x{${m[1]}}`).join("\n");
+  let body = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  body = stripBlock(body, /@media\s+print\b/);      // allowed case 1: printing
+  body = stripBlock(body, /@layer\s+ov-base\b/);    // the core's own base layer
+  const found = [];
+  for (const [, selector, decl] of body.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+    const sel = selector.trim().replace(/\s+/g, " ");
+    for (const one of decl.split(";")) {
+      const at = one.indexOf(":");
+      if (at === -1) continue;
+      const name = one.slice(0, at).trim().toLowerCase(), raw = one.slice(at + 1).trim();
+      if (!name || name.startsWith("--ov-")) continue;          // declaring a token is what an element is asked to do
+      if (/^--(data|series|chart)-/.test(name)) continue;       // allowed case 4: colours of data
+      if (/^(content|font|font-family|transition|animation|grid|counter)/.test(name)) continue;
+      let value = raw.replace(/url\([^)]*\)/g, "");
+      for (const [, token, fallback] of value.matchAll(/var\(\s*(--ov-[a-z0-9-]+)\s*,\s*(#[0-9a-f]{3,8})\s*\)/gi)) {
+        const base = BASE_FALLBACKS[token.toLowerCase()];
+        if (base && hex6(fallback) !== base) found.push(`${token} falls back on ${fallback}, the base is ${base} in ${sel.slice(0, 40)}`);
+      }
+      value = value.replace(/var\(\s*--ov-[a-z0-9-]+\s*(?:,\s*(?:#[0-9a-f]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\)|[a-z]+))?\s*\)/gi, "");
+      const literals = value.match(/#[0-9a-f]{3,8}\b|\brgba?\([^)]*\)|\bhsla?\([^)]*\)/gi) ?? [];
+      for (const lit of literals) {
+        const low = lit.toLowerCase().replace(/\s+/g, "");
+        if (MEDIA_SELECTOR.test(sel)) continue;                                   // allowed case 2: the frame of a picture or a video
+        if (lit[0] === "#" && BRAND_COLOURS.has(hex6(lit))) continue;               // allowed case 3: a third-party brand mark
+        const rgb = /^rgba?\((\d+),(\d+),(\d+)(?:[,/]([\d.]+%?))?\)$/.exec(low);
+        if (rgb) {                                                                   // allowed case 5: a neutral black or white veil (alpha 50 % or less)
+          const neutral = (rgb[1] === rgb[2] && rgb[2] === rgb[3]) && (rgb[1] === "0" || rgb[1] === "255");
+          const a = rgb[4] === undefined ? 1 : rgb[4].endsWith("%") ? parseFloat(rgb[4]) / 100 : parseFloat(rgb[4]);
+          if (neutral && a <= 0.5) continue;
+        }
+        found.push(`${lit} in ${sel.slice(0, 40)}`);
+      }
+    }
+  }
+  return found;
+}
 
 /** Static checks of an element page against the look of the core (exported for tests). */
 export function readabilityProblems(html) {
   const out = [];
   const code = String(html);
-  if (!/var\(\s*--ov-fg\b/.test(code)) out.push("its text never reads var(--ov-fg): a skin or the readability default cannot set the text colour");
-  if (!/var\(\s*--ov-surface\b/.test(code)) out.push("its panels never read var(--ov-surface): a skin or the readability default cannot give them a background");
+  // (0.69.0) A page that carries the core's animation engine (`ctx.overlay.animateScript()`, which installs `window.CuriosaAnimate`) is painted by it: the engine reads
+  // the tokens itself (`--ov-fg`, `--ov-surface`, `--ov-accent`, with the base of the core as fallback) and draws on a canvas, so the markup has no `var()` to show.
+  const drawnByKit = /CuriosaAnimate\s*=\s*\{/.test(code);
+  if (!drawnByKit && !/var\(\s*--ov-fg\b/.test(code)) out.push("its text never reads var(--ov-fg): a skin or the readability default cannot set the text colour");
+  if (!drawnByKit && !/var\(\s*--ov-surface\b/.test(code)) out.push("its panels never read var(--ov-surface): a skin or the readability default cannot give them a background");
   if (!/data-ov-part=/.test(code)) out.push("no part is marked with data-ov-part: the core cannot reach the panel and the texts");
   for (const tag of code.match(/<(?!html\b)[a-z][a-z0-9-]*\b[^>]*\bstyle="[^"]*--ov-[^"]*"[^>]*>/gi) ?? []) {
     if (/data-ov-region="element"/.test(tag)) continue;

@@ -8,6 +8,7 @@ import { frameLayout, type FrameLayout } from "./layout";
 import type { OverlayPageData, PageElement } from "./model";
 import { checkOptions } from "./options";
 import { moduleSurface } from "./tokens";
+import { customSiteAccent } from "./siteAccent";
 import { effectiveTextScale, tvFactor, tvSide } from "./textScale";
 
 /**
@@ -30,6 +31,7 @@ export type ResolvedElement = {
 
 export async function resolvePage(page: OverlayPageData, opts: { lang: string; defaultLocale: string }): Promise<ResolvedElement[]> {
   const active = await getActiveInstances();
+  const accent = await customSiteAccent();
   const labeler = await getInstanceLabeler(opts.lang, opts.defaultLocale);
   const one = async (el: PageElement): Promise<ResolvedElement> => {
     const a = active.find((x) => x.instance.key === el.instance);
@@ -53,7 +55,7 @@ export async function resolvePage(page: OverlayPageData, opts: { lang: string; d
       if (answer === null || answer === undefined) return { el, title, status: "failed", reason: "empty", layout };
       const base = parseAddress(answer);
       if (!base) return { el, title, status: "failed", reason: "address", layout };
-      const input = { decl, layout, style: page.style, options, lang: opts.lang, ...(decl.tvScale ? { tv: tvFactor(tvSide(page), percent, layout.scale) } : {}) };
+      const input = { decl, layout, style: page.style, options, lang: opts.lang, accent, ...(decl.tvScale ? { tv: tvFactor(tvSide(page), percent, layout.scale) } : {}) };
       return { el, title, status: "ok", layout, follows: decl.followsStyle, src: finalAddress(base, input), ...(decl.demo ? { demoSrc: finalAddress(base, input, true) } : {}) };
     } catch (error) {
       // Le message d'un module peut contenir une adresse secrète : on ne journalise que sa nature.

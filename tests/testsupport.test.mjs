@@ -27,7 +27,7 @@ test("un module conforme réussit toutes les exigences (aucune en échec, aucune
   assert.equal(report.summary.ok, true);
   // « neutrality.clean » est sautée sans liste de neutralité, vérifiée (et réussie) avec : les deux sont corrects.
   const notPassed = report.results.filter((r) => r.status !== "pass" && r.id !== "neutrality.clean" && !(r.group === "skin" && r.status === "na")).map((r) => `${r.id}:${r.status}`);
-  assert.deepEqual(notPassed.sort(), ["compat.minCoreAdvice:na", "manifest.imageHosts:na", "manifest.inertCollections.unused:na", "manifest.inertCollections:na", "manifest.previews:na", "overlay.elements:na", "overlay.idle:na", "overlay.readable:na", "srp.single:na"]);
+  assert.deepEqual(notPassed.sort(), ["appearance.literal:na", "compat.minCoreAdvice:na", "manifest.imageHosts:na", "manifest.inertCollections.unused:na", "manifest.inertCollections:na", "manifest.previews:na", "overlay.elements:na", "overlay.idle:na", "overlay.readable:na", "srp.single:na"]);
   // avec un voisin sans rapport, « un propriétaire par donnée » est vérifié et réussit
   void other;
   assert.equal(status(await checkModule(dir, { siblings: [path.join(path.dirname(other), "full-mod")] }), "srp.single").status, "pass");
@@ -139,6 +139,7 @@ const FAULTS = {
   // (core 0.24.0) An element page that says "no data" in a box at rest, and writes its tokens inline on an inner node (the 0.16.0 alerts bug).
   "overlay.idle": (f) => overlayElement(f, '<div style="background:#222;padding:12px" data-ov-part="panel">Aucune donnée</div>'),
   "overlay.readable": (f) => overlayElement(f, '<div id="stage" style="--ov-fg:#fff"><div data-ov-part="card" hidden></div></div>'),
+  "appearance.literal": (f) => overlayElement(f, '<div data-ov-part="panel" style="color:#abcdef;background:#123456" hidden>Texte</div>'),
   "admin.ergonomics": (f) => editManifest(f, (m) => { m.settings[0].label.fr = "Titre de la page :"; }), // avec une base vide : le NOUVEL écart (R10) échoue
   "i18n.complete": (f) => editManifest(f, (m) => { m.description = "A plain English description without a language"; }), // a plain string has no language: a NEW gap fails
   "i18n.complete.known": (f) => editManifest(f, (m) => { m.description = "A plain English description without a language"; }), // a known gap (listed in the baseline) is advice

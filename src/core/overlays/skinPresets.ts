@@ -1,3 +1,4 @@
+import { BASE_ACCENT } from "./baseTokens";
 import { parseColor } from "../skins/colorParse";
 import { lengthPx } from "./skinTokens";
 
@@ -44,7 +45,7 @@ function parseOne(v: string, names: readonly string[], opts: { cut?: boolean; co
   const parts = v.trim().split(/\s+(?![^(]*\))/);
   const name = parts.shift() ?? "";
   if (!names.includes(name)) return null;
-  let cut = 14, color = "var(--ov-accent, #e8a23b)", flush = false;
+  let cut = 14, color = `var(--ov-accent, ${BASE_ACCENT})`, flush = false;
   for (const p of parts) {
     if (opts.flush && p === "flush" && !flush) { flush = true; continue; }
     const px = lengthPx(p);

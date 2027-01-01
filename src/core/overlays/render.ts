@@ -138,6 +138,8 @@ export type RenderInput = {
   nonce: string;
   /** Adresse de l'interrogation légère (état). */
   stateUrl: string;
+  /** (0.69.0) The accent of the site when the person changed it (siteAccent.ts): the base `--ov-accent` of the page. */
+  accent?: string | null;
   /** Mise à l'échelle de la scène pour une fenêtre plus petite que la page (aperçu dans l'administration) : jamais dans OBS. */
   fit?: boolean;
   /** (0.8.0) The overlay skin the page wears now (null: the common style), and whether the page should keep polling quickly because a context drives the skin. */
@@ -174,7 +176,7 @@ export function renderPage(i: RenderInput): string {
   const head = (title: string) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>${esc(title)}</title>`;
   const script = `<script nonce="${i.nonce}">window.__ov=${jsonForScript(cfg)};${fontsOn ? fontsPollScript(poll) : poll}</script>`;
   if (!page.active) {
-    return `<!doctype html><html lang="${esc(i.lang)}" data-ov-region="page"><head>${head(page.name)}<style nonce="${i.nonce}">${BASE_CSS}${tokensCss(page.style)}</style></head><body data-ov-part="page">${i.test ? `<div class="off" data-ov-part="empty">${esc(t("overlay.page.disabled"))}</div>` : ""}${script}</body></html>`;
+    return `<!doctype html><html lang="${esc(i.lang)}" data-ov-region="page"><head>${head(page.name)}<style nonce="${i.nonce}">${BASE_CSS}${tokensCss(page.style, ":root", { accent: i.accent })}</style></head><body data-ov-part="page">${i.test ? `<div class="off" data-ov-part="empty">${esc(t("overlay.page.disabled"))}</div>` : ""}${script}</body></html>`;
   }
   const pageSide = { style: page.style, skin: !!(i.skin || page.look?.skin || page.look?.byContext?.enabled) };
   const sheets: string[] = [];
@@ -196,7 +198,7 @@ export function renderPage(i: RenderInput): string {
   void OV_PARTS;
   const looks = sheets.length ? `<script nonce="${i.nonce}">${LOOK_SCRIPT(sheets)}</script>` : "";
   const own = page.style.background === "opaque" && i.elements.some((r) => r.status === "ok" && r.follows) ? `<script nonce="${i.nonce}">${OWNER_SCRIPT(ownerSurfaceCss(page.style))}</script>` : "";
-  return `<!doctype html><html lang="${esc(i.lang)}" data-ov-region="page"${i.test ? ' data-test="1"' : ""}><head>${head(page.name)}<style nonce="${i.nonce}">${BASE_CSS}${tokensCss(page.style)}</style></head><body data-ov-part="page"><div class="stage" style="width:${page.width}px;height:${page.height}px">${frames}</div>${script}${own}${looks}</body></html>`;
+  return `<!doctype html><html lang="${esc(i.lang)}" data-ov-region="page"${i.test ? ' data-test="1"' : ""}><head>${head(page.name)}<style nonce="${i.nonce}">${BASE_CSS}${tokensCss(page.style, ":root", { accent: i.accent })}</style></head><body data-ov-part="page"><div class="stage" style="width:${page.width}px;height:${page.height}px">${frames}</div>${script}${own}${looks}</body></html>`;
 }
 
 /** Ensemble des chemins d'iframes à autoriser (pour la politique de sécurité). */
