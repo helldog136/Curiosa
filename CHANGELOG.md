@@ -7,6 +7,38 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.69.0 — 2027-01-01
+
+**En bref.** L'administration s'installe comme une application sur un téléphone, une carte du tableau de bord signale quand le site ne peut pas envoyer d'e-mails, et la page E-mail dit clairement où vous en êtes. Côté overlays, tout ce qui s'affiche vient maintenant du skin, avec une valeur de secours du cœur quand un skin est ancien ou incomplet.
+
+**In short.** The administration can be installed as an app on a phone, a dashboard card says when the site cannot send e-mails, and the E-mail page tells you clearly where you stand. On overlays, everything that is drawn now comes from the skin, with a fallback from the core when a skin is old or incomplete.
+
+### Nouveautés
+
+- **L'administration s'installe comme une application.** Depuis Mon compte, « Installer sur cet appareil » la place sur l'écran d'accueil d'un téléphone. Elle reste réservée à l'administration et ne garde rien hors connexion ; pas encore de notifications.
+- **(English) The administration installs as an app.** From My account, "Install on this device" puts it on a phone's home screen. It stays for the administration only and keeps nothing offline; no notifications yet.
+- **Le tableau de bord dit quand le site ne peut pas envoyer d'e-mails.** Une carte « L'e-mail du site n'est pas réglé » apparaît quand des modules installés envoient des e-mails et que le site n'a pas de serveur d'e-mail, avec un bouton pour le régler. Elle disparaît une fois réglé.
+- **(English) The dashboard says when the site cannot send e-mails.** A card "Site e-mail is not set up" appears when installed modules send e-mails and the site has no e-mail server, with a button to set it up. It goes away once set up.
+- **La page E-mail montre où vous en êtes.** Une carte dit « Configuré » ou « Dégradé » (le dernier test a échoué, avec la raison), avec un seul bouton « Modifier ». Un test qui échoue dit pourquoi, et une erreur s'écrit sous son champ.
+- **(English) The E-mail page shows where you stand.** A card says "Configured" or "Degraded" (the last test failed, with the reason), with a single "Edit" button. A failed test says why, and an error is written under its field.
+- **Le bouton de test e-mail a sa propre limite.** Il ne consomme plus celle des messages de sécurité (connexion, invitation).
+- **(English) The e-mail test button has its own allowance.** It no longer uses the allowance of security messages (sign-in, invitation).
+- **Les overlays suivent le skin, toujours.** Chaque couleur, police et forme a une valeur de base du cœur : un skin ancien ou incomplet ne laisse plus de trou, et sans skin l'aspect est celui du skin par défaut. Une jauge immobile prend aussi un skin choisi après son premier affichage.
+- **(English) Overlays always follow the skin.** Every colour, font and shape has a base value from the core: an old or incomplete skin no longer leaves a gap, and with no skin the look is the default skin's. A still gauge also takes a skin chosen after it was first shown.
+
+### Pour les développeurs
+
+- **Jetons de base des overlays.** Tous les jetons `--ov-*` ont une valeur de base (`docs/OVERLAY-SKINS.md`), dans une couche CSS que le skin et l'élément écrasent toujours. `ctx.overlay.tokens(query)` l'écrit avant les quatre jetons du style commun (inchangés) ; `ctx.overlay.baseTokens` donne la table.
+- Sept jetons facultatifs s'ajoutent : `--ov-accent-2`, `--ov-celebrate`, `--ov-bar-track`, `--ov-danger`, `--ov-warn`, `--ov-font-mono`, `--ov-shape-cut` (un skin qui en règle un demande `minCore` 0.69.0). Les recettes d'animation lisent aussi `@accent2`, `@celebrate`, `@danger`, `@warn`.
+- **(English)** Base tokens of overlays. Every `--ov-*` token has a base value (`docs/OVERLAY-SKINS.md`), in a CSS layer that a skin and the element always override. `ctx.overlay.tokens(query)` writes it before the four tokens of the common style (unchanged); `ctx.overlay.baseTokens` gives the table.
+- **(English)** Seven optional tokens are added: `--ov-accent-2`, `--ov-celebrate`, `--ov-bar-track`, `--ov-danger`, `--ov-warn`, `--ov-font-mono`, `--ov-shape-cut` (a skin that sets one asks for `minCore` 0.69.0). Animation recipes also read `@accent2`, `@celebrate`, `@danger`, `@warn`.
+- Le contrôle de module `appearance.literal` (conseil) signale une couleur écrite dans le code d'un élément au lieu d'un jeton, sauf cinq cas (impression, cadre d'image ou de vidéo, marque tierce, couleurs de données ou d'illustration, voile neutre). `overlay.readable` reconnaît une page dessinée par le moteur d'animation du cœur.
+- **(English)** The module check `appearance.literal` (advice) reports a colour written in an element's code instead of a token, except five cases (printing, picture or video frame, third-party mark, data or artwork colours, neutral veil). `overlay.readable` recognises a page drawn by the core's animation engine.
+- Un skin dont `defaults.background` a des rayures ou un dégradé de hauteur limitée doit demander `minCore` 0.68.0 ; relu à l'installation d'une mise à jour, cela reste un simple avertissement. Les guides `BACKGROUND.md` et `POLICES.md` existent en anglais.
+- **(English)** A skin whose `defaults.background` has stripes or a height-limited gradient must ask for `minCore` 0.68.0; when an installed skin is read again it stays a simple warning. The `BACKGROUND.md` and `POLICES.md` guides exist in English.
+- Une application installable : `docs/ADMIN-APP.md` (portée, https, icônes, un service worker qui ne garde rien). Le test contre le catalogue tourne dans la CI sur une version épinglée (`tests/extras-pin.json`) ; en local, `npm run test:extras`.
+- **(English)** An installable app: `docs/ADMIN-APP.md` (scope, https, icons, a service worker that keeps nothing). The test against the catalogue runs in CI on a pinned version (`tests/extras-pin.json`); locally, `npm run test:extras`.
+
 ## 0.68.0 — 2026-12-26
 
 **En bref.** Les assistants IA sont réunis dans une seule liste, et un ancien assistant qui agit sans demander est visible dans Mon compte, où l'on peut lui redemander de demander d'abord. Depuis Mon compte, un ancien assistant ne peut plus passer de « demander » à « agir ». Aucun droit déjà acquis n'est retiré.
