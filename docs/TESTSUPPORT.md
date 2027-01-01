@@ -201,6 +201,7 @@ Chaque fiche : ce qui est vérifié, pourquoi, comment corriger. L'identifiant e
 | [`overlay.elements`](#overlayelements) | obligatoire | Declared overlay elements are served, with valid addresses |
 | [`overlay.idle`](#overlayidle) | conseil | An element with nothing to say is invisible on stream |
 | [`overlay.readable`](#overlayreadable) | conseil | The look of the page reaches every part of the element |
+| [`appearance.literal`](#appearanceliteral) | conseil | The colours of the element come from the tokens, not from the code |
 | [`routes.methods`](#routesmethods) | obligatoire | Les routes n'écrivent que sur demande explicite (POST) |
 | [`routes.size`](#routessize) | obligatoire | Les routes bornent la taille de ce qu'elles reçoivent |
 | [`routes.redirect`](#routesredirect) | obligatoire | Aucune redirection vers un site extérieur |
@@ -237,7 +238,7 @@ Chaque fiche : ce qui est vérifié, pourquoi, comment corriger. L'identifiant e
 | [`dashboard.valid`](#dashboardvalid) | obligatoire | Ce que le module propose au tableau de bord est complet et valide |
 | [`dashboard.coreLinkRight`](#dashboardcorelinkright) | conseil | Une tâche, une action ou une carte qui mène à une page du cœur déclare le droit qu'elle demande |
 
-49 exigences obligatoires et 39 conseils.
+49 exigences obligatoires et 40 conseils.
 
 ### Le fichier module.json
 
@@ -680,6 +681,14 @@ Chaque fiche : ce qui est vérifié, pourquoi, comment corriger. L'identifiant e
 - **Ce qui est vérifié.** An element that follows the common style reads `--ov-fg` and `--ov-surface` (with a fallback), marks its parts with `data-ov-part`, and declares its own `--ov-*` tokens only on `:root` or on the `data-ov-region="element"` node, never inline on another node.
 - **Pourquoi.** A skin, the "Opaque" background and the readability default of a page reach `:root` and the element node. A token written inline on an inner node (the 0.16.0 alerts bug) hides them from everything inside: white text with no background over a bright game.
 - **Comment corriger.** Use `ctx.overlay.tokens(query)` (core 0.24.0) for the `:root` rule, or put your tokens on `[data-ov-region="element"]`; draw backgrounds with `var(--ov-surface, …)` and text with `var(--ov-fg, …)` on parts named `panel`, `card`, `title`, `text`…
+
+#### `appearance.literal`
+
+**The colours of the element come from the tokens, not from the code** — niveau : **conseil**
+
+- **Ce qui est vérifié.** In each element page's CSS (style blocks and inline `style=`), a colour that is written as a value (`#e8a23b`, `rgb(…)`) instead of `var(--ov-…)`, and a `var(--ov-accent|danger|warn, …)` whose fallback is not the core's base value (core 0.69.0). Five cases are allowed and not counted: printing (`@media print`), the frame of a picture or a video, the colour of a third-party brand mark, the colours of data (`--data-*`, `--series-*`, `--chart-*`) and a neutral black or white veil (alpha 50 % or less).
+- **Pourquoi.** The look of an overlay is the skin's: a colour written in the code does not follow it, and looks wrong beside it. The base of the core (`ctx.overlay.baseTokens`) already gives every token a value, so the element never needs its own.
+- **Comment corriger.** Write `var(--ov-accent, #e8a23b)` (the fallback is the core's base value), `var(--ov-danger)`, `var(--ov-warn)`, `var(--ov-muted)`, `var(--ov-bar-track)`, `var(--ov-celebrate)`, `var(--ov-accent-2)`; read them in a script with `getComputedStyle`. A colour that is really data or a brand mark stays as it is.
 
 ### Les routes (formulaires et envois)
 

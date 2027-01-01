@@ -53,6 +53,15 @@ export const OV_TOKEN_DEFS: readonly OvTokenDef[] = [
   { name: "--ov-fg-on-light", type: "color", group: "color", fallback: "#111111", doc: "(0.21.0) Text colour the skin wants on a light panel." },
   { name: "--ov-fg-on-dark", type: "color", group: "color", fallback: "#ffffff", doc: "(0.21.0) Text colour the skin wants on a dark panel." },
   { name: "--ov-outline", type: "color", group: "color", fallback: "opposite of the text", doc: "(0.21.0) Colour of the text outline." },
+  // (core 0.69.0) Optional, additive: what the elements use for their second colour, celebrations, bar tracks, alerts, code and cut corners. Absent: the
+  // core's base value (baseTokens.ts, the values of the default skin), so a skin written before 0.69.0 keeps working and never has to repeat them.
+  { name: "--ov-accent-2", type: "color", group: "color", fallback: "--ov-accent", doc: "(0.69.0) Second accent colour (secondary bars, gradients)." },
+  { name: "--ov-celebrate", type: "color", group: "color", fallback: "--ov-fg", doc: "(0.69.0) Colour of celebration effects (sparks, confetti)." },
+  { name: "--ov-bar-track", type: "color", group: "color", fallback: "--ov-fg at 20 %", doc: "(0.69.0) Empty part of a progress bar." },
+  { name: "--ov-danger", type: "color", group: "color", fallback: "#f87171", doc: "(0.69.0) Colour of a failure or a level that needs attention." },
+  { name: "--ov-warn", type: "color", group: "color", fallback: "#fbbf24", doc: "(0.69.0) Colour of a warning." },
+  { name: "--ov-font-mono", type: "font", group: "typography", fallback: "system monospace", doc: "(0.69.0) Font of counters and codes (system fonts only)." },
+  { name: "--ov-shape-cut", type: "length", group: "shape", min: 4, max: 28, fallback: "14px", doc: "(0.69.0) Size of the cut corners of a cut-corner frame." },
 ] as const;
 
 export const OV_TOKEN_BY_NAME: ReadonlyMap<string, OvTokenDef> = new Map(OV_TOKEN_DEFS.map((d) => [d.name, d]));

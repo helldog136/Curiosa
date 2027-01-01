@@ -71,12 +71,33 @@ The vocabulary is **closed** and each value is checked by its type (`src/core/ov
 | `--ov-surface-solid` (0.22.0) | colour | the skin's solid panel ("Readable everywhere" with the skin's colours) | `--ov-surface` made solid |
 | `--ov-fg-on-light`, `--ov-fg-on-dark` (0.22.0) | colour | the text the skin wants on a light / a dark panel ("Auto" text) | `#111111` / `#ffffff` |
 | `--ov-outline` (0.22.0) | colour | colour of the text outline of the appearance kit | the opposite of the text |
+| `--ov-accent-2` (0.69.0) | colour | second accent (secondary bars, gradients) | `--ov-accent` |
+| `--ov-celebrate` (0.69.0) | colour | colour of celebration effects (sparks, confetti) | `--ov-fg` |
+| `--ov-bar-track` (0.69.0) | colour (translucent allowed) | empty part of a progress bar | `--ov-fg` at 20 % |
+| `--ov-danger`, `--ov-warn` (0.69.0) | colour | a failure or a level that needs attention; a warning | `#f87171`, `#fbbf24` |
+| `--ov-font-mono` (0.69.0) | system font stack ending with a generic family | counters and codes | the system monospace stack |
+| `--ov-shape-cut` (0.69.0) | length 4 to 28 px | size of the cut corners of a cut-corner frame | 14 px |
 
 **The five kit tokens (core 0.22.0) are optional and additive (still contract 3).** A skin that uses one sets `"minCore": "0.22.0"`: an older core reads `minCore` before the tokens and refuses the skin as "needs a newer core", never as "unknown token". Checks: `--ov-fg` over `--ov-surface-soft` and over `--ov-surface-solid`, `--ov-fg-on-light` over white and `--ov-fg-on-dark` over black, all at 4.5:1 in the worst case. Without them the core derives the same values (`skinColors` in `src/core/overlays/skinSheet.ts`), so the 14 skins of the repository work unchanged.
 
 **Skin per element and site retouches (core 0.22.0).** An element may wear another skin than its page (`elements[].skin`: absent = the page's, `null` = none); it keeps it when the page changes skin per context. The page's skin may be **retouched for this site** (`look.tweaks`: accent, panel colour, font among closed system stacks, corners): the retouch is written over the skin's tokens and before its rules, the text colour is corrected when a panel colour would drop below 4.5:1, and the installed skin is never changed. Retouches apply to the page's skin only, never to an element's own skin. Priority, from the weakest: module fallback < skin < site retouch < page style < element style.
 
-Elements should still read every token with a fallback (`var(--ov-font, system-ui)`), like the first four. A token the skin does not define maps to nothing, so the element keeps its own look.
+**Base tokens (core 0.69.0): the look never depends on the skin being complete.** Every token above has a value even when the skin does not define it, and even when no skin is worn: the core injects a **base** taken from its default skin (`basic`), in a CSS layer (`@layer ov-base`, `src/core/overlays/baseTokens.ts`). It reaches the core page, every element that asks for `ctx.overlay.tokens(query)`, and, under a skin, the tokens that skin leaves out. A skin only ever **overrides** it; an element's own `:root` rule and the skin always win over the layer, whatever the order or the specificity. So a skin written before 0.69.0 (it defines 11 tokens, say) keeps working: the tokens it does not know, including the seven added in 0.69.0, take the base. The accent of the site, when the person changed it, is the base accent; a skin's accent wins over it.
+
+| Base token | Value |
+| --- | --- |
+| `--ov-accent`, `--ov-accent-fg` | `#e8a23b`, `#111111` (the accent of the site when customised) |
+| `--ov-accent-2`, `--ov-celebrate` | `var(--ov-accent)`, `var(--ov-fg)` |
+| `--ov-muted`, `--ov-bar-track` | `--ov-fg` at 78 %, at 20 % |
+| `--ov-danger`, `--ov-warn` | `#f87171`, `#fbbf24` |
+| `--ov-border-width`, `--ov-shadow`, `--ov-text-shadow`, `--ov-space`, `--ov-shape-cut`, `--ov-surface-image` | `1px`, `none`, `none`, `0.7em`, `14px`, `none` |
+| `--ov-font`, `--ov-font-heading`, `--ov-font-mono` | the system sans stack, `var(--ov-font)`, the system monospace stack |
+| `--ov-weight`, `--ov-weight-heading`, `--ov-tracking`, `--ov-heading-transform` | `400`, `600`, `0`, `none` |
+| `--ov-anim`, `--ov-anim-duration` | `none`, `0.6s` |
+
+The four style tokens (`--ov-fg`, `--ov-surface`, `--ov-radius`, `--ov-border`) are not in the base: they come from the common style and are unchanged. The five derived ones (`--ov-surface-soft`, `--ov-surface-solid`, `--ov-fg-on-light`, `--ov-fg-on-dark`, `--ov-outline`) stay derived from the skin's own surface and text. The seven tokens of 0.69.0 are **optional and additive**: a skin that sets one writes `"minCore": "0.69.0"` (an older core reads `minCore` first and refuses the skin as "needs a newer core"); a skin that sets none needs nothing. Not yet read by the animation engine: `--ov-bar-track`, `--ov-weight` and `--ov-shape-cut` (they exist in the vocabulary and the base; the engine keeps its own values for now).
+
+Elements should still read every token with a fallback, and the fallback is **the base value** (`var(--ov-accent, #e8a23b)`, `var(--ov-font, system-ui)`), like the first four. With `ctx.overlay.tokens(query)` the token is always defined; the fallback is only for a page opened by hand. The module check `appearance.literal` (advice) reports a colour written in the code instead of a token.
 
 **Readability (>= 4.5:1).** `--ov-fg` over `--ov-surface` is judged in the worst case: a translucent surface is composited over white AND over black. `--ov-muted` over the surface and `--ov-accent-fg` over `--ov-accent` too. A transparent surface (alpha below 0.2) requires `--ov-text-shadow`, and the text must contrast with the shadow colour. A rule of the sheet that sets both `color` and a background colour must also reach 4.5:1, and text colours below 70 % opacity are refused.
 

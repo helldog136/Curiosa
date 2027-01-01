@@ -1,5 +1,6 @@
 // Overlay appearance depth (core 0.21.0): readability default of a page, skin per element, site retouches of a skin, the optional kit tokens of skin
 // contract 3. Migration: every fixture page renders byte for byte as with 0.20.0; real Chromium checks of the layers' priority.
+import { withoutBase } from "../helpers/ovBase.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -25,7 +26,7 @@ test("migration: the 96 fixture pages (styles, skins, element looks, test mode) 
   const golden = JSON.parse(fs.readFileSync("tests/fixtures/overlays/render-0.20.0.json", "utf8"));
   assert.equal(golden.core, "0.20.0");
   assert.equal(Object.keys(golden.hashes).length, CASES.length);
-  for (const c of CASES) assert.equal(sha(renderCase(R, makeTranslator, c)), golden.hashes[c.id], c.id);
+  for (const c of CASES) assert.equal(sha(withoutBase(renderCase(R, makeTranslator, c))), golden.hashes[c.id], c.id);
 });
 
 test("migration: stored data of 0.20.0 reads the same (no readability default, no element skin, no retouch); unknown values are dropped", () => {

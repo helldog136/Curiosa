@@ -24,7 +24,9 @@ export type RecipeCheck = { ok: boolean; recipe: Record<string, unknown> | null;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const NAME = /^[a-z][a-z0-9-]{0,20}$/;
-const TOKEN_REFS = new Set(["fg", "accent", "surface"]);
+const TOKEN_REFS = new Set(["fg", "accent", "surface", "accent2", "celebrate", "danger", "warn"]);
+/** The three names a recipe's `colors` may never redefine (the ones of contracts 1 to 5); a colour already called `danger` in an installed recipe stays valid and stays the recipe's own. */
+const RESERVED_COLOR_NAMES = new Set(["fg", "accent", "surface"]);
 const TOP_KEYS = new Set(["animateContract", "animateMinContract", "colors", "genres", "effects", "motion", "patterns", "$comment"]);
 /** Parameters added by contract 2: a contract-1 recipe does not know them (an unknown parameter, as before). */
 const CONTRACT2_PARAMS = new Set(["spring", "duration"]);
@@ -65,7 +67,7 @@ export function checkAnimation(raw: unknown, patterns: ReadonlyMap<string, Patte
   const colors: Record<string, string> = {};
   if (r.colors !== undefined) {
     if (!r.colors || typeof r.colors !== "object" || Array.isArray(r.colors) || Object.keys(r.colors).length > 16) err("shape", "colors");
-    else for (const [k, v] of Object.entries(r.colors as Record<string, unknown>)) { if (!NAME.test(k) || TOKEN_REFS.has(k) || typeof v !== "string" || !HEX.test(v)) err("color", `colors.${k}`); else colors[k] = v.toLowerCase(); }
+    else for (const [k, v] of Object.entries(r.colors as Record<string, unknown>)) { if (!NAME.test(k) || RESERVED_COLOR_NAMES.has(k) || typeof v !== "string" || !HEX.test(v)) err("color", `colors.${k}`); else colors[k] = v.toLowerCase(); }
   }
   const colorOk = (v: unknown): boolean => typeof v === "string" && (HEX.test(v) || (v.startsWith("@") && (TOKEN_REFS.has(v.slice(1)) || v.slice(1) in colors)));
   /** The colour as #rrggbb when it can be known at install (a token reference cannot: the page's tokens are checked by their own rules). */
