@@ -39,9 +39,9 @@ export async function checkPersonalAction(address: string, code?: string): Promi
   return { ok: true, address: r.address, name: r.name, offers: r.offers.map(offerView), refused: r.refused.map((x) => ({ id: x.id, text: why(x.reason, x.id, x.by) })), access: r.access, alreadyAdded: r.alreadyAdded };
 }
 
-export async function addPersonalAction(address: string, name: string, code?: string): Promise<{ ok: true; offered: number } | { ok: false; error: string }> {
+export async function addPersonalAction(address: string, name: string, code?: string, understood?: boolean): Promise<{ ok: true; offered: number } | { ok: false; error: string }> {
   const { user, t } = await adminCtx({ right: "core:modules.install" });
-  const r = await addCatalogue(String(address ?? "").slice(0, 400).trim(), String(name ?? "").slice(0, 80), user.email, typeof code === "string" && code.trim() ? code : undefined);
+  const r = await addCatalogue(String(address ?? "").slice(0, 400).trim(), String(name ?? "").slice(0, 80), user.email, typeof code === "string" && code.trim() ? code : undefined, understood === true);
   if (!r.ok) return { ok: false, error: t(r.error) };
   await audit(user.email, "module.catalogue.add", catalogueLabel(r.catalogue.url));
   refresh();

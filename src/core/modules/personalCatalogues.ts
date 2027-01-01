@@ -156,7 +156,8 @@ export type Refusal = { id: string; reason: RefusalReason; /** The name of the c
 export type Offer = { id: string; name: string; version?: string; icon?: string; /** Set when this site runs an older core than the one the index asks for: the extension is listed but cannot be installed here. */ needsCore?: string };
 export type ReadReport = { offered: RecognizedItem[]; refused: Refusal[] };
 /** `index`: no readable `catalogue/index.json`. `access`: the repository refuses the reading (no code, wrong or expired code, or no such repository). */
-export type ReadFailure = "access" | "unreachable" | "tooOld" | "index" | "unknown";
+/** `noindex`: the repository has no `catalogue/index.json` at all (a repository of skins, for example): it offers no module, and that is not a failure. */
+export type ReadFailure = "access" | "unreachable" | "tooOld" | "index" | "noindex" | "unknown";
 
 type Known = { official: ReadonlySet<string>; taken: ReadonlyMap<string, { id: string; name: string }> };
 
@@ -167,7 +168,7 @@ function failureOfRead(error: unknown): ReadFailure {
   if (kind === "unreachable" || kind === "tooOld") return kind;
   if (kind === "notFound" || kind === "rejected" || kind === "redirect") return "access";
   const text = String((error as { stderr?: unknown })?.stderr ?? "");
-  return /index\.json|does not exist|exists on disk|not a valid object|invalid object name/i.test(text) ? "index" : "unknown";
+  return /index\.json|does not exist|exists on disk|not a valid object|invalid object name/i.test(text) ? "noindex" : "unknown";
 }
 
 async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -235,6 +236,8 @@ export async function mergePersonal(reads: Awaited<PersonalReads>, official: Rea
   let failed = false;
   // The first registered catalogue wins an id: the pass is in registration order, and the later one is told which one has it.
   for (const { c, read } of reads) {
+    // A repository with no index at all (a repository of skins) offers no module: that is not a failure, so it is neither "degraded" nor read again every few seconds.
+    if (!read.ok && read.failure === "noindex") { states().set(c.id, { state: "configured", at: Date.now(), offered: 0, refused: [] }); continue; }
     if (!read.ok) { failed = true; states().set(c.id, { state: read.failure === "access" ? "access" : "degraded", at: Date.now(), failure: read.failure, offered: 0, refused: [] }); continue; }
     // (0.59.0) The stable entries and the betas of a catalogue go through the same refusals; a beta keeps its `channel` (sanitizeBetaEntries).
     const { offered, refused } = sift(c, [...read.entries, ...read.beta], { official, taken });
@@ -279,7 +282,7 @@ export async function checkCatalogue(input: string, code?: string): Promise<Chec
   const official = new Set([...all, ...betas].filter((e) => !e.catalogueSource).map((e) => e.id));
   const read = await readRaw({ url, ref: parsed.repo.ref }, code?.trim() || undefined);
   const access = await accessState(url);
-  if (!read.ok) return { ok: false, error: read.failure === "access" ? "personal.error.access" : read.failure === "index" ? "personal.error.index" : read.failure === "unreachable" ? "access.error.unreachable" : read.failure === "tooOld" ? "access.error.tooOld" : "personal.error.read", failure: read.failure, needsCode: read.failure === "access" && !!accessTarget(url) };
+  if (!read.ok) return { ok: false, error: read.failure === "access" ? "personal.error.access" : read.failure === "index" || read.failure === "noindex" ? "personal.error.index" : read.failure === "unreachable" ? "access.error.unreachable" : read.failure === "tooOld" ? "access.error.tooOld" : "personal.error.read", failure: read.failure, needsCode: read.failure === "access" && !!accessTarget(url) };
   const report = sift({ id, url }, [...read.entries, ...read.beta], { official, taken });
   const offers = report.offered.map(offerOf);
   return { ok: true, address: addressOfCatalogue({ url, ref: parsed.repo.ref }), ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}), id, name: catalogueLabel(url).split("/").pop()!, offers, installable: offers.filter((o) => !o.needsCore).length, refused: report.refused, access, alreadyAdded: list.some((c) => c.id === id) };
@@ -292,7 +295,9 @@ export type AddResult = { ok: true; catalogue: PersonalCatalogue; offered: numbe
  * when the catalogue is valid; if the registration then fails, a code saved by this call and used by nothing else is removed again. The read-modify-write of the list is
  * one at a time, and the limit is checked inside it.
  */
-export async function addCatalogue(input: string, name: string, actor: string, code?: string): Promise<AddResult> {
+export async function addCatalogue(input: string, name: string, actor: string, code?: string, understood = false): Promise<AddResult> {
+  // The gesture of trust is checked HERE, on the server (ADR 0014): without it nothing is read, saved or added, whoever asks.
+  if (understood !== true) return { ok: false, error: "personal.error.trust" };
   const checked = await checkCatalogue(input, code);
   if (!checked.ok) return { ok: false, error: checked.error };
   if (checked.alreadyAdded) return { ok: false, error: "personal.error.exists" };
@@ -308,7 +313,7 @@ export async function addCatalogue(input: string, name: string, actor: string, c
     savedHere = true;
   }
   // The gesture of trust is the one of the form that called this function (the sentence and the button of the owner): the source list is written by `addSource`.
-  const added = await addSource({ url, name: catalogue.name, ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}) }, { trusted: true, actor, coreVersion: getCoreVersion() });
+  const added = await addSource({ url, name: catalogue.name, ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}) }, { trusted: understood === true, actor, coreVersion: getCoreVersion() });
   const result: AddResult = added.ok ? { ok: true, catalogue, offered: checked.offers.length } : { ok: false, error: added.error === "full" ? "personal.error.max" : added.error === "duplicate" ? "personal.error.exists" : "skins.error.url" };
   if (!result.ok) {
     if (savedHere && !(await repoStillUsed(url, catalogue.id))) await removeAccessCode(url, actor).catch(() => {});

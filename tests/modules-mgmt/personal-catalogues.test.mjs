@@ -43,6 +43,7 @@ const db = await useTestDb();
 const { setCoreVersionForTests } = await import("@/core/modules/compat");
 setCoreVersionForTests(TEST_CORE);
 const P = await import("@/core/modules/personalCatalogues");
+const addTrusted = (url, name, actor, code) => P.addCatalogue(url, name, actor, code, true);   // the gesture of the form: the sentence and its button
 const R = await import("@/core/modules/recognized");
 const C = await import("@/core/modules/catalogue");
 const I = await import("@/core/modules/installer");
@@ -119,12 +120,12 @@ test("an entry that points to another repository is refused: one repository, one
   assert.equal(r.ok, true);
   assert.deepEqual(r.offers, []);
   assert.deepEqual(r.refused, [{ id: "etoile-nord", reason: "elsewhere" }]);
-  assert.deepEqual(await P.addCatalogue(PRIV, "x", "owner"), { ok: false, error: "personal.error.empty" });
+  assert.deepEqual(await addTrusted(PRIV, "x", "owner"), { ok: false, error: "personal.error.empty" });
 });
 
 test("adding: the modules are merged next to the official ones, flagged \"my repository\", and treated like official ones (no confirmation per module)", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {}, "lune-douce": {} });
-  const added = await P.addCatalogue(PRIV, "Camille", "owner");
+  const added = await addTrusted(PRIV, "Camille", "owner");
   assert.equal(added.ok, true);
   assert.equal(added.offered, 2);
   const entries = await C.getCatalogue();
@@ -143,13 +144,13 @@ test("adding: the modules are merged next to the official ones, flagged \"my rep
 
 test("refusals: the same address twice, a duplicate id across two personal catalogues (the first wins), an empty catalogue, the limit", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
-  assert.equal((await P.addCatalogue(PRIV, "A", "o")).ok, true);
-  assert.deepEqual(await P.addCatalogue(`${PRIV}.git`, "again", "o"), { ok: false, error: "personal.error.exists" });
+  assert.equal((await addTrusted(PRIV, "A", "o")).ok, true);
+  assert.deepEqual(await addTrusted(`${PRIV}.git`, "again", "o"), { ok: false, error: "personal.error.exists" });
   makeCatalogue(SECOND, { "etoile-nord": {}, "autre-mod": {} });
   const second = await P.checkCatalogue(SECOND);
   assert.deepEqual(second.refused, [{ id: "etoile-nord", reason: "duplicate", by: "A" }]);
   assert.deepEqual(second.offers.map((o) => o.id), ["autre-mod"]);
-  assert.equal((await P.addCatalogue(SECOND, "B", "o")).ok, true);
+  assert.equal((await addTrusted(SECOND, "B", "o")).ok, true);
   const owners = (await C.getCatalogue()).filter((e) => e.personal).map((e) => [e.id, e.personal.name]).sort();
   assert.deepEqual(owners, [["autre-mod", "B"], ["etoile-nord", "A"]]);
   const bad = await P.checkCatalogue("https://github.com/test-owner/no-index");
@@ -158,7 +159,7 @@ test("refusals: the same address twice, a duplicate id across two personal catal
 
 test("updates follow the catalogue (same installer, same checks); removing the catalogue uninstalls NOTHING and stops the offer", async () => {
   const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   assert.equal((await I.installFromCatalogue("etoile-nord", {  })).ok, true);
   publish(repo, "etoile-nord", "1.1.0");
   const check = await I.checkForUpdate("etoile-nord");
@@ -180,7 +181,7 @@ test("private repository: the access code reaches git through the environment of
   assert.deepEqual([refused.ok, refused.needsCode], [false, true], "no code: a plain message and the way to give one");
   setMode("ok");
   assert.equal((await A.saveAccessCode(PRIV, TOKEN, "o")).ok, true);
-  assert.equal((await P.addCatalogue(PRIV, "Camille", "o")).ok, true);
+  assert.equal((await addTrusted(PRIV, "Camille", "o")).ok, true);
   assert.equal((await I.installFromCatalogue("etoile-nord", {  })).ok, true);
   const log = calls();
   assert.ok(log.includes(B64), "the header was handed to git");
@@ -195,7 +196,7 @@ test("private repository: the access code reaches git through the environment of
 test("removing the last use of a private repository removes its access code", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
   await A.saveAccessCode(PRIV, TOKEN, "o");
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   const gone = await P.removeCatalogue(PID, "o");
   assert.deepEqual(gone, { ok: true, keptModules: [], accessRemoved: true });
   assert.equal((await G.accessState(PRIV)).state, "none");
@@ -203,14 +204,14 @@ test("removing the last use of a private repository removes its access code", as
 
 test("no licence and no website request: the only traffic is git towards the registered address", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   await I.installFromCatalogue("etoile-nord", {  });
   assert.ok(!fetched.some((u) => /github\.com\/test-owner|licen[cs]e/i.test(u)), `unexpected requests: ${fetched.join(", ")}`);
 });
 
 test("an assistant sees the modules of a source as private, installable and updatable like official ones; the address of the repository is never given", async () => {
   const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   const list = await Cat.catalogList({ include: "all" });
   const item = list.items.find((m) => m.id === "etoile-nord");
   assert.equal(item.origin, "private");
@@ -250,7 +251,7 @@ const report = (outdated) => ({ checkedAt: Date.now(), checked: outdated.length,
 const behind = [{ id: "etoile-nord", current: "1.0.0", target: "v1.1.0", level: "minor" }];
 const withDeps = async (patch, fn) => { D.setMaintenanceDeps(patch); try { return await fn(); } finally { D.resetMaintenanceDeps(); } };
 const installPersonal = async (repo, name = "Camille") => {
-  await P.addCatalogue(PRIV, name, "o");
+  await addTrusted(PRIV, name, "o");
   assert.equal((await I.installFromCatalogue("etoile-nord")).ok, true);
   publish(repo, "etoile-nord", "1.1.0");
 };
@@ -305,7 +306,7 @@ test("no tool of the assistants adds or removes a source, and none reads the lis
 
 test("a backup that claims origin 'catalogue' never reinstalls a personal module without confirmation; a private repository without its code is reported", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   const claim = { id: "etoile-nord", source: "git", origin: "catalogue", name: "etoile-nord", version: "1.0.0", enabled: true, repoUrl: PRIV, ref: "etoile-nord/v1.0.0", subdir: "modules/etoile-nord", commit: null };
   const plan = (await Rs.planModules([claim]))[0];
   assert.deepEqual([plan.status, plan.needsConfirmation], ["custom", true]);
@@ -328,18 +329,18 @@ test("a check never saves the access code; the code is saved only when the catal
   assert.equal((await G.accessState(PRIV)).state, "none", "nothing stored by a check");
   assert.ok(calls().includes(B64), "the pasted code was used from memory for the reading");
   // A failing add (the limit) leaves no orphan code behind.
-  for (let i = 0; i < P.MAX_CATALOGUES; i += 1) { makeCatalogue(`https://github.com/test-owner/fill-${i}`, { [`fill-mod-${i}`]: {} }); assert.equal((await P.addCatalogue(`https://github.com/test-owner/fill-${i}`, `F${i}`, "o")).ok, true); }
-  assert.deepEqual(await P.addCatalogue(PRIV, "Camille", "o", TOKEN), { ok: false, error: "personal.error.max" });
+  for (let i = 0; i < P.MAX_CATALOGUES; i += 1) { makeCatalogue(`https://github.com/test-owner/fill-${i}`, { [`fill-mod-${i}`]: {} }); assert.equal((await addTrusted(`https://github.com/test-owner/fill-${i}`, `F${i}`, "o")).ok, true); }
+  assert.deepEqual(await addTrusted(PRIV, "Camille", "o", TOKEN), { ok: false, error: "personal.error.max" });
   assert.equal((await G.accessState(PRIV)).state, "none", "the orphan code was removed");
   await P.removeCatalogue(P.idOf("https://github.com/test-owner/fill-0"), "o");
-  assert.equal((await P.addCatalogue(PRIV, "Camille", "o", TOKEN)).ok, true);
+  assert.equal((await addTrusted(PRIV, "Camille", "o", TOKEN)).ok, true);
   assert.equal((await G.accessState(PRIV)).state, "configured", "saved once the catalogue exists");
 });
 
 test("two adds at the same time respect the limit and lose nothing", async () => {
   const urls = Array.from({ length: P.MAX_CATALOGUES + 3 }, (_, i) => `https://github.com/test-owner/race-${i}`);
   urls.forEach((u, i) => makeCatalogue(u, { [`race-mod-${i}`]: {} }));
-  const results = await Promise.all(urls.map((u, i) => P.addCatalogue(u, `R${i}`, "o")));
+  const results = await Promise.all(urls.map((u, i) => addTrusted(u, `R${i}`, "o")));
   assert.equal(results.filter((r) => r.ok).length, P.MAX_CATALOGUES);
   assert.equal(results.filter((r) => !r.ok && r.error === "personal.error.max").length, urls.length - P.MAX_CATALOGUES);
   const list = await P.listCatalogues();
@@ -361,17 +362,17 @@ test("two different repositories never share an id, whatever their names look li
   assert.equal(P.idOf(one), P.idOf("https://GitHub.com/A/B-C/"));
   makeCatalogue(one, { "mod-one": {} });
   makeCatalogue(two, { "mod-two": {} });
-  assert.equal((await P.addCatalogue(one, "One", "o")).ok, true);
+  assert.equal((await addTrusted(one, "One", "o")).ok, true);
   const check = await P.checkCatalogue(two);
   assert.equal(check.ok, true);
   assert.equal(check.alreadyAdded, false, "a different repository is not reported as already added");
-  assert.equal((await P.addCatalogue(two, "Two", "o")).ok, true);
+  assert.equal((await addTrusted(two, "Two", "o")).ok, true);
   assert.equal((await P.listCatalogues()).length, 2);
 });
 
 test("without the official index, no personal item is offered (an official id could be copied)", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   assert.equal((await C.getCatalogue()).some((e) => e.personal), true);
   process.env.CURIOSA_CATALOGUE_REPO = "https://github.com/test-owner/nowhere-at-all";
   R.clearRecognizedCache();
@@ -407,7 +408,7 @@ test("personal entries cannot steer the core: no suggestion, no topic provided, 
   fs.writeFileSync(path.join(repo.dir, "catalogue/suggested.json"), JSON.stringify(["etoile-nord"]));
   repo.g("add", "-A"); repo.g("commit", "-q", "--no-verify", "-m", "claims");
   R.clearRecognizedCache();
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   const entry = (await C.getCatalogue()).find((e) => e.id === "etoile-nord");
   assert.ok(entry?.personal);
   assert.deepEqual([entry.suggested, entry.provides, entry.social], [false, undefined, undefined]);
@@ -416,7 +417,7 @@ test("personal entries cannot steer the core: no suggestion, no topic provided, 
 test("a private repository: its modules are listed for an assistant like the others, its address and its access code never are", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
   await A.saveAccessCode(PRIV, TOKEN, "o");
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   const listed = await Cat.catalogList({ include: "all" });
   assert.equal(listed.items.find((m) => m.id === "etoile-nord")?.origin, "private");
   const sheet = await Cat.catalogGet({ module: "etoile-nord" });
@@ -432,7 +433,7 @@ test("old git (< 2.31): the code travels in the environment of git only, never i
   process.env.PATH = `${old}:${before}`;
   try {
     assert.equal((await P.checkCatalogue(PRIV, TOKEN)).ok, true);
-    assert.equal((await P.addCatalogue(PRIV, "Camille", "o", TOKEN)).ok, true);
+    assert.equal((await addTrusted(PRIV, "Camille", "o", TOKEN)).ok, true);
     assert.equal((await I.installFromCatalogue("etoile-nord", {  })).ok, true);
   } finally { process.env.PATH = before; }
   const log = calls();
@@ -446,7 +447,7 @@ test("old git (< 2.31): the code travels in the environment of git only, never i
 
 test("a slow personal repository never holds the official catalogue back, and the short copy is read again soon", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   R.clearRecognizedCache();
   setMode("slow");
   const t0 = Date.now();
@@ -465,7 +466,7 @@ test("a slow personal repository never holds the official catalogue back, and th
 
 test("a clear while a read is running: the old read cannot write its result into the memory", async () => {
   const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   R.clearRecognizedCache();
   const running = R.getRecognizedDetailed();
   R.clearRecognizedCache();
@@ -481,7 +482,7 @@ test("a clear while a read is running: the old read cannot write its result into
 test("personal items never displace official ones: each source has its own cap", async () => {
   const many = Object.fromEntries(Array.from({ length: P.MAX_PERSONAL_ITEMS + 20 }, (_, i) => [`bulk-${String(i).padStart(3, "0")}`, {}]));
   makeCatalogue(PRIV, many);
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   const items = (await R.getRecognizedDetailed()).items;
   assert.equal(items.filter((i) => i.catalogueSource).length, P.MAX_PERSONAL_ITEMS);
   assert.ok(items.some((i) => i.id === "blog"));
@@ -500,7 +501,7 @@ test("an assistant installs a module of a source like an official one: the plan 
   R.clearRecognizedCache();
   await P.listCatalogues();   // the migration has run (every page reads the list first); a code saved now belongs to a repository the owner adds with the gesture
   await A.saveAccessCode(PRIV, TOKEN, "o");
-  assert.equal((await P.addCatalogue(PRIV, "Camille", "o")).ok, true);
+  assert.equal((await addTrusted(PRIV, "Camille", "o")).ok, true);
   const Inst = await import("@/core/maintenance/install");
   const { parseManifest } = await import("@/core/modules/manifest");
   // The description file of the version the entry points to (what the fiche of the admin reads, without installing).
@@ -532,9 +533,54 @@ async function viaAssistant(Inst, repo) {
 
 test("a module of a source is not held back from a dependency cascade like the additional index is", async () => {
   makeCatalogue(PRIV, { "etoile-nord": {} });
-  await P.addCatalogue(PRIV, "Camille", "o");
+  await addTrusted(PRIV, "Camille", "o");
   const entry = (await C.getCatalogue()).find((e) => e.id === "etoile-nord");
   const { isExtra } = await import("@/core/modules/dependencyPlan");
   assert.equal(isExtra(entry), false, "a source is not the additional index");
   assert.equal(isExtra({ origin: "extra" }), true, "the additional index keeps its treatment");
+});
+
+test("without the gesture of trust nothing is read, saved or added, whoever asks (the modules path has the same rule as the skins path)", async () => {
+  makeCatalogue(PRIV, { "etoile-nord": {} });
+  const before = calls();
+  assert.deepEqual(await P.addCatalogue(PRIV, "Camille", "o", TOKEN), { ok: false, error: "personal.error.trust" });
+  assert.deepEqual(await P.addCatalogue(PRIV, "Camille", "o", TOKEN, "yes"), { ok: false, error: "personal.error.trust" }, "only a real true counts");
+  assert.deepEqual(await P.listCatalogues(), []);
+  assert.equal((await G.accessState(PRIV)).state, "none", "the code was not saved");
+  assert.equal(calls(), before, "git was not even started");
+  assert.equal((await db.prisma.auditLog.findMany()).some((a) => a.action === "source.add"), false);
+});
+
+test("an id that two sources offer is taken by the first one added (the second is told)", async () => {
+  makeCatalogue(PRIV, { "etoile-nord": {} });
+  makeCatalogue(SECOND, { "etoile-nord": {}, "lune-douce": {} });
+  assert.equal((await addTrusted(PRIV, "A", "o")).ok, true);
+  assert.equal((await addTrusted(SECOND, "B", "o")).ok, true);
+  const mine = (await C.getCatalogue()).filter((e) => e.personal);
+  assert.deepEqual(mine.map((e) => [e.id, e.personal.name]).sort(), [["etoile-nord", "A"], ["lune-douce", "B"]]);
+  assert.equal(P.statusOf(P.idOf(SECOND)).refused.some((r) => r.id === "etoile-nord" && r.reason === "duplicate" && r.by === "A"), true);
+});
+
+test("a repository with no module index (the owner's repository of skins) is not a failure of the modules side: no \"degraded\", no re-read every few seconds, and the others are untouched", async () => {
+  const skinsOnly = "https://github.com/test-owner/only-skins";
+  const repo = makeRepo({ "README.md": "# skins\n", "skins/etoile-verre/skin.json": { id: "etoile-verre" } });
+  fs.appendFileSync(process.env.GIT_CONFIG_GLOBAL, `[url "${repo.url}"]\n\tinsteadOf = ${skinsOnly}\n`);
+  const G2 = await import("@/core/gitSources");
+  makeCatalogue(PRIV, { "etoile-nord": {} });
+  assert.equal((await G2.addSource({ url: skinsOnly }, { trusted: true, actor: "o", coreVersion: TEST_CORE })).ok, true);
+  assert.equal((await addTrusted(PRIV, "Camille", "o")).ok, true);
+  R.clearRecognizedCache();
+  const got = await R.getRecognizedDetailed();
+  assert.equal(P.statusOf(P.idOf(skinsOnly)).state, "configured", "no modules here is not a failure");
+  assert.equal(P.statusOf(P.idOf(skinsOnly)).offered, 0);
+  assert.equal(got.unread?.personal, undefined, "nothing is reported as unread: the catalogue is not read again every few seconds");
+  assert.ok(got.items.some((i) => i.id === "etoile-nord"), "the other source still offers its module");
+  // A real broken index stays a failure.
+  const broken = "https://github.com/test-owner/broken-idx";
+  const bad = makeRepo({ "catalogue/index.json": "{ not json" });
+  fs.appendFileSync(process.env.GIT_CONFIG_GLOBAL, `[url "${bad.url}"]\n\tinsteadOf = ${broken}\n`);
+  assert.equal((await G2.addSource({ url: broken }, { trusted: true, actor: "o", coreVersion: TEST_CORE })).ok, true);
+  R.clearRecognizedCache();
+  await R.getRecognizedDetailed();
+  assert.equal(P.statusOf(P.idOf(broken)).state, "degraded");
 });

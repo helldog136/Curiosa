@@ -5908,6 +5908,7 @@
   "personal.error.exists": "This catalogue is already in your list.",
   "personal.error.max": "You can add up to 10 repositories. Remove one first.",
   "personal.error.empty": "This repository offers no module that can be added.",
+  "personal.error.trust": "Confirm that you understand before adding the repository.",
   "personal.reason.access": "The repository refuses the reading. Edit the access code.",
   "personal.reason.index": "The catalogue index of this repository cannot be read.",
   "personal.reason.unknown": "The last reading failed. Try Refresh.",
