@@ -14,7 +14,7 @@ import { useAL } from "./AppearanceLabels";
 import { HelpTip } from "@/components/admin/HelpTip";
 import { InspectPanel } from "./InspectPanel";
 import { SkinAdded } from "./SkinAdded";
-import { chooseSkinAction, inspectSkinAction, installPersonalAction, type InspectView } from "./actions";
+import { addSourceAction, chooseSkinAction, inspectSkinAction, installPersonalAction, type InspectView } from "./actions";
 
 type Summary = Extract<InspectView, { ok: true }>;
 
@@ -75,6 +75,12 @@ export function PersonalRepo({ locale, initial }: { locale: "fr" | "en"; /** The
     if (r?.ok) { setAdded({ id: summary.skinId ?? "", name: summary.name?.[locale] ?? "", kind: summary.kind }); setChecked(null); router.refresh(); }
     else setInstallError(r?.errors?.url ?? r?.errors?.understood ?? r?.error ?? al("skins.error.failed"));
   });
+  // (0.70.0) The repository holds several skins: it becomes a SOURCE (one gesture of trust, the button and the sentence beside it); all its skins are then offered in "Add a skin".
+  const addAsSource = () => checked && checked.ok && checked.mode === "candidates" && startAdd(async () => {
+    setInstallError(undefined);
+    const r = await addSourceAction(checked.url, true);
+    if (r.ok) { setDone(r.message); setChecked(null); router.refresh(); } else setInstallError(r.error);
+  });
   const use = () => added && startUse(async () => {
     const fd = new FormData();
     fd.set("id", added.id);
@@ -91,13 +97,14 @@ export function PersonalRepo({ locale, initial }: { locale: "fr" | "en"; /** The
         {showCode && <div ref={codeBox} data-testid="access-code-field"><CodeField labels={labels} error={codeError} value={code} onChange={(v) => { setCode(v); setCodeError(undefined); }} /></div>}
         {access.state !== "none" && <AccessSummary compact url={base} access={access} labels={labels} onChanged={() => void refreshAccess(base)} />}
         {checked && checked.ok && checked.mode === "candidates" ? (
-          <div className="space-y-2" data-testid="personal-candidates">
-            <p className="text-sm font-medium">{al("appearance.personal.several")}</p>
-            <ul className="space-y-2">
-              {checked.candidates?.map((c) => (
-                <li key={c.subdir}><button type="button" className={`${ui.btn} min-h-11`} onClick={() => { const next = `${url.split("#")[0]}#:${c.subdir}`; setUrl(next); check(next); }}>{c.name} <span className="text-muted">({c.id})</span></button></li>
-              ))}
-            </ul>
+          <div className="space-y-3" data-testid="personal-candidates">
+            <p className="text-sm font-medium">{al("appearance.source.found", { n: checked.candidates?.length ?? 0 })}</p>
+            <ul className="space-y-1 text-sm text-muted">{checked.candidates?.map((c) => <li key={c.subdir}>{c.name} <span>({c.id})</span></li>)}</ul>
+            <div className="flex flex-wrap items-center gap-3">
+              <PendingButton type="button" variant="primary" pending={adding} pendingLabel={al("appearance.source.adding")} onClick={addAsSource} testid="source-add">{al("appearance.source.add")}</PendingButton>
+              <p className="min-w-0 flex-1 basis-60 text-sm" data-testid="source-trust">{al("appearance.source.trust")}</p>
+            </div>
+            <FieldErrorText id="err-source" message={installError ?? null} />
           </div>
         ) : (
           <PendingButton type="button" variant="primary" pending={busy} pendingLabel={al("appearance.reading")} disabled={url.trim().length < 8} onClick={() => check(url.trim(), code)} testid="address-check">

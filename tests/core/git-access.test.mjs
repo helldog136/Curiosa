@@ -235,7 +235,8 @@ test("removing the access: the code is gone, the installed skin stays, the audit
   assert.deepEqual((await db.prisma.auditLog.findMany({ where: { action: { startsWith: "git.access" } }, orderBy: { id: "asc" } })).map((a) => `${a.action} ${a.target}`), ["git.access.set test-owner/private-assets", "git.access.remove test-owner/private-assets"]);
   // Without the code the update check fails in a way the page can word ("access refused"), not as an exception.
   setMode("401");
-  const check = await S.checkUpdate((await S.installed())[0].id);
+  // (0.70.0) the repository is a source: "Check now" (fresh) reads it again, and the refusal comes out the same way.
+  const check = await S.checkUpdate((await S.installed())[0].id, { fresh: true });
   assert.deepEqual([check.available, check.failed, check.access], [false, true, true]);
 });
 

@@ -21,8 +21,9 @@ import { TAG_VOCABULARY, maxSkinContract } from "./constants";
 import type { Text } from "./messages";
 import { coreSatisfies } from "./semver";
 import { parseSkinRepoUrl } from "./source";
+import { sourceSkinItems } from "../gitSources";
 
-export type SkinOrigin = "official" | "extra" | "personal";
+export type SkinOrigin = "official" | "extra" | "personal" | "source";
 
 export type SkinCatalogueEntry = {
   id: string;
@@ -53,7 +54,8 @@ export type SkinCatalogueEntry = {
   compatible: boolean;
   /** Version du cœur demandée quand CE cœur est trop ancien. */
   needsNewerCore?: string;
-  origin: "official" | "extra";
+  /** `source`: found in a repository the owner added (core 0.70.0, gitSources.ts): offered and installed like an official entry, pinned on the commit the scan read. */
+  origin: "official" | "extra" | "source";
 };
 
 export type CatalogueSource = "repository" | "cache" | "none";
@@ -159,6 +161,14 @@ export async function readSkinCatalogue(opts: CatalogueOptions): Promise<Catalog
       if (res.ok) for (const e of sanitizeSkinEntries(await res.json(), opts.coreVersion, "extra")) if (!entries.some((x) => x.id === e.id)) entries.push(e);
     } catch { /* index supplémentaire injoignable : on garde le reste */ }
   }
+  // (0.70.0) What the repositories the owner added hold, offered like the official entries: an identifier the official catalogue (or the extra index) has is theirs, and the first
+  // source added wins an identifier two sources offer. A failed scan keeps the last result; it never empties the official list.
+  try {
+    const held = await sourceSkinItems(opts.coreVersion, { fresh: opts.fresh });
+    const mine = [...sanitizeSkinEntries(held.site, opts.coreVersion, "extra", "site"), ...sanitizeSkinEntries(held.overlay, opts.coreVersion, "extra", "overlay")];
+    for (const e of mine) if (!entries.some((x) => x.id === e.id)) entries.push({ ...e, origin: "source" });
+    if (mine.length && base.unreachable) base = { ...base, unreachable: false };
+  } catch { /* the sources never break the catalogue */ }
   const result: CatalogueRead = { ...base, entries: entries.slice(0, MAX_ENTRIES) };
   memo = { at: now(), key, coreVersion: opts.coreVersion, result };
   return result;

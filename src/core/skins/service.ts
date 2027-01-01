@@ -36,6 +36,7 @@ import { isGitAccessError } from "../gitAccess";
 import { getCoreVersion } from "../modules/compat";
 import { audit } from "../permissions";
 import { SKIN_ID_RE } from "./allowlist";
+import { lastScanError, rescanSource } from "../gitSources";
 import { clearSkinCatalogueCache, readSkinCatalogue, type CatalogueRead, type SkinCatalogueEntry, type SkinOrigin } from "./catalogue";
 import { BASIC_ID } from "./constants";
 import { invalidateSkinCache, onSkinInvalidate } from "./invalidate";
@@ -220,7 +221,7 @@ export async function install(url: string, opts: Opts & { confirmPersonal?: bool
   const parsed = parseSkinRepoUrl(url);
   if (!parsed.ok) return fail(parsed.error);
   const { origin, entry } = await originOf(parsed.repo);
-  if (origin !== "official" && opts.confirmPersonal !== true) return fail("skins.error.personalConfirm", { origin });
+  if (origin !== "official" && origin !== "source" && opts.confirmPersonal !== true) return fail("skins.error.personalConfirm", { origin });
   if (entry && !entry.compatible) return fail("skins.error.contract");
   if (entry?.needsNewerCore) return fail("skins.error.core", { needsCore: entry.needsNewerCore });
   const spec: Spec = { url: parsed.repo.url, ref: parsed.repo.ref ?? (origin === "official" ? entry?.ref : undefined), subdir: parsed.repo.subdir };
@@ -262,7 +263,7 @@ async function targetOf(row: SkinRow, fresh = false): Promise<Target> {
   const base = specOf(row);
   if ("ok" in base) return base;
   const cat = await readSkinCatalogue({ coreVersion: getCoreVersion(), fresh });
-  const entry = cat.entries.find((e) => e.id === row.id && e.origin === "official" && sameRepoUrl(e.repo, row.repo) && (e.subdir ?? null) === row.subdir);
+  const entry = cat.entries.find((e) => e.id === row.id && (e.origin === "official" || e.origin === "source") && sameRepoUrl(e.repo, row.repo) && (e.subdir ?? null) === row.subdir);
   if (entry) return { spec: { url: base.url, ref: entry.ref ?? base.ref, subdir: base.subdir }, fromCatalogue: true, entry };
   if (row.source === "catalogue" && cat.unreachable) return fail("skins.error.catalogue");
   if (isCommitRef(row.ref)) return { none: "pinned" };
@@ -281,11 +282,15 @@ export async function checkUpdate(id: string, opts: { fresh?: boolean } = {}): P
   if (!row) return { available: false };
   if (row.upload) return { available: false, upload: true };
   try {
+    // (0.70.0) "Check now" on a skin of a source reads its repository again first (the scan is what an update is compared with).
+    if (opts.fresh && row.repo) { await rescanSource(row.repo, getCoreVersion()); clearSkinCatalogueCache(); }
     const t = await targetOf(row, opts.fresh);
     if ("ok" in t) return { available: false, failed: true };
     if ("none" in t) return { available: false };
     if (t.entry) {
       const e = t.entry;
+      // A skin of a source is compared with what the last scan of its repository read: when that scan failed, the check says so (and whether the access code is the reason).
+      if (e.origin === "source") { const why = await lastScanError(e.repo); if (why) return { available: false, failed: true, ...(why === "access" ? { access: true } : {}) }; }
       const available = (!!e.version && versionSignal(row.version, e.version) === "newer") || (!e.version && !!e.ref && e.ref !== row.ref);
       return available ? { available, target: e.version ?? e.ref, level: e.version ? classify(row.version, e.version) ?? undefined : undefined, needsCore: e.needsNewerCore } : { available: false };
     }

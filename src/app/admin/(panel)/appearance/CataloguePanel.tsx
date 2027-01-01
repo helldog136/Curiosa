@@ -82,7 +82,7 @@ export function CatalogueRow({ item, kind, locale, onInstalled, initial }: { ite
   const [using, use] = useTransition();
   const status = useActionStatus();
   const { ref, pulse } = usePulse<HTMLLIElement>();
-  const installable = item.compatible && !item.needsNewerCore && item.origin === "official";
+  const installable = item.compatible && !item.needsNewerCore && (item.origin === "official" || item.origin === "source");
 
   const read = () => look(async () => {
     try { setDetail(await inspectCatalogueAction(item.id, kind)); } catch { setDetail({ ok: false, error: al("skins.error.notfound") }); }
@@ -103,7 +103,7 @@ export function CatalogueRow({ item, kind, locale, onInstalled, initial }: { ite
           className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 text-left hover:bg-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           <span aria-hidden="true" className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}>›</span>
           <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate" title={item.name}>{item.name}</span>{item.version && <span className="shrink-0 text-sm font-normal text-muted">{item.version}</span>}{item.origin === "extra" && <StatusPill tone="warn">{al("appearance.personalTag")}</StatusPill>}</span>
+            <span className="flex min-w-0 items-center gap-2 font-medium"><span className="truncate" title={item.name}>{item.name}</span>{item.version && <span className="shrink-0 text-sm font-normal text-muted">{item.version}</span>}{item.origin === "extra" && <StatusPill tone="warn">{al("appearance.personalTag")}</StatusPill>}{item.origin === "source" && <StatusPill tone="info">{al("appearance.sourceTag")}</StatusPill>}</span>
             <span className={`block text-[13px] text-muted ${open ? "" : "truncate"}`} title={open ? undefined : item.description}>{item.description}</span>
           </span>
         </button>
