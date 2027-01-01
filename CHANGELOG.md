@@ -7,6 +7,30 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.70.0 — 2027-01-01
+
+**En bref.** Les skins de vos dépôts privés sont proposés dans « Ajouter un skin », avec la pastille « Mon dépôt » : installation en un clic, mises à jour signalées comme pour les skins officiels. Ce que vous aviez déjà réglé est repris tel quel.
+
+**In short.** The skins of your private repositories are offered in "Add a skin", with the "My repository" badge: one-click install, updates signalled like official skins. What you had already set up is kept as it is.
+
+### Nouveautés
+
+- **Vos dépôts privés deviennent des sources de skins.** Un dépôt ajouté une fois est lu en entier : tous ses skins, de site ou d'overlay, sont proposés dans « Ajouter un skin » avec la pastille « Mon dépôt », installables en un clic, sans index à écrire.
+- **(English) Your private repositories become skin sources.** A repository added once is read in full: all its skins, site or overlay, are offered in "Add a skin" with the "My repository" badge, installable in one click, with no index to write.
+- **Les mises à jour de vos dépôts sont signalées comme les autres.** « Vérifier maintenant » relit le dépôt, et une version plus récente se propose et s'applique comme pour un skin officiel. Si le dépôt est injoignable, la liste reste et la raison est dite.
+- **(English) Updates from your repositories are signalled like any other.** "Check now" reads the repository again, and a newer version is offered and applied like an official skin's. If the repository cannot be reached, the list stays and the reason is given.
+- **Ce que vous aviez déjà réglé est repris.** Un dépôt dont vous aviez enregistré le code d'accès, ou dont un skin est déjà installé, devient une source sans rien ressaisir : votre réglage vaut confiance, et le journal d'activité note chaque dépôt repris.
+- **(English) What you had already set up is kept.** A repository whose access code you had saved, or one of whose skins is already installed, becomes a source with nothing to enter again: your earlier setup counts as trust, and the activity log notes each repository kept.
+- **Ajouter un dépôt demande une phrase claire.** Le code du dépôt s'exécutera sur votre serveur et sera installé et mis à jour comme les modules officiels ; vous en êtes responsable. Le bouton « J'ai compris, ajouter ce dépôt » le confirme.
+- **(English) Adding a repository asks for one clear sentence.** The repository's code will run on your server and will be installed and updated like the official modules; you are responsible for it. The "I understand, add this repository" button confirms it.
+
+### Pour les développeurs
+
+- Les sources sont le réglage `git.sources` (10 au plus) ; `src/core/gitSources.ts` lit un dépôt en un seul téléchargement (`skin.json` à la racine, dans `skins/<nom>/` ou `<nom>/`, 60 au plus, liens symboliques jamais suivis) et épingle chaque entrée sur le commit lu. Détails : `docs/SKINS.md` §5.6.1.
+- **(English)** Sources are the setting `git.sources` (10 at most); `src/core/gitSources.ts` reads a repository in one download (`skin.json` at the root, in `skins/<name>/` or `<name>/`, 60 at most, symbolic links never followed) and pins each entry on the commit read. Details: `docs/SKINS.md` §5.6.1.
+- Le journal d'activité gagne `source.add`, `source.remove` et `source.carried` (jamais le code d'accès). Aucun outil des assistants IA n'ajoute ni ne retire une source.
+- **(English)** The activity log gains `source.add`, `source.remove` and `source.carried` (never the access code). No tool of the AI assistants adds or removes a source.
+
 ## 0.69.0 — 2027-01-01
 
 **En bref.** L'administration s'installe comme une application sur un téléphone, une carte du tableau de bord signale quand le site ne peut pas envoyer d'e-mails, et la page E-mail dit clairement où vous en êtes. Côté overlays, tout ce qui s'affiche vient maintenant du skin, avec une valeur de secours du cœur quand un skin est ancien ou incomplet.
