@@ -1,3 +1,4 @@
+import { readSources, sourceKey } from "@/core/gitSources";
 import { APPEARANCE_HREF } from "@/core/adminLinks";
 import { HostedSections } from "@/components/admin/HostedSections";
 import { plainQuery } from "@/core/modules/coreSections";
@@ -59,7 +60,9 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
     const access = repo && personal ? await accessState(repo) : undefined;
     return repo && access && access.state !== "none" ? { repo, access } : {};
   };
-  const originOf = (id: string, basic: boolean, personal: boolean): SkinOrigin => (basic ? "core" : byId.get(id)?.upload ? "file" : personal ? "address" : "catalogue");
+  // (0.70.0) A skin installed from a repository the owner added as a source reads "My repository"; one installed from a loose address reads "Address".
+  const sourceRepos = new Set((await readSources().catch(() => [])).map((x) => sourceKey(x.url)));
+  const originOf = (id: string, basic: boolean, personal: boolean): SkinOrigin => (basic ? "core" : byId.get(id)?.upload ? "file" : personal ? (sourceRepos.has(sourceKey(byId.get(id)?.repo ?? "")) ? "source" : "address") : "catalogue");
 
   // The site skins (the one in use and the others) …
   const siteLines: SkinLine[] = await Promise.all(view.cards.map(async (c): Promise<SkinLine> => {

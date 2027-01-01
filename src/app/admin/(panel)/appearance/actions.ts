@@ -123,7 +123,7 @@ export async function installFromCatalogueAction(_prev: ActionState, fd: FormDat
 
 export type InspectView = {
   ok: true; mode: "summary" | "candidates";
-  url: string; origin: "official" | "extra" | "personal"; compatible: boolean; needsCore?: string; alreadyInstalled?: string; installable: boolean;
+  url: string; origin: "official" | "extra" | "personal" | "source"; compatible: boolean; needsCore?: string; alreadyInstalled?: string; installable: boolean;
   /** The skin's own id (the `id` of its skin.json), to put it in place once it is added. */ skinId?: string;
   /** Site skin or overlay skin: an overlay skin is chosen on the overlay pages, not here. */
   kind?: "site" | "overlay";
@@ -184,6 +184,21 @@ export async function installPersonalAction(_prev: ActionState, fd: FormData): P
   return { ok: t("appearance.installedOk") };
 }
 
+/**
+ * (0.70.0) Adds a repository as a SOURCE: the whole repository is scanned and everything in it is offered in "Add a skin". The gesture of trust is the button with the sentence beside
+ * it; the server refuses without it (`understood`). The access code, when the repository asks for one, is saved first by the existing check (`inspectSkinAction` / `saveAccessCode`).
+ */
+export async function addSourceAction(url: string, understood: boolean): Promise<{ ok: true; message: string; skins: number } | { ok: false; error: string }> {
+  const { user, t } = await adminCtx({ right: "core:modules.install" });
+  const { addSource } = await import("@/core/gitSources");
+  const { getCoreVersion } = await import("@/core/modules/compat");
+  const r = await addSource({ url: String(url ?? "").trim() }, { trusted: understood === true, actor: user.email, coreVersion: getCoreVersion() });
+  if (!r.ok) return { ok: false, error: t(r.error === "trust" ? "appearance.personal.mustConfirm" : r.error === "duplicate" ? "appearance.source.duplicate" : "skins.error.url") };
+  skins.clearSkinCaches();
+  done();
+  return { ok: true, skins: r.skins, message: r.error ? t("appearance.source.scanFailed") : r.skins ? t("appearance.source.added", { n: r.skins }) : t("appearance.source.addedNone") };
+}
+
 export type UpdateView = { ok: true; available: boolean; target?: string; level?: string; needsCore?: string; failed?: boolean; access?: boolean } | { ok: false; error: string };
 
 export async function checkUpdateAction(id: string): Promise<UpdateView> {
@@ -239,7 +254,7 @@ export async function checkSkinsNowAction(): Promise<CheckAnswer> {
   return { ok: t("appearance.check.found", { n: offers.length }), found: offers.length };
 }
 
-export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra"; /** An overlay skin with an animated preview. */ previewAnim?: boolean }[] } | { ok: false; error: string };
+export type CatalogueListView = { ok: true; /** The catalogue did not answer: this is the last copy received. */ saved: boolean; items: { id: string; name: string; description: string; author?: string; modes: ("light" | "dark")[]; version?: string; compatible: boolean; needsNewerCore?: string; origin: "official" | "extra" | "source"; /** An overlay skin with an animated preview. */ previewAnim?: boolean }[] } | { ok: false; error: string };
 
 /** The catalogue of one type ("site" by default) for "Add a skin", read when the window opens (the page itself never waits for the network). Without the skins already installed. */
 export async function loadCatalogueAction(kind: "site" | "overlay" = "site"): Promise<CatalogueListView> {
