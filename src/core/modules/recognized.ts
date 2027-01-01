@@ -390,7 +390,7 @@ async function readRecognized(opts: RecognizedOptions, key: string): Promise<Rec
         beta.push(...merged.beta);
         short = merged.failed;
         // A catalogue that could not be read, or whose beta file could not be read (anything but "absent"): its channel is unknown.
-        const failedIds = reads.filter((r) => !r.read.ok || r.read.betaUnread).map((r) => r.c.id);
+        const failedIds = reads.filter((r) => (!r.read.ok && r.read.failure !== "noindex") || (r.read.ok && r.read.betaUnread)).map((r) => r.c.id);
         if (failedIds.length) unread.personal = failedIds;
       } else { short = true; unread.personalAll = true; }
     } catch { short = true; unread.personalAll = true; /* a failing personal catalogue never empties the official one */ }

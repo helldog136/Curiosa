@@ -10,7 +10,7 @@ import type { BadgeTone } from "@/core/blocks";
 import { AddCatalogue, CatalogueActions } from "./PersonalClient";
 import { PERSONAL_LABEL_KEYS } from "./labels";
 
-const REASON: Record<ReadFailure, string> = { access: "personal.reason.access", unreachable: "access.error.unreachable", tooOld: "access.error.tooOld", index: "personal.reason.index", unknown: "personal.reason.unknown" };
+const REASON: Record<ReadFailure, string> = { access: "personal.reason.access", unreachable: "access.error.unreachable", tooOld: "access.error.tooOld", index: "personal.reason.index", noindex: "personal.reason.index", unknown: "personal.reason.unknown" };
 
 export type PersonalRowData = { catalogue: PersonalCatalogue; status: CatalogueStatus; access: AccessState; installed: number };
 

@@ -9,7 +9,6 @@ import { dockerUpdatePlan, getInstallInfo, readVersion } from "@/core/updates/se
 import { McpToolError } from "@/core/services/mcp/validate";
 import { deps } from "./deps";
 import { isStableVersion } from "./inspect";
-import { personalIndex } from "@/core/modules/personalCatalogues";
 import { betaIndex } from "@/core/modules/betaChannel";
 import { notifyOwner } from "./notify";
 import { redactSecrets } from "./redact";
@@ -107,11 +106,7 @@ async function doBackup(): Promise<Outcome> {
 }
 
 async function doReinstall(id: string): Promise<Outcome> {
-  // A module of a personal catalogue is renewed from its repository (private, with the owner's access code): only the owner does that. The origin is written on the module
-  // itself (it stays when the catalogue is removed); if it cannot be read, the module is treated as personal.
   const row = await prisma.module.findUnique({ where: { id }, select: { id: true, repoUrl: true } });
-  const personal = await personalIndex();
-  if (row && (!personal || personal.has(row))) return { ok: false, message: `"${id}" comes from a personal catalogue of the owner: only a human can reinstall it (Admin > Modules).` };
   // (0.59.0) A reinstall may move a module to the version its catalogue pins: for a module in beta, that is the owner's call.
   const beta = row ? await betaIndex() : null;
   if (row && (!beta || beta.has(row.id))) return { ok: false, message: `"${id}" is a module in beta: only a human can reinstall or update it (Admin > Modules).` };

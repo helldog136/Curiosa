@@ -17,6 +17,7 @@ setCoreVersionForTests(TEST_CORE);
 const R = await import("@/core/modules/recognized");
 const Raw = await import("@/core/modules/rawRead");
 const P = await import("@/core/modules/personalCatalogues");
+const addTrusted = (url, name, actor, code) => P.addCatalogue(url, name, actor, code, true);   // the gesture of the form: the sentence and its button
 const B = await import("@/core/modules/betaChannel");
 const { DATA_DIR } = await import("@/core/config");
 
@@ -123,8 +124,8 @@ test("personal catalogue: absent beta file = no beta; unreadable beta file = ITS
   const a = make(PERSONAL, { "catalogue/index.json": { version: 1, modules: [entry("lune-douce", PERSONAL)] } });
   make(OTHER, { "catalogue/index.json": { version: 1, modules: [entry("sacha-mod", OTHER)] } });
   R.clearRecognizedCache();
-  assert.equal((await P.addCatalogue(PERSONAL, "Camille", "o")).ok, true);
-  assert.equal((await P.addCatalogue(OTHER, "Sacha", "o")).ok, true);
+  assert.equal((await addTrusted(PERSONAL, "Camille", "o")).ok, true);
+  assert.equal((await addTrusted(OTHER, "Sacha", "o")).ok, true);
   await rows([["lune-douce", PERSONAL], ["sacha-mod", OTHER], ["blog-row", official.url]]);
   assert.deepEqual(await states(["lune-douce", "sacha-mod", "blog-row"]), [null, null, null], "absent file: no beta");
   fs.writeFileSync(path.join(a.dir, "catalogue/beta-index.json"), "{ not json");

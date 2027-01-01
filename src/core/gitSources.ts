@@ -250,6 +250,19 @@ export async function addSource(input: { url: string; name?: string; ref?: strin
   return { ok: true, source: src, skins: rec?.skins.length ?? 0, ...(rec?.error ? { error: rec.error } : {}) };
 }
 
+/** Changes the friendly name of a source (nothing else). */
+export async function renameSource(url: string, name: string): Promise<boolean> {
+  const key = sourceKey(url);
+  const next = cleanName(name);
+  if (!next) return false;
+  return withLock(async () => {
+    const list = await readSources();
+    if (!list.some((s) => sourceKey(s.url) === key)) return false;
+    await setSetting(KEY, list.map((s) => (sourceKey(s.url) === key ? { ...s, name: next } : s)));
+    return true;
+  });
+}
+
 /** Removes a source from the list. Nothing installed is removed and the access code stays (it is removed by its own button). */
 export async function removeSource(url: string, opts: { actor: string }): Promise<boolean> {
   const key = sourceKey(url);

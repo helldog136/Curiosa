@@ -54,7 +54,7 @@ export function AddCatalogue({ labels, initial }: { labels: PersonalLabels; /** 
   });
   const add = () => startAdd(async () => {
     setAddError(undefined);
-    const r = await addPersonalAction(url.trim(), name, triedCode || undefined);
+    const r = await addPersonalAction(url.trim(), name, triedCode || undefined, true);   // the click on "I understand, add this repository", with the sentence beside it, is the gesture of trust
     if (r.ok) { setTriedCode(""); setAdded(r.offered); setView(null); setUrl(""); setName(""); router.refresh(); } else setAddError(r.error);
   });
   const summary = view?.ok ? view : null;
