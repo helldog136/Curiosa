@@ -173,3 +173,20 @@ test("cascade in a browser: no skin → the base; the element's own value wins; 
     assert.equal(e["--ov-accent"], "#e8a23b"); assert.equal(e["--ov-danger"], "#f87171");
   } finally { await pg.close(); }
 });
+
+test("a gauge at rest follows a skin adopted after its first frame (the engine reads the page's tokens again)", async (t) => {
+  const pg = await page();
+  if (!pg) return t.skip("no Chromium here (CHROMIUM_PATH): the engine's token reading is checked in a browser only");
+  try {
+    const skin = Sh.compileSkin({ id: "terra", version: "1.0.0", tokens: { "--ov-fg": "#f4efe6", "--ov-surface": "#2a1d18", "--ov-accent": "#c8553d", "--ov-accent-fg": "#ffffff" }, css: "" }).css;
+    const html = `<!doctype html><html><head><style>html,body{margin:0;background:#101218}#st{position:fixed;inset:0}${K.elementTokens("ov-text=light")}</style></head><body><div id="st" data-ov-part="panel" data-ov-region="element"></div><script>${K.overlayKit.animateScript()}</script><script>window.__h=CuriosaAnimate.mount(document.getElementById("st"),{state:{genre:"gauge",value:30,target:100},quality:"full"})</script></body></html>`;
+    await pg.setViewportSize({ width: 640, height: 200 });
+    await pg.setContent(html);
+    const near = (r, g, b) => pg.evaluate(([r, g, b]) => { const c = document.querySelector("canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && Math.abs(d[i] - r) < 14 && Math.abs(d[i + 1] - g) < 14 && Math.abs(d[i + 2] - b) < 14) n++; return n; }, [r, g, b]);
+    await pg.waitForTimeout(700);
+    assert.ok((await near(0xe8, 0xa2, 0x3b)) > 100 && (await near(0xc8, 0x55, 0x3d)) === 0, "before the skin: the base accent");
+    await pg.evaluate((css) => { document.documentElement.setAttribute("data-ov-skin", "terra"); const sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = [sh]; }, skin);
+    await pg.waitForTimeout(2200);
+    assert.ok((await near(0xc8, 0x55, 0x3d)) > 100 && (await near(0xe8, 0xa2, 0x3b)) === 0, "after the skin: the skin's accent, no base colour left on the bar");
+  } finally { await pg.close(); }
+});

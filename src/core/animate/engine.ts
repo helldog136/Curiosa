@@ -1286,9 +1286,11 @@ export function animateEngine(win: any, SPEC: any): void {
       raf(tick);
       var now = (typeof performance !== "undefined" ? performance.now() : Date.now());
       if (now - H.last < 1000 / H.fps - 2) return;
+      // The page's tokens are read again once a second: a skin (or the site's retouches) adopted after the first frame must reach a gauge that sits at rest.
+      if (H.tokens && now - (H.tokAt || 0) > 1000) { H.tokAt = now; var tk = tokensOf(doc), tkey = JSON.stringify(tk); if (tkey !== H.tokKey) { if (H.tokKey !== undefined) H.dirty = true; H.tokens = tk; H.tokKey = tkey; } }
       if (!lastAnimating && !H.dirty) return;   // nothing moves: no frame at all (0 % at rest)
       H.last = now;
-      if (!H.tokens) H.tokens = tokensOf(doc);
+      if (!H.tokens) { H.tokens = tokensOf(doc); H.tokKey = JSON.stringify(H.tokens); H.tokAt = now; }
       var sk = H.skin, scn = isScene(sk); if (scn) loadScene(sk);
       var t0 = now, f = frame(H.state, sk, Date.now() + H.skew, size(), { quality: H.quality, calm: H.calm, tokens: H.tokens, font: H.tokens.font, lang: H.lang, minText: H.minText, assets: scn ? sceneReady(sk) : undefined });
       draw(c, f, cache);
