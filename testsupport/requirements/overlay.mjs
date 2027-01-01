@@ -187,7 +187,7 @@ const requirements = [
 ];
 
 /** Third-party brand colours (closed list): a mark of another service keeps its own colour. */
-const BRAND_COLOURS = new Set(["#9146ff", "#772ce8", "#ff0000", "#cc0000", "#5865f2", "#53fc18", "#1da1f2", "#1877f2", "#ff4500", "#ee1d52", "#69c9d0", "#1db954", "#ffdd00", "#f96854"]);
+const BRAND_COLOURS = new Set(["#9146ff", "#772ce8", "#5865f2", "#53fc18", "#1da1f2", "#1877f2", "#ff4500", "#ee1d52", "#69c9d0", "#1db954", "#f96854"]);
 const MEDIA_SELECTOR = /\b(img|video|canvas|iframe|svg|picture|audio)\b|\[data-ov-part=["']?(media|image|video|cover|thumb|avatar|logo)|\.(media|image|video|cover|thumb|avatar|logo|poster)\b/i;
 /** The base value of the tokens a fallback is written for (overlays/baseTokens.ts `BASE_HEX`). */
 const BASE_FALLBACKS = { "--ov-accent": "#e8a23b", "--ov-danger": "#f87171", "--ov-warn": "#fbbf24" };
@@ -253,7 +253,9 @@ export function readabilityProblems(html) {
   const code = String(html);
   // (0.69.0) A page that carries the core's animation engine (`ctx.overlay.animateScript()`, which installs `window.CuriosaAnimate`) is painted by it: the engine reads
   // the tokens itself (`--ov-fg`, `--ov-surface`, `--ov-accent`, with the base of the core as fallback) and draws on a canvas, so the markup has no `var()` to show.
-  const drawnByKit = /CuriosaAnimate\s*=\s*\{/.test(code);
+  // Read in the scripts only, with comments left out: a comment or a text that names it does not carry the engine.
+  const scripts = [...code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
+  const drawnByKit = /\.CuriosaAnimate\s*=\s*\{/.test(scripts);
   if (!drawnByKit && !/var\(\s*--ov-fg\b/.test(code)) out.push("its text never reads var(--ov-fg): a skin or the readability default cannot set the text colour");
   if (!drawnByKit && !/var\(\s*--ov-surface\b/.test(code)) out.push("its panels never read var(--ov-surface): a skin or the readability default cannot give them a background");
   if (!/data-ov-part=/.test(code)) out.push("no part is marked with data-ov-part: the core cannot reach the panel and the texts");

@@ -91,6 +91,8 @@ test("overlay.readable: a page that carries the core's animation engine draws it
   assert.deepEqual(R.readabilityProblems(drawn), []);
   assert.match(R.readabilityProblems(drawn.replace(/<script>[\s\S]*<\/script>/, "<script>var A={}</script>")).join(), /never reads var\(--ov-fg\)/, "the engine must really be in the page");
   assert.match(R.readabilityProblems(drawn.replace(' data-ov-part="panel"', "")).join(), /no part is marked/, "the parts are still asked for");
+  const named = '<html><body><div data-ov-part="panel"></div><!-- window.CuriosaAnimate = { --><script>/* win.CuriosaAnimate = { */\n// win.CuriosaAnimate = {\nvar t = "x"</script><p>window.CuriosaAnimate = {</p></body></html>';
+  assert.match(R.readabilityProblems(named).join(), /never reads var\(--ov-fg\)/, "a comment or a text that names the engine does not carry it");
 });
 
 test("appearance.literal (advice): a colour written as a value is reported; the five allowed cases and the tokens are not", () => {
@@ -102,7 +104,8 @@ test("appearance.literal (advice): a colour written as a value is reported; the 
   assert.equal(found("@layer ov-base{:root{--ov-accent:#e8a23b}} :root{--ov-danger:#ff0000}").length, 0, "declaring a token is not a literal");
   assert.equal(found("@media print{.a{color:#000;background:#fff}}").length, 0, "1 printing");
   assert.equal(found("img.pic{background:#222} [data-ov-part=\"media\"]{background:#000} .thumb{border:1px solid #333}").length, 0, "2 the frame of a picture or a video");
-  assert.equal(found(".tw{background:#9146ff} .yt{color:#ff0000}").length, 0, "3 a third-party brand mark");
+  assert.equal(found(".tw{background:#9146ff} .dc{color:#5865f2}").length, 0, "3 a third-party brand mark");
+  assert.equal(found(".red{color:#ff0000} .yellow{color:#ffdd00}").length, 2, "a plain red or yellow is not a brand");
   assert.equal(found(":root{--series-1:#4caf50;--chart-grid:#ccc;--data-a:rgb(1,2,3)}").length, 0, "4 the colours of data");
   assert.equal(found(".veil{background:rgba(0,0,0,.4)} .glow{box-shadow:0 0 8px rgba(255,255,255,.5)}").length, 0, "5 a neutral veil of 50 % or less");
   assert.equal(found(".veil{background:rgba(0,0,0,.8)}").length, 1, "a heavier black is a panel, it belongs to the surface token");
