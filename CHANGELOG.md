@@ -7,6 +7,34 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.71.0 — 2027-01-01
+
+**En bref.** Les modules de vos dépôts privés sont proposés comme ceux du catalogue officiel, et vos assistants IA peuvent les lister, les installer et les mettre à jour avec les mêmes validations. Ajouter un dépôt est le seul geste de confiance : aucune confirmation par module.
+
+**In short.** The modules of your private repositories are offered like those of the official catalogue, and your AI assistants can list, install and update them with the same approvals. Adding a repository is the one gesture of trust: no confirmation per module.
+
+### Nouveautés
+
+- **Les modules de vos dépôts privés sont traités comme les modules officiels.** Ils s'installent, se mettent à jour, se reprennent dans « Tout mettre à jour » et s'installent avec les modules dont un autre a besoin, sans confirmation module par module. Une pastille « Mon dépôt » rappelle d'où ils viennent.
+- **(English) Modules of your private repositories are treated like official modules.** They are installed, updated, included in "Update all" and installed when another module needs them, with no confirmation module by module. A "My repository" pill tells where they come from.
+- **Vos assistants IA les voient et les gèrent comme les autres.** Ils voient le nom, la description et les permissions demandées des modules d'un dépôt privé, jamais son adresse ni son code d'accès. Un accès réglé sur « agir sans demander » applique une mise à jour de ces modules sans demande, comme pour un module officiel.
+- **(English) Your AI assistants see and handle them like the others.** They see the name, description and permissions asked of the modules of a private repository, never its address or its access code. An access set to "act without asking" applies an update of these modules without a request, like for an official module.
+- **Ajouter un dépôt demande un geste clair, vérifié par le serveur.** La phrase et le bouton « J'ai compris, ajouter ce dépôt » valent confiance ; sans eux rien n'est ajouté. Aucun assistant ne peut ajouter ni retirer un dépôt, quelle que soit sa puissance.
+- **(English) Adding a repository asks for a clear gesture, checked by the server.** The sentence and the "I understand, add this repository" button count as trust; without them nothing is added. No assistant can add or remove a repository, whatever its power.
+- **Un module dont le contenu change sans nouvelle version est signalé.** Si l'étiquette d'une version installée depuis votre dépôt pointe ensuite vers un autre contenu, aucune mise à jour n'est proposée, une ligne du journal le dit et la page des mises à jour l'affiche.
+- **(English) A module whose content changes without a new version is flagged.** If the tag of a version installed from your repository later points to other content, no update is offered, a line in the activity log says so and the updates page shows it.
+- **Rien ne se met à jour tout seul.** Les modules et les skins ne se mettent jamais à jour sans votre geste ou l'approbation d'une demande (seul le cœur a une mise à jour automatique, à part). Un dépôt compromis n'atteint donc votre site qu'à la mise à jour que vous appliquez.
+- **(English) Nothing updates by itself.** Modules and skins are never updated without your gesture or the approval of a request (only the core has an automatic update, apart). A compromised repository therefore reaches your site only at the update you apply.
+- **Un dépôt de skins sans modules n'apparaît plus « Dégradé ».** Le dépôt est simplement « Configuré », avec 0 module, au lieu d'un avertissement relu toutes les vingt secondes.
+- **(English) A repository of skins with no modules no longer shows "Degraded".** It reads "Configured", with 0 modules, instead of a warning read again every twenty seconds.
+
+### Pour les développeurs
+
+- Les modules d'un dépôt ajouté passent par les mêmes chemins que l'officiel : ni `confirmExtra`, ni exclusion de la cascade, de « Tout mettre à jour » ou des outils des assistants. Ces derniers reçoivent l'origine `private`, sans adresse. [ADR 0014](docs/adr/0014-a-repository-the-owner-adds-is-trusted-once.md), `docs/PERSONAL-CATALOGUES.md`.
+- **(English)** The modules of an added repository go through the same paths as the official ones: no `confirmExtra`, no exclusion from the cascade, "Update all" or the assistants' tools. These get the origin `private`, without the address. [ADR 0014](docs/adr/0014-a-repository-the-owner-adds-is-trusted-once.md), `docs/PERSONAL-CATALOGUES.md`.
+- `ModulesReport.tagMoved` liste les modules dont l'étiquette installée a bougé ; `maintenance_updates` les donne dans `tagChanged`. Une ligne `module.tag.changed` est écrite une fois par commit.
+- **(English)** `ModulesReport.tagMoved` lists the modules whose installed tag moved; `maintenance_updates` gives them in `tagChanged`. A `module.tag.changed` line is written once per commit.
+
 ## 0.70.0 — 2027-01-01
 
 **En bref.** Les skins de vos dépôts privés sont proposés dans « Ajouter un skin », avec la pastille « Mon dépôt » : installation en un clic, mises à jour signalées comme pour les skins officiels. Ce que vous aviez déjà réglé est repris tel quel.
