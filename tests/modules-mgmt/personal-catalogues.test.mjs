@@ -652,6 +652,12 @@ test("the tag a module of a source was installed from now points to another comm
   assert.match(String(viaAssistant.message), /changed in its repository without a new version/);
   assert.ok(!fs.readFileSync(path.join(DATA_DIR, "modules", "etoile-nord", "index.mjs"), "utf8").includes("rewritten"), "the code on disk is still the installed one");
   await assert.rejects(() => M.prepare("module_update", { module: "etoile-nord" }), /changed in its repository without a new version/, "the request for an update says why, not \"already up to date\"");
+  // "Update all" (the owner's button and the assistants' tool) does not take it either: it is not in the list of what is behind.
+  const { withoutBeta } = await import("@/core/modules/betaChannel");
+  assert.deepEqual(await withoutBeta(rep.outdated.map((o) => o.id)), [], "nothing for the button \"Update all\"");
+  await withDeps({ checkModule: async () => ({ check: { available: false, tagMoved: true }, failed: false }), modulesReport: async () => rep }, async () => {
+    await assert.rejects(() => M.prepare("modules_update_all", {}, { patient: true }), /No module can be updated by an AI/);
+  });
   // A NEW tag is a normal update again (the owner's repository publishes a release).
   publish(repo, "etoile-nord", "1.1.0");
   const next = await I.checkForUpdate("etoile-nord");
