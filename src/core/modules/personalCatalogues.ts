@@ -5,7 +5,7 @@
  *
  * The owner's decision (ADR 0014): adding the repository IS the act of trust, given once, with a sentence that says the code runs on the server and that the owner is
  * responsible for it (`addSource`, the activity log holds a line). After that an entry of a source is treated EXACTLY like an official one in every circuit: installed,
- * updated, "Update all", cascades of dependencies, automatic updates (the same setting as the official ones), scheduled tasks and AI assistants (the same approvals). No
+ * updated, "Update all", cascades of dependencies and AI assistants (the same approvals). No module is ever updated by itself: the periodic check only looks. No
  * special right, no special circuit. What stays (mechanics, not a different treatment): installation pinned on a tag or a commit, the fiche of permissions before an
  * installation, the same checks (manifest schema, minimal core, size, symbolic links refused, load check in a fresh process, services, data migrations, rollback).
  *

@@ -584,3 +584,34 @@ test("a repository with no module index (the owner's repository of skins) is not
   await R.getRecognizedDetailed();
   assert.equal(P.statusOf(P.idOf(broken)).state, "degraded");
 });
+
+/* ───────────── Updates of a source: what happens without a click (C-555-4) ───────────── */
+
+test("nothing updates a module of a source by itself: the periodic check only LOOKS; a newer tag is shown, never applied; it is applied by a click (same function as an official one)", async () => {
+  const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
+  await installPersonal(repo);                       // installs 1.0.0 from the source, then publishes 1.1.0
+  const { getModulesReport } = await import("@/core/modules/updateStatus");
+  const seen = await getModulesReport(true);
+  assert.deepEqual(seen.outdated.map((o) => [o.id, o.current]), [["etoile-nord", "1.0.0"]], "the check says there is a newer version");
+  assert.equal((await db.prisma.module.findUnique({ where: { id: "etoile-nord" } })).version, "1.0.0", "and changes nothing");
+  await getModulesReport(true);
+  assert.equal((await db.prisma.module.findUnique({ where: { id: "etoile-nord" } })).version, "1.0.0", "a second check neither");
+  const { updateModules } = await import("@/core/modules/updateStatus");
+  const done = await updateModules(["etoile-nord"]);
+  assert.equal(done.failed.length, 0, "a click (or \"Update all\") applies it, through the same function as for an official module");
+  assert.equal((await db.prisma.module.findUnique({ where: { id: "etoile-nord" } })).version, "1.1.0");
+});
+
+test("the only callers that install or update a module are the owner's actions, the assistants' requests (approved) and the restore: a new automatic caller must be a conscious decision", async () => {
+  const roots = [path.resolve("src")];
+  const walk = (d) => fs.readdirSync(d).flatMap((f) => { const q = path.join(d, f); return fs.statSync(q).isDirectory() ? walk(q) : [q]; });
+  const callers = roots.flatMap(walk).filter((f) => /\.(ts|tsx)$/.test(f)).filter((f) => /\b(updateModules?|installFromCatalogue)\(/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(path.resolve("src"), f).split(path.sep).join("/")).sort();
+  const allowed = [
+    "app/admin/(panel)/appearance/CataloguePanel.tsx", "app/admin/(panel)/appearance/actions.ts", "app/admin/(panel)/extensions/add/actions.ts", "app/admin/(panel)/modules/actions.ts", "app/admin/(panel)/social/actions.ts", "app/admin/(panel)/updates/actions.ts",
+    "core/backup/conversion/moduleChain.ts", "core/backup/conversion/rawgApply.ts", "core/backup/restore.ts",
+    "core/maintenance/coreUpdates.ts", "core/maintenance/deps.ts", "core/maintenance/install.ts", "core/maintenance/skins.ts",
+    "core/modules/catalogue.ts", "core/modules/firstInstances.ts", "core/modules/installer.ts", "core/modules/integrations.ts", "core/modules/personalCatalogues.ts", "core/modules/starter.ts", "core/modules/suggestInstall.ts", "core/modules/types.ts", "core/modules/updateStatus.ts", "core/skins/service.ts",
+  ];
+  const unknown = callers.filter((f) => !allowed.includes(f));
+  assert.deepEqual(unknown, [], "a caller that is not in the list would install or update without the owner's gesture: add it here only on purpose, with its test");
+});
