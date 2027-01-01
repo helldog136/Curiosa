@@ -114,10 +114,11 @@ export async function readSources(): Promise<Source[]> {
         const merged = readList(await getSetting<unknown>(KEY));
         const carried: Source[] = [];
         for (const s of await legacyRepositories()) if (merged.length < MAX_SOURCES && !merged.some((m) => sourceKey(m.url) === sourceKey(s.url))) { merged.push(s); carried.push(s); }
+        // The trust the owner gave when configuring the repository is kept: the journal says so, one line per repository, never the code. Written BEFORE the list and the flag
+        // (a stop in between then repeats a line instead of losing it), and a journal that cannot be written never stops the migration.
+        for (const s of carried) await audit("system", "source.carried", sourceLabel(s.url)).catch(() => { /* the journal is a record, not a condition */ });
         await setSetting(KEY, merged);
         await setSetting(MIGRATED_KEY, true);
-        // The trust the owner gave when configuring the repository is kept: the journal says so, one line per repository, never the code.
-        for (const s of carried) await audit("system", "source.carried", sourceLabel(s.url));
       }
     } finally { release(); }
   }
