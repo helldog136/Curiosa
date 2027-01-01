@@ -23,6 +23,7 @@ import { prisma } from "../db";
 import { accessState, accessTarget, failureOf, isGitAccessError, type AccessState } from "../gitAccess";
 import { removeAccessCode, saveAccessCode } from "../gitAccessAdmin";
 import { getSetting, setSetting } from "../settings";
+import { audit } from "../permissions";
 import { readRows as readSkinRows } from "../skins/registry";
 import { incompatWithThisCore } from "./compat";
 import { git, gitWithCode, parseRepoUrl, sameRepo } from "./installer";
@@ -146,6 +147,21 @@ export async function personalIndex(): Promise<PersonalIndex | null> {
     const [marks, list] = [await readMarks(), await listCatalogues()];
     return { has: (row) => row.id in marks || fromPersonal(row.repoUrl, list) };
   } catch { return null; }
+}
+
+/**
+ * (0.71.0) Says once, in the activity log, that the tag a module of the owner's repository was installed from now points to another commit (one line per new commit, never
+ * the address). The list is `modules.tagMoved`; it is only there to not repeat the line at every check.
+ */
+export async function noteTagMoved(moduleId: string, ref: string, commit: string): Promise<boolean> {
+  return withLock(async () => {
+    const raw = await getSetting<unknown>("modules.tagMoved");
+    const seen = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, { ref?: string; commit?: string }>) : {};
+    if (seen[moduleId]?.commit === commit.slice(0, 12) && seen[moduleId]?.ref === ref) return false;
+    await setSetting("modules.tagMoved", { ...seen, [moduleId]: { ref, commit: commit.slice(0, 12) } });
+    await audit("system", "module.tag.changed", `${moduleId} ${ref}`).catch(() => {});
+    return true;
+  });
 }
 
 /* ───────────── What a read found ───────────── */
