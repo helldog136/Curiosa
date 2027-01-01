@@ -95,6 +95,9 @@ test("migration: a personal catalogue, a private skin already installed and a sa
   assert.deepEqual(first.map((s) => G.sourceKey(s.url)), ["etoile_nord/assets-prives", "lune_douce/autre-depot"], "one entry per repository, the catalogue's name kept");
   assert.equal(first[0].name, "Mes modules");
   assert.deepEqual(await G.readSources(), first, "idempotent");
+  const carried = (await db.prisma.auditLog.findMany()).filter((a) => a.action === "source.carried");
+  assert.deepEqual(carried.map((a) => a.target).sort(), ["etoile_nord/assets-prives", "lune_douce/autre-depot"], "one journal line per repository kept, read twice = still one");
+  assert.ok(!JSON.stringify(carried).includes(CODE), "never the code");
   assert.equal((await getSetting("modules.catalogues")).length, 2, "the personal catalogues are not touched");
   assert.equal((await A.accessState(PRIVATE_HTTPS)).state, "configured", "the sealed code is not touched");
   assert.equal((await R.readRows()).length, 1);

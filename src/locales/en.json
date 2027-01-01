@@ -5981,6 +5981,7 @@
   "appearance.cz.openAppearance": "Open Appearance",
   "audit.action.source.add": "Repository added as a source",
   "audit.action.source.remove": "Repository source removed",
+  "audit.action.source.carried": "Source kept from the existing configuration",
   "appearance.sourceTag": "My repository",
   "appearance.source.found": "This repository contains {n} skins.",
   "appearance.source.found.one": "This repository contains {n} skin.",

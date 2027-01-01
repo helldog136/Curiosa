@@ -112,9 +112,12 @@ export async function readSources(): Promise<Source[]> {
     try {
       if (!(await migrated())) {
         const merged = readList(await getSetting<unknown>(KEY));
-        for (const s of await legacyRepositories()) if (merged.length < MAX_SOURCES && !merged.some((m) => sourceKey(m.url) === sourceKey(s.url))) merged.push(s);
+        const carried: Source[] = [];
+        for (const s of await legacyRepositories()) if (merged.length < MAX_SOURCES && !merged.some((m) => sourceKey(m.url) === sourceKey(s.url))) { merged.push(s); carried.push(s); }
         await setSetting(KEY, merged);
         await setSetting(MIGRATED_KEY, true);
+        // The trust the owner gave when configuring the repository is kept: the journal says so, one line per repository, never the code.
+        for (const s of carried) await audit("system", "source.carried", sourceLabel(s.url));
       }
     } finally { release(); }
   }

@@ -5981,6 +5981,7 @@
   "appearance.cz.openAppearance": "Ouvrir Apparence",
   "audit.action.source.add": "Dépôt ajouté comme source",
   "audit.action.source.remove": "Source de dépôt retirée",
+  "audit.action.source.carried": "Source conservée de la configuration existante",
   "appearance.sourceTag": "Mon dépôt",
   "appearance.source.found": "Ce dépôt contient {n} skins.",
   "appearance.source.found.one": "Ce dépôt contient {n} skin.",
