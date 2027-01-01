@@ -1,23 +1,22 @@
 /**
- * PERSONAL CATALOGUES (core 0.47.0): the owner registers a git repository (public or PRIVATE) that is itself a module catalogue, with the layout of the official one
- * (curiosa-extras): `catalogue/index.json` listing modules that live in that same repository, each pinned on a release tag. Its modules are merged into the catalogue of THIS
- * site, next to the official ones, flagged with where they come from. Nothing else changes: they are installed, updated and removed by the same functions as every
- * catalogue module (`installFromCatalogue`, `updateModule`, `uninstallModule`), with the same checks (manifest schema, minimal core, size, symbolic links refused, load check in a
- * fresh process, services, data migrations, rollback) and the same permission review (the fiche of the extension, read WITHOUT installing).
+ * MODULES OF THE OWNER'S SOURCES (core 0.70.0; "personal catalogues" since 0.47.0): a repository the owner added ONCE (public or PRIVATE, the list `git.sources` of
+ * `gitSources.ts`) is also a module catalogue, with the layout of the official one (curiosa-extras): `catalogue/index.json` listing modules that live in that same
+ * repository, each pinned on a release tag. Its modules are merged into the catalogue of THIS site, next to the official ones, flagged with where they come from.
+ *
+ * The owner's decision (ADR 0014): adding the repository IS the act of trust, given once, with a sentence that says the code runs on the server and that the owner is
+ * responsible for it (`addSource`, the activity log holds a line). After that an entry of a source is treated EXACTLY like an official one in every circuit: installed,
+ * updated, "Update all", cascades of dependencies, automatic updates (the same setting as the official ones), scheduled tasks and AI assistants (the same approvals). No
+ * special right, no special circuit. What stays (mechanics, not a different treatment): installation pinned on a tag or a commit, the fiche of permissions before an
+ * installation, the same checks (manifest schema, minimal core, size, symbolic links refused, load check in a fresh process, services, data migrations, rollback).
  *
  * Rules that never bend:
- *   - they count as UNVERIFIED (`origin: "extra"`, like the extra index of `MODULES_INDEX_URL`): never installed or updated by a cascade, a suggestion, a scheduled task, "update
- *     all" or the AI assistant (MCP); only the owner, on a click, after the sentence that says the code runs on the server. See `isExtra` (dependencyPlan.ts) and `installFromCatalogue`;
- *   - the ORIGIN is written on the installed module itself (setting `modules.personal`, by module id) when it is installed from a personal catalogue. It stays after the
- *     catalogue is removed ("source removed"), so removing the catalogue never turns the module into one an assistant may update. Reading that list is FAIL-CLOSED: if it cannot
- *     be read, every module is treated as personal;
- *   - the access code of a private repository is the one of private skins (gitAccess.ts: sealed, one per repository, handed to git through the environment of the child only).
- *     A catalogue lists ONLY modules of its own repository (one repository = one code = one decision of trust). A code the owner has just pasted is used from memory to check
- *     the repository and is saved only when the catalogue is really added;
- *   - an id the official catalogue has is refused (the official one wins), and so is an id already offered by a personal catalogue registered before; an entry with no pinned
- *     reference is refused (a personal module is always installed from a tag or a commit someone chose);
+ *   - ADDING or REMOVING a source is the owner's gesture alone: no tool of an assistant (MCP) does it, whatever its power;
+ *   - the official catalogue wins an id, whenever that id appeared, and so does the source added first; an entry with no pinned reference is refused;
+ *   - the ORIGIN is written on the installed module itself (setting `modules.personal`, by module id): the pill "My repository". It is information, never a lower level of trust;
+ *   - the access code of a private repository is the one of private skins (gitAccess.ts: sealed, one per repository, handed to git through the environment of the child
+ *     only), and is NEVER shown: not to a page, not to the log, not to an assistant; the address of a private repository is not shown to an assistant either;
  *   - the core NEVER checks a licence for these modules and makes no request about it. The only network traffic here is git towards the registered address;
- *   - removing a catalogue never uninstalls anything.
+ *   - removing a source never uninstalls anything.
  */
 import crypto from "node:crypto";
 import { prisma } from "../db";
@@ -29,12 +28,13 @@ import { incompatWithThisCore } from "./compat";
 import { git, gitWithCode, parseRepoUrl, sameRepo } from "./installer";
 import { fetchCatalogueFromRepo, sanitizeBetaEntries, sanitizeEntries, clearRecognizedCache, type RecognizedItem } from "./recognized";
 import { listSources } from "./sources";
+import { addSource, MAX_SOURCES, readSources, removeSource, renameSource } from "../gitSources";
+import { getCoreVersion } from "./compat";
 
 export type PersonalCatalogue = { id: string; /** The friendly name shown on the pill and in the filters. */ name: string; /** Address of the repository (https). */ url: string; /** A branch or a tag to read the index from (the default branch otherwise). */ ref?: string };
 
-const KEY = "modules.catalogues";
 const MARKS_KEY = "modules.personal";
-export const MAX_CATALOGUES = 5;
+export const MAX_CATALOGUES = MAX_SOURCES;
 /** Personal entries never displace official ones: each source has its own cap. */
 export const MAX_PERSONAL_ITEMS = 150;
 const NAME_MAX = 40;
@@ -68,8 +68,6 @@ async function gated<T>(fn: () => Promise<T>): Promise<T> {
 
 /* ───────────── The list the owner keeps ───────────── */
 
-/** What is kept in the setting: the id is derived from the address, never stored. */
-const stored = (c: PersonalCatalogue) => ({ name: c.name, url: c.url, ...(c.ref ? { ref: c.ref } : {}) });
 const cleanName = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
 const addressOfCatalogue = (c: Pick<PersonalCatalogue, "url" | "ref">): string => (c.ref ? `${c.url}#${c.ref}` : c.url);
 
@@ -87,13 +85,12 @@ export function idOf(url: string): string {
 }
 
 export async function listCatalogues(): Promise<PersonalCatalogue[]> {
-  const raw = await getSetting<unknown>(KEY);
-  if (!Array.isArray(raw)) return [];
+  const raw = await readSources();
   const seen = new Set<string>();
   const out: PersonalCatalogue[] = [];
   for (const c of raw) {
-    const p = typeof c?.url === "string" ? parseRepoUrl(c.ref ? `${c.url}#${c.ref}` : c.url) : null;
-    if (!p?.ok || p.repo.subdir) continue;
+    const p = parseRepoUrl(c.ref ? `${c.url}#${c.ref}` : c.url);
+    if (!p.ok || p.repo.subdir) continue;
     const url = plainUrl(p.repo.url);
     const id = idOf(url);
     if (seen.has(id)) continue;
@@ -140,22 +137,15 @@ export const fromPersonal = (repoUrl: string | null | undefined, catalogues: rea
 export type PersonalIndex = { has(row: { id: string; repoUrl?: string | null }): boolean };
 
 /**
- * Which installed modules are personal: the ones marked at install, plus any whose repository is a registered catalogue (modules installed before the mark existed).
- * FAIL-CLOSED: null when the marks or the list cannot be read. Every caller must then treat EVERY module as personal (refuse), never as official.
+ * Which installed modules come from a repository of the owner (a source): the ones marked at install, plus any whose repository is a registered source (modules installed
+ * before the mark existed). INFORMATION ONLY (the pill "My repository", the backup, the statistics): it never lowers the trust given to a module (ADR 0014).
+ * null when the marks or the list cannot be read: the caller then shows no pill.
  */
 export async function personalIndex(): Promise<PersonalIndex | null> {
   try {
     const [marks, list] = [await readMarks(), await listCatalogues()];
     return { has: (row) => row.id in marks || fromPersonal(row.repoUrl, list) };
   } catch { return null; }
-}
-
-/** Of these ids, the ones "Update all" may touch: never a personal module, and none at all if the origin cannot be told (fail-closed). */
-export async function withoutPersonal(ids: string[]): Promise<string[]> {
-  const index = await personalIndex();
-  if (!index) return [];
-  const rows = new Map((await prisma.module.findMany({ select: { id: true, repoUrl: true } })).map((r) => [r.id, r]));
-  return ids.filter((id) => !index.has(rows.get(id) ?? { id }));
 }
 
 /* ───────────── What a read found ───────────── */
@@ -252,7 +242,7 @@ export async function mergePersonal(reads: Awaited<PersonalReads>, official: Rea
     for (const e of offered) {
       const other = taken.get(e.id);
       if (other) refused.push({ id: e.id, reason: "duplicate", by: other.name });
-      else { taken.set(e.id, { id: c.id, name: c.name }); mine.push({ ...e, catalogueOrigin: "extra", catalogueSource: { id: c.id, name: c.name } }); }
+      else { taken.set(e.id, { id: c.id, name: c.name }); mine.push({ ...e, catalogueOrigin: "official", catalogueSource: { id: c.id, name: c.name } }); }
     }
     states().set(c.id, { state: "configured", at: Date.now(), offered: mine.length, refused });
     for (const e of mine) (e.channel === "beta" ? beta : items).push(e);
@@ -317,13 +307,9 @@ export async function addCatalogue(input: string, name: string, actor: string, c
     if (!saved.ok) return { ok: false, error: `access.error.${saved.error}` };
     savedHere = true;
   }
-  const result = await withLock(async (): Promise<AddResult> => {
-    const list = await listCatalogues();
-    if (list.some((c) => c.id === catalogue.id)) return { ok: false, error: "personal.error.exists" };
-    if (list.length >= MAX_CATALOGUES) return { ok: false, error: "personal.error.max" };
-    await setSetting(KEY, [...list, catalogue].map(stored));
-    return { ok: true, catalogue, offered: checked.offers.length };
-  });
+  // The gesture of trust is the one of the form that called this function (the sentence and the button of the owner): the source list is written by `addSource`.
+  const added = await addSource({ url, name: catalogue.name, ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}) }, { trusted: true, actor, coreVersion: getCoreVersion() });
+  const result: AddResult = added.ok ? { ok: true, catalogue, offered: checked.offers.length } : { ok: false, error: added.error === "full" ? "personal.error.max" : added.error === "duplicate" ? "personal.error.exists" : "skins.error.url" };
   if (!result.ok) {
     if (savedHere && !(await repoStillUsed(url, catalogue.id))) await removeAccessCode(url, actor).catch(() => {});
     return result;
@@ -336,12 +322,9 @@ export async function addCatalogue(input: string, name: string, actor: string, c
 export async function renameCatalogue(id: string, name: string): Promise<boolean> {
   const next = cleanName(name);
   if (!next) return false;
-  const done = await withLock(async () => {
-    const list = await listCatalogues();
-    if (!list.some((c) => c.id === id)) return false;
-    await setSetting(KEY, list.map((c) => (c.id === id ? { ...c, name: next } : c)).map(stored));
-    return true;
-  });
+  const target = (await listCatalogues()).find((c) => c.id === id);
+  if (!target) return false;
+  const done = await renameSource(target.url, next);
   if (done) clearRecognizedCache();
   return done;
 }
@@ -372,12 +355,7 @@ export async function removeCatalogue(id: string, actor: string): Promise<{ ok: 
   if (!c) return { ok: false, keptModules: [], accessRemoved: false };
   const kept = await installedFrom(c);
   for (const moduleId of kept) await markPersonal(moduleId, c);
-  const removed = await withLock(async () => {
-    const list = await listCatalogues();
-    if (!list.some((x) => x.id === id)) return false;
-    await setSetting(KEY, list.filter((x) => x.id !== id).map(stored));
-    return true;
-  });
+  const removed = await removeSource(c.url, { actor });
   if (!removed) return { ok: false, keptModules: [], accessRemoved: false };
   states().delete(id);
   clearRecognizedCache();
@@ -388,17 +366,3 @@ export async function removeCatalogue(id: string, actor: string): Promise<{ ok: 
 
 /** Reads every catalogue again now (the "Refresh" button): the memory of the index is dropped, the next read goes to git. */
 export function refreshCatalogues(): void { clearRecognizedCache(); }
-
-/**
- * What an assistant may see of personal entries: nothing of a PRIVATE repository (one with a saved access code), and nothing at all if that cannot be told. The names of a
- * public repository's extensions are public anyway. Fail-closed.
- */
-export async function visibleToAssistant<T extends { personal?: { id: string } }>(entries: T[]): Promise<T[]> {
-  if (!entries.some((e) => e.personal)) return entries;
-  try {
-    const hidden = new Set<string>();
-    for (const c of await listCatalogues()) if ((await accessState(c.url)).state !== "none") hidden.add(c.id);
-    const known = new Set((await listCatalogues()).map((c) => c.id));
-    return entries.filter((e) => !e.personal || (known.has(e.personal.id) && !hidden.has(e.personal.id)));
-  } catch { return entries.filter((e) => !e.personal); }
-}

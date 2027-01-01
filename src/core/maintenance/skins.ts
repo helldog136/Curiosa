@@ -142,9 +142,9 @@ export async function skinList(args: Record<string, unknown>): Promise<unknown> 
   const [view, catalogue] = await Promise.all([loadAppearanceView(), skins.listCatalogue()]);
   const installed = view.cards.map((c) => ({ id: c.id, name: c.name.en, version: c.version, source: c.source === "personal" ? "personal (repository or uploaded file)" : c.source === "basic" ? "built in" : "official catalogue", active: c.active, status: c.status, modes: c.modes }));
   const available = catalogue.items
-    .filter((i) => i.origin === "official" && (all || !i.installed))
+    .filter((i) => (i.origin === "official" || i.origin === "source") && (all || !i.installed))
     .slice(0, 50)
-    .map((i) => ({ id: i.id, name: i.name.en, description: i.description.en, author: i.author ?? null, version: i.version ?? null, modes: i.modes, installed: i.installed, installable: i.compatible && !i.needsNewerCore, ...(i.needsNewerCore ? { needsCuriosaVersion: i.needsNewerCore } : {}) }));
+    .map((i) => ({ id: i.id, name: i.name.en, description: i.description.en, author: i.author ?? null, origin: i.origin === "source" ? "private" : "official", version: i.version ?? null, modes: i.modes, installed: i.installed, installable: i.compatible && !i.needsNewerCore, ...(i.needsNewerCore ? { needsCuriosaVersion: i.needsNewerCore } : {}) }));
   return {
     notice: NOTICE, installed, available, catalogueReachable: !catalogue.unreachable,
     howTo: "To install one, call maintenance_skin_install; to switch, maintenance_skin_activate. Both only create a request that the owner approves in Admin > AI assistants.",
@@ -159,8 +159,9 @@ export async function prepareSkin(action: SkinAction, args: { skin?: unknown }):
     if (id === BASIC_ID) return refuse("The basic skin is built in: nothing to install.");
     const cat = await skins.listCatalogue();
     if (cat.unreachable) refuse("The skin catalogue cannot be reached right now. Try again later.");
-    const entry = cat.items.find((i) => i.id === id && i.origin === "official");
-    if (!entry) refuse(`"${id}" is not in the official skin catalogue (see maintenance_skin_list). Only the owner can add a skin from another repository, by hand in Admin > Appearance.`);
+    // An entry of the owner's sources counts like an official one (ADR 0014); the additional index (origin "extra") does not.
+    const entry = cat.items.find((i) => i.id === id && (i.origin === "official" || i.origin === "source"));
+    if (!entry) refuse(`"${id}" is not in the skin catalogue (see maintenance_skin_list). Only the owner can add a skin from another address, by hand in Admin > Appearance.`);
     if (entry!.installed) refuse(`Skin "${id}" is already installed (version ${entry!.installedVersion ?? "?"}). To use it, call maintenance_skin_activate.`);
     if (!entry!.compatible) refuse(`Skin "${id}" was written for a newer version of Curiosa.`);
     if (entry!.needsNewerCore) refuse(`Skin "${id}" needs Curiosa ${entry!.needsNewerCore} or newer.`);
@@ -395,7 +396,7 @@ export const MAX_SKINS_PER_REQUEST = 12;
 
 export type SkinUpdateLine = {
   id: string; name: string; current: string; target: string; level?: string;
-  source: "official catalogue" | "additional catalogue" | "personal repository" | "uploaded file";
+  source: "official catalogue" | "additional catalogue" | "private repository" | "personal repository" | "uploaded file";
   canUpdateByAssistant: boolean; why?: string;
 };
 
@@ -406,6 +407,8 @@ function originOfRow(row: SkinRow, entry: CatalogueItem | undefined): { source: 
   if (row.upload) return { source: "uploaded file", official: false };
   const official = !!entry && entry.origin === "official" && row.source === "catalogue" && sameRepoUrl(entry.repo, row.repo) && (entry.subdir ?? null) === (row.subdir ?? null);
   if (official) return { source: "official catalogue", official: true };
+  // A skin installed from one of the owner's sources is updated from that source, like an official one (ADR 0014).
+  if (entry?.origin === "source" && sameRepoUrl(entry.repo, row.repo) && (entry.subdir ?? null) === (row.subdir ?? null)) return { source: "private repository", official: true };
   return { source: entry?.origin === "extra" ? "additional catalogue" : "personal repository", official: false };
 }
 

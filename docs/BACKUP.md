@@ -89,7 +89,7 @@ Everything is **text** (JSON, Markdown, CSV), except the images. To check integr
 *Backup > Restore a backup* (red box: the restore **replaces** the current data): choose the file, type the password, then **check the preview** before confirming.
 
 - The file is **checked before anything else**: password, format, version, fingerprint of each file (a modified or incomplete backup is refused), presence of an owner (a restore must never lock you out).
-- **Modules are reinstalled from the catalogue** (catalogue repositories). A **personal** module (unverified repository) is only reinstalled if you **confirm it, module by module**; otherwise its data is kept but the module stays to be reinstalled.
+- **Modules are reinstalled from the catalogue** (catalogue repositories). A module installed **from an address or from one of your repositories** is only reinstalled if you **confirm it, module by module** (the sealed access code is not in the backup); otherwise its data is kept but the module stays to be reinstalled.
 - The restore **replaces** the current data, in one transaction: all or nothing. A complete snapshot (database, images, fonts, extensions) is kept first in `data/backups/pre-restore-<time>/` (the last 3).
 - Module records carry their **key** (`key`, optional). An older backup without keys restores as it is (empty key). The storage generation counter of each instance goes up (modules rebuild their in-memory indexes).
 - Before a **bulk module update**, a single copy `data/backups/pre-bulk-update-<date>-<ts>.db` is taken (only one kept, never erased by the rotation of the other copies).

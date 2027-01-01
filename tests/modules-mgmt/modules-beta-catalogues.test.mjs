@@ -62,17 +62,16 @@ test("a third-party catalogue: its beta-index.json is read like the official one
   assert.deepEqual((await C.getCatalogue()).map((e) => e.id).sort(), ["blog", "etoile-nord", "lune-douce"], "hidden by default, whatever the catalogue");
   const all = await C.getCatalogue({ withBeta: true });
   const beta = all.find((e) => e.id === "aube-claire");
-  assert.deepEqual([beta.channel, beta.origin, beta.personal?.name], ["beta", "extra", "Camille"]);
+  assert.deepEqual([beta.channel, beta.origin, beta.personal?.name], ["beta", "official", "Camille"]);
   assert.equal(all.find((e) => e.id === "etoile-nord").channel, "stable");
   assert.equal(all.filter((e) => e.channel === "beta").length, 1, "the switch counts every source");
 });
 
-test("confirmBeta for a third-party beta: refused without it, and still refused without confirmExtra; installed and marked with both", async () => {
+test("confirmBeta for a third-party beta: refused without it (the beta keeps its own confirmation, whatever the source); installed and marked with it", async () => {
   makeCatalogue(CAT_A, { stable: ["lune-douce"], beta: ["aube-claire"] });
   await P.addCatalogue(CAT_A, "Camille", "o");
-  assert.deepEqual(await I.installFromCatalogue("aube-claire", { confirmExtra: true }), { ok: false, error: "modules.error.betaConfirm" });
-  assert.deepEqual(await I.installFromCatalogue("aube-claire", { confirmBeta: true }), { ok: false, error: "modules.error.extraConfirm" });
-  assert.equal((await I.installFromCatalogue("aube-claire", { confirmBeta: true, confirmExtra: true })).ok, true);
+  assert.deepEqual(await I.installFromCatalogue("aube-claire"), { ok: false, error: "modules.error.betaConfirm" });
+  assert.equal((await I.installFromCatalogue("aube-claire", { confirmBeta: true })).ok, true);
   assert.deepEqual(Object.keys(await B.betaMarks()), ["aube-claire"]);
   assert.equal((await B.betaIndex()).stateOf("aube-claire"), "beta");
 });
@@ -84,8 +83,8 @@ test("fail-closed PER catalogue: a third-party catalogue that cannot be read mak
   await P.addCatalogue(CAT_B, "Sacha", "o");
   // Unmarked: installed from its address (the address path is unchanged), and a stable module of each catalogue.
   assert.equal((await I.installModule(`${CAT_A}#aube-claire-v1.0.0:modules/aube-claire`)).ok, true);
-  assert.equal((await I.installFromCatalogue("lune-douce", { confirmExtra: true })).ok, true);
-  assert.equal((await I.installFromCatalogue("etoile-nord", { confirmExtra: true })).ok, true);
+  assert.equal((await I.installFromCatalogue("lune-douce")).ok, true);
+  assert.equal((await I.installFromCatalogue("etoile-nord")).ok, true);
   assert.equal((await I.installFromCatalogue("blog")).ok, true);
   assert.deepEqual(await B.betaMarks(), {});
   const up = await B.betaIndex();

@@ -35,3 +35,4 @@ Rules: one decision per file; numbers are never reused; a changed decision gets 
 | [0011](0011-admin-redesign-vocabulary-menu-and-access.md) | Admin redesign: "module" is the only word for an installed piece, the menu is declared by the module, one table answers who can open what |
 | [0012](0012-modules-in-beta.md) | Modules in beta live in a separate catalogue file; installing one needs a confirmation checked on the server |
 | [0013](0013-one-model-for-ai-assistants.md) | AI assistants: one list, one approval choice per assistant; a wider "act without asking" needs its own ADR |
+| [0014](0014-a-repository-the-owner-adds-is-trusted-once.md) | A repository the owner adds is trusted once, when it is added; what it holds is treated like the official catalogue |

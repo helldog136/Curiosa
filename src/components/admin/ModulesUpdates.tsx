@@ -7,7 +7,7 @@ import { AnimatedActionButton } from "./AnimatedActionButton";
 import { sleep } from "./animatedAction";
 import { StatusPill } from "./StatusPill";
 
-export type ModuleUpdateRow = { id: string; name: string; icon: string; current: string; target: string; major: boolean; levelLabel: string; /** La version proposée demande un cœur plus récent : pas de bouton, un message. */ needsCore?: string; /** From a personal catalogue: never part of "Update all". */ personal?: true; /** (0.59.0) A module in beta ("beta") or one that just left it ("graduated"): never part of "Update all", the pill says which. */ beta?: "beta" | "graduated" };
+export type ModuleUpdateRow = { id: string; name: string; icon: string; current: string; target: string; major: boolean; levelLabel: string; /** La version proposée demande un cœur plus récent : pas de bouton, un message. */ needsCore?: string; /** (0.59.0) A module in beta ("beta") or one that just left it ("graduated"): never part of "Update all", the pill says which. */ beta?: "beta" | "graduated" };
 type Labels = {
   all: { idle: string; working: string; done: string; failed: string };
   one: { idle: string; working: string; done: string; failed: string };
@@ -71,9 +71,9 @@ export function ModulesUpdates({ rows, labels }: { rows: ModuleUpdateRow[]; labe
               </li>
             ))}
           </ul>
-          {rows.some((r) => !r.personal && !r.beta && !r.needsCore) && <div className="flex justify-center sm:justify-start">
+          {rows.some((r) => !r.beta && !r.needsCore) && <div className="flex justify-center sm:justify-start">
             <AnimatedActionButton look="primary" icon="⬆" testid="modules-update-all" labels={labels.all} track="modules-update" trackKey="modules-update:all"
-              confirm={fill(labels.confirmAll, { n: rows.filter((r) => !r.personal && !r.beta).length })} run={go()} {...after} />
+              confirm={fill(labels.confirmAll, { n: rows.filter((r) => !r.beta).length })} run={go()} {...after} />
           </div>}
         </>
       )}

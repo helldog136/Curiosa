@@ -136,7 +136,7 @@ test("skin_install : jamais un dépôt personnel ni une adresse ; skin inconnu, 
     const r = await call(token, "maintenance_skin_install", { skin: bad });
     assert.ok(r.error, `refusé : ${String(bad).slice(0, 30)}`);
   }
-  assert.match((await call(token, "maintenance_skin_install", { skin: "mien" })).error, /not in the official skin catalogue/);
+  assert.match((await call(token, "maintenance_skin_install", { skin: "mien" })).error, /not in the skin catalogue/);
   assert.match((await call(token, "maintenance_skin_install", { skin: "futur" })).error, /needs Curiosa 9\.0\.0 or newer/);
   assert.match((await call(token, "maintenance_skin_install", { skin: "basic" })).error, /built in/);
   assert.equal((await SK.installFromCatalogue("plain-light")).ok, true);
