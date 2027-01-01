@@ -14,7 +14,7 @@ import { findExtrasDir } from "../helpers/extras.mjs";
 const extras = findExtrasDir();
 const NEEDED = ["game-covers", "game-suggestions", "planning", "stream-story"];
 const present = extras && NEEDED.every((id) => fs.existsSync(path.join(extras, "modules", id, "module.json")));
-if (!present) test("consommateurs de jaquettes sur le cœur 0.3.0", (t) => { t.skip("dépôt des modules (curiosa-extras) absent : CURIOSA_EXTRAS_DIR"); });
+if (!present) test("consommateurs de jaquettes sur le cœur 0.3.0", (t) => { t.skip("dépôt des modules (curiosa-extras) absent : CURIOSA_EXTRAS_DIR, ou `npm run test:extras`"); });
 else {
   const db = await useTestDb();
   const cat = createCatalogue();
@@ -52,6 +52,15 @@ else {
     const r = await I.installFromCatalogue(id, { firstInstance: false });
     assert.equal(r.ok, true, `${id} : ${r.error}`);
     await ensureDefaultInstance(id);
+    // The "Game covers" module now has other sources than the RAWG key (the Steam store is ON by default) and keeps a COPY of each cover on the site. Here the module must behave as
+    // a site that only knew the RAWG key: no other source (nothing leaves the test), and the cover given as the source's own address (the setting that skips the copy).
+    if (id === "game-covers") {
+      const { setSetting } = await import("@/core/settings");
+      const { instanceSettingKey } = await import("@/core/instanceKeys");
+      const a = (await getActiveInstances()).find((x) => x.mod.manifest.id === id);
+      await setSetting(instanceSettingKey(a.instance.id, "useSteam"), false);
+      await setSetting(instanceSettingKey(a.instance.id, "remoteFallback"), true);
+    }
   };
   /** Le contexte réel d'une instance du module `id` ; `rawg` : "keep" (le vrai), "absent" (ctx.api.rawg n'existe plus). */
   const ctxOf = async (id, rawg = "keep") => {
@@ -104,9 +113,11 @@ else {
     for (const rawg of ["keep", "absent"]) {
       const r = await asks(rawg);
       assert.deepEqual(r.has, [false, false, false], rawg);
-      assert.deepEqual(r.cover[0], { status: "no_key", url: null });
-      assert.deepEqual(r.cover[1], { status: "no_key", url: null });
-      assert.equal(r.cover[2].cover, ""); assert.equal(r.cover[2].coverState, "no_key");
+      // With the relay the module's "no key" comes back as "no_key"; without `ctx.api.rawg` the consumers (which now call the core members directly) say "down": still no exception.
+      const state = rawg === "keep" ? "no_key" : "down";
+      assert.deepEqual(r.cover[0], { status: state, url: null }, rawg);
+      assert.deepEqual(r.cover[1], { status: state, url: null }, rawg);
+      assert.equal(r.cover[2].cover, ""); assert.equal(r.cover[2].coverState, "no_key", `stream-story (${rawg}): its own words`);
     }
   });
 
@@ -117,9 +128,10 @@ else {
     for (const rawg of ["keep", "absent"]) {
       const r = await quiet(() => asks(rawg));
       assert.deepEqual(r.has, [false, false, false], rawg);
-      assert.deepEqual(r.cover[0], { status: "no_key", url: null });
-      assert.deepEqual(r.cover[1], { status: "no_key", url: null });
-      assert.equal(r.cover[2].coverState, "no_key");
+      const state = rawg === "keep" ? "no_key" : "down";   // same words as above: without `ctx.api.rawg` the consumers say "down", never an exception
+      assert.deepEqual(r.cover[0], { status: state, url: null }, rawg);
+      assert.deepEqual(r.cover[1], { status: state, url: null }, rawg);
+      assert.equal(r.cover[2].coverState, "no_key", `stream-story (${rawg}): its own words`);
     }
     assert.equal(await (await import("@/core/modules/registry")).getModule("game-covers"), null, "le cœur n'installe plus le module de lui-même");
     await install("game-covers");

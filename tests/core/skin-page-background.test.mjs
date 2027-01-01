@@ -1,6 +1,6 @@
 // `pageBackground` of a site skin (manifest key), `ctx.theme.background` and `ctx.api.fonts.library()` (module API, read only, no permission).
 // The key DESCRIBES the background the skin's style sheet paints; the core never draws it. See docs/SKINS.md, docs/MODULES.md, docs/POLICES.md.
-import test, { beforeEach, after } from "node:test";
+import test, { beforeEach, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,7 +20,11 @@ const B = await import("@/core/background");
 const S = await import("@/core/skins/service");
 const A = await import("@/core/skins/appearance");
 const { SKINS_DIR } = await import("@/core/config");
-const { setSetting } = await import("@/core/settings");
+const { setSetting, getSiteConfig } = await import("@/core/settings");
+const { bumpSettingsGeneration } = await import("@/core/settingsGeneration");
+const { prisma } = await import("@/core/db");
+const RN = await import("@/core/skins/render");
+const { resetBackgroundTraceForTests } = await import("@/core/modules/context");
 const { createInstance } = await import("@/core/instanceService");
 const { buildContext } = await import("@/core/modules/context");
 const R = await import("@/core/modules/registry");
@@ -137,6 +141,59 @@ test("messages: the new problem has FR/EN text with the same {variables}", () =>
   const e = M.catalogEntry("page-background-bad");
   assert.deepEqual(e.fr.match(/\{\w+\}/g), e.en.match(/\{\w+\}/g));
   assert.deepEqual(e.hintFr.match(/\{\w+\}/g) ?? [], e.hintEn.match(/\{\w+\}/g) ?? []);
+  const m = M.catalogEntry("background-mincore");
+  assert.ok(m.fr.trim() && m.en.trim() && m.hintFr.trim() && m.hintEn.trim());
+  assert.deepEqual(m.fr.match(/\{\w+\}/g) ?? [], m.en.match(/\{\w+\}/g) ?? []);
+  assert.deepEqual(m.hintFr.match(/\{\w+\}/g) ?? [], m.hintEn.match(/\{\w+\}/g) ?? []);
+});
+
+// ── (a2) minCore of a skin whose defaults.background needs core 0.68.0 ────────────────────────────────────────────
+
+test("minCore: stripes (or a height-limited linear) in defaults.background needs minCore 0.68.0; pageBackground never does", () => {
+  const checkAt = (dir) => V.validateSkinFolder(dir, { coreVersion: "0.68.0", folderName: path.basename(dir) });
+  const codes = (r) => r.issues.map((i) => i.code);
+  const withBg = (background, minCore) => mk((m) => { m.defaults.background = background; if (minCore === undefined) delete m.minCore; else m.minCore = minCore; });
+  const stripes = [layer("stripes", { pitch: 6, a: 10 })];
+  const limited = [layer("linear", { angle: 180, height: 20, from: "bottom", stops: STOPS })];
+  // refused with an older minCore, or none
+  for (const [what, bg] of [["stripes", stripes], ["linear with height", limited], ["stripes among others", [layer("grid"), ...stripes]]]) {
+    for (const minCore of ["0.67.0", "0.4.0", undefined]) {
+      const r = checkAt(withBg(bg, minCore));
+      assert.equal(r.ok, false, `${what} / ${minCore}`);
+      assert.ok(codes(r).includes("background-mincore"), `${what} / ${minCore}: ${codes(r)}`);
+    }
+  }
+  const refusedIssue = checkAt(withBg(stripes, "0.67.0")).issues.find((i) => i.code === "background-mincore");
+  assert.equal(refusedIssue.severity, "error");
+  // a skin that is ALREADY installed is only warned about when it is read again (the core was updated, the skin was not): it never becomes invalid
+  const reread = V.validateSkinFolder(withBg(stripes, "0.67.0"), { coreVersion: "0.68.0", folderName: "page-bg", reading: true });
+  const rereadIssue = reread.issues.find((i) => i.code === "background-mincore");
+  assert.equal(rereadIssue.severity, "warning");
+  assert.equal(reread.ok, true, JSON.stringify(reread.issues.filter((i) => i.severity === "error")));
+  assert.match(refusedIssue.message.en, /0\.68\.0/);
+  assert.match(refusedIssue.message.fr, /0\.68\.0/);
+  // accepted from 0.68.0 on
+  for (const bg of [stripes, limited]) {
+    const r = checkAt(withBg(bg, "0.68.0"));
+    assert.equal(codes(r).includes("background-mincore"), false);
+    assert.equal(r.ok, true, JSON.stringify(r.issues));
+    assert.equal(V.validateSkinFolder(withBg(bg, "0.69.1"), { coreVersion: "0.70.0", folderName: "page-bg" }).issues.some((i) => i.code === "background-mincore"), false);
+  }
+  // `stripes` only in pageBackground: an older core ignores the whole key with a warning, so nothing is asked (the fixture itself declares them with minCore 0.4.0)
+  const onlyPage = check(mk((m) => { m.defaults.background = [layer("grid")]; m.minCore = "0.4.0"; m.pageBackground = [layer("stripes", { pitch: 5 }), layer("linear", { height: 30, stops: STOPS })]; }));
+  assert.equal(onlyPage.ok, true, JSON.stringify(onlyPage.issues));
+  assert.equal(onlyPage.issues.some((i) => i.code === "background-mincore"), false);
+  // layers that an older core reads as they are: nothing asked ("from" alone changes nothing; a plain linear, a preset, "none")
+  for (const bg of [[layer("linear", { stops: STOPS }), layer("grid")], [layer("linear", { from: "bottom", stops: STOPS })], "dusk", "none"]) {
+    const r = check(withBg(bg, "0.4.0"));
+    assert.equal(r.issues.some((i) => i.code === "background-mincore"), false, JSON.stringify(bg));
+  }
+  assert.equal(V.usesNewBackgroundLayers(undefined), false);
+  assert.equal(V.usesNewBackgroundLayers([null, 3, "x"]), false);
+  assert.equal(V.usesNewBackgroundLayers([{ type: "linear", height: "" }]), false);
+  assert.equal(V.usesNewBackgroundLayers([{ type: "linear", height: 12 }]), true);
+  // the shipped fixtures are untouched by the rule
+  for (const name of fs.readdirSync(FIXTURES)) assert.equal(V.usesNewBackgroundLayers(manifestOf(name).defaults?.background), false, name);
 });
 
 // ── pure exposure helpers ────────────────────────────────────────────────────────────────────────────────────────
@@ -263,6 +320,168 @@ test("ctx.theme.background: a skin whose files changed on disk falls back like t
   S.clearSkinCaches();
   assert.deepEqual((await ctx()).theme.background.skin, [], "same rule as the public page: a modified skin is replaced by basic");
 });
+
+// ── (b2) short memo of the site background per language (outside a page render) ───────────────────────────────────
+
+const withMemo = (ms, fn) => async () => {
+  RN.setBackgroundMemoMsForTests(ms);
+  try { await fn(); } finally { RN.setBackgroundMemoMsForTests(null); }
+};
+const readBg = async (locale = "en") => RN.siteBackground(await getSiteConfig(locale), locale);
+
+test("memo: off by default under test (no memo: a setting written is read at once)", async () => {
+  RN.setBackgroundMemoMsForTests(null);
+  assert.equal(RN.BACKGROUND_MEMO_MS, 2000);
+  assert.equal((await readBg()).layers.length, 0);
+  await setSetting("theme.bgPreset", "dusk");
+  assert.equal((await readBg()).layers.length, 2, "the existing behaviour");
+});
+
+test("memo: with a duration, two reads give the same value even if the background setting changed in between", withMemo(60_000, async () => {
+  assert.equal((await readBg()).layers.length, 0);
+  await setSetting("theme.bgPreset", "dusk");
+  assert.equal((await readBg()).layers.length, 0, "memoized");
+  assert.equal((await ctxOf().then((c) => c())).theme.background.layers.length, 0, "a module context reads the memo too");
+}));
+
+test("memo: invalidateSkinCache() (and so a skin switch) makes the next read fresh", withMemo(60_000, async () => {
+  await readBg();
+  await setSetting("theme.bgPreset", "dusk");
+  assert.equal((await readBg()).layers.length, 0);
+  const { invalidateSkinCache } = await import("@/core/skins/invalidate");
+  invalidateSkinCache();
+  assert.equal((await readBg()).layers.length, 2);
+  // a skin chosen later shows at the next read too
+  await install("page-bg");
+  assert.equal((await readBg()).skin.length, 0, "memoized: installing alone changes the generation but the entry was made after it");
+  assert.equal((await A.chooseSkin("page-bg")).ok, true);
+  assert.equal((await readBg()).skin.length, 6, "choosing a skin invalidates");
+}));
+
+test("memo: an entry too old is read again", withMemo(30, async () => {
+  await readBg();
+  await setSetting("theme.bgPreset", "dusk");
+  assert.equal((await readBg()).layers.length, 0);
+  await new Promise((r) => setTimeout(r, 70));
+  assert.equal((await readBg()).layers.length, 2);
+}));
+
+test("memo: an invalidation that happens WHILE the background is being read leaves an entry that the next read refuses", withMemo(60_000, async () => {
+  const { invalidateSkinCache } = await import("@/core/skins/invalidate");
+  const realFind = prisma.module.findMany.bind(prisma.module);
+  let once = true;
+  // the module layer is the first thing the look reads: a skin or module change lands right then
+  const undo = swapMethod(prisma.module, "findMany", (...args) => { if (once) { once = false; invalidateSkinCache(); } return realFind(...args); });
+  try { await readBg(); } finally { undo(); }
+  await setSetting("theme.bgPreset", "dusk");
+  assert.equal((await readBg()).layers.length, 2, "the entry was made across an invalidation: it is not served");
+  await setSetting("theme.bgPreset", "none");
+  assert.equal((await readBg()).layers.length, 2, "an entry made after it is served again");
+}));
+
+test("memo: one entry per language", withMemo(60_000, async () => {
+  await setSetting("i18n.enabled", ["en", "fr"]);
+  assert.equal((await readBg("en")).layers.length, 0);
+  await setSetting("theme.bgPreset", "dusk");
+  assert.equal((await readBg("fr")).layers.length, 2, "another language is not served the entry of this one");
+  assert.equal((await readBg("en")).layers.length, 0, "this language keeps its own entry");
+  assert.equal((await readBg("fr")).layers.length, 2);
+}));
+
+test("memo: what is returned is always a copy (the first read, a read of the memo)", withMemo(60_000, async () => {
+  await install("page-bg");
+  assert.equal((await A.chooseSkin("page-bg")).ok, true);
+  await setSetting("theme.bgPreset", "dusk");
+  const mutate = (v) => { v.layers.push("x"); v.layers[0].type = "changed"; v.skin.length = 0; };
+  const first = await readBg();
+  mutate(first);
+  const second = await readBg();
+  assert.equal(second.skin.length, 6);
+  assert.equal(second.layers.includes("x"), false);
+  assert.equal(second.layers[0].type !== "changed", true, "the stored entry is not the object the first caller got");
+  mutate(second);
+  const third = await readBg();
+  assert.deepEqual([third.layers.length, third.skin.length], [2, 6]);
+  assert.notEqual(third, second);
+  assert.notEqual(third.skin[0], second.skin[0]);
+}));
+
+// ── (b3) a failure to read the background: the module still works, one log line a minute ──────────────────────────
+
+// the delegates of the extended client answer through a proxy (`mock.method` cannot see the method): replace the property, then put the method read before back
+function swapMethod(delegate, name, fn) {
+  const before = delegate[name];
+  const old = Object.getOwnPropertyDescriptor(delegate, name);
+  Object.defineProperty(delegate, name, { ...old, value: fn });
+  return () => Object.defineProperty(delegate, name, { ...old, value: before });
+}
+
+/** Makes the NEXT read of the look fail without touching production code: while the module layer is read (first thing `resolveLook` does) the settings cache is dropped and the next settings read throws once. */
+function armBackgroundFailure() {
+  const realFind = prisma.setting.findMany.bind(prisma.setting);
+  let armed = false;
+  const undoSettings = swapMethod(prisma.setting, "findMany", (...args) => {
+    if (!armed) return realFind(...args);
+    armed = false;
+    return Promise.reject(new Error("database unavailable (simulated)"));
+  });
+  const undoModules = swapMethod(prisma.module, "findMany", () => { armed = true; bumpSettingsGeneration(); return Promise.reject(new Error("module list unavailable")); });
+  return () => { undoSettings(); undoModules(); };
+}
+
+test("ctx.theme.background: when the look cannot be read the module still gets its context, without `background`, and ONE log line a minute says why", async () => {
+  const ctx = await ctxOf();
+  // the module layer is cached for the whole process: drop it so that the read goes through the (failing) module list
+  globalThis.curiosaModuleSkinLayer = undefined;
+  resetBackgroundTraceForTests();
+  const lines = [];
+  const log = mock.method(console, "error", (...a) => { lines.push(a); });
+  const restore = armBackgroundFailure();
+  try {
+    const first = await ctx();
+    assert.equal("background" in first.theme && first.theme.background !== undefined, false, "no background: the same as an older core");
+    assert.equal(typeof first.theme.accent, "string", "the rest of the theme is there");
+    const traces = () => lines.filter((a) => String(a[0]).startsWith("[modules] site background unavailable:"));
+    assert.equal(traces().length, 1);
+    assert.deepEqual(traces()[0], ["[modules] site background unavailable:", "database unavailable (simulated)"], "the message of the error, never the object");
+    // a second failure right after: no second line
+    globalThis.curiosaModuleSkinLayer = undefined;
+    const again = armBackgroundFailure;
+    restore();
+    const restore2 = again();
+    try {
+      const second = await ctx();
+      assert.equal(second.theme.background, undefined);
+      assert.equal(traces().length, 1, "at most one line a minute");
+      // a minute later the next failure is written again
+      globalThis.curiosaModuleSkinLayer = undefined;
+      const realNow = Date.now.bind(Date);
+      const clock = mock.method(Date, "now", () => realNow() + 61_000);
+      try {
+        restore2();
+        const restore3 = again();
+        try { await ctx(); } finally { restore3(); }
+      } finally { clock.mock.restore(); }
+      assert.equal(traces().length, 2);
+    } finally { restore2(); }
+  } finally {
+    restore();
+    log.mock.restore();
+    globalThis.curiosaModuleSkinLayer = undefined;
+  }
+  // and the failure is not remembered: the next context reads the background normally
+  assert.deepEqual((await ctx()).theme.background, { layers: [], skin: [] });
+});
+
+test("memo: a failure is never memoized (the next read works)", withMemo(60_000, async () => {
+  const ctx = await ctxOf();
+  globalThis.curiosaModuleSkinLayer = undefined;
+  resetBackgroundTraceForTests();
+  const log = mock.method(console, "error", () => {});
+  const restore = armBackgroundFailure();
+  try { assert.equal((await ctx()).theme.background, undefined); } finally { restore(); log.mock.restore(); globalThis.curiosaModuleSkinLayer = undefined; }
+  assert.deepEqual((await ctx()).theme.background, { layers: [], skin: [] });
+}));
 
 // ── (c) ctx.api.fonts.library() ─────────────────────────────────────────────────────────────────────────────────
 

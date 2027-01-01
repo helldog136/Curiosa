@@ -17,14 +17,16 @@ import { EXTENSIONS_UPDATES_HREF } from "../modules/extensionsLinks";
 import { assistantsTabHref } from "../services/mcp/assistantsLinks";
 import { getUpdateCheck } from "../updates/service";
 import { DASHBOARD_LIMITS } from "./spec";
-import { APPEARANCE_HREF, BACKUP_HREF, DRAFTS_HREF, UPDATES_HREF, entriesHref, entryHref, instanceHref } from "@/core/adminLinks";
+import { APPEARANCE_HREF, BACKUP_HREF, DRAFTS_HREF, SETTINGS_MAIL_HREF, UPDATES_HREF, entriesHref, entryHref, instanceHref } from "@/core/adminLinks";
 
+/** Module names written in the reason line of the e-mail card; the others are counted. */
+export const MAIL_NAMES_SHOWN = 3;
 export const TODO_LIMITS = { draftRows: 5, readMs: DASHBOARD_LIMITS.timeoutMs } as const;
 
 export type TodoRow = { title: string; detail?: string; href: string };
 export type TodoItem = {
   id: string;
-  kind: "drafts" | "ai" | "update-core" | "update-modules" | "update-skins" | "backup" | "setup" | "badge" | "module" | "health";
+  kind: "drafts" | "ai" | "mail" | "update-core" | "update-modules" | "update-skins" | "backup" | "setup" | "badge" | "module" | "health";
   icon: string;
   /** La phrase, prête à afficher. */
   label: string;
@@ -51,6 +53,8 @@ export type TodoEnv = {
   skipDrafts?: boolean;
   /** Extensions à régler (nom → résumé de ce qu'il reste à renseigner), lu par la page pour qui règle les extensions. */
   toSetUp?: readonly { id: string; name: string; icon: string; summary: string }[];
+  /** Noms des modules qui envoient des e-mails alors que le site n'a pas de serveur d'envoi réglé (voir mailNeeds.ts). Seule la personne propriétaire règle l'e-mail : pour les autres, la carte n'existe pas. */
+  mailNeeds?: readonly string[];
 };
 
 /** Lit une source avec un délai ; un délai dépassé ou une exception donne `fallback` (la source disparaît, le reste s'affiche). */
@@ -107,6 +111,14 @@ export async function loadCoreTodo(env: TodoEnv): Promise<TodoItem[]> {
   const out: TodoItem[] = [];
 
   if (ai && ai.pending > 0) out.push({ id: "ai", kind: "ai", icon: "🤖", label: t("dash.todo.ai", { n: ai.pending }), count: ai.pending, href: assistantsTabHref("requests") });
+  // The "E-mail" tab of the settings is the owner's alone (the page itself opens for the administration): a card for anyone else would lead to a tab they do not have.
+  const mailNames = hasRole(user, "owner") ? [...(env.mailNeeds ?? [])] : [];
+  if (mailNames.length > 0) {
+    const shown = mailNames.slice(0, MAIL_NAMES_SHOWN), more = mailNames.length - shown.length;
+    // With a "and n more" tail the names are only separated by commas (a second "and" would follow the first one).
+    const names = more > 0 ? shown.join(", ") : new Intl.ListFormat(env.locale, { style: "long", type: "conjunction" }).format(shown);
+    out.push({ id: "mail", kind: "mail", icon: "✉️", label: t("dash.todo.mail"), detail: more > 0 ? t("dash.todo.mailReasonMore", { names, n: more }) : t("dash.todo.mailReason", { names }), href: SETTINGS_MAIL_HREF });
+  }
   for (const s of env.toSetUp ?? []) out.push({ id: `setup-${s.id}`, kind: "setup", icon: s.icon, label: t("dash.todo.setup", { name: s.name }), detail: s.summary, href: instanceHref(s.id) });
   if (drafts && drafts.total > 0) {
     out.push({

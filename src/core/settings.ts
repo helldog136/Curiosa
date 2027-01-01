@@ -94,6 +94,15 @@ export async function setSetting(key: string, value: unknown, locale = ""): Prom
   });
 }
 
+/** Several writes (and erasures) that stand or fall together: if one fails, none is kept (a form that saves six settings is never saved by halves). */
+export async function setSettingsTogether(writes: { key: string; value: unknown; locale?: string }[], erase: string[] = []): Promise<void> {
+  const jobs = writes.map(({ key, value, locale = "" }) => {
+    const json = JSON.stringify(value);
+    return prisma.setting.upsert({ where: { key_locale: { key, locale } }, create: { key, locale, value: json }, update: { value: json } });
+  });
+  await prisma.$transaction([...jobs, ...erase.map((key) => prisma.setting.deleteMany({ where: { key } }))]);
+}
+
 export async function deleteSetting(key: string, locale?: string): Promise<void> {
   await prisma.setting.deleteMany({ where: locale === undefined ? { key } : { key, locale } });
 }

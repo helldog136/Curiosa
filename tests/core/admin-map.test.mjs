@@ -63,7 +63,7 @@ test("the file reader: route groups vanish, slots and interceptors are modal var
 
 const extras = findExtrasDir();
 const baselineExists = fs.existsSync(path.join(REPO_ROOT, MODULES_BASELINE_FILE));
-test("the modules map matches its baseline", { skip: !extras ? "no modules checkout (set CURIOSA_EXTRAS_DIR)" : !baselineExists ? "no modules baseline" : false }, async () => {
+test("the modules map matches its baseline", { skip: !extras ? "no modules checkout (set CURIOSA_EXTRAS_DIR, or run `npm run test:extras`)" : !baselineExists ? "no modules baseline" : false }, async () => {
   const map = await buildAdminMap({ extrasDir: extras });
   const diff = diffModules(readJson(MODULES_BASELINE_FILE), map);
   assert.deepEqual(diff, [], `The modules map changed:\n${diff.join("\n")}\nRegenerate with \`node scripts/admin-map.mjs --extras <modules checkout> --write-baseline\` once the change is intended.`);

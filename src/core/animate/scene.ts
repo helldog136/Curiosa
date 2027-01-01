@@ -20,7 +20,7 @@ export type SceneCheck = { ok: boolean; scene: Record<string, unknown> | null; i
 
 const NAME = /^[a-z][a-z0-9-]{0,20}$/;
 const FILE = /^images\/[a-z0-9][a-z0-9._-]{0,63}\.(png|webp|svg)$/;
-const TOKEN_REFS = new Set(["fg", "accent", "surface"]);
+const TOKEN_REFS = new Set(["fg", "accent", "surface", "accent2", "celebrate", "danger", "warn"]);
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const B = SCENE.bounds, LIM = SCENE.limits;
 const TOP_KEYS = new Set(["animateContract", "animateMinContract", "assets", "kits", "timelines", "emitters", "$comment"]);

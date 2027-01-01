@@ -9,13 +9,13 @@ The core does not know any module by name. Modules talk to each other through tw
 - a **service** is something a module *offers* (`offers`) and another *requires* (`requires`, optional or not): a module asks for a service, never for another module by name;
 - a **topic** is a list of items a module *provides* (`provides`) and others *consume* (`consumes`).
 
-This map lists what the modules of the catalogue declare, as of catalogue version 1.130.0. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
+This map lists what the modules of the catalogue declare, as of catalogue version 1.136.1. Reference of each key: [MODULES.md](MODULES.md); tutorial: [CREATE-A-MODULE.md](CREATE-A-MODULE.md).
 
 *Required by* lists the modules that cannot work without the service; *Used if present* lists those that use it when it is there and do without it otherwise; *Consumed by* lists the modules that read the items of a topic.
 
 A dash in *Offered by* or *Provided by* means the core itself provides it (the topics whose name starts with `core.`) or that no module of the catalogue does.
 
-68 modules take part, through 28 services and 28 topics.
+71 modules take part, through 34 services and 29 topics.
 
 ## Services
 
@@ -37,10 +37,16 @@ A dash in *Offered by* or *Provided by* means the core itself provides it (the t
 | `game.played` | `game-suggestions` | — | `planning` |
 | `home-assistant.bridge` | `home-assistant` | — | `twitch-bot`, `youtube-live-actions` |
 | `payment.consumer` | `shop` | — | `payment-mollie`, `payment-sumup` |
-| `payment.provider` | `payment-mollie`, `payment-sumup` | — | `shop` |
+| `payment.provider` | `payment-mollie`, `payment-sumup` | — | `shop`, `shop-settle-paylink` |
+| `planning.next` | `planning` | — | `live-status` |
 | `privacy.subject` | `commissions`, `directory`, `partnerships`, `stream-story`, `supporters`, `thanks-wall`, `twitch-raid` | — | `contacts` |
+| `shop.network` | `shop` | — | — |
+| `shop.settlement` | `shop-settle-invoice`, `shop-settle-paylink` | — | `shop` |
+| `shop.settlement.consumer` | `shop` | — | `shop-settle-invoice`, `shop-settle-paylink` |
+| `shop.workshop` | — | — | `shop` |
 | `streamerbot.bridge` | `streamerbot` | — | `twitch-bot` |
 | `supporters.public` | `supporters` | — | — |
+| `testimonials.invite` | `testimonials` | — | `commissions` |
 | `twitch.api` | `twitch-connector` | `twitch-bot`, `twitch-channel`, `twitch-events`, `twitch-raid` | `alerts-overlay`, `contacts`, `game-covers` |
 | `twitch.events.handover` | `twitch-events` | — | `alerts-overlay` |
 | `twitch.journal` | `alerts-overlay` | — | — |
@@ -59,7 +65,7 @@ A dash in *Offered by* or *Provided by* means the core itself provides it (the t
 | `chat.remove` | `twitch-bot` | `chat-overlay` |
 | `chat.status` | `twitch-bot` | `chat-overlay` |
 | `core.entry` | — | `discord-announcer`, `maze-overlay`, `sponsor-ticker`, `ticker-overlay` |
-| `core.user` | — | `contacts` |
+| `core.user` | — | `business-card`, `contacts` |
 | `feed.item` | `youtube-channel` | `discord-announcer`, `mascot` |
 | `ha.result` | `home-assistant` | `twitch-bot`, `youtube-live-actions` |
 | `ha.state` | `home-assistant` | `twitch-bot` |
@@ -70,11 +76,12 @@ A dash in *Offered by* or *Provided by* means the core itself provides it (the t
 | `mascot.hint` | `daily-game` | `mascot` |
 | `maze.poster` | `twitch-channel`, `youtube-channel` | `maze-overlay` |
 | `overlay.item` | `testimonials` | `ticker-overlay` |
-| `partnership.partner` | `partnerships` | `sponsors` |
+| `partnership.partner` | `partnerships` | `sponsor-ticker`, `sponsors` |
 | `planning.slot` | `calendar-ical`, `calendar-manual` | `planning`, `stream-story`, `twitch-bot` |
 | `social.link` | `bandcamp`, `bluesky`, `curiosa`, `discord`, `facebook`, `github`, `instagram`, `kick`, `kofi`, `mastodon`, `patreon`, `pinterest`, `platform-links`, `reddit`, `snapchat`, `soundcloud`, `spotify`, `steam`, `telegram`, `threads`, `tiktok`, `twitch-channel`, `x-twitter`, `youtube-channel` | `planning`, `twitch-bot` |
 | `social.stat` | `bluesky`, `discord`, `github`, `mastodon`, `reddit`, `twitch-channel`, `youtube-channel` | `community-stats`, `stream-goals`, `twitch-bot` |
-| `sponsor.card` | `sponsors` | `sponsor-ticker` |
+| `sponsor.card` | `sponsors` | `partnerships`, `sponsor-ticker`, `sponsors` |
+| `sponsor.command` | `twitch-bot` | `sponsor-ticker` |
 | `sponsor.promo` | `twitch-bot` | `sponsor-ticker` |
 | `stream.live` | `twitch-channel` | `discord-announcer` |
 | `streamerbot.actions` | `twitch-bot` | `streamerbot` |

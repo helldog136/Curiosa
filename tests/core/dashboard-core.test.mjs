@@ -10,6 +10,8 @@ const { prisma } = db;
 const A = await import("@/core/dashboard/activity");
 const Tdo = await import("@/core/dashboard/todo");
 const Su = await import("@/core/dashboard/setup");
+const Mn = await import("@/core/dashboard/mailNeeds");
+const { saveMailConfig } = await import("@/core/services/mail");
 const H = await import("@/core/dashboard/health");
 const V = await import("@/core/dashboard/visits");
 const Q = await import("@/core/dashboard/quick");
@@ -208,6 +210,41 @@ test("à faire : les extensions à régler et les tâches d'extensions se placen
   const merged = Tdo.mergeTodo(items, [{ moduleId: "reviews", id: "pending", icon: "⭐", label: "3 avis à valider", n: 3, href: "/admin/instances/i1?tab=pending" }]);
   assert.equal(merged.at(-1).kind, "module");
   assert.equal(merged.at(-1).count, 3);
+});
+
+// ── E-mail non réglé ───────────────────────────────────────────────────────────────────────────────────────────────
+
+const mailManifest = (id, name, permissions) => ({ id, name, permissions });
+
+test("e-mail : seuls les modules qui déclarent la permission « mail » sont nommés, sans doublon, dans la langue de la personne", () => {
+  const mods = [mailManifest("shop-x", { fr: "Boutique", en: "Shop" }, ["storage", "mail"]), mailManifest("faq-x", "FAQ", ["mail"]), mailManifest("blog-x", "Blog", ["storage"]), mailManifest("shop-x", { fr: "Boutique", en: "Shop" }, ["mail"]), mailManifest("sans-nom", { de: "Nur" }, ["mail"])];
+  assert.deepEqual(Mn.modulesDeclaringMail(mods, "fr", "en"), ["Boutique", "FAQ", "sans-nom"].sort((a, b) => a.localeCompare(b, "fr")));
+  assert.deepEqual(Mn.modulesDeclaringMail(mods, "en", "en"), ["FAQ", "sans-nom", "Shop"]);
+  assert.deepEqual(Mn.modulesDeclaringMail([mailManifest("blog-x", "Blog", ["storage"])], "fr", "en"), [], "aucun module n'envoie d'e-mail : rien");
+});
+
+test("e-mail : rien à lire quand le serveur d'e-mail est réglé, même avec des modules actifs qui déclarent « mail »", async () => {
+  const running = async () => [mailManifest("shop-x", { fr: "Boutique", en: "Shop" }, ["mail"]), mailManifest("blog-x", "Blog", ["storage"])];
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en", async () => []), [], "non réglé mais aucun module actif : pas de carte");
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en", running), ["Boutique"], "non réglé, un module actif déclare « mail » : il est nommé");
+  await saveMailConfig({ host: "smtp.example.org", port: 587, secure: false, user: "", from: "site@example.org" });
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en", running), [], "réglé : aucune carte, même avec ce module actif");
+  assert.deepEqual(await Mn.loadMailNeeds("fr", "en"), [], "réglé, modules réels : aucune carte");
+});
+
+test("e-mail : la carte n'existe que pour la personne propriétaire, avec un seul bouton vers l'onglet E-mail", async () => {
+  const base = { t, locale: "fr", defaultLocale: "en", nav: [], mailNeeds: ["Boutique", "FAQ"] };
+  const mailOf = async (u, over = {}) => (await Tdo.loadCoreTodo({ ...base, user: u, ...over })).filter((i) => i.kind === "mail");
+  const [card] = await mailOf(owner);
+  assert.equal(card.href, "/admin/settings#mail");
+  assert.equal(card.label, "L'e-mail du site n'est pas réglé");
+  assert.equal(card.detail, "Les e-mails de Boutique et FAQ ne peuvent pas partir.");
+  for (const u of [coordinator, admin, editor, none]) assert.deepEqual(await mailOf(u), [], `${u.level} : l'onglet E-mail n'est pas le sien, donc pas de carte`);
+  assert.deepEqual(await mailOf(owner, { mailNeeds: [] }), [], "aucun module concerné : pas de carte");
+  assert.deepEqual(await mailOf(owner, { mailNeeds: undefined }), [], "rien d'annoncé : pas de carte");
+  const many = (await mailOf(owner, { mailNeeds: ["A", "B", "C", "D", "E"] }))[0];
+  assert.equal(many.detail, "Les e-mails de A, B, C et de 2 autres ne peuvent pas partir.");
+  assert.equal((await mailOf(owner, { mailNeeds: ["A", "B", "C", "D"] }))[0].detail, "Les e-mails de A, B, C et d'1 autre ne peuvent pas partir.");
 });
 
 // ── Mise en route ──────────────────────────────────────────────────────────────────────────────────────────────────

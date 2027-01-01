@@ -152,6 +152,8 @@ Since 0.11.0 the person can also choose an **opaque** background (a solid panel:
 | `ov-corners` = `round` / `square` | `--ov-radius` | `12px` / `0px` |
 | (derived from the background) | `--ov-border` | `transparent` or a discreet outline |
 
+**Base tokens (core 0.69.0).** `ctx.overlay.tokens(query)` also writes, before the four tokens and in a CSS layer (`@layer ov-base`), the **base value of every other `--ov-*` token** (accent, second accent, muted, bar track, danger, warning, fonts, weights, spacing…: the table is in [OVERLAY-SKINS.md](OVERLAY-SKINS.md), and `ctx.overlay.baseTokens` gives it). Your own `:root` values and the skin win over it, so you can read `var(--ov-accent)`, `var(--ov-danger)` or `var(--ov-muted)` without defining them; the accent of the site is the base accent when the person customised it. Write the fallback as the base value (`var(--ov-accent, #e8a23b)`); a colour written in the code is reported by the check `appearance.literal` (advice), except printing, the frame of a picture or a video, a third-party brand mark, the colours of data (`--data-*`, `--series-*`, `--chart-*`) and a neutral black or white veil of 50 % or less. The first four tokens are unchanged.
+
 **The shared helper (core 0.24.0).** Do not copy the table above into your module: `ctx.overlay.tokens(query)` returns the `:root` rule with the four tokens, from the parameters of the request (empty when the page is opened by hand without them), and `ctx.overlay.tvTokens(query)` the `--ov-tv` factor and the TV type scale. They give exactly what the core page uses, and follow it when it changes. On an older core, `ctx.overlay.tokens` is absent: keep your own copy as a fallback (`typeof ctx.overlay?.tokens === "function"`).
 
 ```js

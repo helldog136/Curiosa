@@ -1,6 +1,7 @@
 // Overlay skins of contracts 2 to 5 must keep working BYTE FOR BYTE when overlay skins learn to embark fonts (core 0.47.0, contract 6): the validation result, the
 // installed files' fingerprint, the compiled sheet and the page that wears it are hashed here against hashes recorded on the core that came BEFORE contract 6
 // (RECORD=<file> writes them; they were recorded on 0.46.1 and must never be re-recorded to make this test pass).
+import { withoutBase } from "../helpers/ovBase.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -46,7 +47,7 @@ function measure(dir) {
   const html = payload ? R.renderPage({ page, elements: [{ el: page.elements[0], title: "Alerts", status: "ok", layout, follows: true, src: "/overlays/al?ov-w=640" }], t: makeTranslator("en"), lang: "en", test: false, now: 1_000_000, nonce: "N0nce", stateUrl: "/overlays/page/x/state", skin: { ...payload, key: `${v.manifest.id}@1.0.0:abc` }, contextual: false }) : "";
   return {
     ok: v.ok, issues: v.issues.map((i) => i.code), fingerprint: v.fingerprint, files: sha(v.files), css: sha(v.css), tokens: sha(v.tokens ?? {}), animation: sha(v.animation ?? null), scene: sha(v.scene ?? null),
-    sheet: sha(payload?.css ?? ""), payloadKeys: Object.keys(payload ?? {}).sort().join(","), page: sha(html),
+    sheet: sha(withoutBase(payload?.css ?? "")), payloadKeys: Object.keys(payload ?? {}).sort().join(","), page: sha(withoutBase(html)),
   };
 }
 

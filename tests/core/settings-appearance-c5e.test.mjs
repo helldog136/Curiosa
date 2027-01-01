@@ -72,7 +72,7 @@ test("settings: explanations sit in tips, not in paragraphs under the titles (R3
 
 test("settings: the search, sound and e-mail forms use the same sticky save bar as the first form (one primary Save)", () => {
   for (const a of ["saveSettings", "saveSearch", "saveSound", "saveMail"]) assert.match(settingsSrc, new RegExp(`<ActionForm action=\\{${a}\\} floating=\\{floatingLabels\\(t\\)\\}`), a);
-  assert.match(settingsSrc, /<ActionForm action=\{sendTestMail\} submitLabel/, "the test e-mail stays a separate, discreet action");
+  assert.match(read("src/app/admin/(panel)/settings/MailSection.tsx"), /<ActionForm action=\{sendTestMail\} submitLabel/, "the test e-mail stays a separate, discreet action (in the e-mail card)");
 });
 
 test("appearance: the active skin is listed once, first, marked, with Customise on its card and no summary card", async () => {

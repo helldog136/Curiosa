@@ -26,6 +26,8 @@
  * Contract 3 does not exist for a recipe: it is the number of the SCENE contract (SCENE_CONTRACT, scene.json), so `checkAnimation` refuses `animateContract: 3` (and `animateMinContract: 3`) with the `contract` code instead of reading it as a recipe.
  * An older core reads a contract-4 recipe as "written for a later contract" (tolerant: the mosaic falls back to voronoi, unless the skin says `animateMinContract: 4`).
  */
+import { BASE_HEX } from "../overlays/baseTokens";
+
 export const ANIMATE_CONTRACT = 4;
 /** Version of the engine text (bumped when its behaviour changes in a way a module could notice). */
 export const ANIMATE_VERSION = 3;
@@ -288,5 +290,7 @@ export const PATTERN = {
 export const PATTERN_PATH_RE = /^patterns\/[a-z0-9][a-z0-9._-]{0,63}\.json$/;
 
 /** The whole table, as sent to the browser with the engine. */
-export const ANIMATE_SPEC = { contract: ANIMATE_CONTRACT, version: ANIMATE_VERSION, pattern: PATTERN, genres: GENRES, primitives: PRIMITIVES, effects: EFFECTS, quality: QUALITY, timing: TIMING, motion: MOTION, highlights: HIGHLIGHTS, phases: PHASES, formats: FORMATS, scene: SCENE };
+export const ANIMATE_SPEC = { contract: ANIMATE_CONTRACT, version: ANIMATE_VERSION, pattern: PATTERN, genres: GENRES, primitives: PRIMITIVES, effects: EFFECTS, quality: QUALITY, timing: TIMING, motion: MOTION, highlights: HIGHLIGHTS, phases: PHASES, formats: FORMATS, scene: SCENE,
+  /** (0.69.0) The base tokens in `#rrggbb` (overlays/baseTokens.ts `BASE_HEX`): what the engine uses for a token the page does not give. */
+  base: BASE_HEX };
 export type AnimateSpec = typeof ANIMATE_SPEC;

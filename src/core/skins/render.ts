@@ -14,7 +14,7 @@ import { getSetting, type SiteConfig } from "../settings";
 import { BASIC } from "./basic";
 import { composeSkin, type Composed } from "./compose";
 import { toSkinDefinition } from "./folder";
-import { invalidateSkinCache, skinCacheGeneration } from "./invalidate";
+import { invalidateSkinCache, onSkinInvalidate, skinCacheGeneration } from "./invalidate";
 import { getModuleSkinLayer } from "./moduleParts";
 import { MODE_SCRIPT_URL } from "./modeScript";
 import { retouchesFrom, RETOUCH_READ_KEYS } from "./retouch";
@@ -131,11 +131,45 @@ export async function resolveLook(localized: SiteConfig, opts: { previewSkinId?:
 }
 
 /**
- * What `ctx.theme.background` gives a module: the layers `.cbg` draws (the person's setting, else the skin's `defaults.background`: the SAME `layers` the page computes) and the
- * `pageBackground` of the ACTIVE skin of the site, which the skin's style sheet paints on top. Read from the cached look of the public page (one source of truth), for the site's
- * skin as saved: never a preview, never a page's own skin. Per request when called while rendering a page.
+ * Short memo of `siteBackground` per language, for what runs OUTSIDE a page render (module API calls, scheduled tasks): there React's `cache` remembers nothing, so every module
+ * context would read the settings and the module layer again (about 0.6 ms, a quarter of a context). An entry is used only while it is younger than `BACKGROUND_MEMO_MS` AND the
+ * skin cache generation (`invalidateSkinCache`: install, update, rollback, removal of a skin or a module) has not moved; `onSkinInvalidate` also empties it. A change of the person's
+ * own background setting can therefore show up to `BACKGROUND_MEMO_MS` late in a module context (the style sheet of the public page is never late: it reads the look directly, not this memo).
+ * The stored value is never handed out: every read gets a copy. An error is never stored.
  */
-export const siteBackground = cache(async (localized: SiteConfig): Promise<ThemeBackground> => {
+export const BACKGROUND_MEMO_MS = 2000;
+let memoMsOverride: number | null = null;
+// no memo under the test runner (NODE_ENV is not always set there; `node --test` sets NODE_TEST_CONTEXT): tests write a setting and read it back at once
+const underTests = (): boolean => process.env.NODE_ENV === "test" || process.env.NODE_TEST_CONTEXT !== undefined;
+const memoMs = (): number => memoMsOverride ?? (underTests() ? 0 : BACKGROUND_MEMO_MS);
+/** For tests: the memo duration in ms (0 = no memo); `null` = the default (0 under the test runner, else `BACKGROUND_MEMO_MS`). */
+export function setBackgroundMemoMsForTests(ms: number | null): void { memoMsOverride = ms; BACKGROUND_MEMO.clear(); }
+const BACKGROUND_MEMO = new Map<string, { at: number; generation: number; value: ThemeBackground }>();
+const BACKGROUND_MEMO_MAX = 16;
+onSkinInvalidate(() => BACKGROUND_MEMO.clear());
+
+async function readSiteBackground(localized: SiteConfig): Promise<ThemeBackground> {
   const look = await resolveLook(localized);
   return { layers: exposeLayers(look.layers), skin: look.skinBackground.map((l) => structuredClone(l)) };
-});
+}
+
+async function memoizedSiteBackground(localized: SiteConfig, locale: string): Promise<ThemeBackground> {
+  const ms = memoMs();
+  if (ms <= 0) return readSiteBackground(localized);
+  const hit = BACKGROUND_MEMO.get(locale);
+  if (hit && hit.generation === skinCacheGeneration() && Date.now() - hit.at < ms) return structuredClone(hit.value);
+  // the generation is read BEFORE the read: an invalidation during it leaves a stale entry that the next call refuses
+  const generation = skinCacheGeneration();
+  const value = await readSiteBackground(localized);
+  BACKGROUND_MEMO.set(locale, { at: Date.now(), generation, value: structuredClone(value) });
+  while (BACKGROUND_MEMO.size > BACKGROUND_MEMO_MAX) BACKGROUND_MEMO.delete(BACKGROUND_MEMO.keys().next().value as string);
+  return value;
+}
+
+/**
+ * What `ctx.theme.background` gives a module: the layers `.cbg` draws (the person's setting, else the skin's `defaults.background`: the SAME `layers` the page computes) and the
+ * `pageBackground` of the ACTIVE skin of the site, which the skin's style sheet paints on top. Read from the cached look of the public page (one source of truth), for the site's
+ * skin as saved: never a preview, never a page's own skin. Per request when called while rendering a page; outside a page, briefly memoized per language (see above).
+ * `locale`: the language of `localized` (the memo key).
+ */
+export const siteBackground = cache(async (localized: SiteConfig, locale: string): Promise<ThemeBackground> => memoizedSiteBackground(localized, locale));

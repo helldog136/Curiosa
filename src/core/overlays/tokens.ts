@@ -2,6 +2,7 @@ import type { OverlayStyle } from "./model";
 import { DEFAULT_STYLE } from "./model";
 import { parseTextScale } from "./textScale";
 import { parseElementStyle } from "./appearance";
+import { baseTokensCss } from "./baseTokens";
 
 /**
  * JETONS D'APPARENCE d'une page d'overlay (0.5.0). Vocabulaire PROPRE aux overlays, distinct de celui des skins de site (`--sk-*`, `data-skin-*`) :
@@ -49,7 +50,15 @@ export function tokenValues(style: OverlayStyle): Record<(typeof OV_TOKEN_NAMES)
   };
 }
 
-export const tokensCss = (style: OverlayStyle, selector = ":root"): string => `${selector}{${Object.entries(tokenValues(style)).map(([k, v]) => `${k}:${v}`).join(";")}}`;
+/** The four style tokens alone (their values never change). */
+export const styleTokensCss = (style: OverlayStyle, selector = ":root"): string => `${selector}{${Object.entries(tokenValues(style)).map(([k, v]) => `${k}:${v}`).join(";")}}`;
+
+/**
+ * (core 0.69.0) What a page of the core, or an element that asks the kit for its tokens, receives: the BASE of every other `--ov-*` token (baseTokens.ts,
+ * in a CSS layer: anything unlayered, the element's own values or a skin, wins) followed by the four style tokens, unchanged. `accent` is the accent of
+ * the site when the person customised it.
+ */
+export const tokensCss = (style: OverlayStyle, selector = ":root", opts: { accent?: string | null | undefined } = {}): string => `${baseTokensCss(selector, opts)}${styleTokensCss(style, selector)}`;
 
 /** Paramètres d'adresse réservés par le cœur (préfixe `ov-`) et préfixe des options (`opt-<id>`). */
 export const PARAM_PREFIX = "ov-";

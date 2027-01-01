@@ -3,6 +3,7 @@ import { makeTranslator } from "../i18n/dictionary";
 import { getSiteConfig } from "../settings";
 import { contentSecurityPolicy, frameSources, framePaths, pageHeaders, renderPage } from "./render";
 import { resolvePage } from "./resolve";
+import { customSiteAccent } from "./siteAccent";
 import { testActive, type OverlayPageData } from "./model";
 import { skinForPage, skinPayload, type LoadedPayload } from "./skinLoad";
 
@@ -28,9 +29,10 @@ export async function pageResponse(page: OverlayPageData, request: Request, opts
   const elementSkins = new Map<string, LoadedPayload | null>();
   // The retouches belong to the page's skin: an element that wears another skin (a partner's brand) keeps it untouched.
   for (const id of wanted) elementSkins.set(id, await skinPayload(id, page.style.background === "opaque").catch(() => null));
+  const accent = await customSiteAccent();
   const nonce = crypto.randomBytes(16).toString("base64");
   const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host");
-  const html = renderPage({ page: shown, elements, t: makeTranslator(lang), lang, test, now, nonce, stateUrl: opts.stateUrl ?? "", fit: !!opts.preview || new URL(request.url).searchParams.get("fit") === "1", skin, contextual, ...(elementSkins.size ? { elementSkins } : {}) });
+  const html = renderPage({ page: shown, accent, elements, t: makeTranslator(lang), lang, test, now, nonce, stateUrl: opts.stateUrl ?? "", fit: !!opts.preview || new URL(request.url).searchParams.get("fit") === "1", skin, contextual, ...(elementSkins.size ? { elementSkins } : {}) });
   return new Response(html, { status: 200, headers: pageHeaders(contentSecurityPolicy(nonce, frameSources(host, framePaths(elements)))) });
 }
 

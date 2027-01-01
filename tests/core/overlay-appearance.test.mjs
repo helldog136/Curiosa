@@ -1,5 +1,6 @@
 // Appearance kit of overlay elements (core 0.17.0): contrast maths, presets, the readability fix of unreadable elements, stored data and validation,
 // the public page (migration against the 0.16.0 output), a REAL Chromium render (no fake DOM), and the editor panel (texts, field budget, parity).
+import { withoutBase } from "../helpers/ovBase.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
@@ -181,10 +182,10 @@ test("migration: every existing page renders exactly as with 0.16.0, except the 
   for (const c of cases) {
     const html = buildFixture(c);
     const changed = c.background === "transparent" && !c.skin;
-    if (!changed) { assert.equal(sha(html), golden[c.id], `${c.id}: byte for byte as 0.16.0`); assert.doesNotMatch(html, /data-look|data-ov-look|var L=/, c.id); continue; }
+    if (!changed) { assert.equal(sha(withoutBase(html)), golden[c.id], `${c.id}: byte for byte as 0.16.0`); assert.doesNotMatch(html, /data-look|data-ov-look|var L=/, c.id); continue; }
     assert.match(html, /<iframe [^>]*data-follows="1" data-look="0"/, `${c.id}: the element that follows the style gets the fix`);
     assert.equal((html.match(/data-look=/g) ?? []).length, 1, `${c.id}: the element with its own look (followsStyle false) and the empty frames are untouched`);
-    assert.equal(sha(withoutLook(html, c.skin)), golden[c.id], `${c.id}: nothing else changes`);
+    assert.equal(sha(withoutBase(withoutLook(html, c.skin))), golden[c.id], `${c.id}: nothing else changes`);
   }
 });
 
@@ -192,7 +193,7 @@ test("an element setting applies on every page (also over a skin and an opaque p
   for (const c of cases) {
     const html = buildFixture(c, { preset: "bare" });
     assert.match(html, /data-look="0"/, c.id);
-    assert.equal(sha(withoutLook(html, c.skin)), golden[c.id], `${c.id}: only the look is added`);
+    assert.equal(sha(withoutBase(withoutLook(html, c.skin))), golden[c.id], `${c.id}: only the look is added`);
   }
 });
 

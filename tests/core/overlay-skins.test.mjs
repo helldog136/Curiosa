@@ -266,6 +266,13 @@ test("pages : état léger avec le skin (clé toujours, feuille seulement si ell
   assert.match(none, /"skin":null/); assert.doesNotMatch(none, /opacity:0/);
   const forced = await (await Serve.pageResponse(plain.page, new Request("http://localhost/p", { headers: { host: "localhost" } }), { preview: true, forceSkin: "epic" })).text();
   assert.match(forced, /"skin":\{"key":"epic@/, "the admin preview can try a skin");
+  // (0.69.0) the base of the tokens is in the page, with or without a skin; the accent of the site reaches the page and the address of the elements only when customised
+  assert.match(none, /@layer ov-base\{:root\{--ov-accent:#e8a23b;/); assert.doesNotMatch(none, /ov-accent=/);
+  assert.doesNotMatch(html, /ov-accent=/, "the default accent is not written in the address: addresses stay what they were");
+  await setSetting("theme.accent", "#336699");
+  const custom = await (await Serve.pageResponse(page, new Request("http://localhost/overlays/page/x", { headers: { host: "localhost" } }), { stateUrl: "/s" })).text();
+  assert.match(custom, /@layer ov-base\{:root\{--ov-accent:#336699;/); assert.match(custom, /ov-accent=%23336699/, "the element is told the accent of the site");
+  await setSetting("theme.accent", "#e8a23b");
 });
 
 test("scene skin (0.40.0): once installed, its pictures are listed and served, the payload carries the scene and where its pictures are, and a page hands it to the elements", async () => {

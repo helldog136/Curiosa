@@ -1,6 +1,6 @@
 {
   "name": "curiosa",
-  "version": "0.68.0",
+  "version": "0.69.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "author": "Helldog136 (https://helldog136.be)",
@@ -27,6 +27,7 @@
     "migrations:freeze": "node scripts/migrations-freeze.mjs",
     "migrations:sunset": "node scripts/migrations-sunset.mjs",
     "test": "node scripts/test.mjs",
+    "test:extras": "node scripts/test-extras.mjs",
     "test:watch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/helpers/register.mjs --test --watch \"tests/**/*.test.mjs\"",
     "import:grav": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/helpers/register.mjs scripts/import-grav.mjs",
     "visual:prepare": "node scripts/visual/site.mjs prepare",

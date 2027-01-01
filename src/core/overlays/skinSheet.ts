@@ -2,6 +2,7 @@ import { parseColor } from "../skins/colorParse";
 import { composite, contrastRatio } from "../skins/readability";
 import { KEYFRAMES } from "./skinPresets";
 import { OV_TOKEN_DEFS } from "./skinTokens";
+import { baseTokensCss } from "./baseTokens";
 import { motionCss } from "../animate/spec";
 import { fontFaceCss, type OverlayFont } from "./skinFonts";
 
@@ -109,6 +110,10 @@ export function compileSkin(input: { id: string; version: string; tokens: Readon
   const out: string[] = input.fonts?.length ? input.fonts.map(fontFaceCss) : [];
   const known = OV_TOKEN_DEFS.filter((d) => has(d.name));
   out.push(`${root(id)}{${known.map((d) => `${d.name}:${d.name === "--ov-anim" ? tokens[d.name] : tokens[d.name]}!important`).join(";")}}`);
+  // (0.69.0) The base of the tokens the skin does not define (baseTokens.ts), in a layer and at zero specificity: the skin's own tokens (above, !important) and
+  // anything the element writes itself win; an element that asks the kit for its tokens already carries the same base (with the accent of the site).
+  const layer = baseTokensCss(`:where(html[data-ov-skin="${id}"])`, { skip: known.map((d) => d.name) });
+  if (layer) out.push(layer);
   const rule = (selector: string, decls: string[]) => { if (decls.length) out.push(`${selector}{${decls.join(";")}}`); };
   if (has("--ov-font")) rule(`${root(id)},${sel(id, [...heading, ...bodyParts, ...containers, "value", "stat", "status", "game", "clock"])}`, ["font-family:var(--ov-font)"]);
   if (has("--ov-font-heading")) rule(sel(id, heading), ["font-family:var(--ov-font-heading)"]);

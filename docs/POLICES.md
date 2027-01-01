@@ -1,83 +1,83 @@
-# Polices : choisir, envoyer, comprendre
+# Fonts: choose, upload, understand
 
-Cette page décrit ce que la personne qui gère le site peut faire dans **Apparence > Mes retouches > Polices**, et comment le cœur le fait.
+This page describes what the person who manages the site can do in **Appearance > My adjustments > Fonts**, and how the core does it.
 
-## Ce que voit la personne
+## What the person sees
 
-- **Deux listes** : « Police des titres » et « Police du texte ». Chacune a une recherche en direct, des groupes (Polices du système, Sans empattement, Avec empattement, Manuscrites, Titres et affiches, Chasse fixe, Lisibilité, Mes polices), l'aperçu de chaque nom dans sa propre police et un aperçu commun (un titre, un paragraphe, du gras, de l'italique).
-- **Valeur de départ : « Celle du skin »**. Qui ne touche à rien garde exactement l'apparence d'avant.
-- **Un conseil, jamais un blocage.** Une police sans version grasse, une police d'affiche ou manuscrite choisie pour le texte, une police à chasse fixe pour un long texte : un encart « Conseil » le dit. La police choisie est **toujours** appliquée.
-- **Envoyer sa propre police**, dans la section « Polices », sous les deux listes : chaque liste se termine par « Utiliser ma propre police… », qui ouvre le formulaire au même endroit (le champ fichier a le focus). Un fichier `.woff2`, `.otf` ou `.ttf` (500 Ko au plus) et la case obligatoire « J'ai le droit d'utiliser cette police » ; le nom est facultatif, sous « Plus d'options ». Les polices envoyées sont dans les deux listes, groupe « Mes polices » en tête, avec « Supprimer » sur la ligne. Un fichier trop lourd : le convertir en `.woff2` (plus léger), par un convertisseur en ligne « ttf vers woff2 » ou la commande `woff2_compress`. Depuis Réglages, le lien « Aller dans Apparence » mène à `#polices`.
+- **Two lists**: "Title font" and "Text font". Each has a live search, groups (System fonts, Sans-serif, Serif, Handwriting, Titles and posters, Monospace, Easy to read, My fonts), a preview of each name in its own font and a shared preview (a title, a paragraph, bold, italic).
+- **Starting value: "The skin's own"**. Whoever touches nothing keeps exactly the appearance they had before.
+- **A tip, never a block.** A font without a bold version, a poster or handwriting font chosen for the text, a monospace font for a long text: a "Tip" box says so. The chosen font is **always** applied.
+- **Upload your own font**, in the "Fonts" section, under the two lists: each list ends with "Use my own font…", which opens the form in the same place (the file field has the focus). A `.woff2`, `.otf` or `.ttf` file (500 KB at most) and the mandatory box "I have the right to use this font"; the name is optional, under "More options". Uploaded fonts are in both lists, group "My fonts" first, with "Delete" on the row. A file that is too heavy: convert it to `.woff2` (lighter), with an online "ttf to woff2" converter or the `woff2_compress` command. From Settings, the link "Go to Appearance" leads to `#polices`.
 
-Les boutons (formulaires, menus) héritent de la police du texte. Le code garde la police à chasse fixe du skin (`--sk-font-mono`) : elle n'est pas proposée ici.
+Buttons (forms, menus) inherit the text font. The code keeps the skin's monospace font (`--sk-font-mono`): it is not offered here.
 
-## La bibliothèque embarquée
+## The built-in library
 
-Vingt familles libres (SIL Open Font License 1.1), livrées dans le dossier `fonts/` du cœur et listées dans l'archive de release. Seules les familles **sans nom réservé** y sont (le nom réservé d'une licence OFL interdit d'appeler « Lora » une version modifiée de Lora ; sous-ensembler un fichier est une modification).
+Twenty free families (SIL Open Font License 1.1), shipped in the core's `fonts/` folder and listed in the release archive. Only families **without a reserved name** are in it (the reserved name of an OFL licence forbids calling a modified version of Lora "Lora"; subsetting a file is a modification).
 
-| Groupe | Familles |
+| Group | Families |
 |---|---|
-| Sans empattement | Inter, DM Sans, Nunito, Work Sans |
-| Avec empattement | Bitter, Crimson Pro, Libre Baskerville, Cormorant Garamond |
-| Manuscrites | Kalam, Patrick Hand, Pacifico |
-| Titres et affiches | Bebas Neue, Oswald, Anton, Fredoka |
-| Chasse fixe | JetBrains Mono, IBM Plex Mono, Space Mono |
-| Lisibilité | Atkinson Hyperlegible, Lexend |
+| Sans-serif | Inter, DM Sans, Nunito, Work Sans |
+| Serif | Bitter, Crimson Pro, Libre Baskerville, Cormorant Garamond |
+| Handwriting | Kalam, Patrick Hand, Pacifico |
+| Titles and posters | Bebas Neue, Oswald, Anton, Fredoka |
+| Monospace | JetBrains Mono, IBM Plex Mono, Space Mono |
+| Easy to read | Atkinson Hyperlegible, Lexend |
 
-- **Fichiers** : `fonts/files/<famille>-<graisse>-<latin|latin-ext>.woff2` (graisses 400 et 700 ; 400 seule pour Pacifico, Patrick Hand, Bebas Neue, Anton), 72 fichiers, 36 Ko au plus chacun, **1,2 Mo au total** (dont 0,8 Mo de latin). Pas d'italique : le texte en italique est incliné par le navigateur.
-- **Origine** : les fichiers viennent des paquets `@fontsource/<famille>` (version 5.3.0), eux-mêmes tirés de Google Fonts, déjà découpés en latin et latin étendu. `fonts/library.json` en garde l'inventaire (auteur, source, licence, taille et empreinte SHA-256 de chaque fichier) ; `fonts/LICENSES/` garde le texte de licence de chaque famille ; `fonts/CREDITS.md` les crédite.
-- **Chargées seulement quand une police est choisie** : la page du site n'écrit des règles `@font-face` que pour les polices choisies, avec `unicode-range` (le latin étendu n'est téléchargé que si une page en a besoin) et `font-display: swap`. La page Apparence, elle, charge les aperçus quand une liste est ouverte.
+- **Files**: `fonts/files/<family>-<weight>-<latin|latin-ext>.woff2` (weights 400 and 700; 400 only for Pacifico, Patrick Hand, Bebas Neue, Anton), 72 files, 36 KB at most each, **1.2 MB in total** (of which 0.8 MB of latin). No italic: italic text is slanted by the browser.
+- **Origin**: the files come from the `@fontsource/<family>` packages (version 5.3.0), themselves taken from Google Fonts, already split into latin and extended latin. `fonts/library.json` keeps the inventory (author, source, licence, size and SHA-256 fingerprint of each file); `fonts/LICENSES/` keeps the licence text of each family; `fonts/CREDITS.md` credits them.
+- **Loaded only when a font is chosen**: the site's page writes `@font-face` rules only for the chosen fonts, with `unicode-range` (extended latin is downloaded only if a page needs it) and `font-display: swap`. The Appearance page loads the previews when a list is opened.
 
-## Servies par le site lui-même
+## Served by the site itself
 
-`GET|HEAD /fonts/<fichier>.woff2`, deux formes seulement :
+`GET|HEAD /fonts/<file>.woff2`, two forms only:
 
-- `/fonts/<famille>-<graisse>-<sous-ensemble>.<10 caractères d'empreinte>.woff2` : la bibliothèque (l'empreinte doit être celle de l'inventaire) ;
-- `/fonts/u-<16 caractères d'empreinte>.woff2` : une police envoyée (le nom est l'empreinte du contenu).
+- `/fonts/<family>-<weight>-<subset>.<10 characters of fingerprint>.woff2`: the library (the fingerprint must be the one of the inventory);
+- `/fonts/u-<16 characters of fingerprint>.woff2`: an uploaded font (the name is the fingerprint of the content).
 
-En-têtes : `Content-Type: font/woff2` (fixé, jamais deviné), `Cache-Control: public, max-age=31536000, immutable` (l'adresse change avec le contenu), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'`, `Cross-Origin-Resource-Policy: same-origin`. Aucun autre fichier du dossier n'est servi. `fonts` est un chemin réservé (`RESERVED_PATHS`). **Aucun site tiers** : ni Google Fonts, ni CDN.
+Headers: `Content-Type: font/woff2` (fixed, never guessed), `Cache-Control: public, max-age=31536000, immutable` (the address changes with the content), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'`, `Cross-Origin-Resource-Policy: same-origin`. No other file of the folder is served. `fonts` is a reserved path (`RESERVED_PATHS`). **No third-party site**: neither Google Fonts nor a CDN.
 
-Le site n'a pas de politique de sécurité de contenu globale (ses pages portent des styles et des scripts du cœur) ; le jour où il en aura une, elle devra contenir `font-src 'self'`. Les pages d'overlay ont la leur (`font-src 'none'`) : elles gardent les polices du système. Les pages autonomes de modules et la valeur `ctx.theme.font` des modules restent sur les piles du système.
+The site has no global content security policy (its pages carry styles and scripts of the core); the day it has one, it will have to contain `font-src 'self'`. Overlay pages have their own (`font-src 'none'`): they keep the system fonts. The standalone pages of modules and the `ctx.theme.font` value of modules stay on the system stacks.
 
 A module can list this library, with these addresses, using `ctx.api.fonts.library()` (core after 0.67.0, read only, no permission, absent on an older core; see [MODULES.md](MODULES.md)): `[{ id, family, weights, files: [{ weight, subset, url }] }]`. It lists the library only, never a font a person uploaded (`/fonts/u-…`), never a disk path.
 
-## Les polices envoyées
+## Uploaded fonts
 
-**Conversion** (`src/core/fonts/sfnt.ts`) : le fichier `.ttf` ou `.otf` est lu pour de bon (signature, répertoire de tables dans le fichier et sans chevauchement, tables indispensables, `head` avec son nombre magique). Refusés : collections, ancien WOFF, dessins SVG et polices en images (bitmap), polices variables CFF2 (message dédié : les exporter en `.ttf` ou `.woff2`), contours TrueType incohérents (`loca` décroissant ou plus long que `glyf`). Les polices couleur `COLR`/`CPAL` sont acceptées (ce sont des données, sans script). On écrit alors un WOFF2 (tables `glyf` et `loca` en « transformation nulle », permise par la norme ; flux Brotli, mode police, qualité 11, par le pool de fils de Node (sans bloquer le serveur, un envoi à la fois)), qui repasse par la vérification ci-dessous, comme un envoi WOFF2. Les octets en trop après la dernière table ne sont pas recopiés. Vérifié dans Chromium : une police convertie s'affiche par `@font-face`.
+**Conversion** (`src/core/fonts/sfnt.ts`): the `.ttf` or `.otf` file is really read (signature, table directory inside the file and without overlap, required tables, `head` with its magic number). Refused: collections, old WOFF, SVG drawings and bitmap fonts, CFF2 variable fonts (dedicated message: export them as `.ttf` or `.woff2`), inconsistent TrueType outlines (`loca` decreasing or longer than `glyf`). `COLR`/`CPAL` colour fonts are accepted (they are data, without script). A WOFF2 is then written (`glyf` and `loca` tables in "null transform", allowed by the standard; Brotli stream, font mode, quality 11, by Node's thread pool (without blocking the server, one upload at a time)), which goes through the check below again, like a WOFF2 upload. Extra bytes after the last table are not copied. Verified in Chromium: a converted font is displayed through `@font-face`.
 
-| Règle | Valeur |
+| Rule | Value |
 |---|---|
-| Format | `.woff2`, `.otf` ou `.ttf` ; un `.otf` ou `.ttf` est **converti en WOFF2** à l'envoi, seul du WOFF2 est gardé |
-| Taille | 500 Ko au plus à l'envoi ; **150 Ko au plus pour le WOFF2 gardé** (après conversion) |
-| Nombre | 4 fichiers au plus par site (graisses et styles d'une même famille) |
-| Licence | la case « J'ai le droit d'utiliser cette police » est obligatoire (la personne engage sa licence) |
-| Qui | l'administration humaine (page Apparence). **Jamais** un assistant IA |
+| Format | `.woff2`, `.otf` or `.ttf`; an `.otf` or `.ttf` is **converted to WOFF2** on upload, only WOFF2 is kept |
+| Size | 500 KB at most on upload; **150 KB at most for the kept WOFF2** (after conversion) |
+| Number | 4 files at most per site (weights and styles of one family) |
+| Licence | the box "I have the right to use this font" is mandatory (the person vouches for their licence) |
+| Who | the human administration (Appearance page). **Never** an AI assistant |
 
-**Vérification des octets** (`src/core/fonts/woff2.ts`) : signature `wOF2`, longueur annoncée égale à la longueur réelle, en-tête cohérent, répertoire de tables lu jusqu'au bout, flux Brotli **décompressé avec un plafond** (une bombe est refusée), taille décompressée égale à la somme exacte des tables annoncées, tables indispensables présentes (`cmap`, `head` avec son nombre magique, `hhea`, `hmtx`, `maxp`, `name`, `glyf`+`loca` ou `CFF `). Refusés : collections, données privées, dessins SVG embarqués, et tout octet après la police (fichier « polyglotte » : le flux finit où commencent les métadonnées, sinon à la fin du fichier, à 3 octets de bourrage près). Un enregistrement de nom de longueur impaire est ignoré. Rien n'est exécuté. Le nom de la famille, la graisse (ou la plage d'une police variable) et le style sont lus dans le fichier ; le champ « Nom de la police » les remplace.
+**Byte check** (`src/core/fonts/woff2.ts`): `wOF2` signature, announced length equal to the real length, consistent header, table directory read to the end, Brotli stream **decompressed with a ceiling** (a bomb is refused), decompressed size equal to the exact sum of the announced tables, required tables present (`cmap`, `head` with its magic number, `hhea`, `hmtx`, `maxp`, `name`, `glyf`+`loca` or `CFF `). Refused: collections, private data, embedded SVG drawings, and any byte after the font ("polyglot" file: the stream ends where the metadata begins, otherwise at the end of the file, give or take 3 bytes of padding). A name record of odd length is ignored. Nothing is executed. The family name, the weight (or the range of a variable font) and the style are read from the file; the "Font name" field replaces them.
 
-**Stockage** : `DATA_DIR/fonts/u-<empreinte>.woff2` (écrit par un fichier temporaire puis renommé) ; la liste est le réglage `theme.fontFiles`. **Sauvegarde** : les fichiers vont dans l'archive sous `fonts/` (et dans `backup.json` : `counts.fonts`, empreintes comprises), la liste suit avec les réglages. **Restauration** : les polices du site sont remplacées par celles de la sauvegarde, chaque fichier est revérifié, une entrée sans fichier valide est retirée, un fichier sans entrée est effacé, un choix qui visait une famille disparue revient à « celle du skin ». Une sauvegarde d'avant les polices se restaure comme avant.
+**Storage**: `DATA_DIR/fonts/u-<fingerprint>.woff2` (written through a temporary file then renamed); the list is the setting `theme.fontFiles`. **Backup**: the files go into the archive under `fonts/` (and into `backup.json`: `counts.fonts`, fingerprints included), the list follows with the settings. **Restore**: the site's fonts are replaced by those of the backup, each file is checked again, an entry without a valid file is removed, a file without an entry is erased, a choice that pointed to a vanished family goes back to "the skin's own". A backup from before the fonts restores as before.
 
-**Suppression** : le fichier et l'entrée partent ; si la famille supprimée était choisie, les titres ou le texte reviennent à « celle du skin ».
+**Deletion**: the file and the entry go; if the deleted family was chosen, the titles or the text go back to "the skin's own".
 
-## Réglages
+## Settings
 
-| Réglage | Valeurs | Sens |
+| Setting | Values | Meaning |
 |---|---|---|
-| `theme.fontHeading` | absent, `sys:sans\|serif\|mono`, `lib:<famille>`, `up:<nom>` | police des titres (`--sk-font-heading`) |
-| `theme.fontBody` | idem | police du texte (`--v-font`) |
-| `theme.fontFiles` | liste | polices envoyées (identifiant, nom, graisse, style, taille, date) |
-| `theme.font` | `sans\|serif\|mono` | **ancien réglage, toujours lu** |
+| `theme.fontHeading` | absent, `sys:sans\|serif\|mono`, `lib:<family>`, `up:<name>` | title font (`--sk-font-heading`) |
+| `theme.fontBody` | same | text font (`--v-font`) |
+| `theme.fontFiles` | list | uploaded fonts (identifier, name, weight, style, size, date) |
+| `theme.font` | `sans\|serif\|mono` | **old setting, still read** |
 
-**Compatibilité** : un site qui n'utilise que `theme.font` n'a rien à faire. `theme.fontBody` l'emporte sur `theme.font` quand il existe ; sinon `theme.font` s'applique comme avant. La page Apparence affiche l'ancien réglage comme choix du texte (par exemple « Avec empattement du système ») ; l'enregistrer écrit `theme.fontBody` et retire `theme.font`, sans changer ce que voit le public. Un choix qui vise une police disparue (`lib:` inconnu, `up:` supprimé) est lu comme « celle du skin » : jamais d'erreur.
+**Compatibility**: a site that only uses `theme.font` has nothing to do. `theme.fontBody` wins over `theme.font` when it exists; otherwise `theme.font` applies as before. The Appearance page shows the old setting as the text choice (for example "System serif"); saving it writes `theme.fontBody` and removes `theme.font`, without changing what the public sees. A choice that points to a vanished font (unknown `lib:`, deleted `up:`) is read as "the skin's own": never an error.
 
-**Skins** : un skin garde ses polices tant que la personne ne retouche pas. Une retouche l'emporte : `theme.fontBody` remplace `--v-font` ; `theme.fontHeading` remplace `--sk-font-heading` (si la personne ne choisit que le texte et que le skin fait suivre ses titres au texte, les titres suivent). Choisir un autre skin met les polices de côté avec les autres retouches (« Annuler » les rend) ; « Revenir au skin » les efface. Les polices envoyées restent. Le kit `skin:check` et les skins officiels ne changent pas. **Le mot « Curiosa » du crédit garde sa police de marque** : `BRAND_MARK_CSS` passe après tout, en `!important`, et ne lit pas `--v-font`.
+**Skins**: a skin keeps its fonts as long as the person does not adjust. An adjustment wins: `theme.fontBody` replaces `--v-font`; `theme.fontHeading` replaces `--sk-font-heading` (if the person only chooses the text and the skin makes its titles follow the text, the titles follow). Choosing another skin sets the fonts aside with the other adjustments ("Undo" brings them back); "Reset to the skin" erases them. Uploaded fonts stay. The `skin:check` kit and the official skins do not change. **The word "Curiosa" of the credit keeps its brand font**: `BRAND_MARK_CSS` comes after everything, with `!important`, and does not read `--v-font`.
 
-## Pour les assistants IA
+## For AI assistants
 
-- `maintenance_skin_status` (niveau 1, lecture) : champ `fonts` avec le choix des titres et du texte, les conseils et la liste de ce qui peut être choisi (`fonts.available`).
-- `maintenance_font_set` (niveau 3, par défaut **une demande que la personne propriétaire approuve** ; si elle a réglé le jeton en exécution « directe », l'outil s'exécute sans approbation, comme `maintenance_skin_activate`) : `titles` et/ou `text` = `skin` ou une valeur de `fonts.available`. Les mêmes écritures que la page ; les conseils reviennent dans la réponse, sans rien bloquer.
-- L'envoi d'un fichier et la suppression d'une police restent réservés à l'administration humaine.
+- `maintenance_skin_status` (level 1, read): `fonts` field with the choice of titles and text, the tips and the list of what can be chosen (`fonts.available`).
+- `maintenance_font_set` (level 3, by default **a request that the owner approves**; if they set the token to "direct" execution, the tool runs without approval, like `maintenance_skin_activate`): `titles` and/or `text` = `skin` or a value of `fonts.available`. The same writes as the page; the tips come back in the answer, without blocking anything.
+- Uploading a file and deleting a font stay reserved to the human administration.
 
 ## Cache
 
-Les polices envoyées sont servies avec `Cache-Control: immutable` pour un an. Une police supprimée peut donc rester en cache chez des personnes qui ont déjà visité le site, jusqu'à un an ; l'adresse change avec le contenu, donc une nouvelle police n'est jamais confondue avec l'ancienne.
+Uploaded fonts are served with `Cache-Control: immutable` for a year. A deleted font can therefore stay in the cache of people who already visited the site, for up to a year; the address changes with the content, so a new font is never mistaken for the old one.
