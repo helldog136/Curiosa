@@ -4104,7 +4104,7 @@
   "updates.modules.title": "Vos modules",
   "updates.modules.remind": "Pensez à mettre à jour vos modules.",
   "updates.modules.behind": "{n} en retard sur leur dernière version. Vos données et réglages sont conservés.",
-  "updates.modules.tagMoved": "Le contenu de « {name} » a changé dans son dépôt sans nouvelle version. Aucune mise à jour n'est proposée.",
+  "updates.modules.tagMoved": "Le contenu de « {name} » a changé dans son dépôt sans nouvelle version. Aucune mise à jour n'est proposée. Pour lui refaire confiance, réinstallez-le depuis sa page.",
   "updates.modules.upToDate": "Tous vos modules sont à jour.",
   "updates.modules.none": "Aucun module à vérifier.",
   "updates.modules.all": "Tout mettre à jour",

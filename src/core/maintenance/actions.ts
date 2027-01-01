@@ -107,6 +107,8 @@ async function doBackup(): Promise<Outcome> {
 
 async function doReinstall(id: string): Promise<Outcome> {
   const row = await prisma.module.findUnique({ where: { id }, select: { id: true, repoUrl: true } });
+  // (0.71.0) A module whose installed tag now points to another commit is never renewed by an assistant: that would bring the new content in by the back door.
+  if (row && await deps.checkModule(id).then((r) => r.check.tagMoved === true, () => false)) return { ok: false, message: `"${id}" changed in its repository without a new version number: only the owner can decide to trust it again, by reinstalling it from its page (Admin > Modules).` };
   // (0.59.0) A reinstall may move a module to the version its catalogue pins: for a module in beta, that is the owner's call.
   const beta = row ? await betaIndex() : null;
   if (row && (!beta || beta.has(row.id))) return { ok: false, message: `"${id}" is a module in beta: only a human can reinstall or update it (Admin > Modules).` };
