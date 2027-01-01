@@ -3,7 +3,7 @@ import type { BadgeTone } from "@/core/blocks";
 import type { AccessState } from "@/core/gitAccess";
 import type { SkinUpdateStatus } from "@/core/skins/updateStatus";
 
-export type SkinOrigin = "core" | "catalogue" | "address" | "file";
+export type SkinOrigin = "core" | "catalogue" | "address" | "file" | "source";
 
 /** What the saved report says about one skin (the report of lot 1: written by the 6-hourly timer and by "Check now"). */
 export type SkinUpdateInfo = {

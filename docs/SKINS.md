@@ -504,6 +504,14 @@ Même logique que le catalogue des modules (`catalogue/README.md` du cœur, `cur
 
 ---
 
+### 5.6.1 Sources: a repository the owner adds once (core 0.70.0)
+
+A repository can be added as a **source** ("Add from an address", when the address holds several skins, or a repository whose access code was already saved). The list is the setting `git.sources` (name, address, optional reference; 10 at most); the sealed access code stays apart, one per repository (`gitAccess.ts`). The first read after the update fills the list from what was already configured (personal catalogues of modules, repositories of the personal skins, repositories with a saved code): nothing to type again, nothing old removed.
+
+- **One scan** (`gitSources.ts`): one shallow download reads the manifests: `skin.json` at the root, in `skins/<name>/` or in `<name>/` (60 at most), site skins and overlay skins. No choice is asked; what is found is offered in "Add a skin" with the origin "My repository", next to the official entries. An identifier the official catalogue has belongs to it; the first source added wins an identifier two sources offer. The scan runs at the addition, at the first read, when the catalogue is read fresh (the window "Add a skin", the 6-hourly check of the updates), and when the core changes; a failure keeps the last result (`git.sources.scan`, no secret) and says why.
+- **Pinned on the commit the scan read** (the entry's `ref`): what the person saw is what is installed; a newer commit with a higher `version` in `skin.json` is an update, signalled and applied like an official one. The row of an installed skin keeps `source: "personal"` (its origin) whatever happens to the source.
+- **Trust is given once, at the addition**: a sentence and a button that say the code of the repository runs on the server and is installed and updated like the official modules, and that the owner is responsible for it; the server refuses without that gesture and the activity log holds a line (`source.add`, the repository, never the code). Removing a source (`source.remove`) removes nothing that is installed nor the access code.
+
 ### 5.7 Pattern files (overlay skins, core 0.48.0)
 
 An overlay skin may ship its own mosaic pieces as JSON files under `patterns/` (`assets` of kind `pattern`, skin contract 7). The principle of section 0 holds and is made explicit here: **a skin gets more power over how an element is drawn, never over data.** A pattern file carries only numbers (polygons and tones); it is never served as a file, holds no code and no URL, and cannot read or change the data of the site. The core checks it, normalises it and hands the page the numbers, the way it hands the colours of a recipe. The format, the limits, the issue codes and the example skin are in [OVERLAY-SKINS.md](OVERLAY-SKINS.md) ("Patterns") and [OVERLAY-ANIMATIONS.md](OVERLAY-ANIMATIONS.md) ("Patterns").
