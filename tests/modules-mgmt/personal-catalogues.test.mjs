@@ -615,3 +615,90 @@ test("the only callers that install or update a module are the owner's actions, 
   const unknown = callers.filter((f) => !allowed.includes(f));
   assert.deepEqual(unknown, [], "a caller that is not in the list would install or update without the owner's gesture: add it here only on purpose, with its test");
 });
+
+/* ───────────── ADR 0014: a tag is not immutable ───────────── */
+
+test("the tag a module of a source was installed from now points to another commit: no update is offered, even when the new content claims a higher version; the journal says it once; an update asked by name installs nothing; an official module is not concerned", async () => {
+  const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
+  await P.addCatalogue(PRIV, "Camille", "o", undefined, true);
+  assert.equal((await I.installFromCatalogue("etoile-nord")).ok, true);
+  const installed = await db.prisma.module.findUnique({ where: { id: "etoile-nord" } });
+  assert.ok(installed.commit, "the commit read at the installation is kept next to the version");
+  // Someone rewrites the tag: same name, other content, and a manifest that claims 9.9.9.
+  fs.writeFileSync(path.join(repo.dir, "modules/etoile-nord/module.json"), JSON.stringify(man("etoile-nord", { version: "9.9.9" })));
+  fs.writeFileSync(path.join(repo.dir, "modules/etoile-nord/index.mjs"), code("rewritten"));
+  repo.g("add", "-A"); repo.g("commit", "-q", "--no-verify", "-m", "rewritten"); repo.g("tag", "-f", "etoile-nord/v1.0.0");
+  R.clearRecognizedCache();
+  const check = await I.checkForUpdate("etoile-nord");
+  assert.deepEqual([check.available, check.tagMoved], [false, true], "not an update");
+  const { getModulesReport } = await import("@/core/modules/updateStatus");
+  const rep = await getModulesReport(true);
+  assert.deepEqual([rep.outdated, rep.tagMoved], [[], ["etoile-nord"]], "the report says it apart");
+  await I.checkForUpdate("etoile-nord"); await I.checkForUpdate("etoile-nord");
+  const lines = (await db.prisma.auditLog.findMany()).filter((a) => a.action === "module.tag.changed");
+  assert.deepEqual(lines.map((l) => l.target), ["etoile-nord etoile-nord/v1.0.0"], "one line for this commit, not one per check");
+  const asked = await I.updateModule("etoile-nord");
+  assert.deepEqual([asked.ok, asked.error], [false, "modules.error.tagMoved"]);
+  assert.equal((await db.prisma.module.findUnique({ where: { id: "etoile-nord" } })).version, "1.0.0", "nothing was swapped");
+  assert.ok(!fs.readFileSync(path.join(DATA_DIR, "modules", "etoile-nord", "index.mjs"), "utf8").includes("rewritten"), "the code on disk is the one that was installed");
+  // The assistants' view says it, and the module is not in the list of what they may update.
+  const view = await Insp.updates({ updates: Promise.resolve({ report: rep, stale: false }) });
+  assert.deepEqual(view.tagChanged.modules, ["etoile-nord"]);
+  assert.deepEqual(view.modules, []);
+  // The back doors are closed too: an assistant can neither renew (reinstall) the module nor ask for its update; the owner's own reinstall (a click and a confirmation) stays THE way to trust it again.
+  const { runLevel2 } = await import("@/core/maintenance/actions");
+  const viaAssistant = await runLevel2("module_reinstall", { module: "etoile-nord" }, { name: "assistant" });
+  assert.equal(viaAssistant.ok, false);
+  assert.match(String(viaAssistant.message), /changed in its repository without a new version/);
+  assert.ok(!fs.readFileSync(path.join(DATA_DIR, "modules", "etoile-nord", "index.mjs"), "utf8").includes("rewritten"), "the code on disk is still the installed one");
+  await assert.rejects(() => M.prepare("module_update", { module: "etoile-nord" }), /changed in its repository without a new version/, "the request for an update says why, not \"already up to date\"");
+  // "Update all" (the owner's button and the assistants' tool) does not take it either: it is not in the list of what is behind.
+  const { withoutBeta } = await import("@/core/modules/betaChannel");
+  assert.deepEqual(await withoutBeta(rep.outdated.map((o) => o.id)), [], "nothing for the button \"Update all\"");
+  await withDeps({ checkModule: async () => ({ check: { available: false, tagMoved: true }, failed: false }), modulesReport: async () => rep }, async () => {
+    await assert.rejects(() => M.prepare("modules_update_all", {}, { patient: true }), /No module can be updated by an AI/);
+  });
+  // A NEW tag is a normal update again (the owner's repository publishes a release).
+  publish(repo, "etoile-nord", "1.1.0");
+  const next = await I.checkForUpdate("etoile-nord");
+  assert.deepEqual([next.available, next.tagMoved], [true, undefined]);
+});
+
+test("an identifier the official catalogue starts to offer LATER replaces the entry of the source in the list; what is installed is not touched and gets no more updates from the source", async () => {
+  const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
+  await addTrusted(PRIV, "Camille", "o");
+  assert.equal((await I.installFromCatalogue("etoile-nord")).ok, true);
+  publish(repo, "etoile-nord", "1.1.0");
+  assert.equal((await I.checkForUpdate("etoile-nord")).available, true, "before: the source offers an update");
+  await official.add("etoile-nord");                  // the official catalogue now has this identifier
+  R.clearRecognizedCache();
+  const entry = (await C.getCatalogue()).find((e) => e.id === "etoile-nord");
+  assert.equal(entry.personal, undefined, "the list shows the official one");
+  assert.equal(P.statusOf(PID).refused.some((r) => r.id === "etoile-nord" && r.reason === "clash"), true, "and says why the source's one is not offered");
+  assert.ok(await db.prisma.module.findUnique({ where: { id: "etoile-nord" } }), "still installed");
+  assert.equal((await I.checkForUpdate("etoile-nord")).available, false, "no update comes from the source for this identifier any more");
+});
+
+test("an official module is not concerned by \"tag changed\": the rule is for the repositories the owner added", async () => {
+  assert.equal((await I.installFromCatalogue("blog")).ok, true);
+  fs.writeFileSync(path.join(official.dir, "modules/blog/index.mjs"), code("official-rewritten"));
+  official.repo.g("add", "-A"); official.repo.g("commit", "-q", "--no-verify", "-m", "retag"); official.repo.g("tag", "-f", "blog-v1.0.0");
+  R.clearRecognizedCache();
+  const check = await I.checkForUpdate("blog");
+  assert.equal(check.tagMoved, undefined, "not flagged");
+  assert.equal((await (await import("@/core/modules/updateStatus")).getModulesReport(true)).tagMoved, undefined);
+});
+
+test("an assistant does not renew a module of a source when its content cannot be checked (fail closed); an official module is not held back by it", async () => {
+  const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
+  await installPersonal(repo);
+  assert.equal((await I.installFromCatalogue("blog")).ok, true);
+  const { runLevel2 } = await import("@/core/maintenance/actions");
+  await withDeps({ checkModule: async () => ({ check: { available: false }, failed: true }) }, async () => {
+    const own = await runLevel2("module_reinstall", { module: "etoile-nord" }, { name: "assistant" });
+    assert.equal(own.ok, false);
+    assert.match(String(own.message), /could not be checked/);
+    const off = await runLevel2("module_reinstall", { module: "blog" }, { name: "assistant" });
+    assert.doesNotMatch(String(off.message), /could not be checked/, "the official module goes through its usual path");
+  });
+});

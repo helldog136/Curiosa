@@ -13,6 +13,8 @@ export type ModulesReport = {
   outdated: OutdatedModule[];
   /** Modules dont la vérification a échoué (réseau, source absente) : on le dit discrètement, sans bloquer le reste. */
   unchecked: string[];
+  /** (0.71.0) Modules d'un dépôt du propriétaire dont l'étiquette d'installation pointe maintenant ailleurs : jamais proposés en mise à jour. */
+  tagMoved?: string[];
 };
 
 /** Ce qui manque à un module mis à jour (service, version voulue, version disponible, cause) : voir dependencyInstaller.ts. */
@@ -53,6 +55,7 @@ export async function collectReport(modules: SourcedModule[], check: (id: string
   modules.forEach((m, i) => {
     const r = results[i]!;
     if (r.failed) report.unchecked.push(m.id);
+    else if ((r.check as { tagMoved?: true }).tagMoved) (report.tagMoved ??= []).push(m.id);
     else if (r.check.available) report.outdated.push({ id: m.id, current: clean(m.version), target: clean(r.check.target ?? "?"), level: r.check.level, ...(r.check.needsCore ? { needsCore: r.check.needsCore } : {}) });
   });
   return report;

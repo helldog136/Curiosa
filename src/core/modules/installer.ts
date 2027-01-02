@@ -327,6 +327,8 @@ export type ModuleUpdateCheck = {
   remote?: string;
   /** La version proposée demande ce cœur (ou plus) et le nôtre est trop ancien : la mise à jour sera refusée. */
   needsCore?: string;
+  /** (0.71.0) The tag this module was installed from, in a repository of the owner, now points to ANOTHER commit: never offered as an update (ADR 0014). */
+  tagMoved?: true;
 };
 
 /* ───────────── Modules logés dans un dossier d'un dépôt qui en regroupe plusieurs ───────────── */
@@ -435,6 +437,18 @@ export function judgeModuleUpdate(installed: string, remote: string | null | und
   return { available: true, ...(remote && remote !== installed ? { target: remote } : {}) };
 }
 
+/**
+ * (0.71.0, ADR 0014) A tag is not immutable. For a module of one of the owner's repositories, the tag it was installed from must still point to the commit that was
+ * installed: if it now points elsewhere (moved, rewritten), that is NOT an update, whatever version the new content claims. Official modules are not concerned.
+ */
+async function movedTag(row: Module, ref: string | null | undefined, head: string | null | undefined): Promise<boolean> {
+  if (!row.commit || !head || !ref || isCommitRef(ref) || ref !== row.ref || sameCommit(head, row.commit)) return false;
+  const index = await (await import("./personalCatalogues")).personalIndex().catch(() => null);
+  if (!index?.has(row)) return false;
+  await (await import("./personalCatalogues")).noteTagMoved(row.id, ref, head).catch(() => { /* the journal is a record, not a condition */ });
+  return true;
+}
+
 async function checkSubdirUpdate(row: Module): Promise<ModuleUpdateCheck> {
   const { ref, fromCatalogue } = await subdirTarget(row);
   if (!fromCatalogue && isCommitRef(row.ref)) return { available: false };   // épinglé sur un commit : c'est le but
@@ -442,6 +456,7 @@ async function checkSubdirUpdate(row: Module): Promise<ModuleUpdateCheck> {
   if (row.commit) {
     const head = isCommitRef(ref) ? ref! : await remoteCommitOf(row.repoUrl!, ref);
     if (head && sameCommit(head, row.commit)) return { available: false, remote: row.commit };
+    if (await movedTag(row, ref, head)) return { available: false, remote: head ?? undefined, tagMoved: true };
   }
   const f = await fetchSubdirSource(row.repoUrl!, ref, row.subdir!);
   try {
@@ -469,6 +484,7 @@ async function updateSubdirModule(row: Module, chain: string[], toRef?: string):
     opStep("download");
     fetched = await fetchSubdirSource(row.repoUrl!, ref, row.subdir!);
     opStep("verify");
+    if (!toRef && await movedTag(row, ref, fetched.commit)) return { ok: false, error: "modules.error.tagMoved" };   // also when someone asks for the update by name: nothing is swapped
     if (fetched.tree === row.tree) return { ok: false, error: "modules.error.uptodate" };
     const manifest = fetched.manifest;
     // Same rule as the check: the same or a lower version number, or a pre-release, is not an update (a step of a restored backup is exempt: it walks releases in order).

@@ -95,7 +95,7 @@ export function samePlan(a: Plan, b: Plan): boolean {
 }
 
 const INSTALL_REASONS: Record<string, string> = {
-  "modules.error.exists": "it is already installed", "modules.error.nosubdir": "its folder is missing in the repository", "modules.error.nomain": "its main file is missing",
+  "modules.error.exists": "it is already installed", "modules.error.tagMoved": "its version changed in the repository without a new version number, so nothing was installed", "modules.error.nosubdir": "its folder is missing in the repository", "modules.error.nomain": "its main file is missing",
   "modules.error.idmismatch": "the repository serves another module than announced", "modules.error.extraConfirm": "it is not verified by the official catalogue",
   "modules.error.requires": "a module it needs could not be put in place", "modules.error.nomanifest": "it has no valid description file", "modules.error.size": "it is too large",
   "modules.error.clone": "it could not be downloaded", "modules.error.catalogue": "the module catalogue is unreachable", "modules.error.notfound": "it is not in the catalogue",

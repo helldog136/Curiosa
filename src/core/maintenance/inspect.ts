@@ -253,6 +253,8 @@ export type UpdatesView = {
   skins: SkinUpdateLine[];
   /** What is not known about skin updates (catalogue unreachable, skins from a personal repository or a file). */
   skinsNote?: string;
+  /** (0.71.0) Modules of a repository of the owner whose installed tag now points to another commit: no update is offered, and an assistant cannot force one. */
+  tagChanged?: { modules: string[]; note: string };
   unchecked: string[];
   checkedAt: string | null;
   /** The module data above comes from an older check (the new one was not over in time and goes on in the background). */
@@ -321,6 +323,7 @@ export async function updates(opts: { updates?: Promise<UpdateReport>; waitMs?: 
     }),
     ...(await skinsP.then((s) => (s.ok ? { skins: s.value.skins, ...(s.value.note ? { skinsNote: s.value.note } : {}) } : { skins: [], skinsNote: s.reason === "timeout" ? "the skin catalogue did not answer in time: skin updates are unknown for now" : "the skin updates could not be checked" }))),
     unchecked: report?.unchecked ?? [],
+    ...(report?.tagMoved?.length ? { tagChanged: { modules: report.tagMoved, note: "the content of these modules changed in their repository without a new version: no update is offered. Tell the owner; only they can decide to trust it again." } } : {}),
     checkedAt: report ? new Date(report.checkedAt).toISOString() : null,
     ...(stale ? { stale: true as const } : {}),
   };
