@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cloneExtras, readPin } from "./extras-pin.mjs";
+import { cloneExtras, isPinnedCheckout, readPin } from "./extras-pin.mjs";
 
 /** The test files that read the modules repository (found by what they say, so a new one is picked up). */
 export function extrasTestFiles(root = "tests") {
@@ -18,7 +18,7 @@ export function extrasTestFiles(root = "tests") {
 export function main() {
   const pin = readPin();
   const dir = process.env.CURIOSA_EXTRAS_DIR || path.join(os.tmpdir(), `curiosa-extras-${pin.ref}`);
-  if (!fs.existsSync(path.join(dir, "modules"))) {
+  if (process.env.CURIOSA_EXTRAS_DIR ? !fs.existsSync(path.join(dir, "modules")) : !(fs.existsSync(path.join(dir, "modules")) && isPinnedCheckout(dir, pin))) {
     if (process.env.CURIOSA_EXTRAS_DIR) { console.error(`CURIOSA_EXTRAS_DIR=${dir} holds no modules/ folder`); return 2; }
     fs.rmSync(dir, { recursive: true, force: true });
     console.log(`Cloning ${pin.repository} at ${pin.ref} into ${dir}`);

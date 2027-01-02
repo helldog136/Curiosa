@@ -134,7 +134,9 @@ export function compileSkin(input: { id: string; version: string; tokens: Readon
   rule(sel(id, containers), frame);
   if (has("--ov-accent")) {
     rule(sel(id, ["bar-fill", "dot", "badge"]), ["background-color:var(--ov-accent)"]);
-    rule(sel(id, ["stars", "winner"]), ["color:var(--ov-accent)"]);
+    // Stars and the winner are text drawn in the accent: when the skin's accent is under 4.5:1 on its own surface they take the text colour instead.
+    const accentOnSurface = has("--ov-surface") ? worstOver(tokens["--ov-accent"]!, tokens["--ov-surface"]!) : null;
+    rule(sel(id, ["stars", "winner"]), [accentOnSurface !== null && accentOnSurface < 4.5 && has("--ov-fg") ? "color:var(--ov-fg)" : "color:var(--ov-accent)"]);
     if (has("--ov-accent-fg")) rule(sel(id, ["badge"]), ["color:var(--ov-accent-fg)"]);
   }
   // (0.33.0) the motion words (`--ov-dur-*`, `--ov-ease-*`) are defined for a skin whose rules read them; a skin that does not gets a sheet byte-identical to before

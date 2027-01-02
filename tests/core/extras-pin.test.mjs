@@ -58,3 +58,24 @@ test("`npm run test:extras` runs exactly the files that read the modules reposit
   for (const f of ["tests/services/mcp-manifest-areas.test.mjs", "tests/services/mcp-tool-labels.test.mjs", "tests/services/rawg-consumers.test.mjs", "tests/core/admin-map.test.mjs", "tests/core/module-family.test.mjs", "tests/core/legacy-labels.test.mjs", "tests/core/overlay-module-kit.test.mjs"])
     assert.match(fs.readFileSync(f, "utf8"), /npm run test:extras/, `${f}: its skip message names the command`);
 });
+
+test("a folder left by an earlier run is reused only when it is the pinned tag, untouched, and the tests' own user's", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const dir = path.join(makeTempDir("extras-"), "checkout");
+  fs.mkdirSync(path.join(dir, "modules"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "modules", "one.txt"), "one");
+  const git = (...a) => assert.equal(spawnSync("git", ["-C", dir, ...a], { encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } }).status, 0, a.join(" "));
+  git("init", "-q"); git("-c", "user.name=t", "-c", "user.email=t@example.org", "add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-q", "-m", "x");
+  const pinned = { repository: pin.repository, ref: "v9.9.9" };
+  assert.equal(Pin.isPinnedCheckout(dir, pinned), false, "no tag at all: not the pinned release");
+  git("tag", "v9.9.9");
+  assert.equal(Pin.isPinnedCheckout(dir, pinned), true, "the pinned tag, nothing changed");
+  assert.equal(Pin.isPinnedCheckout(dir, { ...pinned, ref: "v9.9.8" }), false, "another tag is another release");
+  fs.mkdirSync(path.join(dir, "modules", "planted"));
+  fs.writeFileSync(path.join(dir, "modules", "planted", "module.json"), "{}");
+  assert.equal(Pin.isPinnedCheckout(dir, pinned), false, "a module put there by someone else is not the release");
+  fs.rmSync(path.join(dir, "modules", "planted"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "modules", "one.txt"), "changed");
+  assert.equal(Pin.isPinnedCheckout(dir, pinned), false, "a changed file is not the release");
+  assert.equal(Pin.isPinnedCheckout(path.join(dir, "nothing-here"), pinned), false, "no folder: clone");
+});

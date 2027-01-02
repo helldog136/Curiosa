@@ -22,6 +22,20 @@ export function readPin(file = PIN_FILE) {
 /** The arguments of `git clone` for a pin: the `--` keeps the address from ever being read as an option. */
 export const cloneArgs = (pin, dir) => ["clone", "--depth", "1", "--branch", pin.ref, "--", pin.repository, dir];
 
+/** Whether a folder left by an earlier run is really the pinned release: a git checkout of that very tag, with nothing changed or added, that belongs to the person running the tests
+ *  (on a shared machine another user could have put modules there, and the tests would load them). */
+export function isPinnedCheckout(dir, pin = readPin()) {
+  try {
+    const st = fs.statSync(dir);
+    if (typeof process.getuid === "function" && st.uid !== process.getuid()) return false;
+    const git = (...args) => spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    const tag = git("describe", "--tags", "--exact-match", "HEAD");
+    if (tag.status !== 0 || tag.stdout.trim() !== pin.ref) return false;
+    const status = git("status", "--porcelain", "--untracked-files=all");
+    return status.status === 0 && status.stdout.trim() === "";
+  } catch { return false; }
+}
+
 /** Clones the pinned release into `dir` (which must not exist). Returns git's exit status. */
 export function cloneExtras(dir, pin = readPin()) {
   return spawnSync("git", cloneArgs(pin, dir), { stdio: "inherit" }).status ?? 1;
