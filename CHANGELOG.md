@@ -7,7 +7,7 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
-## 0.71.0 — 2027-01-01
+## 0.71.0 — 2027-01-02
 
 **En bref.** Les modules de vos dépôts privés sont proposés comme ceux du catalogue officiel, et vos assistants IA peuvent les lister, les installer et les mettre à jour avec les mêmes validations. Ajouter un dépôt est le seul geste de confiance : aucune confirmation par module.
 
@@ -21,10 +21,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) Your AI assistants see and handle them like the others.** They see the name, description and permissions asked of the modules of a private repository, never its address or its access code. An access set to "act without asking" applies an update of these modules without a request, like for an official module.
 - **Ajouter un dépôt demande un geste clair, vérifié par le serveur.** La phrase et le bouton « J'ai compris, ajouter ce dépôt » valent confiance ; sans eux rien n'est ajouté. Aucun assistant ne peut ajouter ni retirer un dépôt, quelle que soit sa puissance.
 - **(English) Adding a repository asks for a clear gesture, checked by the server.** The sentence and the "I understand, add this repository" button count as trust; without them nothing is added. No assistant can add or remove a repository, whatever its power.
-- **Un module dont le contenu change sans nouvelle version est signalé.** Si la version installée depuis votre dépôt change de contenu, aucune mise à jour n'est proposée et le journal et la page des mises à jour le disent. Un module installé sans version exacte enregistrée n'est pas surveillé.
-- **(English) A module whose content changes without a new version is flagged.** If the version installed from your repository changes content, no update is offered and the log and the updates page say so. A module installed without its exact version recorded is not watched.
-- **Rien ne se met à jour tout seul.** Les modules et les skins ne se mettent jamais à jour sans votre geste ou l'approbation d'une demande (seul le cœur a une mise à jour automatique, à part). Un dépôt compromis n'atteint donc votre site qu'à la mise à jour que vous appliquez.
-- **(English) Nothing updates by itself.** Modules and skins are never updated without your gesture or the approval of a request (only the core has an automatic update, apart). A compromised repository therefore reaches your site only at the update you apply.
+- **Un module dont le contenu change sans nouvelle version est signalé.** Si la version installée depuis votre dépôt change de contenu, aucune mise à jour n'est proposée et le journal et la page des mises à jour le disent. Un module installé sans version exacte enregistrée n'est pas surveillé : réinstallez-le.
+- **(English) A module whose content changes without a new version is flagged.** If the version installed from your repository changes content, no update is offered and the log and the updates page say so. A module installed without its exact version recorded is not watched: reinstall it.
+- **Rien ne se met à jour tout seul.** Modules et skins ne changent jamais sans votre geste, l'approbation d'une demande, ou un assistant autorisé à « agir sans demander » (seul le cœur a sa mise à jour automatique). Un dépôt compromis n'atteint donc votre site que par une mise à jour que vous ou cet assistant appliquez.
+- **(English) Nothing updates by itself.** Modules and skins never change without your gesture, the approval of a request, or an assistant you allowed to "act without asking" (only the core has an automatic update, apart). A compromised repository therefore reaches your site only through an update that you or that assistant apply.
 - **Un dépôt de skins sans modules n'apparaît plus « Dégradé ».** Le dépôt est simplement « Configuré », avec 0 module, au lieu d'un avertissement relu toutes les vingt secondes.
 - **(English) A repository of skins with no modules no longer shows "Degraded".** It reads "Configured", with 0 modules, instead of a warning read again every twenty seconds.
 
