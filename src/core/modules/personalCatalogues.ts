@@ -29,7 +29,7 @@ import { incompatWithThisCore } from "./compat";
 import { git, gitWithCode, parseRepoUrl, sameRepo } from "./installer";
 import { fetchCatalogueFromRepo, sanitizeBetaEntries, sanitizeEntries, clearRecognizedCache, type RecognizedItem } from "./recognized";
 import { listSources } from "./sources";
-import { addSource, MAX_SOURCES, readSources, removeSource, renameSource } from "../gitSources";
+import { addSource, MAX_SOURCES, readSources, removeSource, renameSource, scanSources, sourceKey } from "../gitSources";
 import { getCoreVersion } from "./compat";
 
 export type PersonalCatalogue = { id: string; /** The friendly name shown on the pill and in the filters. */ name: string; /** Address of the repository (https). */ url: string; /** A branch or a tag to read the index from (the default branch otherwise). */ ref?: string };
@@ -205,7 +205,24 @@ async function readRaw(c: Pick<PersonalCatalogue, "url" | "ref">, code?: string)
     const got = await gated(() => withTimeout(fetchCatalogueFromRepo(c.url, c.ref ?? "HEAD", run), READ_MS + 2_000));
     const entries = sanitizeEntries(got.index);
     return { ok: true, entries, beta: sanitizeBetaEntries(got.beta, entries), ...(got.betaUnread ? { betaUnread: true as const } : {}) };
-  } catch (error) { return { ok: false, failure: failureOfRead(error) }; }
+  } catch (error) {
+    const failure = failureOfRead(error);
+    if (failure === "noindex" && !code) {
+      // (0.72.0) A repository with no index but folders `modules/<id>/module.json`: offered, pinned on the COMMIT the scan of the source read (never a branch that moves).
+      const found = await modulesOfScan(c).catch((): RecognizedItem[] => []);
+      if (found.length) return { ok: true, entries: found, beta: [] };
+    }
+    return { ok: false, failure };
+  }
+}
+
+/** The modules a source offers without an index, from its scan (the same download as its skins): entries pinned on the scanned commit, revalidated like an index. */
+async function modulesOfScan(c: Pick<PersonalCatalogue, "url" | "ref">): Promise<RecognizedItem[]> {
+  const key = sourceKey(c.url);
+  if (!(await readSources()).some((s) => sourceKey(s.url) === key)) return [];   // only a repository the owner added is scanned
+  const rec = (await scanSources(getCoreVersion(), { only: key }))[key];
+  if (!rec || rec.indexed || !rec.commit || !rec.modules?.length) return [];
+  return sanitizeEntries(rec.modules.filter((m) => m.subdir).map((m) => ({ id: m.id, name: m.name, description: m.description ?? "", repo: c.url, subdir: m.subdir, ref: rec.commit, ...(m.version ? { version: m.version } : {}), ...(m.apiVersion ? { apiVersion: m.apiVersion } : {}) })));
 }
 
 /** What a catalogue offers once the refusals are applied (the same rules for a check and for the merge into the site catalogue). */

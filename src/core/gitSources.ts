@@ -28,7 +28,9 @@ import { readRows } from "./skins/registry";
 
 export type Source = { name: string; url: string; ref?: string };
 export type ScannedSkin = { id: string; kind: "site" | "overlay"; subdir?: string; name?: unknown; description?: unknown; version?: string; skinContract?: number; minCore?: string; author?: string; modes?: unknown; tags?: unknown; twinOf?: string };
-export type ScanRecord = { at: number; core: string; commit?: string; skins: ScannedSkin[]; error?: string };
+/** A module found in a repository: from its `catalogue/index.json`, or (when it has none) from the folders `modules/<id>/module.json`, pinned on the commit the scan read. */
+export type ScannedModule = { id: string; name: string; description?: string; version?: string; apiVersion?: number; subdir?: string };
+export type ScanRecord = { at: number; core: string; commit?: string; skins: ScannedSkin[]; /** (0.72.0) What the repository offers as modules. */ modules?: ScannedModule[]; /** The repository has a `catalogue/index.json` (its modules are read from it, at the tags it pins). */ indexed?: boolean; error?: string };
 
 export const MAX_SOURCES = 10;
 const KEY = "git.sources";
@@ -153,15 +155,49 @@ export function findSkins(root: string): ScannedSkin[] {
   return out;
 }
 
+const MODULE_ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
+const MAX_MODULES_PER_SOURCE = 150;
+const text = (v: unknown, max: number): string | undefined => { const t = typeof v === "string" ? v : v && typeof v === "object" ? String((v as Record<string, unknown>).en ?? (v as Record<string, unknown>).fr ?? "") : ""; const c = t.replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); return c || undefined; };
+
+/**
+ * The modules of a checkout. With a `catalogue/index.json` the list is the one of the index (the entries that name this repository are counted, whatever their tags);
+ * without one, every folder `modules/<id>/module.json` whose folder name is the module id (symbolic links and hidden folders never followed). Never throws.
+ */
+export function findModules(root: string): { indexed: boolean; modules: ScannedModule[] } {
+  const index = read(path.join(root, "catalogue/index.json"), 2 * 1024 * 1024) as { modules?: unknown } | unknown[] | null;
+  const list = Array.isArray(index) ? index : Array.isArray((index as { modules?: unknown } | null)?.modules) ? ((index as { modules: unknown[] }).modules) : null;
+  if (list) {
+    const seen = new Set<string>();
+    const modules: ScannedModule[] = [];
+    for (const e of list as Record<string, unknown>[]) {
+      if (!e || typeof e.id !== "string" || !MODULE_ID_RE.test(e.id) || seen.has(e.id)) continue;
+      seen.add(e.id);
+      modules.push({ id: e.id, name: text(e.name, 120) ?? e.id, ...(text(e.description, 300) ? { description: text(e.description, 300) } : {}), ...(typeof e.version === "string" ? { version: e.version.slice(0, 40) } : {}) });
+      if (modules.length >= MAX_MODULES_PER_SOURCE) break;
+    }
+    return { indexed: true, modules };
+  }
+  const modules: ScannedModule[] = [];
+  let names: string[] = [];
+  try { names = fs.readdirSync(path.join(root, "modules"), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith(".")).map((e) => e.name).sort(); } catch { return { indexed: false, modules }; }
+  for (const n of names) {
+    const j = read(path.join(root, "modules", n, "module.json")) as Record<string, unknown> | null;
+    if (!j || j.id !== n || !MODULE_ID_RE.test(n)) continue;
+    modules.push({ id: n, name: text(j.name, 120) ?? n, ...(text(j.description, 300) ? { description: text(j.description, 300) } : {}), ...(typeof j.version === "string" ? { version: j.version.slice(0, 40) } : {}), ...(Number.isInteger(j.apiVersion) ? { apiVersion: j.apiVersion as number } : {}), subdir: `modules/${n}` });
+    if (modules.length >= MAX_MODULES_PER_SOURCE) break;
+  }
+  return { indexed: false, modules };
+}
+
 /** One shallow read of the repository. Throws what the git helper throws (an access refusal included): the caller turns it into a result. */
-async function scanOne(src: Source): Promise<{ commit: string; skins: ScannedSkin[] }> {
+async function scanOne(src: Source): Promise<{ commit: string; skins: ScannedSkin[]; modules: ScannedModule[]; indexed: boolean }> {
   fs.mkdirSync(SKINS_DIR, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(SKINS_DIR, ".scan-"));
   try {
     const checkout = path.join(tmp, "repo");
     await Promise.race([shallowCheckout(src.url, src.ref ?? null, checkout), new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("slow"), { code: "sources.slow" })), SCAN_MS).unref())]);
     const commit = (await git(["rev-parse", "HEAD"], checkout)).trim();
-    return { commit, skins: findSkins(checkout) };
+    return { commit, skins: findSkins(checkout), ...findModules(checkout) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
@@ -187,8 +223,8 @@ export async function scanSources(coreVersion: string, opts: { fresh?: boolean; 
   if (todo.length) {
     const results = await Promise.all(todo.map(async (s): Promise<[string, ScanRecord]> => {
       const key = sourceKey(s.url);
-      try { const got = await scanOne(s); return [key, { at: Date.now(), core: coreVersion, commit: got.commit, skins: got.skins }]; }
-      catch (e) { const old = saved[key]; return [key, { at: Date.now(), core: coreVersion, ...(old?.commit ? { commit: old.commit } : {}), skins: old?.skins ?? [], error: failureOf(e) }]; }
+      try { const got = await scanOne(s); return [key, { at: Date.now(), core: coreVersion, commit: got.commit, skins: got.skins, modules: got.modules, indexed: got.indexed }]; }
+      catch (e) { const old = saved[key]; return [key, { at: Date.now(), core: coreVersion, ...(old?.commit ? { commit: old.commit } : {}), skins: old?.skins ?? [], ...(old?.modules ? { modules: old.modules, indexed: old.indexed } : {}), error: failureOf(e) }]; }
     }));
     await withLock(async () => {
       const current = await readScans();
