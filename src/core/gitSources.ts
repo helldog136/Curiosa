@@ -230,6 +230,9 @@ const failureOf = (e: unknown): string => {
   return "unreachable";
 };
 
+/** What the last scans found, with no network (the page "Private repositories"): one record per `sourceKey`. */
+export const savedScans = (): Promise<Record<string, ScanRecord>> => readScans();
+
 type ScanMap = Record<string, ScanRecord>;
 const readScans = async (): Promise<ScanMap> => { const raw = await getSetting<unknown>(SCAN_KEY); return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as ScanMap) : {}; };
 

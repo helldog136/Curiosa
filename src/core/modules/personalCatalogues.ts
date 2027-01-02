@@ -394,6 +394,11 @@ export async function renameCatalogue(id: string, name: string): Promise<boolean
   return done;
 }
 
+/** The skins installed from this repository (they keep running when it is removed, like its modules). */
+export async function installedSkinsFrom(c: Pick<PersonalCatalogue, "url">): Promise<string[]> {
+  return (await readSkinRows().catch(() => [])).filter((r) => r.repo && sameRepo(r.repo, c.url)).map((r) => r.id).sort();
+}
+
 /** The installed modules that come from this repository (they keep running when the catalogue is removed). */
 export async function installedFrom(c: Pick<PersonalCatalogue, "url">): Promise<string[]> {
   return (await prisma.module.findMany({ where: { source: "git" }, select: { id: true, repoUrl: true } })).filter((m) => sameRepo(m.repoUrl, c.url)).map((m) => m.id).sort();
