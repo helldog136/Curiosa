@@ -21,10 +21,10 @@ Les sections sont rédigées avant chaque publication (un test vérifie que la v
 - **(English) "Rescan" really reads the repository again.** The button of each row reads the repository at once and says what it found; "Check now" on the skins reads your repositories too. A skin you just pushed no longer waits six hours.
 - **Un seul formulaire pour tout ajouter.** La vérification lit le dépôt une fois et dit ce qu'il contient ; un dépôt de skins seuls ou de modules seuls est accepté. Un dépôt refusé sans code d'accès reçoit son code depuis sa ligne.
 - **(English) One form to add everything.** The check reads the repository once and says what it holds; a repository of skins only or of modules only is accepted. A repository that refuses the reading gets its access code from its row.
-- **Des modules sans catalogue.** Un dépôt qui range ses modules dans des dossiers, sans catalogue, propose ces modules, figés sur la version lue. Ils suivent un état précis du dépôt : vous les mettez à jour d'un clic, aucun assistant ne le fait.
-- **(English) Modules with no catalogue.** A repository that keeps its modules in folders, with no catalogue, offers these modules, pinned on the version read. They follow an exact state of the repository: you update them with a click, no assistant does.
-- **Correction de sécurité.** La lecture d'un dépôt ne suit plus un dossier qui pointe vers un autre endroit du serveur. Avant, un dépôt piégé que vous ajoutiez vous-même pouvait faire afficher le nom et la description de fichiers du serveur qui ressemblent à un skin.
-- **(English) Security fix.** Reading a repository no longer follows a folder that points to another place on the server. Before, a booby-trapped repository that you added yourself could make the name and description of server files that look like a skin appear.
+- **Des modules sans catalogue.** Un dépôt qui range ses modules dans des dossiers, sans catalogue, propose ces modules, figés sur l'état lu. Ils suivent un état précis du dépôt : vous les mettez à jour d'un clic, aucun assistant ne le fait.
+- **(English) Modules with no catalogue.** A repository that keeps its modules in folders, with no catalogue, offers these modules, pinned on the state read. They follow an exact state of the repository: you update them with a click, no assistant does.
+- **Correction de sécurité.** La lecture d'un dépôt ne suit plus un dossier qui pointe vers un autre endroit du serveur. Avant (versions 0.70.0 et 0.71.0), un dépôt piégé, même seulement vérifié avant d'être ajouté, pouvait faire afficher le nom et la description de fichiers du serveur qui ressemblent à un skin.
+- **(English) Security fix.** Reading a repository no longer follows a folder that points to another place on the server. Before (versions 0.70.0 and 0.71.0), a booby-trapped repository, even only checked before being added, could make the name and description of server files that look like a skin appear.
 
 ### Pour les développeurs
 
