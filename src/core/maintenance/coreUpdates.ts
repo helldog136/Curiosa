@@ -89,6 +89,7 @@ export const moduleUpdate = defineLevel3({
     if (!row) return refuse(`Unknown module "${id}" (see maintenance_modules).`);
     const { check, failed } = await deps.checkModule(id);
     if (failed) refuse(`The update of "${id}" could not be checked (network or repository unreachable). Try again later.`);
+    if (check.tagMoved) refuse(`Module "${id}" changed in its repository without a new version number: only the owner can decide to trust it again, by reinstalling it from its page (Admin > Modules).`);
     if (!check.available || !check.target) refuse(`Module "${id}" is already up to date.`);
     const why = moduleUpdateRefusal({ id: row.id, ref: row.ref, source: row.source, target: check.target!, needsCore: check.needsCore, beta: await isBeta(row.id) });
     if (why) refuse(`Module "${id}" cannot be updated by an AI: ${why}.`);

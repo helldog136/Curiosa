@@ -645,6 +645,19 @@ test("the tag a module of a source was installed from now points to another comm
   const view = await Insp.updates({ updates: Promise.resolve({ report: rep, stale: false }) });
   assert.deepEqual(view.tagChanged.modules, ["etoile-nord"]);
   assert.deepEqual(view.modules, []);
+  // The back doors are closed too: an assistant can neither renew (reinstall) the module nor ask for its update; the owner's own reinstall (a click and a confirmation) stays THE way to trust it again.
+  const { runLevel2 } = await import("@/core/maintenance/actions");
+  const viaAssistant = await runLevel2("module_reinstall", { module: "etoile-nord" }, { name: "assistant" });
+  assert.equal(viaAssistant.ok, false);
+  assert.match(String(viaAssistant.message), /changed in its repository without a new version/);
+  assert.ok(!fs.readFileSync(path.join(DATA_DIR, "modules", "etoile-nord", "index.mjs"), "utf8").includes("rewritten"), "the code on disk is still the installed one");
+  await assert.rejects(() => M.prepare("module_update", { module: "etoile-nord" }), /changed in its repository without a new version/, "the request for an update says why, not \"already up to date\"");
+  // "Update all" (the owner's button and the assistants' tool) does not take it either: it is not in the list of what is behind.
+  const { withoutBeta } = await import("@/core/modules/betaChannel");
+  assert.deepEqual(await withoutBeta(rep.outdated.map((o) => o.id)), [], "nothing for the button \"Update all\"");
+  await withDeps({ checkModule: async () => ({ check: { available: false, tagMoved: true }, failed: false }), modulesReport: async () => rep }, async () => {
+    await assert.rejects(() => M.prepare("modules_update_all", {}, { patient: true }), /No module can be updated by an AI/);
+  });
   // A NEW tag is a normal update again (the owner's repository publishes a release).
   publish(repo, "etoile-nord", "1.1.0");
   const next = await I.checkForUpdate("etoile-nord");
@@ -664,4 +677,28 @@ test("an identifier the official catalogue starts to offer LATER replaces the en
   assert.equal(P.statusOf(PID).refused.some((r) => r.id === "etoile-nord" && r.reason === "clash"), true, "and says why the source's one is not offered");
   assert.ok(await db.prisma.module.findUnique({ where: { id: "etoile-nord" } }), "still installed");
   assert.equal((await I.checkForUpdate("etoile-nord")).available, false, "no update comes from the source for this identifier any more");
+});
+
+test("an official module is not concerned by \"tag changed\": the rule is for the repositories the owner added", async () => {
+  assert.equal((await I.installFromCatalogue("blog")).ok, true);
+  fs.writeFileSync(path.join(official.dir, "modules/blog/index.mjs"), code("official-rewritten"));
+  official.repo.g("add", "-A"); official.repo.g("commit", "-q", "--no-verify", "-m", "retag"); official.repo.g("tag", "-f", "blog-v1.0.0");
+  R.clearRecognizedCache();
+  const check = await I.checkForUpdate("blog");
+  assert.equal(check.tagMoved, undefined, "not flagged");
+  assert.equal((await (await import("@/core/modules/updateStatus")).getModulesReport(true)).tagMoved, undefined);
+});
+
+test("an assistant does not renew a module of a source when its content cannot be checked (fail closed); an official module is not held back by it", async () => {
+  const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
+  await installPersonal(repo);
+  assert.equal((await I.installFromCatalogue("blog")).ok, true);
+  const { runLevel2 } = await import("@/core/maintenance/actions");
+  await withDeps({ checkModule: async () => ({ check: { available: false }, failed: true }) }, async () => {
+    const own = await runLevel2("module_reinstall", { module: "etoile-nord" }, { name: "assistant" });
+    assert.equal(own.ok, false);
+    assert.match(String(own.message), /could not be checked/);
+    const off = await runLevel2("module_reinstall", { module: "blog" }, { name: "assistant" });
+    assert.doesNotMatch(String(off.message), /could not be checked/, "the official module goes through its usual path");
+  });
 });

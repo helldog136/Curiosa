@@ -4104,7 +4104,7 @@
   "updates.modules.title": "Your modules",
   "updates.modules.remind": "Remember to update your modules.",
   "updates.modules.behind": "{n} behind their latest version. Your data and settings are kept.",
-  "updates.modules.tagMoved": "“{name}” changed in its repository without a new version. No update is offered.",
+  "updates.modules.tagMoved": "“{name}” changed in its repository without a new version. No update is offered. To trust it again, reinstall it from its page.",
   "updates.modules.upToDate": "All your modules are up to date.",
   "updates.modules.none": "No module to check.",
   "updates.modules.all": "Update all",
