@@ -29,7 +29,7 @@ import { incompatWithThisCore } from "./compat";
 import { git, gitWithCode, parseRepoUrl, sameRepo } from "./installer";
 import { fetchCatalogueFromRepo, sanitizeBetaEntries, sanitizeEntries, clearRecognizedCache, type RecognizedItem } from "./recognized";
 import { listSources } from "./sources";
-import { addSource, MAX_SOURCES, readSources, removeSource, renameSource } from "../gitSources";
+import { addSource, MAX_SOURCES, readSources, removeSource, renameSource, scanAddress, scanSources, sourceKey } from "../gitSources";
 import { getCoreVersion } from "./compat";
 
 export type PersonalCatalogue = { id: string; /** The friendly name shown on the pill and in the filters. */ name: string; /** Address of the repository (https). */ url: string; /** A branch or a tag to read the index from (the default branch otherwise). */ ref?: string };
@@ -205,7 +205,24 @@ async function readRaw(c: Pick<PersonalCatalogue, "url" | "ref">, code?: string)
     const got = await gated(() => withTimeout(fetchCatalogueFromRepo(c.url, c.ref ?? "HEAD", run), READ_MS + 2_000));
     const entries = sanitizeEntries(got.index);
     return { ok: true, entries, beta: sanitizeBetaEntries(got.beta, entries), ...(got.betaUnread ? { betaUnread: true as const } : {}) };
-  } catch (error) { return { ok: false, failure: failureOfRead(error) }; }
+  } catch (error) {
+    const failure = failureOfRead(error);
+    if (failure === "noindex" && !code) {
+      // (0.72.0) A repository with no index but folders `modules/<id>/module.json`: offered, pinned on the COMMIT the scan of the source read (never a branch that moves).
+      const found = await modulesOfScan(c).catch((): RecognizedItem[] => []);
+      if (found.length) return { ok: true, entries: found, beta: [] };
+    }
+    return { ok: false, failure };
+  }
+}
+
+/** The modules a source offers without an index, from its scan (the same download as its skins): entries pinned on the scanned commit, revalidated like an index. */
+async function modulesOfScan(c: Pick<PersonalCatalogue, "url" | "ref">): Promise<RecognizedItem[]> {
+  const key = sourceKey(c.url);
+  if (!(await readSources()).some((s) => sourceKey(s.url) === key)) return [];   // only a repository the owner added is scanned
+  const rec = (await scanSources(getCoreVersion(), { only: key }))[key];
+  if (!rec || rec.indexed || !rec.commit || !rec.modules?.length) return [];
+  return sanitizeEntries(rec.modules.filter((m) => m.subdir).map((m) => ({ id: m.id, name: m.name, description: m.description ?? "", repo: c.url, subdir: m.subdir, ref: rec.commit, ...(m.version ? { version: m.version } : {}), ...(m.apiVersion ? { apiVersion: m.apiVersion } : {}) })));
 }
 
 /** What a catalogue offers once the refusals are applied (the same rules for a check and for the merge into the site catalogue). */
@@ -304,7 +321,34 @@ export async function checkCatalogue(input: string, code?: string): Promise<Chec
   return { ok: true, address: addressOfCatalogue({ url, ref: parsed.repo.ref }), ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}), id, name: catalogueLabel(url).split("/").pop()!, offers, installable: offers.filter((o) => !o.needsCore).length, refused: report.refused, access, alreadyAdded: list.some((c) => c.id === id) };
 }
 
-export type AddResult = { ok: true; catalogue: PersonalCatalogue; offered: number } | { ok: false; error: string };
+/**
+ * (0.72.0) The check of the ONE form "Add a repository": what the address holds, skins and modules, in one reading. `modules` counts the modules of its index that can be
+ * offered here (or its folders `modules/<id>/module.json`), `offers` lists them. Nothing is registered, and a code pasted is used from memory only.
+ */
+export type CheckedSource = Extract<Checked, { ok: true }> & { skins: number; modules: number };
+export async function checkSource(input: string, code?: string): Promise<CheckedSource | Extract<Checked, { ok: false }>> {
+  const parsed = parseRepoUrl(String(input).slice(0, 400));
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  if (parsed.repo.subdir) return { ok: false, error: "personal.error.subdir" };
+  const url = plainUrl(parsed.repo.url);
+  const byIndex = await checkCatalogue(input, code);
+  if (!byIndex.ok && byIndex.failure !== "noindex" && byIndex.failure !== "index") return byIndex;   // refused, unreachable, unknown: said as it is
+  const found = await scanAddress(url, parsed.repo.ref, code?.trim() || undefined).catch(() => null);
+  const skins = found?.skins.length ?? 0;
+  if (byIndex.ok) return { ...byIndex, skins, modules: byIndex.installable };
+  if (byIndex.failure === "index" && !found?.modules.length && !skins) return byIndex;   // an index that cannot be read stays the reason, when nothing else was found
+  const folders = found && !found.indexed ? found.modules.length : 0;
+  if (!skins && !folders) return { ok: false, error: found ? "personal.error.empty" : byIndex.error };
+  const id = idOf(url);
+  const list = await listCatalogues();
+  return {
+    ok: true, address: addressOfCatalogue({ url, ref: parsed.repo.ref }), ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}), id, name: catalogueLabel(url).split("/").pop()!,
+    offers: (found?.modules ?? []).filter(() => !found?.indexed).map((m) => ({ id: m.id, name: m.name, ...(m.version ? { version: m.version } : {}) })), installable: folders, refused: [], access: await accessState(url),
+    alreadyAdded: list.some((c) => c.id === id), skins, modules: folders,
+  };
+}
+
+export type AddResult = { ok: true; catalogue: PersonalCatalogue; offered: number; skins?: number; modules?: number } | { ok: false; error: string };
 
 /**
  * Registers a catalogue. It must be readable and offer at least one module of its own. The code the owner pasted (`code`) is checked from memory first and SAVED ONLY NOW,
@@ -314,10 +358,10 @@ export type AddResult = { ok: true; catalogue: PersonalCatalogue; offered: numbe
 export async function addCatalogue(input: string, name: string, actor: string, code?: string, understood = false): Promise<AddResult> {
   // The gesture of trust is checked HERE, on the server (ADR 0014): without it nothing is read, saved or added, whoever asks.
   if (understood !== true) return { ok: false, error: "personal.error.trust" };
-  const checked = await checkCatalogue(input, code);
+  const checked = await checkSource(input, code);
   if (!checked.ok) return { ok: false, error: checked.error };
   if (checked.alreadyAdded) return { ok: false, error: "personal.error.exists" };
-  if (checked.offers.length === 0) return { ok: false, error: "personal.error.empty" };
+  if (checked.offers.length === 0 && checked.skins === 0 && checked.modules === 0) return { ok: false, error: "personal.error.empty" };
   const parsed = parseRepoUrl(input);
   if (!parsed.ok) return { ok: false, error: parsed.error };
   const url = plainUrl(parsed.repo.url);
@@ -330,7 +374,7 @@ export async function addCatalogue(input: string, name: string, actor: string, c
   }
   // The gesture of trust is the one of the form that called this function (the sentence and the button of the owner): the source list is written by `addSource`.
   const added = await addSource({ url, name: catalogue.name, ...(parsed.repo.ref ? { ref: parsed.repo.ref } : {}) }, { trusted: understood === true, actor, coreVersion: getCoreVersion() });
-  const result: AddResult = added.ok ? { ok: true, catalogue, offered: checked.offers.length } : { ok: false, error: added.error === "full" ? "personal.error.max" : added.error === "duplicate" ? "personal.error.exists" : "skins.error.url" };
+  const result: AddResult = added.ok ? { ok: true, catalogue, offered: checked.offers.length, skins: checked.skins, modules: checked.modules } : { ok: false, error: added.error === "full" ? "personal.error.max" : added.error === "duplicate" ? "personal.error.exists" : "skins.error.url" };
   if (!result.ok) {
     if (savedHere && !(await repoStillUsed(url, catalogue.id))) await removeAccessCode(url, actor).catch(() => {});
     return result;
@@ -348,6 +392,11 @@ export async function renameCatalogue(id: string, name: string): Promise<boolean
   const done = await renameSource(target.url, next);
   if (done) clearRecognizedCache();
   return done;
+}
+
+/** The skins installed from this repository (they keep running when it is removed, like its modules). */
+export async function installedSkinsFrom(c: Pick<PersonalCatalogue, "url">): Promise<string[]> {
+  return (await readSkinRows().catch(() => [])).filter((r) => r.repo && sameRepo(r.repo, c.url)).map((r) => r.id).sort();
 }
 
 /** The installed modules that come from this repository (they keep running when the catalogue is removed). */

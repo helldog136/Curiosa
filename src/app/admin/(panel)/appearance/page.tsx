@@ -11,7 +11,7 @@ import { readRows } from "@/core/skins/registry";
 import { installed } from "@/core/skins/service";
 import { peekSkinsReport, updateOffers } from "@/core/skins/updateStatus";
 import { ui } from "@/components/admin/ui";
-import { SETTINGS_HREF } from "@/core/adminLinks";
+import { PERSONAL_HREF, SETTINGS_HREF } from "@/core/adminLinks";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { adminTitle } from "@/core/adminTitle";
@@ -104,7 +104,7 @@ export default async function AppearancePage({ searchParams }: { searchParams?: 
         <AppearanceHeader t={t} current="skins" />
         {view.activeProblem && <p role="alert" data-testid="active-problem" className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 text-sm">{t("appearance.activeProblem")}</p>}
         <SkinsTab model={model} locale={locale} addKind={install && first(sp.add) === "overlay" ? "overlay" : install && first(sp.add) === "site" ? "site" : undefined} />
-        <p className={ui.help}><Link href={SETTINGS_HREF} className="text-accent hover:underline">{t("appearance.toSettings")}</Link></p>
+        <p className={`${ui.help} flex flex-wrap gap-x-4 gap-y-1`}><Link href={SETTINGS_HREF} className="text-accent hover:underline">{t("appearance.toSettings")}</Link>{install && <Link href={PERSONAL_HREF} className="text-accent hover:underline" data-testid="to-private-repos">{t("hub.tab.personal")}</Link>}</p>
       </div>
       {/* (0.34.0) Sections that modules add to this core page (docs/PLACES.md). */}
       <HostedSections page="site.appearance" base={APPEARANCE_HREF} query={plainQuery(sp)} />

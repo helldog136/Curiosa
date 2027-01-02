@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { SKINS_DIR } from "./config";
 import { accessTarget, isGitAccessError, listAccess } from "./gitAccess";
-import { git, shallowCheckout } from "./gitSource";
+import { git, gitWithCode, shallowCheckout } from "./gitSource";
 import { getSetting, setSetting } from "./settings";
 import { audit } from "./permissions";
 import { SKIN_ID_RE } from "./skins/allowlist";
@@ -28,7 +28,9 @@ import { readRows } from "./skins/registry";
 
 export type Source = { name: string; url: string; ref?: string };
 export type ScannedSkin = { id: string; kind: "site" | "overlay"; subdir?: string; name?: unknown; description?: unknown; version?: string; skinContract?: number; minCore?: string; author?: string; modes?: unknown; tags?: unknown; twinOf?: string };
-export type ScanRecord = { at: number; core: string; commit?: string; skins: ScannedSkin[]; error?: string };
+/** A module found in a repository: from its `catalogue/index.json`, or (when it has none) from the folders `modules/<id>/module.json`, pinned on the commit the scan read. */
+export type ScannedModule = { id: string; name: string; description?: string; version?: string; apiVersion?: number; subdir?: string };
+export type ScanRecord = { at: number; core: string; commit?: string; skins: ScannedSkin[]; /** (0.72.0) What the repository offers as modules. */ modules?: ScannedModule[]; /** The repository has a `catalogue/index.json` (its modules are read from it, at the tags it pins). */ indexed?: boolean; error?: string };
 
 export const MAX_SOURCES = 10;
 const KEY = "git.sources";
@@ -129,6 +131,9 @@ export async function readSources(): Promise<Source[]> {
 
 const read = (file: string, max = 64 * 1024): unknown => { try { const st = fs.lstatSync(file); if (!st.isFile() || st.size > max) return null; return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 
+/** A real folder of the checkout: never a symbolic link (a link to a folder of the host would make the scan read what is outside the repository). */
+const realDir = (p: string): boolean => { try { const st = fs.lstatSync(p); return st.isDirectory() && !st.isSymbolicLink(); } catch { return false; } };
+
 /** Every skin folder of a checkout: the root, `skins/<name>/`, then `<name>/` (symbolic links, files and folders alike, and hidden folders are never followed). */
 export function findSkins(root: string): ScannedSkin[] {
   const out: ScannedSkin[] = [];
@@ -146,6 +151,7 @@ export function findSkins(root: string): ScannedSkin[] {
   };
   probe(root);
   for (const base of ["skins", ""]) {
+    if (base && !realDir(path.join(root, base))) continue;   // `skins` itself a link: not followed
     let names: string[] = [];
     try { names = fs.readdirSync(path.join(root, base), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith(".") && e.name !== "node_modules").map((e) => e.name).sort(); } catch { continue; }
     for (const n of names) { probe(path.join(root, base, n), base ? `${base}/${n}` : n); if (out.length >= MAX_SKINS_PER_SOURCE) return out; }
@@ -153,15 +159,74 @@ export function findSkins(root: string): ScannedSkin[] {
   return out;
 }
 
+const MODULE_ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
+const MAX_MODULES_PER_SOURCE = 150;
+const text = (v: unknown, max: number): string | undefined => { const t = typeof v === "string" ? v : v && typeof v === "object" ? String((v as Record<string, unknown>).en ?? (v as Record<string, unknown>).fr ?? "") : ""; const c = t.replace(/[\u0000-\u001f\u007f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); return c || undefined; };
+
+/**
+ * The modules of a checkout. With a `catalogue/index.json` the list is the one of the index (the entries that name this repository are counted, whatever their tags);
+ * without one, every folder `modules/<id>/module.json` whose folder name is the module id (symbolic links and hidden folders never followed). Never throws.
+ */
+export function findModules(root: string, repoUrl?: string): { indexed: boolean; modules: ScannedModule[] } {
+  const index = realDir(path.join(root, "catalogue")) ? read(path.join(root, "catalogue/index.json"), 2 * 1024 * 1024) as { modules?: unknown } | unknown[] | null : null;
+  const list = Array.isArray(index) ? index : Array.isArray((index as { modules?: unknown } | null)?.modules) ? ((index as { modules: unknown[] }).modules) : null;
+  if (list) {
+    const seen = new Set<string>();
+    const modules: ScannedModule[] = [];
+    for (const e of list as Record<string, unknown>[]) {
+      if (!e || typeof e.id !== "string" || !MODULE_ID_RE.test(e.id) || seen.has(e.id)) continue;
+      // Counted like the page offers them: an entry that names THIS repository and pins a reference (the others are refused at the reading: elsewhere, unpinned).
+      if (repoUrl && (typeof e.repo !== "string" || !sameRepoUrl(e.repo, repoUrl) || typeof e.ref !== "string" || !e.ref)) continue;
+      seen.add(e.id);
+      modules.push({ id: e.id, name: text(e.name, 120) ?? e.id, ...(text(e.description, 300) ? { description: text(e.description, 300) } : {}), ...(typeof e.version === "string" ? { version: e.version.slice(0, 40) } : {}) });
+      if (modules.length >= MAX_MODULES_PER_SOURCE) break;
+    }
+    return { indexed: true, modules };
+  }
+  const modules: ScannedModule[] = [];
+  let names: string[] = [];
+  if (!realDir(path.join(root, "modules"))) return { indexed: false, modules };   // `modules` itself a link: not followed
+  try { names = fs.readdirSync(path.join(root, "modules"), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith(".")).map((e) => e.name).sort(); } catch { return { indexed: false, modules }; }
+  for (const n of names) {
+    const j = read(path.join(root, "modules", n, "module.json")) as Record<string, unknown> | null;
+    if (!j || j.id !== n || !MODULE_ID_RE.test(n)) continue;
+    modules.push({ id: n, name: text(j.name, 120) ?? n, ...(text(j.description, 300) ? { description: text(j.description, 300) } : {}), ...(typeof j.version === "string" ? { version: j.version.slice(0, 40) } : {}), ...(Number.isInteger(j.apiVersion) ? { apiVersion: j.apiVersion as number } : {}), subdir: `modules/${n}` });
+    if (modules.length >= MAX_MODULES_PER_SOURCE) break;
+  }
+  return { indexed: false, modules };
+}
+
 /** One shallow read of the repository. Throws what the git helper throws (an access refusal included): the caller turns it into a result. */
-async function scanOne(src: Source): Promise<{ commit: string; skins: ScannedSkin[] }> {
+async function scanOne(src: Source): Promise<{ commit: string; skins: ScannedSkin[]; modules: ScannedModule[]; indexed: boolean }> {
   fs.mkdirSync(SKINS_DIR, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(SKINS_DIR, ".scan-"));
   try {
     const checkout = path.join(tmp, "repo");
     await Promise.race([shallowCheckout(src.url, src.ref ?? null, checkout), new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("slow"), { code: "sources.slow" })), SCAN_MS).unref())]);
     const commit = (await git(["rev-parse", "HEAD"], checkout)).trim();
-    return { commit, skins: findSkins(checkout) };
+    return { commit, skins: findSkins(checkout), ...findModules(checkout, src.url) };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+/**
+ * What an address holds, read once WITHOUT adding it (the check of the form): the same download and the same reading as a scan. `code` is an access code the owner has
+ * just pasted: it is handed to git from memory for this reading only and saved nowhere. Throws what the git helper throws.
+ */
+export async function scanAddress(url: string, ref: string | null | undefined, code?: string): Promise<{ commit: string; skins: ScannedSkin[]; modules: ScannedModule[]; indexed: boolean }> {
+  if (!code) { const got = await scanOne({ name: "", url, ...(ref ? { ref } : {}) }); return got; }
+  fs.mkdirSync(SKINS_DIR, { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(SKINS_DIR, ".scan-"));
+  try {
+    const checkout = path.join(tmp, "repo");
+    const run = (args: string[], cwd?: string) => gitWithCode(args, cwd, SCAN_MS, { url, code });
+    await Promise.race([(async () => {
+      await git(["init", "-q", checkout]);
+      await git(["remote", "add", "origin", url], checkout);
+      await run(["fetch", "-q", "--depth", "1", "--", "origin", ref || "HEAD"], checkout);
+      await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", "FETCH_HEAD"], checkout);
+    })(), new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("slow"), { code: "sources.slow" })), SCAN_MS).unref())]);
+    const commit = (await git(["rev-parse", "HEAD"], checkout)).trim();
+    return { commit, skins: findSkins(checkout), ...findModules(checkout, url) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
@@ -171,6 +236,9 @@ const failureOf = (e: unknown): string => {
   if (code === "sources.slow") return "slow";
   return "unreachable";
 };
+
+/** What the last scans found, with no network (the page "Private repositories"): one record per `sourceKey`. */
+export const savedScans = (): Promise<Record<string, ScanRecord>> => readScans();
 
 type ScanMap = Record<string, ScanRecord>;
 const readScans = async (): Promise<ScanMap> => { const raw = await getSetting<unknown>(SCAN_KEY); return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as ScanMap) : {}; };
@@ -187,8 +255,8 @@ export async function scanSources(coreVersion: string, opts: { fresh?: boolean; 
   if (todo.length) {
     const results = await Promise.all(todo.map(async (s): Promise<[string, ScanRecord]> => {
       const key = sourceKey(s.url);
-      try { const got = await scanOne(s); return [key, { at: Date.now(), core: coreVersion, commit: got.commit, skins: got.skins }]; }
-      catch (e) { const old = saved[key]; return [key, { at: Date.now(), core: coreVersion, ...(old?.commit ? { commit: old.commit } : {}), skins: old?.skins ?? [], error: failureOf(e) }]; }
+      try { const got = await scanOne(s); return [key, { at: Date.now(), core: coreVersion, commit: got.commit, skins: got.skins, modules: got.modules, indexed: got.indexed }]; }
+      catch (e) { const old = saved[key]; return [key, { at: Date.now(), core: coreVersion, ...(old?.commit ? { commit: old.commit } : {}), skins: old?.skins ?? [], ...(old?.modules ? { modules: old.modules, indexed: old.indexed } : {}), error: failureOf(e) }]; }
     }));
     await withLock(async () => {
       const current = await readScans();

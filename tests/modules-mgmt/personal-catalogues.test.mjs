@@ -702,3 +702,59 @@ test("an assistant does not renew a module of a source when its content cannot b
     assert.doesNotMatch(String(off.message), /could not be checked/, "the official module goes through its usual path");
   });
 });
+
+/* ───────────── A repository with modules and no index (0.72.0) ───────────── */
+
+test("a repository that has modules/<id>/module.json and no index is offered once it is a source, pinned on the commit the scan read; installed, then updated after a new scan", async () => {
+  const noIndex = "https://github.com/test-owner/modules-sans-index";
+  const repo = makeRepo({
+    "README.md": "# sans index\n",
+    "modules/etoile-nord/module.json": man("etoile-nord"), "modules/etoile-nord/index.mjs": code("v1"),
+    "modules/lune-douce/module.json": man("lune-douce"), "modules/lune-douce/index.mjs": code("v1"),
+    "modules/autre-nom/module.json": man("pas-le-meme"),   // the folder name must be the id: not offered
+  });
+  fs.appendFileSync(process.env.GIT_CONFIG_GLOBAL, `[url "${repo.url}"]\n\tinsteadOf = ${noIndex}\n`);
+  const G2 = await import("@/core/gitSources");
+  // Not a source yet: the modules page says there is no index (nothing is read beyond what the owner added).
+  assert.equal((await P.checkCatalogue(noIndex)).ok, false);
+  assert.equal((await G2.addSource({ url: noIndex }, { trusted: true, actor: "o", coreVersion: TEST_CORE })).ok, true);
+  const rec = (await S.getSetting("git.sources.scan"))["test-owner/modules-sans-index"];
+  assert.deepEqual([rec.indexed, rec.modules.map((m) => m.id)], [false, ["etoile-nord", "lune-douce"]]);
+  R.clearRecognizedCache();
+  const offered = (await C.getCatalogue()).filter((e) => e.personal);
+  assert.deepEqual(offered.map((e) => e.id).sort(), ["etoile-nord", "lune-douce"]);
+  assert.equal(offered[0].ref, repo.commit, "pinned on the commit the scan read");
+  assert.equal((await I.installFromCatalogue("etoile-nord")).ok, true);
+  const row = await db.prisma.module.findUnique({ where: { id: "etoile-nord" } });
+  assert.equal(row.version, "1.0.0");
+  // A new commit with a higher version: offered after the source is scanned again.
+  fs.writeFileSync(path.join(repo.dir, "modules/etoile-nord/module.json"), JSON.stringify(man("etoile-nord", { version: "1.2.0" })));
+  fs.writeFileSync(path.join(repo.dir, "modules/etoile-nord/index.mjs"), code("v2"));
+  repo.g("add", "-A"); repo.g("commit", "-q", "--no-verify", "-m", "1.2.0");
+  await G2.scanSources(TEST_CORE, { force: true }); R.clearRecognizedCache();
+  const check = await I.checkForUpdate("etoile-nord");
+  assert.deepEqual([check.available, check.target], [true, "1.2.0"]);
+  assert.equal((await I.updateModule("etoile-nord")).ok, true);
+  assert.equal((await db.prisma.module.findUnique({ where: { id: "etoile-nord" } })).version, "1.2.0");
+  // An assistant does not update a module that follows a commit and not a release tag (its plan says so); the owner does, with a click.
+  assert.match(String(Insp.moduleUpdateRefusal({ id: "etoile-nord", ref: repo.commit, source: "git", target: "1.2.0" })), /branch or a fixed commit/);
+});
+
+test("the ONE form: a repository of skins, a repository of modules with no index, and a repository with nothing are each told as they are; nothing is saved by a check", async () => {
+  const mk = (https, files) => { const r = makeRepo(files); fs.appendFileSync(process.env.GIT_CONFIG_GLOBAL, `[url "${r.url}"]\n\tinsteadOf = ${https}\n`); return r; };
+  const skinsOnly = "https://github.com/test-owner/seulement-skins", foldersOnly = "https://github.com/test-owner/seulement-dossiers", empty = "https://github.com/test-owner/rien";
+  mk(skinsOnly, { "skins/etoile-verre/skin.json": { id: "etoile-verre" }, "skins/etoile-ciel/skin.json": { id: "etoile-ciel" } });
+  mk(foldersOnly, { "modules/etoile-nord/module.json": man("etoile-nord"), "modules/etoile-nord/index.mjs": code("v1") });
+  mk(empty, { "README.md": "# rien\n" });
+  const a = await P.checkSource(skinsOnly, TOKEN);
+  assert.deepEqual([a.ok, a.skins, a.modules], [true, 2, 0]);
+  assert.equal((await G.accessState(skinsOnly)).state, "none", "a check never saves the code");
+  const b = await P.checkSource(foldersOnly);
+  assert.deepEqual([b.ok, b.skins, b.modules, b.offers.map((o) => o.id)], [true, 0, 1, ["etoile-nord"]]);
+  assert.deepEqual(await P.checkSource(empty), { ok: false, error: "personal.error.empty" });
+  assert.deepEqual(await P.addCatalogue(empty, "x", "o", undefined, true), { ok: false, error: "personal.error.empty" });
+  const added = await P.addCatalogue(skinsOnly, "Camille", "o", undefined, true);
+  assert.deepEqual([added.ok, added.skins, added.modules], [true, 2, 0]);
+  assert.equal((await P.addCatalogue(foldersOnly, "Sacha", "o", undefined, true)).ok, true);
+  assert.deepEqual((await P.listCatalogues()).map((c) => c.name).sort(), ["Camille", "Sacha"]);
+});

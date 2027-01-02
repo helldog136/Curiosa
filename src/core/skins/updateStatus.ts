@@ -98,6 +98,8 @@ function fromCheck(c: UpdateCheck): Pick<SkinUpdateLine, "status" | "target" | "
 }
 
 export type SkinsCheckOptions = {
+  /** (0.72.0) "Check now": the repositories the owner added are read again whatever the age of their last scan (the timer reads a scan older than two minutes again, never one younger). */
+  forceSources?: boolean;
   fetchImpl?: typeof fetch;
   now?: () => number;
   /** Tests: replaces `checkUpdate`. */
@@ -123,6 +125,7 @@ async function check(opts: SkinsCheckOptions): Promise<SkinsReport> {
   const rows = await readRows();
   const before = new Map((saved?.skins ?? []).map((l) => [l.id, l] as const));
   const lines = new Map<string, SkinUpdateLine>();
+  if (opts.forceSources) await (await import("../gitSources")).scanSources(getCoreVersion(), { force: true }).catch(() => { /* a source that cannot be read keeps its last result */ });
 
   /** The line kept from the last good check when it still describes this installed skin, else a skin never checked. */
   const kept = (row: SkinRow): SkinUpdateLine => {
