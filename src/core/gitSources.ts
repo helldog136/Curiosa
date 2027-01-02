@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { SKINS_DIR } from "./config";
 import { accessTarget, isGitAccessError, listAccess } from "./gitAccess";
-import { git, shallowCheckout } from "./gitSource";
+import { git, gitWithCode, shallowCheckout } from "./gitSource";
 import { getSetting, setSetting } from "./settings";
 import { audit } from "./permissions";
 import { SKIN_ID_RE } from "./skins/allowlist";
@@ -196,6 +196,28 @@ async function scanOne(src: Source): Promise<{ commit: string; skins: ScannedSki
   try {
     const checkout = path.join(tmp, "repo");
     await Promise.race([shallowCheckout(src.url, src.ref ?? null, checkout), new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("slow"), { code: "sources.slow" })), SCAN_MS).unref())]);
+    const commit = (await git(["rev-parse", "HEAD"], checkout)).trim();
+    return { commit, skins: findSkins(checkout), ...findModules(checkout) };
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+/**
+ * What an address holds, read once WITHOUT adding it (the check of the form): the same download and the same reading as a scan. `code` is an access code the owner has
+ * just pasted: it is handed to git from memory for this reading only and saved nowhere. Throws what the git helper throws.
+ */
+export async function scanAddress(url: string, ref: string | null | undefined, code?: string): Promise<{ commit: string; skins: ScannedSkin[]; modules: ScannedModule[]; indexed: boolean }> {
+  if (!code) { const got = await scanOne({ name: "", url, ...(ref ? { ref } : {}) }); return got; }
+  fs.mkdirSync(SKINS_DIR, { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(SKINS_DIR, ".scan-"));
+  try {
+    const checkout = path.join(tmp, "repo");
+    const run = (args: string[], cwd?: string) => gitWithCode(args, cwd, SCAN_MS, { url, code });
+    await Promise.race([(async () => {
+      await git(["init", "-q", checkout]);
+      await git(["remote", "add", "origin", url], checkout);
+      await run(["fetch", "-q", "--depth", "1", "--", "origin", ref || "HEAD"], checkout);
+      await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", "FETCH_HEAD"], checkout);
+    })(), new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("slow"), { code: "sources.slow" })), SCAN_MS).unref())]);
     const commit = (await git(["rev-parse", "HEAD"], checkout)).trim();
     return { commit, skins: findSkins(checkout), ...findModules(checkout) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

@@ -739,3 +739,22 @@ test("a repository that has modules/<id>/module.json and no index is offered onc
   // An assistant does not update a module that follows a commit and not a release tag (its plan says so); the owner does, with a click.
   assert.match(String(Insp.moduleUpdateRefusal({ id: "etoile-nord", ref: repo.commit, source: "git", target: "1.2.0" })), /branch or a fixed commit/);
 });
+
+test("the ONE form: a repository of skins, a repository of modules with no index, and a repository with nothing are each told as they are; nothing is saved by a check", async () => {
+  const mk = (https, files) => { const r = makeRepo(files); fs.appendFileSync(process.env.GIT_CONFIG_GLOBAL, `[url "${r.url}"]\n\tinsteadOf = ${https}\n`); return r; };
+  const skinsOnly = "https://github.com/test-owner/seulement-skins", foldersOnly = "https://github.com/test-owner/seulement-dossiers", empty = "https://github.com/test-owner/rien";
+  mk(skinsOnly, { "skins/etoile-verre/skin.json": { id: "etoile-verre" }, "skins/etoile-ciel/skin.json": { id: "etoile-ciel" } });
+  mk(foldersOnly, { "modules/etoile-nord/module.json": man("etoile-nord"), "modules/etoile-nord/index.mjs": code("v1") });
+  mk(empty, { "README.md": "# rien\n" });
+  const a = await P.checkSource(skinsOnly, TOKEN);
+  assert.deepEqual([a.ok, a.skins, a.modules], [true, 2, 0]);
+  assert.equal((await G.accessState(skinsOnly)).state, "none", "a check never saves the code");
+  const b = await P.checkSource(foldersOnly);
+  assert.deepEqual([b.ok, b.skins, b.modules, b.offers.map((o) => o.id)], [true, 0, 1, ["etoile-nord"]]);
+  assert.deepEqual(await P.checkSource(empty), { ok: false, error: "personal.error.empty" });
+  assert.deepEqual(await P.addCatalogue(empty, "x", "o", undefined, true), { ok: false, error: "personal.error.empty" });
+  const added = await P.addCatalogue(skinsOnly, "Camille", "o", undefined, true);
+  assert.deepEqual([added.ok, added.skins, added.modules], [true, 2, 0]);
+  assert.equal((await P.addCatalogue(foldersOnly, "Sacha", "o", undefined, true)).ok, true);
+  assert.deepEqual((await P.listCatalogues()).map((c) => c.name).sort(), ["Camille", "Sacha"]);
+});
