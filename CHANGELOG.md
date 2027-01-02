@@ -7,6 +7,30 @@ Ce que chaque version change pour vous. Chaque version reprend ici **ce qui a ch
 Les sections sont rédigées avant chaque publication (un test vérifie que la version de `package.json` a la sienne).
 
 
+## 0.72.0 — 2027-01-02
+
+**En bref.** Une page « Dépôts privés » liste vos dépôts, dit où chacun en est et les relit d'un clic. Un même formulaire ajoute un dépôt de skins, de modules, ou des deux. Un correctif de sécurité empêche la lecture d'un dossier qui pointe hors du dépôt.
+
+**In short.** A "Private repositories" page lists your repositories, says where each one stands and reads them again in one click. One form adds a repository of skins, of modules, or both. A security fix stops the reading of a folder that points outside the repository.
+
+### Nouveautés
+
+- **Une page « Dépôts privés ».** Dans Modules, elle liste vos dépôts avec leur état (Configuré, Dégradé ou Non configuré, avec la raison), ce qu'ils contiennent (« 3 skins, 2 modules ») et leur dernière lecture. Un lien y mène depuis Apparence.
+- **(English) A "Private repositories" page.** In Modules, it lists your repositories with their state (Configured, Degraded or Not configured, with the reason), what they hold ("3 skins, 2 modules") and their last reading. A link leads to it from Appearance.
+- **« Rescanner » relit vraiment le dépôt.** Le bouton de chaque ligne relit le dépôt tout de suite et annonce ce qu'il a trouvé ; « Vérifier maintenant » des skins relit aussi vos dépôts. Un skin que vous venez de pousser n'attend plus six heures.
+- **(English) "Rescan" really reads the repository again.** The button of each row reads the repository at once and says what it found; "Check now" on the skins reads your repositories too. A skin you just pushed no longer waits six hours.
+- **Un seul formulaire pour tout ajouter.** La vérification lit le dépôt une fois et dit ce qu'il contient ; un dépôt de skins seuls ou de modules seuls est accepté. Un dépôt refusé sans code d'accès reçoit son code depuis sa ligne.
+- **(English) One form to add everything.** The check reads the repository once and says what it holds; a repository of skins only or of modules only is accepted. A repository that refuses the reading gets its access code from its row.
+- **Des modules sans catalogue.** Un dépôt qui range ses modules dans des dossiers, sans catalogue, propose ces modules, figés sur la version lue. Ils suivent un état précis du dépôt : vous les mettez à jour d'un clic, aucun assistant ne le fait.
+- **(English) Modules with no catalogue.** A repository that keeps its modules in folders, with no catalogue, offers these modules, pinned on the version read. They follow an exact state of the repository: you update them with a click, no assistant does.
+- **Correction de sécurité.** La lecture d'un dépôt ne suit plus un dossier qui pointe vers un autre endroit du serveur. Avant, un dépôt piégé que vous ajoutiez vous-même pouvait faire afficher le nom et la description de fichiers du serveur qui ressemblent à un skin.
+- **(English) Security fix.** Reading a repository no longer follows a folder that points to another place on the server. Before, a booby-trapped repository that you added yourself could make the name and description of server files that look like a skin appear.
+
+### Pour les développeurs
+
+- Le scan d'un dépôt (`src/core/gitSources.ts`) lit skins et modules en un téléchargement (`ScanRecord.modules`, `indexed`) ; `scanAddress` sert la vérification du formulaire, le code collé restant en mémoire. `realDir` refuse tout dossier lié. Voir `docs/PERSONAL-CATALOGUES.md`, `docs/SKINS.md` §5.6.1.
+- **(English)** A repository scan (`src/core/gitSources.ts`) reads skins and modules in one download (`ScanRecord.modules`, `indexed`); `scanAddress` serves the form's check, a pasted code staying in memory. `realDir` refuses any linked folder. See `docs/PERSONAL-CATALOGUES.md`, `docs/SKINS.md` §5.6.1.
+
 ## 0.71.0 — 2027-01-02
 
 **En bref.** Les modules de vos dépôts privés sont proposés comme ceux du catalogue officiel, et vos assistants IA peuvent les lister, les installer et les mettre à jour avec les mêmes validations. Ajouter un dépôt est le seul geste de confiance : aucune confirmation par module.
