@@ -131,6 +131,9 @@ export async function readSources(): Promise<Source[]> {
 
 const read = (file: string, max = 64 * 1024): unknown => { try { const st = fs.lstatSync(file); if (!st.isFile() || st.size > max) return null; return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } };
 
+/** A real folder of the checkout: never a symbolic link (a link to a folder of the host would make the scan read what is outside the repository). */
+const realDir = (p: string): boolean => { try { const st = fs.lstatSync(p); return st.isDirectory() && !st.isSymbolicLink(); } catch { return false; } };
+
 /** Every skin folder of a checkout: the root, `skins/<name>/`, then `<name>/` (symbolic links, files and folders alike, and hidden folders are never followed). */
 export function findSkins(root: string): ScannedSkin[] {
   const out: ScannedSkin[] = [];
@@ -148,6 +151,7 @@ export function findSkins(root: string): ScannedSkin[] {
   };
   probe(root);
   for (const base of ["skins", ""]) {
+    if (base && !realDir(path.join(root, base))) continue;   // `skins` itself a link: not followed
     let names: string[] = [];
     try { names = fs.readdirSync(path.join(root, base), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith(".") && e.name !== "node_modules").map((e) => e.name).sort(); } catch { continue; }
     for (const n of names) { probe(path.join(root, base, n), base ? `${base}/${n}` : n); if (out.length >= MAX_SKINS_PER_SOURCE) return out; }
@@ -163,14 +167,16 @@ const text = (v: unknown, max: number): string | undefined => { const t = typeof
  * The modules of a checkout. With a `catalogue/index.json` the list is the one of the index (the entries that name this repository are counted, whatever their tags);
  * without one, every folder `modules/<id>/module.json` whose folder name is the module id (symbolic links and hidden folders never followed). Never throws.
  */
-export function findModules(root: string): { indexed: boolean; modules: ScannedModule[] } {
-  const index = read(path.join(root, "catalogue/index.json"), 2 * 1024 * 1024) as { modules?: unknown } | unknown[] | null;
+export function findModules(root: string, repoUrl?: string): { indexed: boolean; modules: ScannedModule[] } {
+  const index = realDir(path.join(root, "catalogue")) ? read(path.join(root, "catalogue/index.json"), 2 * 1024 * 1024) as { modules?: unknown } | unknown[] | null : null;
   const list = Array.isArray(index) ? index : Array.isArray((index as { modules?: unknown } | null)?.modules) ? ((index as { modules: unknown[] }).modules) : null;
   if (list) {
     const seen = new Set<string>();
     const modules: ScannedModule[] = [];
     for (const e of list as Record<string, unknown>[]) {
       if (!e || typeof e.id !== "string" || !MODULE_ID_RE.test(e.id) || seen.has(e.id)) continue;
+      // Counted like the page offers them: an entry that names THIS repository and pins a reference (the others are refused at the reading: elsewhere, unpinned).
+      if (repoUrl && (typeof e.repo !== "string" || !sameRepoUrl(e.repo, repoUrl) || typeof e.ref !== "string" || !e.ref)) continue;
       seen.add(e.id);
       modules.push({ id: e.id, name: text(e.name, 120) ?? e.id, ...(text(e.description, 300) ? { description: text(e.description, 300) } : {}), ...(typeof e.version === "string" ? { version: e.version.slice(0, 40) } : {}) });
       if (modules.length >= MAX_MODULES_PER_SOURCE) break;
@@ -179,6 +185,7 @@ export function findModules(root: string): { indexed: boolean; modules: ScannedM
   }
   const modules: ScannedModule[] = [];
   let names: string[] = [];
+  if (!realDir(path.join(root, "modules"))) return { indexed: false, modules };   // `modules` itself a link: not followed
   try { names = fs.readdirSync(path.join(root, "modules"), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.isSymbolicLink() && !e.name.startsWith(".")).map((e) => e.name).sort(); } catch { return { indexed: false, modules }; }
   for (const n of names) {
     const j = read(path.join(root, "modules", n, "module.json")) as Record<string, unknown> | null;
@@ -197,7 +204,7 @@ async function scanOne(src: Source): Promise<{ commit: string; skins: ScannedSki
     const checkout = path.join(tmp, "repo");
     await Promise.race([shallowCheckout(src.url, src.ref ?? null, checkout), new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("slow"), { code: "sources.slow" })), SCAN_MS).unref())]);
     const commit = (await git(["rev-parse", "HEAD"], checkout)).trim();
-    return { commit, skins: findSkins(checkout), ...findModules(checkout) };
+    return { commit, skins: findSkins(checkout), ...findModules(checkout, src.url) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
@@ -219,7 +226,7 @@ export async function scanAddress(url: string, ref: string | null | undefined, c
       await git(["-c", "advice.detachedHead=false", "checkout", "-q", "--detach", "FETCH_HEAD"], checkout);
     })(), new Promise<never>((_, rej) => setTimeout(() => rej(Object.assign(new Error("slow"), { code: "sources.slow" })), SCAN_MS).unref())]);
     const commit = (await git(["rev-parse", "HEAD"], checkout)).trim();
-    return { commit, skins: findSkins(checkout), ...findModules(checkout) };
+    return { commit, skins: findSkins(checkout), ...findModules(checkout, url) };
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 

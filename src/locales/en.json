@@ -5911,7 +5911,7 @@
   "personal.error.max": "You can add up to 10 repositories. Remove one first.",
   "personal.error.empty": "Nothing found in this repository: no skin and no module. Check the address.",
   "personal.error.trust": "Confirm that you understand before adding the repository.",
-  "personal.reason.access": "The repository refuses the reading. Edit the access code.",
+  "personal.reason.access": "The repository cannot be read without a valid access code.",
   "personal.reason.index": "The catalogue index of this repository cannot be read.",
   "personal.reason.unknown": "The last reading failed. Try Rescan.",
   "personal.state.configured": "Configured",

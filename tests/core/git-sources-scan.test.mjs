@@ -140,3 +140,48 @@ test("the words \"3 skins, 2 modules\": only what is there, singular for one, an
   const fs2 = await import("node:fs");
   assert.ok(!/^"use client"/m.test(fs2.readFileSync("src/app/admin/(panel)/extensions/personal/counts.ts", "utf8")), "a server component calls it: it must not be a client file");
 });
+
+test("a folder that is a symbolic link is never followed: `skins`, `modules`, `catalogue` (and a skin or module folder) cannot read what is outside the repository", async () => {
+  const host = makeTempDir("curiosa-host-");
+  fs.mkdirSync(path.join(host, "skins/secret-skin"), { recursive: true });
+  fs.writeFileSync(path.join(host, "skins/secret-skin/skin.json"), JSON.stringify({ id: "secret-skin", name: { fr: "Secret", en: "Secret" }, kind: "site" }));
+  fs.mkdirSync(path.join(host, "modules/secret-mod"), { recursive: true });
+  fs.writeFileSync(path.join(host, "modules/secret-mod/module.json"), JSON.stringify({ id: "secret-mod", name: "Secret", version: "9.9.9" }));
+  fs.mkdirSync(path.join(host, "catalogue"), { recursive: true });
+  fs.writeFileSync(path.join(host, "catalogue/index.json"), JSON.stringify({ modules: [{ id: "secret-idx", name: "Secret", repo: URL_, ref: "v1" }] }));
+  const root = makeTempDir("curiosa-checkout-");
+  fs.symlinkSync(path.join(host, "skins"), path.join(root, "skins"));
+  fs.symlinkSync(path.join(host, "modules"), path.join(root, "modules"));
+  fs.symlinkSync(path.join(host, "catalogue"), path.join(root, "catalogue"));
+  assert.deepEqual(G.findSkins(root).map((s) => s.id), [], "a linked `skins` folder");
+  assert.deepEqual(G.findModules(root), { indexed: false, modules: [] }, "a linked `modules` and a linked `catalogue` folder");
+  // A skin folder and a module folder that are links themselves.
+  const root2 = makeTempDir("curiosa-checkout-");
+  fs.mkdirSync(path.join(root2, "skins"), { recursive: true }); fs.mkdirSync(path.join(root2, "modules"), { recursive: true });
+  fs.symlinkSync(path.join(host, "skins/secret-skin"), path.join(root2, "skins/secret-skin"));
+  fs.symlinkSync(path.join(host, "modules/secret-mod"), path.join(root2, "modules/secret-mod"));
+  assert.deepEqual(G.findSkins(root2).map((s) => s.id), []);
+  assert.deepEqual(G.findModules(root2).modules, []);
+  // The address check reads an ANY address before the gesture of trust: same rule.
+  fs.mkdirSync(path.join(priv.dir, "vrac"), { recursive: true });
+  fs.symlinkSync(path.join(host, "skins"), path.join(priv.dir, "skins-lien"));
+  fs.symlinkSync(path.join(host, "modules"), path.join(priv.dir, "modules"));
+  commit("links to the host");
+  const got = await G.scanAddress(URL_, null);
+  assert.ok(!got.skins.some((s) => s.id === "secret-skin") && got.modules.length === 0, JSON.stringify([got.skins.map((s) => s.id), got.modules]));
+  fs.rmSync(path.join(priv.dir, "skins-lien"), { force: true }); fs.rmSync(path.join(priv.dir, "modules"), { force: true });
+});
+
+test("the modules an index names are counted the way the page offers them: only those that name THIS repository and pin a reference", async () => {
+  fs.mkdirSync(path.join(priv.dir, "catalogue"), { recursive: true });
+  fs.writeFileSync(path.join(priv.dir, "catalogue/index.json"), JSON.stringify({ version: 1, modules: [
+    { id: "etoile-nord", name: "A", repo: URL_, ref: "etoile-nord/v1.0.0", version: "1.0.0" },
+    { id: "lune-douce", name: "B", ref: "lune-douce/v1.0.0" },                                            // no repository
+    { id: "vitrine-douce", name: "C", repo: "https://github.com/test-owner/ailleurs", ref: "v1" },        // another repository
+    { id: "sans-etiquette", name: "D", repo: URL_ },                                                      // not pinned
+  ] }));
+  commit("an index of four entries");
+  const got = await G.scanAddress(URL_, null);
+  assert.deepEqual([got.indexed, got.modules.map((m) => m.id)], [true, ["etoile-nord"]]);
+  fs.rmSync(path.join(priv.dir, "catalogue"), { recursive: true, force: true });
+});

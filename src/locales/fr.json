@@ -5911,7 +5911,7 @@
   "personal.error.max": "Vous pouvez ajouter 10 dépôts au plus. Retirez-en un d'abord.",
   "personal.error.empty": "Rien trouvé dans ce dépôt : ni skin ni module. Vérifiez l'adresse.",
   "personal.error.trust": "Confirmez que vous avez compris, puis ajoutez le dépôt.",
-  "personal.reason.access": "Le dépôt refuse la lecture. Modifiez le code d'accès.",
+  "personal.reason.access": "Le dépôt ne peut pas être lu sans code d'accès valable.",
   "personal.reason.index": "L'index de catalogue de ce dépôt est illisible.",
   "personal.reason.unknown": "La dernière lecture a échoué. Essayez « Rescanner ».",
   "personal.state.configured": "Configuré",

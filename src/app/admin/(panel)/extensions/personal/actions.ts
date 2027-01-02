@@ -6,8 +6,8 @@ import { accessState, type AccessState } from "@/core/gitAccess";
 import { verifyAccessCode } from "@/core/gitAccessAdmin";
 import { EXTENSIONS_ADD_HREF } from "@/core/modules/extensionsLinks";
 import { PERSONAL_HREF } from "@/core/adminLinks";
-import { addCatalogue, catalogueLabel, checkSource, listCatalogues, removeCatalogue, type Offer, type RefusalReason } from "@/core/modules/personalCatalogues";
-import { clearRecognizedCache } from "@/core/modules/recognized";
+import { addCatalogue, catalogueLabel, checkSource, listCatalogues, removeCatalogue, statusOf, type Offer, type RefusalReason } from "@/core/modules/personalCatalogues";
+import { clearRecognizedCache, getRecognizedDetailed } from "@/core/modules/recognized";
 import { getCoreVersion } from "@/core/modules/compat";
 import { scanSources, sourceKey } from "@/core/gitSources";
 import * as skins from "@/core/skins/service";
@@ -72,7 +72,10 @@ export async function rescanPersonalAction(id: string): Promise<{ ok: true; skin
   skins.clearSkinCaches();
   refresh();
   if (!rec || rec.error) return { ok: false, error: t(rec?.error === "access" ? "personal.reason.access" : rec?.error === "slow" ? "personal.reason.slow" : "access.error.unreachable") };
-  return { ok: true, skins: rec.skins.length, modules: rec.modules?.length ?? 0 };
+  // The number of modules is the one of the table: what the catalogue really offers once the repository is read (refusals applied), not what the scan could count.
+  await getRecognizedDetailed().catch(() => null);
+  const status = statusOf(source.id);
+  return { ok: true, skins: rec.skins.length, modules: status.state === "configured" ? status.offered : rec.modules?.length ?? 0 };
 }
 
 /** What is saved for the repository of a catalogue (no secret). */
