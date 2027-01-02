@@ -186,3 +186,23 @@ test("a source read once and then unreachable keeps what it offered and says why
     assert.ok(await G.lastScanError(PRIVATE_HTTPS));
   } finally { fs.renameSync(away, priv.dir); }
 });
+
+test("an assistant installs and updates a skin of a source like an official one (same approval circuit); a skin that only the additional index offers stays out; no address is given", async () => {
+  const M = await import("@/core/maintenance/skins");
+  publish("etoile-verre", { version: "1.0.0" });
+  await G.addSource({ url: PRIVATE_HTTPS }, { trusted: true, actor: "o@example.org", coreVersion: TEST_CORE });
+  const list = await M.skinList({});
+  const mine = list.available.find((s) => s.id === "etoile-verre");
+  assert.equal(mine.origin, "private");
+  assert.equal(mine.installable, true);
+  assert.ok(!JSON.stringify(list).includes("assets-prives"), "the address of the repository is not given");
+  const plan = await M.prepareSkin("skin_install", { skin: "etoile-verre" });
+  assert.equal(plan.skin, "etoile-verre");
+  assert.equal((await S.installFromCatalogue("etoile-verre", { actor: "assistant" })).ok, true);
+  publish("etoile-verre", { version: "1.1.0" });
+  await G.scanSources(TEST_CORE, { force: true }); S.clearSkinCaches();
+  const up = await M.prepareSkinUpdate({ skin: "etoile-verre" });
+  assert.deepEqual([up.from, up.to], ["1.0.0", "1.1.0"]);
+  const lines = (await M.skinUpdates()).skins;
+  assert.equal(lines.find((l) => l.id === "etoile-verre").canUpdateByAssistant, true);
+});

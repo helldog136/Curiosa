@@ -114,10 +114,11 @@ export async function readSources(): Promise<Source[]> {
         const merged = readList(await getSetting<unknown>(KEY));
         const carried: Source[] = [];
         for (const s of await legacyRepositories()) if (merged.length < MAX_SOURCES && !merged.some((m) => sourceKey(m.url) === sourceKey(s.url))) { merged.push(s); carried.push(s); }
+        // The trust the owner gave when configuring the repository is kept: the journal says so, one line per repository, never the code. Written BEFORE the list and the flag
+        // (a stop in between then repeats a line instead of losing it), and a journal that cannot be written never stops the migration.
+        for (const s of carried) await audit("system", "source.carried", sourceLabel(s.url)).catch(() => { /* the journal is a record, not a condition */ });
         await setSetting(KEY, merged);
         await setSetting(MIGRATED_KEY, true);
-        // The trust the owner gave when configuring the repository is kept: the journal says so, one line per repository, never the code.
-        for (const s of carried) await audit("system", "source.carried", sourceLabel(s.url));
       }
     } finally { release(); }
   }
@@ -248,6 +249,19 @@ export async function addSource(input: { url: string; name?: string; ref?: strin
   const scans = await scanSources(opts.coreVersion, { force: true, only: sourceKey(src.url) });
   const rec = scans[sourceKey(src.url)];
   return { ok: true, source: src, skins: rec?.skins.length ?? 0, ...(rec?.error ? { error: rec.error } : {}) };
+}
+
+/** Changes the friendly name of a source (nothing else). */
+export async function renameSource(url: string, name: string): Promise<boolean> {
+  const key = sourceKey(url);
+  const next = cleanName(name);
+  if (!next) return false;
+  return withLock(async () => {
+    const list = await readSources();
+    if (!list.some((s) => sourceKey(s.url) === key)) return false;
+    await setSetting(KEY, list.map((s) => (sourceKey(s.url) === key ? { ...s, name: next } : s)));
+    return true;
+  });
 }
 
 /** Removes a source from the list. Nothing installed is removed and the access code stays (it is removed by its own button). */

@@ -1,5 +1,4 @@
 import type { Translator } from "@/core/i18n/dictionary";
-import { personalIndex } from "@/core/modules/personalCatalogues";
 import { betaIndex } from "@/core/modules/betaChannel";
 import { BETA_TEXT } from "@/core/modules/betaTexts";
 import { listModuleRows } from "@/core/modules/registry";
@@ -19,13 +18,10 @@ export async function loadModulesUpdates(t: Translator, locale: string, defaultL
   const report = await getModulesReport();
   const names = await moduleNames(locale, defaultLocale);
   const nameOf = (id: string) => names.get(id) ?? id;
-  // (0.47.0) A module of a personal catalogue is updated one by one, on purpose; never by "Update all". Unreadable origin = personal.
-  const personal = await personalIndex();
   // (0.59.0) A module in beta is never part of "Update all" either; one that left the beta says so on its line (never a silent change). Unreadable = beta.
   const beta = report.outdated.length ? await betaIndex() : null;
   const betaOf = (id: string) => (beta ? beta.stateOf(id) : "beta");
-  const installed = new Map((await listModuleRows().catch(() => [])).map((r) => [r.id, r]));
-  const rows: ModuleUpdateRow[] = report.outdated.map((o) => ({ ...(!personal || personal.has(installed.get(o.id) ?? { id: o.id }) ? { personal: true as const } : {}), ...(betaOf(o.id) ? { beta: betaOf(o.id)! } : {}), id: o.id, name: nameOf(o.id), icon: "🧩", current: o.current, target: o.target, major: o.level === "major", levelLabel: o.level ? t(`updates.level.${o.level}`) : "", ...(o.needsCore ? { needsCore: o.needsCore } : {}) }));
+  const rows: ModuleUpdateRow[] = report.outdated.map((o) => ({ ...(betaOf(o.id) ? { beta: betaOf(o.id)! } : {}), id: o.id, name: nameOf(o.id), icon: "🧩", current: o.current, target: o.target, major: o.level === "major", levelLabel: o.level ? t(`updates.level.${o.level}`) : "", ...(o.needsCore ? { needsCore: o.needsCore } : {}) }));
   return { report, rows, nameOf };
 }
 export type ModulesUpdatesData = Awaited<ReturnType<typeof loadModulesUpdates>>;
@@ -41,7 +37,8 @@ export function ModulesUpdatesSection({ t, data, checkedAt, locale, highlight = 
         {rows.length > 0 && <p className="mt-1 text-sm leading-6 text-muted">{t("updates.modules.behind", { n: rows.length })}</p>}
       </div>
       {rows.some((r) => r.major) && <Callout tone="warn">{t("updates.modules.majorWarning")}</Callout>}
-      {rows.length === 0 && report.checked > 0 && report.unchecked.length < report.checked && <p><StatusPill tone="ok" title={t("updates.modules.upToDate")} testid="modules-uptodate">{t("modules.chip.upToDate")}</StatusPill></p>}
+      {(report.tagMoved ?? []).map((id) => <Callout key={id} tone="warn" testid={`tag-moved-${id}`}>{t("updates.modules.tagMoved", { name: nameOf(id) })}</Callout>)}
+      {rows.length === 0 && report.checked > 0 && report.unchecked.length < report.checked && !(report.tagMoved ?? []).length && <p><StatusPill tone="ok" title={t("updates.modules.upToDate")} testid="modules-uptodate">{t("modules.chip.upToDate")}</StatusPill></p>}
       {report.checked === 0 && <EmptyState testid="modules-none" title={t("updates.modules.none")} action={<a href={EXTENSIONS_ADD_HREF} className={ui.btn}>{t("modules.emptyAction")}</a>} />}
       <ModulesUpdates rows={rows} labels={{
         all: { idle: t("updates.modules.all"), working: t("modules.updating"), done: t("modules.updated"), failed: t("modules.updateFailed") },

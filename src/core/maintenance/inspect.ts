@@ -12,7 +12,6 @@ import { languageLabel } from "@/core/i18n/audit.mjs";
 import { i18nStatus } from "@/core/i18n/status";
 import { moduleI18nReport, readModuleTexts } from "@/core/i18n/moduleStatus";
 import { sourceKind } from "@/core/modules/reinstall";
-import { personalIndex } from "@/core/modules/personalCatalogues";
 import { betaIndex } from "@/core/modules/betaChannel";
 import { dockerUpdatePlan, getInstallInfo, getUpdateChannel, getUpdateCheck, readUpdateLog, readUpdateState, readVersion } from "@/core/updates/service";
 import { compareVersions } from "@/core/updates/versions";
@@ -254,6 +253,8 @@ export type UpdatesView = {
   skins: SkinUpdateLine[];
   /** What is not known about skin updates (catalogue unreachable, skins from a personal repository or a file). */
   skinsNote?: string;
+  /** (0.71.0) Modules of a repository of the owner whose installed tag now points to another commit: no update is offered, and an assistant cannot force one. */
+  tagChanged?: { modules: string[]; note: string };
   unchecked: string[];
   checkedAt: string | null;
   /** The module data above comes from an older check (the new one was not over in time and goes on in the background). */
@@ -261,8 +262,7 @@ export type UpdatesView = {
 };
 
 /** Pourquoi une IA ne peut pas mettre ce module à jour elle-même (undefined : elle peut, avec l'accord prévu). */
-export function moduleUpdateRefusal(o: { id: string; ref: string | null | undefined; source: string; target: string; needsCore?: string; /** Installed from a personal catalogue (a repository the owner registered). */ personal?: boolean; /** (0.59.0) A module in beta, or one that just left the beta. */ beta?: boolean }): string | undefined {
-  if (o.personal) return "this module comes from a personal catalogue of the owner: only a human can update it (Admin > Modules > Personal catalogues)";
+export function moduleUpdateRefusal(o: { id: string; ref: string | null | undefined; source: string; target: string; needsCore?: string; /** (0.59.0) A module in beta, or one that just left the beta. */ beta?: boolean }): string | undefined {
   if (o.beta) return "this module is (or was installed as) a module in beta: only a human can update it (Admin > Updates)";
   if (o.needsCore) return `needs core ${o.needsCore} or newer: update the core first`;
   if (o.source === "git" && !isStableTagRef(o.ref, o.id)) return "this module follows a branch or a fixed commit, not stable release tags: only a human can update it";
@@ -306,7 +306,6 @@ export async function updates(opts: { updates?: Promise<UpdateReport>; waitMs?: 
   // The skin catalogue is a network read too: same limit, and the answer says when it is unknown.
   const skinsP = within(waitMs, () => skinUpdates());
   const rows = new Map((await listModuleRows()).map((r) => [r.id, r]));
-  const personal = await personalIndex();
   const beta = await betaIndex();
   const { report, stale } = await updating;
   const blocked = new Map<string, BlockedUpdate>();
@@ -315,7 +314,7 @@ export async function updates(opts: { updates?: Promise<UpdateReport>; waitMs?: 
     core,
     modules: (report?.outdated ?? []).map((o) => {
       const row = rows.get(o.id);
-      const base = moduleUpdateRefusal({ id: o.id, ref: row?.ref, source: row?.source ?? "git", target: o.target, needsCore: o.needsCore, personal: !personal || personal.has({ id: o.id, repoUrl: row?.repoUrl }), beta: !beta || beta.has(o.id) });
+      const base = moduleUpdateRefusal({ id: o.id, ref: row?.ref, source: row?.source ?? "git", target: o.target, needsCore: o.needsCore, beta: !beta || beta.has(o.id) });
       // Cette version précise a déjà été refusée (elle ne se charge pas) : la réessayer ne sert à rien tant que l'auteur n'en a pas publié une autre.
       const again = blocked.get(o.id);
       const alreadyRefused = again && again.to === o.target ? { at: again.at, cause: redactSecrets(again.reason, 200) } : undefined;
@@ -324,6 +323,7 @@ export async function updates(opts: { updates?: Promise<UpdateReport>; waitMs?: 
     }),
     ...(await skinsP.then((s) => (s.ok ? { skins: s.value.skins, ...(s.value.note ? { skinsNote: s.value.note } : {}) } : { skins: [], skinsNote: s.reason === "timeout" ? "the skin catalogue did not answer in time: skin updates are unknown for now" : "the skin updates could not be checked" }))),
     unchecked: report?.unchecked ?? [],
+    ...(report?.tagMoved?.length ? { tagChanged: { modules: report.tagMoved, note: "the content of these modules changed in their repository without a new version: no update is offered. Tell the owner; only they can decide to trust it again." } } : {}),
     checkedAt: report ? new Date(report.checkedAt).toISOString() : null,
     ...(stale ? { stale: true as const } : {}),
   };

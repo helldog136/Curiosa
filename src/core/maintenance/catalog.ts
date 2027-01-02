@@ -4,7 +4,6 @@ import { prisma } from "@/core/db";
 import { makeTranslator } from "@/core/i18n/dictionary";
 import { getSiteConfig } from "@/core/settings";
 import type { CatalogueEntry } from "@/core/modules/catalogue";
-import { visibleToAssistant } from "@/core/modules/personalCatalogues";
 import { describeIncompat, getCoreVersion, requirementOf } from "@/core/modules/compat";
 import { liveProviders } from "@/core/modules/dependencies";
 import { buildNames } from "@/core/modules/dependencyView";
@@ -100,8 +99,8 @@ export async function readCatalogue(): Promise<CatalogueRead> {
   if (!got.ok || !got.value || got.value.source === "none") {
     return { ok: false, reply: { available: false, reason: "catalogue_unreachable", message: "The module catalogue cannot be reached right now (no network answer and no earlier copy). Nothing is wrong with the site. Try again in a few minutes; the owner can also look at Admin > Modules > Add a module." } };
   }
-  // Entries of a PRIVATE personal repository are not shown to an assistant at all (their names are the owner's business); those of a public one are, flagged "personal" and never installable.
-  return { ok: true, entries: await visibleToAssistant(got.value.entries), source: got.value.source, fetchedAt: got.value.fetchedAt };
+  // The entries of the owner's sources are listed like the official ones, flagged "private" (ADR 0014); the address of their repository is never given.
+  return { ok: true, entries: got.value.entries, source: got.value.source, fetchedAt: got.value.fetchedAt };
 }
 
 const catalogueInfo = (r: Extract<CatalogueRead, { ok: true }>) => ({
@@ -110,14 +109,13 @@ const catalogueInfo = (r: Extract<CatalogueRead, { ok: true }>) => ({
   ...(r.source === "cache" ? { note: "The catalogue could not be refreshed: this is the last copy received, it may be a little old." } : {}),
 });
 
-/** Where an entry comes from, for the assistant: "official", "extra" (unverified index) or "personal" (a PUBLIC repository the owner registered: private ones are not shown). */
-const originOf = (e: CatalogueEntry): "official" | "extra" | "personal" => (e.personal ? "personal" : e.origin === "extra" ? "extra" : "official");
+/** Where an entry comes from, for the assistant: "official", "extra" (unverified additional index) or "private" (a repository the owner added as a source: same treatment as "official"). */
+const originOf = (e: CatalogueEntry): "official" | "extra" | "private" => (e.personal ? "private" : e.origin === "extra" ? "extra" : "official");
 
 /** Peut-on l'installer ici, et sinon pourquoi (mots simples) ? */
 export function installability(e: CatalogueEntry): { installable: true } | { installable: false; reason: string } {
   if (!e.compatible) return { installable: false, reason: "It was made for another generation of Curiosa modules." };
   if (e.needsNewerCore) return { installable: false, reason: `It needs Curiosa ${e.needsNewerCore} or newer; this site runs ${getCoreVersion()}. Updating Curiosa first would unlock it.` };
-  if (e.personal) return { installable: false, reason: `It comes from a personal catalogue (${text(e.personal.name, 40)}) that the owner registered: only the owner can install or update it, by hand, in Admin > Modules > Add a module. An assistant never does.` };
   if (e.origin === "extra") return { installable: false, reason: "It is not verified by the official catalogue: only the owner can install it, by hand, in Admin > Modules > Add a module." };
   if (e.channel === "beta") return { installable: false, reason: "It is a module in beta: only the owner can install it, by hand, in Admin > Modules > Add a module. An assistant never does." };
   return { installable: true };
@@ -234,7 +232,7 @@ export async function catalogGet(args: Record<string, unknown>, actor?: { name: 
   let manifest: ParsedManifest | null = null;
   let manifestState: "installed" | "read_from_catalogue" | "unavailable" = "unavailable";
   if (row) { manifest = (await getModule(id).catch(() => null))?.manifest ?? null; manifestState = manifest ? "installed" : "unavailable"; }
-  else if (entry && !entry.personal) {   // no assistant request ever downloads the modules of a personal catalogue
+  else if (entry) {   // the same reading as for an official entry (a source of the owner is treated like the official catalogue)
     const got = await withTimeout(Promise.resolve().then(() => deps.preview(entry)).catch(() => null), deps.catalogTimeoutMs);
     manifest = got.ok ? got.value?.manifest ?? null : null;
     // Un dépôt reconnu ne peut pas servir un autre module que celui annoncé (même garde que l'installation).
@@ -334,7 +332,7 @@ export async function catalogGet(args: Record<string, unknown>, actor?: { name: 
     ...(manifest?.license ? { license: text(manifest.license, 60) } : {}),
     catalogue: cat.ok ? catalogueInfo(cat) : { source: "unreachable", note: "The catalogue did not answer: this sheet comes from the installed module only." },
     inCatalogue: !!entry,
-    verified: entry ? entry.origin !== "extra" : false,
+    verified: entry ? entry.origin !== "extra" && !entry.personal : false,
     ...(entry ? { origin: originOf(entry) } : {}),
     suggested: entry?.suggested === true,
     installed: !!row,

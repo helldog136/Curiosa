@@ -1,6 +1,5 @@
 import { prisma } from "@/core/db";
 import { dependentsOf } from "@/core/modules/dependencies";
-import { personalIndex } from "@/core/modules/personalCatalogues";
 import { betaIndex } from "@/core/modules/betaChannel";
 import type { JsonSchemaLite } from "@/core/modules/types";
 import { McpToolError } from "@/core/services/mcp/validate";
@@ -35,12 +34,6 @@ const refuse = (m: string): never => { throw new McpToolError(m); };
 async function isBeta(id: string): Promise<boolean> {
   const idx = await betaIndex();
   return !idx || idx.has(id);
-}
-
-/** Is this installed module from a personal catalogue? FAIL-CLOSED: true when that cannot be told. */
-async function isPersonal(row: { id: string; repoUrl: string | null }): Promise<boolean> {
-  const idx = await personalIndex();
-  return !idx || idx.has(row);
 }
 
 /* ───────────── core_update ───────────── */
@@ -96,8 +89,9 @@ export const moduleUpdate = defineLevel3({
     if (!row) return refuse(`Unknown module "${id}" (see maintenance_modules).`);
     const { check, failed } = await deps.checkModule(id);
     if (failed) refuse(`The update of "${id}" could not be checked (network or repository unreachable). Try again later.`);
+    if (check.tagMoved) refuse(`Module "${id}" changed in its repository without a new version number: only the owner can decide to trust it again, by reinstalling it from its page (Admin > Modules).`);
     if (!check.available || !check.target) refuse(`Module "${id}" is already up to date.`);
-    const why = moduleUpdateRefusal({ id: row.id, ref: row.ref, source: row.source, target: check.target!, needsCore: check.needsCore, personal: await isPersonal(row), beta: await isBeta(row.id) });
+    const why = moduleUpdateRefusal({ id: row.id, ref: row.ref, source: row.source, target: check.target!, needsCore: check.needsCore, beta: await isBeta(row.id) });
     if (why) refuse(`Module "${id}" cannot be updated by an AI: ${why}.`);
     return { module: id, from: row.version, to: check.target!.replace(/^v/, ""), level: check.level };
   },
@@ -119,12 +113,11 @@ export const modulesUpdateAll = defineLevel3({
       report = got.ok ? got.value : saved!;
     }
     const rows = new Map((await prisma.module.findMany()).map((r) => [r.id, r]));
-    const personal = await personalIndex();
     const beta = await betaIndex();
     const modules: NonNullable<Plan["modules"]> = [];
     for (const o of report.outdated) {
       const row = rows.get(o.id);
-      if (!row || moduleUpdateRefusal({ id: o.id, ref: row.ref, source: row.source, target: o.target, needsCore: o.needsCore, personal: !personal || personal.has(row), beta: !beta || beta.has(row.id) })) continue;
+      if (!row || moduleUpdateRefusal({ id: o.id, ref: row.ref, source: row.source, target: o.target, needsCore: o.needsCore, beta: !beta || beta.has(row.id) })) continue;
       modules.push({ id: o.id, from: o.current, to: o.target.replace(/^v/, "") });
     }
     if (!modules.length) refuse("No module can be updated by an AI right now (everything is up to date, or the remaining updates need a human or a newer core).");
