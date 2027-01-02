@@ -32,7 +32,7 @@ export function PersonalView({ t, locale, advanced, data, addInitial }: { t: Tra
       : { tone: "neutral", text: t("personal.state.unknown") };
     const skinsFound = scan?.skins.length ?? 0;
     const modulesFound = status.state === "configured" ? status.offered : scan?.modules?.length ?? 0;
-    const content = skinsFound + modulesFound > 0 ? countsText(labels, skinsFound, modulesFound) : scan || status.state === "configured" ? t("personal.count.none") : null;
+    const content = skinsFound + modulesFound > 0 ? countsText(labels, skinsFound, modulesFound) : (scan && !scanError) || status.state === "configured" ? t("personal.count.none") : null;
     const read = scan?.at ? new Date(scan.at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : null;
     return {
       key: c.id, testid: `catalogue-${c.id}`,
@@ -58,10 +58,10 @@ export function PersonalView({ t, locale, advanced, data, addInitial }: { t: Tra
         {data.length === 0
           ? <p className="text-sm text-muted" data-testid="personal-empty">{t("personal.empty")}</p>
           : <RowTable scope="personal" actionsLabel={t("personal.actions")} testid="personal-table" columns={[
-              { key: "name", label: t("personal.col.name"), width: "w-[34%]" },
-              { key: "state", label: t("personal.col.state"), width: "w-[30%]" },
-              { key: "count", label: t("personal.col.count"), width: "w-[18%]" },
-              { key: "read", label: t("personal.col.read"), width: "w-[14%]", optional: true },
+              { key: "name", label: t("personal.col.name"), width: "w-[30%]" },
+              { key: "state", label: t("personal.col.state"), width: "w-[26%]" },
+              { key: "count", label: t("personal.col.count"), width: "w-[16%]" },
+              { key: "read", label: t("personal.col.read"), width: "w-[16%]", optional: true },
             ]} rows={rows} />}
       </Panel>
     </div>

@@ -5927,6 +5927,7 @@
   "personal.count.modules": "{n} modules",
   "personal.count.modules.one": "{n} module",
   "personal.count.none": "Nothing found",
+  "personal.access.add": "Enter the access code",
   "personal.rescanned": "Read again: {list}",
   "personal.rescanned.none": "Read again: nothing found",
   "personal.reason.slow": "The repository did not answer in time. Try Rescan.",

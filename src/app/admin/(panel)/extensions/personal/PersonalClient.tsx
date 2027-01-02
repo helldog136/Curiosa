@@ -125,9 +125,18 @@ export function CatalogueActions({ id, name, address, installed, access, needsAc
   const [removing, startRemove] = useTransition();
   const [state, setState] = useState<AccessState>(access);
   const close = useCallback(() => setOpen(null), []);
-  const canAccess = state.state !== "none";
+  // A repository that refuses the reading with NO code saved (a private one just added by its address, or a restored site) needs a way to enter the code: the same window.
+  const canAccess = state.state !== "none" || needsAccess;
+  const accessLabel = state.state === "none" ? labels["personal.access.add"] : labels["access.edit"];
   const choose = (w: Which) => (e: React.MouseEvent<HTMLElement>) => { e.currentTarget.closest("details")?.removeAttribute("open"); setOpen(w); };
-  const reload = useCallback(async () => { try { setState(await personalAccessAction(address)); } catch { /* the line stays as it was */ } router.refresh(); }, [address, router]);
+  const reload = useCallback(async () => {
+    try {
+      const next = await personalAccessAction(address);
+      setState(next);
+      if (next.state === "configured") await rescanPersonalAction(id);   // a code just entered: the repository is read again at once, with it
+    } catch { /* the line stays as it was */ }
+    router.refresh();
+  }, [address, id, router]);
   const line = useActionStatus();
   const refresh = () => startRefresh(async () => {
     line.show(null);
@@ -141,10 +150,10 @@ export function CatalogueActions({ id, name, address, installed, access, needsAc
     <div className="flex flex-wrap items-center justify-end gap-2" data-actions={id}>
       <ActionStatus status={line.status} testid={`rescan-status-${id}`} />
       {accessFirst
-        ? <button type="button" className={`${ui.btn} min-h-11 whitespace-nowrap`} aria-haspopup="dialog" aria-label={`${labels["access.edit"]} ${name}`} onClick={choose("access")} data-testid="catalogue-primary">{labels["access.edit"]}</button>
+        ? <button type="button" className={`${ui.btn} min-h-11 whitespace-nowrap`} aria-haspopup="dialog" aria-label={`${accessLabel} ${name}`} onClick={choose("access")} data-testid="catalogue-primary">{accessLabel}</button>
         : <PendingButton type="button" variant="btn" pending={refreshing} pendingLabel={labels["personal.refreshing"]} onClick={refresh} testid="catalogue-primary" title={`${labels["personal.refresh"]} ${name}`}>{labels["personal.refresh"]}</PendingButton>}
       <RowMenu label={fill(labels["personal.menu"], { name })}>
-        {canAccess && !accessFirst && <button type="button" className={MENU} onClick={choose("access")}>{labels["access.edit"]}</button>}
+        {canAccess && !accessFirst && <button type="button" className={MENU} onClick={choose("access")}>{accessLabel}</button>}
         <button type="button" className={MENU_DANGER} onClick={choose("remove")}>{labels["personal.remove"]}</button>
       </RowMenu>
 
@@ -153,7 +162,7 @@ export function CatalogueActions({ id, name, address, installed, access, needsAc
           <div className="space-y-4" data-testid="personal-access-dialog">
             {state.state === "reenter" && <p className="text-sm text-muted">{labels["access.reenter.why"]}</p>}
             <EditForm url={address} state={state.state} labels={labels} onChanged={reload} />
-            <div className="border-t border-line pt-3"><RemoveForm url={address} repo={state.repo ?? name} labels={labels} onChanged={reload} /></div>
+            {state.state !== "none" && <div className="border-t border-line pt-3"><RemoveForm url={address} repo={state.repo ?? name} labels={labels} onChanged={reload} /></div>}
           </div>
         </RowDialog>
       )}

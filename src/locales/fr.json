@@ -5927,6 +5927,7 @@
   "personal.count.modules": "{n} modules",
   "personal.count.modules.one": "{n} module",
   "personal.count.none": "Rien trouvé",
+  "personal.access.add": "Saisir le code d'accès",
   "personal.rescanned": "Relu : {list}",
   "personal.rescanned.none": "Relu : rien trouvé",
   "personal.reason.slow": "Le dépôt n'a pas répondu à temps. Essayez « Rescanner ».",
