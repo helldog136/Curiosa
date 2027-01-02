@@ -688,3 +688,17 @@ test("an official module is not concerned by \"tag changed\": the rule is for th
   assert.equal(check.tagMoved, undefined, "not flagged");
   assert.equal((await (await import("@/core/modules/updateStatus")).getModulesReport(true)).tagMoved, undefined);
 });
+
+test("an assistant does not renew a module of a source when its content cannot be checked (fail closed); an official module is not held back by it", async () => {
+  const repo = makeCatalogue(PRIV, { "etoile-nord": {} });
+  await installPersonal(repo);
+  assert.equal((await I.installFromCatalogue("blog")).ok, true);
+  const { runLevel2 } = await import("@/core/maintenance/actions");
+  await withDeps({ checkModule: async () => ({ check: { available: false }, failed: true }) }, async () => {
+    const own = await runLevel2("module_reinstall", { module: "etoile-nord" }, { name: "assistant" });
+    assert.equal(own.ok, false);
+    assert.match(String(own.message), /could not be checked/);
+    const off = await runLevel2("module_reinstall", { module: "blog" }, { name: "assistant" });
+    assert.doesNotMatch(String(off.message), /could not be checked/, "the official module goes through its usual path");
+  });
+});
