@@ -107,3 +107,25 @@ test("the journal line of the migration is written before the list: a journal th
   } finally { db.prisma.auditLog.create = real; }
   assert.equal(await getSetting("git.sources.migrated"), true);
 });
+
+test("\"Check now\" of the skins reads the repositories again (a scan older than two minutes), so a skin pushed a minute ago is there and not six hours later", async () => {
+  await G.addSource({ url: URL_ }, { trusted: true, actor: "o@example.org", coreVersion: TEST_CORE });
+  const all = await getSetting("git.sources.scan"); all[KEY] = { ...all[KEY], at: Date.now() - 10 * 60_000 }; await setSetting("git.sources.scan", all);
+  copySkin("plain-light", path.join(priv.dir, "skins/etoile-ciel"), { id: "etoile-ciel", version: "1.0.0" });
+  commit("a new skin");
+  const { runSkinsCheck } = await import("@/core/skins/updateStatus");
+  await runSkinsCheck();
+  const ids = (await getSetting("git.sources.scan"))[KEY].skins.map((k) => k.id).sort();
+  assert.deepEqual(ids, ["etoile-ciel", "etoile-verre"]);
+});
+
+test("\"Check now\" reads a repository again even when it was scanned a few seconds ago; the timer does not", async () => {
+  await G.addSource({ url: URL_ }, { trusted: true, actor: "o@example.org", coreVersion: TEST_CORE });
+  copySkin("plain-light", path.join(priv.dir, "skins/etoile-lune"), { id: "etoile-lune", version: "1.0.0" });
+  commit("another skin");
+  const { runSkinsCheck } = await import("@/core/skins/updateStatus");
+  await runSkinsCheck();
+  assert.deepEqual((await getSetting("git.sources.scan"))[KEY].skins.map((k) => k.id), ["etoile-verre"], "the timer keeps a scan younger than two minutes");
+  await runSkinsCheck({ forceSources: true });
+  assert.deepEqual((await getSetting("git.sources.scan"))[KEY].skins.map((k) => k.id).sort(), ["etoile-lune", "etoile-verre"]);
+});
