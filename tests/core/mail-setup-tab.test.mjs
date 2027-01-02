@@ -155,6 +155,13 @@ test("a test answered after the settings were saved is not recorded (its answer 
   assert.deepEqual(await M.getMailTest(), { ok: false, cause: "login", at: 6 });
   assert.notEqual(M.mailFingerprint(sentWith), M.mailFingerprint(await M.getMailConfig()));
   assert.equal(M.mailFingerprint(null), "");
+  // Each setting counts by itself: a new password alone, or a new sender alone, is another server as far as a late answer is concerned.
+  const same = { host: "smtp.example.com", port: 587, secure: false, user: "u", pass: "p", from: "Mon site <contact@example.org>" };
+  const print = (c) => M.mailFingerprint(c);
+  assert.equal(print(same), print({ ...same }));
+  for (const [key, value] of [["host", "other.example.com"], ["port", 465], ["secure", true], ["user", "v"], ["pass", "q"], ["from", "Autre <autre@example.org>"]]) {
+    assert.notEqual(print(same), print({ ...same, [key]: value }), `changing only ${key} changes the fingerprint`);
+  }
   assert.ok(!M.mailFingerprint(sentWith).includes(sentWith.pass), "the fingerprint never carries the password");
 });
 

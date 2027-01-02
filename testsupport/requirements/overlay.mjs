@@ -165,7 +165,7 @@ const requirements = [
   {
     id: "appearance.literal", level: "advice", group: "overlay",
     title: "The colours of the element come from the tokens, not from the code",
-    what: "In each element page's CSS (style blocks and inline `style=`), a colour that is written as a value (`#e8a23b`, `rgb(…)`) instead of `var(--ov-…)`, and a `var(--ov-accent|danger|warn, …)` whose fallback is not the core's base value (core 0.69.0). Five cases are allowed and not counted: printing (`@media print`), the frame of a picture or a video, the colour of a third-party brand mark, the colours of data (`--data-*`, `--series-*`, `--chart-*`) and a neutral black or white veil (alpha 50 % or less).",
+    what: "In each element page's CSS (style blocks and inline `style=`), a colour that is written as a value (`#e8a23b`, `rgb(…)`) instead of `var(--ov-…)`, and a `var(--ov-accent|danger|warn, …)` whose fallback is not the core's base value (core 0.69.0). Five cases are allowed and not counted: printing (`@media print`), the frame of a picture, a video or a QR code, the colour of a third-party brand mark, the colours of data and of a drawing (`--data-*`, `--series-*`, `--chart-*`, `--art-*`) and a neutral grey, black or white veil (alpha 50 % or less).",
     why: "The look of an overlay is the skin's: a colour written in the code does not follow it, and looks wrong beside it. The base of the core (`ctx.overlay.baseTokens`) already gives every token a value, so the element never needs its own.",
     fix: "Write `var(--ov-accent, #e8a23b)` (the fallback is the core's base value), `var(--ov-danger)`, `var(--ov-warn)`, `var(--ov-muted)`, `var(--ov-bar-track)`, `var(--ov-celebrate)`, `var(--ov-accent-2)`; read them in a script with `getComputedStyle`. A colour that is really data or a brand mark stays as it is.",
     async run(m) {
@@ -188,7 +188,7 @@ const requirements = [
 
 /** Third-party brand colours (closed list): a mark of another service keeps its own colour. */
 const BRAND_COLOURS = new Set(["#9146ff", "#772ce8", "#5865f2", "#53fc18", "#1da1f2", "#1877f2", "#ff4500", "#ee1d52", "#69c9d0", "#1db954", "#f96854"]);
-const MEDIA_SELECTOR = /\b(img|video|canvas|iframe|svg|picture|audio)\b|\[data-ov-part=["']?(media|image|video|cover|thumb|avatar|logo)|\.(media|image|video|cover|thumb|avatar|logo|poster)\b/i;
+const MEDIA_SELECTOR = /\b(img|video|canvas|iframe|svg|picture|audio)\b|\[data-ov-part=["']?(media|image|video|cover|thumb|avatar|logo)|\.(media|image|video|cover|thumb|avatar|logo|poster|qr|qrcode)\b|\bqr(code)?\b|\[data-ov-part=["']?qr/i;
 /** The base value of the tokens a fallback is written for (overlays/baseTokens.ts `BASE_HEX`). */
 const BASE_FALLBACKS = { "--ov-accent": "#e8a23b", "--ov-danger": "#f87171", "--ov-warn": "#fbbf24" };
 
@@ -221,7 +221,7 @@ export function appearanceLiterals(html) {
       if (at === -1) continue;
       const name = one.slice(0, at).trim().toLowerCase(), raw = one.slice(at + 1).trim();
       if (!name || name.startsWith("--ov-")) continue;          // declaring a token is what an element is asked to do
-      if (/^--(data|series|chart)-/.test(name)) continue;       // allowed case 4: colours of data
+      if (/^--(data|series|chart|art)-/.test(name)) continue;    // allowed case 4: colours of data and of a drawing
       if (/^(content|font|font-family|transition|animation|grid|counter)/.test(name)) continue;
       let value = raw.replace(/url\([^)]*\)/g, "");
       for (const [, token, fallback] of value.matchAll(/var\(\s*(--ov-[a-z0-9-]+)\s*,\s*(#[0-9a-f]{3,8})\s*\)/gi)) {
@@ -235,8 +235,8 @@ export function appearanceLiterals(html) {
         if (MEDIA_SELECTOR.test(sel)) continue;                                   // allowed case 2: the frame of a picture or a video
         if (lit[0] === "#" && BRAND_COLOURS.has(hex6(lit))) continue;               // allowed case 3: a third-party brand mark
         const rgb = /^rgba?\((\d+),(\d+),(\d+)(?:[,/]([\d.]+%?))?\)$/.exec(low);
-        if (rgb) {                                                                   // allowed case 5: a neutral black or white veil (alpha 50 % or less)
-          const neutral = (rgb[1] === rgb[2] && rgb[2] === rgb[3]) && (rgb[1] === "0" || rgb[1] === "255");
+        if (rgb) {                                                                   // allowed case 5: a neutral grey, black or white veil (alpha 50 % or less)
+          const neutral = rgb[1] === rgb[2] && rgb[2] === rgb[3];
           const a = rgb[4] === undefined ? 1 : rgb[4].endsWith("%") ? parseFloat(rgb[4]) / 100 : parseFloat(rgb[4]);
           if (neutral && a <= 0.5) continue;
         }
@@ -247,6 +247,24 @@ export function appearanceLiterals(html) {
   return found;
 }
 
+/** A script with its comments (whole-line or at the end of a line) and the content of its strings removed: only what runs is left (exported for tests). Regular expression literals are not told apart: advice, not a parser. */
+export function codeOnly(src) {
+  const s = String(src);
+  let out = "", i = 0;
+  while (i < s.length) {
+    const c = s[i], n = s[i + 1];
+    if (c === "/" && n === "*") { const e = s.indexOf("*/", i + 2); i = e === -1 ? s.length : e + 2; out += " "; continue; }
+    if (c === "/" && n === "/") { while (i < s.length && s[i] !== "\n") i++; continue; }
+    if (c === '"' || c === "'" || c === "`") {
+      out += c; i++;
+      while (i < s.length && s[i] !== c) { if (s[i] === "\\") i++; if (c !== "`" && s[i] === "\n") break; i++; }
+      out += c; i++; continue;
+    }
+    out += c; i++;
+  }
+  return out;
+}
+
 /** Static checks of an element page against the look of the core (exported for tests). */
 export function readabilityProblems(html) {
   const out = [];
@@ -254,7 +272,7 @@ export function readabilityProblems(html) {
   // (0.69.0) A page that carries the core's animation engine (`ctx.overlay.animateScript()`, which installs `window.CuriosaAnimate`) is painted by it: the engine reads
   // the tokens itself (`--ov-fg`, `--ov-surface`, `--ov-accent`, with the base of the core as fallback) and draws on a canvas, so the markup has no `var()` to show.
   // Read in the scripts only, with comments left out: a comment or a text that names it does not carry the engine.
-  const scripts = [...code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
+  const scripts = codeOnly([...code.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n"));
   const drawnByKit = /\.CuriosaAnimate\s*=\s*\{/.test(scripts);
   if (!drawnByKit && !/var\(\s*--ov-fg\b/.test(code)) out.push("its text never reads var(--ov-fg): a skin or the readability default cannot set the text colour");
   if (!drawnByKit && !/var\(\s*--ov-surface\b/.test(code)) out.push("its panels never read var(--ov-surface): a skin or the readability default cannot give them a background");

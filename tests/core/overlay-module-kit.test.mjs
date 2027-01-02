@@ -93,6 +93,13 @@ test("overlay.readable: a page that carries the core's animation engine draws it
   assert.match(R.readabilityProblems(drawn.replace(' data-ov-part="panel"', "")).join(), /no part is marked/, "the parts are still asked for");
   const named = '<html><body><div data-ov-part="panel"></div><!-- window.CuriosaAnimate = { --><script>/* win.CuriosaAnimate = { */\n// win.CuriosaAnimate = {\nvar t = "x"</script><p>window.CuriosaAnimate = {</p></body></html>';
   assert.match(R.readabilityProblems(named).join(), /never reads var\(--ov-fg\)/, "a comment or a text that names the engine does not carry it");
+  const tail = '<html><body><div data-ov-part="panel"></div><script>var t = 1; // window.CuriosaAnimate = {\nvar u = "x"</script></body></html>';
+  assert.match(R.readabilityProblems(tail).join(), /never reads var\(--ov-fg\)/, "a comment at the end of a line of code does not carry the engine");
+  const quoted = `<html><body><div data-ov-part="panel"></div><script>var t = "x.CuriosaAnimate = {"; var v = 'a // b'; var w = \`y.CuriosaAnimate = {\`;</script></body></html>`;
+  assert.match(R.readabilityProblems(quoted).join(), /never reads var\(--ov-fg\)/, "a string that contains the text does not carry the engine");
+  assert.equal(R.codeOnly('a = "//x"; b = 1 // c\nd = \'it\\\'s\' /* e */ f').replace(/\s+/g, " "), 'a = ""; b = 1 d = \'\' f', "comments and string contents go, code stays (a // inside a string is not a comment)");
+  const realEngine = `<html><body><div data-ov-part="panel"></div><script>var url="http://x"; window.CuriosaAnimate = {mount(){}};</script></body></html>`;
+  assert.deepEqual(R.readabilityProblems(realEngine), [], "a real engine assignment after a string with // still counts");
 });
 
 test("appearance.literal (advice): a colour written as a value is reported; the five allowed cases and the tokens are not", () => {
@@ -109,7 +116,11 @@ test("appearance.literal (advice): a colour written as a value is reported; the 
   assert.equal(found(":root{--series-1:#4caf50;--chart-grid:#ccc;--data-a:rgb(1,2,3)}").length, 0, "4 the colours of data");
   assert.equal(found(".veil{background:rgba(0,0,0,.4)} .glow{box-shadow:0 0 8px rgba(255,255,255,.5)}").length, 0, "5 a neutral veil of 50 % or less");
   assert.equal(found(".veil{background:rgba(0,0,0,.8)}").length, 1, "a heavier black is a panel, it belongs to the surface token");
-  assert.equal(found(".v{background:rgba(20,20,20,.3)}").length, 1, "a tinted veil is not neutral");
+  assert.equal(found(".v{background:rgba(20,30,40,.3)}").length, 1, "a tinted veil is not neutral");
+  assert.equal(found(".g{background:rgba(128,128,128,.4)}").length, 0, "5 a neutral grey veil is allowed too");
+  assert.equal(found(".g{background:rgba(128,128,128,.8)}").length, 1, "a heavy grey is a panel");
+  assert.equal(found(".qr{background:#fff;color:#000} [data-ov-part=\"qr\"]{background:#fff} canvas.code{background:#fff}").length, 0, "2 the frame of a QR code, like a picture");
+  assert.equal(found(":root{--art-skin:#c8a27b;--art-line:rgb(1,2,3)}").length, 0, "4 the colours of a drawing (--art-*)");
   assert.match(found(".g{color:var(--ov-accent,#9146ff)}").join(), /--ov-accent falls back on #9146ff, the base is #e8a23b/, "a fallback is the core's base value");
   assert.equal(found(".g{color:var(--ov-accent,#E8A23B);background:var(--ov-danger,#f87171)}").length, 0);
   assert.equal(R.appearanceLiterals(`<div style="color:#abcdef">x</div>`).length, 1, "inline styles are read too");

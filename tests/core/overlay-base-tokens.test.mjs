@@ -10,6 +10,7 @@ const T = await import("@/core/overlays/skinTokens");
 const Tok = await import("@/core/overlays/tokens");
 const K = await import("@/core/overlays/moduleKit");
 const Sh = await import("@/core/overlays/skinSheet");
+const Addr = await import("@/core/overlays/address");
 const Spec = await import("@/core/animate/spec");
 const K2 = await import("@/core/animate/kit");
 const { FONT_SANS, FONT_MONO } = await import("@/core/skins/tokens");
@@ -188,5 +189,50 @@ test("a gauge at rest follows a skin adopted after its first frame (the engine r
     await pg.evaluate((css) => { document.documentElement.setAttribute("data-ov-skin", "terra"); const sh = new CSSStyleSheet(); sh.replaceSync(css); document.adoptedStyleSheets = [sh]; }, skin);
     await pg.waitForTimeout(2200);
     assert.ok((await near(0xc8, 0x55, 0x3d)) > 100 && (await near(0xe8, 0xa2, 0x3b)) === 0, "after the skin: the skin's accent, no base colour left on the bar");
+  } finally { await pg.close(); }
+});
+
+test("the muted text is 78 % of the text colour (the value of the default skin), and the address of a kit element carries the accent of the site only when it is set", () => {
+  assert.equal(B.BASE_TOKENS["--ov-muted"], "color-mix(in srgb, var(--ov-fg) 78%, transparent)");
+  const input = (accent) => ({ decl: { followsStyle: true, fit: "contain" }, layout: { iframeW: 400, iframeH: 200 }, style: { text: "light", background: "soft", corners: "square" }, options: {}, lang: "en", accent });
+  const base = { path: "/e", search: new URLSearchParams() };
+  assert.match(Addr.finalAddress(base, input("#336699")), /ov-accent=%23336699/);
+  assert.doesNotMatch(Addr.finalAddress(base, input(null)), /ov-accent=/, "no customised accent: the address stays what it was");
+  assert.doesNotMatch(Addr.finalAddress(base, { ...input("#336699"), decl: { followsStyle: false, fit: "contain" } }), /ov-accent=/, "an element that does not follow the style keeps the base accent");
+});
+
+test("skin sheet: stars and the winner are drawn in the accent, or in the text colour when the accent has less than 4.5:1 on the skin's surface", () => {
+  const rule = (tokens) => { const css = Sh.compileSkin({ id: "stars-test", version: "1.0.0", tokens, css: "" }).css; const at = css.indexOf('data-ov-part="stars"'); assert.ok(at > -1); return /\{(color:[^}]*)\}/.exec(css.slice(at))[1]; };
+  assert.equal(rule({ "--ov-fg": "#ffffff", "--ov-surface": "#101218", "--ov-accent": "#e8a23b" }), "color:var(--ov-accent)", "readable accent: unchanged");
+  assert.equal(rule({ "--ov-fg": "#ffffff", "--ov-surface": "#101218", "--ov-accent": "#1c2030" }), "color:var(--ov-fg)", "an accent lost on the surface: the text colour");
+  assert.equal(rule({ "--ov-fg": "#ffffff", "--ov-accent": "#1c2030" }), "color:var(--ov-accent)", "no surface known: nothing to measure, unchanged");
+  assert.equal(rule({ "--ov-surface": "#101218", "--ov-accent": "#1c2030" }), "color:var(--ov-accent)", "no text colour to fall back on: unchanged");
+});
+
+test("a gauge at rest costs nothing: no drawing, the page's tokens read a few times a second, and one change of a token draws again, once", async (t) => {
+  const pg = await page();
+  if (!pg) return t.skip("no Chromium here (CHROMIUM_PATH): the engine at rest is checked in a browser only");
+  try {
+    const html = `<!doctype html><html><head><style>html,body{margin:0;background:#101218}#st{position:fixed;inset:0}${K.elementTokens("ov-text=light")}</style></head><body><div id="st" data-ov-part="panel" data-ov-region="element"></div><script>${K.overlayKit.animateScript()}</script><script>window.__h=CuriosaAnimate.mount(document.getElementById("st"),{state:{genre:"gauge",value:100,target:100},quality:"full"})</script></body></html>`;
+    await pg.setViewportSize({ width: 640, height: 200 });
+    await pg.setContent(html);
+    await pg.waitForTimeout(2500);   // the gauge has arrived
+    await pg.evaluate(() => {
+      window.__draws = 0; window.__reads = 0;
+      for (const m of ["clearRect", "fillRect", "stroke", "fill", "drawImage"]) { const o = CanvasRenderingContext2D.prototype[m]; CanvasRenderingContext2D.prototype[m] = function () { window.__draws++; return o.apply(this, arguments); }; }
+      const g = window.getComputedStyle; window.getComputedStyle = function () { window.__reads++; return g.apply(this, arguments); };
+    });
+    await pg.waitForTimeout(3000);
+    const rest = await pg.evaluate(() => ({ draws: window.__draws, reads: window.__reads }));
+    assert.equal(rest.draws, 0, "at rest: nothing is drawn (0 % of the processor)");
+    assert.ok(rest.reads > 0, "the tokens are still read, or a skin adopted later would never be seen");
+    assert.ok(rest.reads <= 48, `the tokens are read a few times a second, not ten (${rest.reads} reads in 3 s)`);
+    await pg.evaluate(() => { window.__draws = 0; document.documentElement.style.setProperty("--ov-accent", "#c8553d"); });
+    await pg.waitForTimeout(2500);
+    const changed = await pg.evaluate(() => window.__draws);
+    assert.ok(changed > 0, "a token that changed is drawn again");
+    await pg.evaluate(() => { window.__draws = 0; });
+    await pg.waitForTimeout(2500);
+    assert.equal(await pg.evaluate(() => window.__draws), 0, "and then it rests again");
   } finally { await pg.close(); }
 });
