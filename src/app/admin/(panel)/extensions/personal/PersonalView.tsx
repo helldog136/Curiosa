@@ -7,7 +7,8 @@ import type { AccessState } from "@/core/gitAccess";
 import type { Translator } from "@/core/i18n/dictionary";
 import { catalogueLabel, type CatalogueStatus, type PersonalCatalogue, type ReadFailure } from "@/core/modules/personalCatalogues";
 import type { BadgeTone } from "@/core/blocks";
-import { AddCatalogue, CatalogueActions, countsText } from "./PersonalClient";
+import { AddCatalogue, CatalogueActions } from "./PersonalClient";
+import { countsText } from "./counts";
 import type { ScanRecord } from "@/core/gitSources";
 import { PERSONAL_LABEL_KEYS } from "./labels";
 

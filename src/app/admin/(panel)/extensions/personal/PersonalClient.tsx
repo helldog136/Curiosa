@@ -11,14 +11,10 @@ import { RowMenu } from "@/components/admin/RowMenu";
 import { ui } from "@/components/admin/ui";
 import type { AccessState } from "@/core/gitAccess";
 import { ActionStatus, useActionStatus } from "@/components/admin/ActionStatus";
+import { countsText, fill, type PersonalLabels } from "./counts";
 import { addPersonalAction, checkPersonalAction, personalAccessAction, removePersonalAction, rescanPersonalAction, type CheckView } from "./actions";
 
-/** The texts of this page, translated by the page itself (the same parts serve the render tests and the screenshots). */
-export type PersonalLabels = Record<string, string>;
-const fill = (text: string | undefined, vars: Record<string, string | number>) => Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text ?? "");
-/** "3 skins, 2 modules": only what is there, singular for one (the page gives both forms of each word). */
-export const countsText = (labels: PersonalLabels, skins: number, modules: number): string =>
-  [skins > 0 ? fill(labels[skins === 1 ? "personal.count.skins.one" : "personal.count.skins"], { n: skins }) : "", modules > 0 ? fill(labels[modules === 1 ? "personal.count.modules.one" : "personal.count.modules"], { n: modules }) : ""].filter(Boolean).join(", ");
+export type { PersonalLabels };
 
 /**
  * "Add a catalogue": ONE short path, one main button per step, each right under the fields it works on.

@@ -129,3 +129,14 @@ test("\"Check now\" reads a repository again even when it was scanned a few seco
   await runSkinsCheck({ forceSources: true });
   assert.deepEqual((await getSetting("git.sources.scan"))[KEY].skins.map((k) => k.id).sort(), ["etoile-lune", "etoile-verre"]);
 });
+
+test("the words \"3 skins, 2 modules\": only what is there, singular for one, and the helper is plain (shared by the server table and the client form)", async () => {
+  const { countsText } = await import("../../src/app/admin/(panel)/extensions/personal/counts.ts");
+  const labels = { "personal.count.skins": "{n} skins", "personal.count.skins.one": "{n} skin", "personal.count.modules": "{n} modules", "personal.count.modules.one": "{n} module" };
+  assert.equal(countsText(labels, 3, 2), "3 skins, 2 modules");
+  assert.equal(countsText(labels, 1, 1), "1 skin, 1 module");
+  assert.equal(countsText(labels, 0, 2), "2 modules");
+  assert.equal(countsText(labels, 0, 0), "");
+  const fs2 = await import("node:fs");
+  assert.ok(!/^"use client"/m.test(fs2.readFileSync("src/app/admin/(panel)/extensions/personal/counts.ts", "utf8")), "a server component calls it: it must not be a client file");
+});
