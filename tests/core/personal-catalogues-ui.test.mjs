@@ -20,7 +20,7 @@ const render = (el) => renderToStaticMarkup(React.createElement(HelpTipProvider,
 const inputs = (html, type) => [...html.matchAll(/<input[^>]*>/g)].filter((m) => m[0].includes(` type="${type}"`)).length;
 const esc = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 const URL_ = "https://github.com/etoile_nord/my-extensions";
-const VIEW = { ok: true, address: URL_, name: "my-extensions", access: { state: "configured", repo: "etoile_nord/my-extensions", savedAt: "2026-11-20T10:00:00.000Z" }, alreadyAdded: false,
+const VIEW = { ok: true, skins: 2, modules: 1, address: URL_, name: "my-extensions", access: { state: "configured", repo: "etoile_nord/my-extensions", savedAt: "2026-11-20T10:00:00.000Z" }, alreadyAdded: false,
   offers: [{ id: "etoile-nord", name: "Etoile", version: "1.0.0", ready: true }, { id: "lune-douce", name: "Lune", version: "2.0.0", ready: false, needsCore: "9.0.0" }],
   refused: [{ id: "blog", text: "blog: the official catalogue already has an extension with this name. It is not offered." }] };
 
@@ -58,7 +58,7 @@ for (const locale of ["fr", "en"]) {
     assert.ok(html.includes("Etoile") && html.includes("Lune"));
     assert.ok(html.includes(esc(t("personal.needsCore", { core: "9.0.0" }))), "an extension this site cannot install is said, with the version it needs");
     assert.ok(html.includes("blog: the official catalogue"));
-    assert.ok(html.includes(esc(t("personal.found", { n: 2, ready: 1 }))));
+    assert.ok(html.includes(esc(t("personal.found", { list: `${t("personal.count.skins", { n: 2 })}, ${t("personal.count.modules.one", { n: 1 })}` }))), "\"Found: 2 skins, 1 module\"");
     assert.ok(html.includes(esc(t("personal.trust"))), "the plain warning stays on screen (R24)");
     assert.equal(inputs(html, "url"), 0);
     assert.equal(inputs(html, "text") + inputs(html, "search"), 1, "only the name is left to fill, prefilled");

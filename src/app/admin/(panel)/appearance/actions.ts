@@ -242,7 +242,7 @@ export type CheckAnswer = { ok?: string; error?: string; /** How many updates th
 export async function checkSkinsNowAction(): Promise<CheckAnswer> {
   const { t, locale } = await adminCtx({ right: "core:modules.install" });
   const loc: "fr" | "en" = locale === "fr" ? "fr" : "en";
-  const report = await runSkinsCheck();
+  const report = await runSkinsCheck({ forceSources: true });   // "Check now" reads the owner's repositories again, even one scanned a minute ago
   done();
   const open = report.skins.filter((l) => l.stale && l.status !== "file").length;
   if (open > 0 && open === report.skins.filter((l) => l.status !== "file").length) return { error: t("appearance.check.unreachable") };

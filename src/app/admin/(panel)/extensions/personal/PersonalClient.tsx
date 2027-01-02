@@ -10,11 +10,11 @@ import { RowDialog } from "@/components/admin/RowDialog";
 import { RowMenu } from "@/components/admin/RowMenu";
 import { ui } from "@/components/admin/ui";
 import type { AccessState } from "@/core/gitAccess";
-import { addPersonalAction, checkPersonalAction, personalAccessAction, refreshPersonalAction, removePersonalAction, type CheckView } from "./actions";
+import { ActionStatus, useActionStatus } from "@/components/admin/ActionStatus";
+import { countsText, fill, type PersonalLabels } from "./counts";
+import { addPersonalAction, checkPersonalAction, personalAccessAction, removePersonalAction, rescanPersonalAction, type CheckView } from "./actions";
 
-/** The texts of this page, translated by the page itself (the same parts serve the render tests and the screenshots). */
-export type PersonalLabels = Record<string, string>;
-const fill = (text: string | undefined, vars: Record<string, string | number>) => Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text ?? "");
+export type { PersonalLabels };
 
 /**
  * "Add a catalogue": ONE short path, one main button per step, each right under the fields it works on.
@@ -22,7 +22,7 @@ const fill = (text: string | undefined, vars: Record<string, string | number>) =
  *   2. only when the repository refuses the reading (private): the access code appears under the address, tried on the repository and kept sealed only if it works;
  *   3. the summary and ONE button "Add this catalogue", with the plain sentence that the code runs on this server. The name is prefilled (it is the pill of the catalogue).
  */
-export function AddCatalogue({ labels, initial }: { labels: PersonalLabels; /** The state the block starts in (render tests and screenshots). */ initial?: { url?: string; view?: CheckView; needsCode?: boolean; codeError?: string; addError?: string; added?: number } }) {
+export function AddCatalogue({ labels, initial }: { labels: PersonalLabels; /** The state the block starts in (render tests and screenshots). */ initial?: { url?: string; view?: CheckView; needsCode?: boolean; codeError?: string; addError?: string; added?: string } }) {
   const router = useRouter();
   const [url, setUrl] = useState(initial?.url ?? "");
   const [code, setCode] = useState("");
@@ -33,7 +33,7 @@ export function AddCatalogue({ labels, initial }: { labels: PersonalLabels; /** 
   const [needsCode, setNeedsCode] = useState(!!initial?.needsCode);
   const [codeError, setCodeError] = useState<string | undefined>(initial?.codeError);
   const [addError, setAddError] = useState<string | undefined>(initial?.addError);
-  const [added, setAdded] = useState<number | null>(initial?.added ?? null);
+  const [added, setAdded] = useState<string | null>(initial?.added ?? null);
   const [busy, start] = useTransition();
   const [adding, startAdd] = useTransition();
   const codeBox = useRef<HTMLDivElement>(null);
@@ -55,7 +55,7 @@ export function AddCatalogue({ labels, initial }: { labels: PersonalLabels; /** 
   const add = () => startAdd(async () => {
     setAddError(undefined);
     const r = await addPersonalAction(url.trim(), name, triedCode || undefined, true);   // the click on "I understand, add this repository", with the sentence beside it, is the gesture of trust
-    if (r.ok) { setTriedCode(""); setAdded(r.offered); setView(null); setUrl(""); setName(""); router.refresh(); } else setAddError(r.error);
+    if (r.ok) { setTriedCode(""); setAdded(countsText(labels, r.skins, r.modules)); setView(null); setUrl(""); setName(""); router.refresh(); } else setAddError(r.error);
   });
   const summary = view?.ok ? view : null;
   const ready = summary ? summary.offers.filter((o) => o.ready).length : 0;
@@ -76,7 +76,7 @@ export function AddCatalogue({ labels, initial }: { labels: PersonalLabels; /** 
           <span className="min-w-0 flex-1 basis-48 truncate text-sm text-muted" title={summary.address}>{summary.address}</span>
           <button type="button" className={`${ui.btn} min-h-11`} onClick={() => { setView(null); setAddError(undefined); }} disabled={adding}>{labels["personal.change"]}</button>
         </div>
-        <p className="text-sm font-medium" data-testid="personal-found">{fill(labels["personal.found"], { n: summary.offers.length, ready })}</p>
+        <p className="text-sm font-medium" data-testid="personal-found">{fill(labels["personal.found"], { list: countsText(labels, summary.skins, summary.modules) })}</p>
         {summary.offers.length > 0 && (
           <ul className="divide-y divide-line rounded-xl border border-line" data-testid="personal-offers">
             {summary.offers.map((o) => (
@@ -103,7 +103,7 @@ export function AddCatalogue({ labels, initial }: { labels: PersonalLabels; /** 
           </>)}
         <FieldErrorText id="err-personal-add" message={addError ?? null} />
       </>)}
-      {added !== null && <p role="status" className="text-sm font-medium text-emerald-700" data-testid="personal-added">{fill(labels["personal.added"], { n: added })}</p>}
+      {added !== null && <p role="status" className="text-sm font-medium text-emerald-700" data-testid="personal-added">{fill(labels["personal.added"], { list: added })}</p>}
     </div>
   );
 }
@@ -125,19 +125,35 @@ export function CatalogueActions({ id, name, address, installed, access, needsAc
   const [removing, startRemove] = useTransition();
   const [state, setState] = useState<AccessState>(access);
   const close = useCallback(() => setOpen(null), []);
-  const canAccess = state.state !== "none";
+  // A repository that refuses the reading with NO code saved (a private one just added by its address, or a restored site) needs a way to enter the code: the same window.
+  const canAccess = state.state !== "none" || needsAccess;
+  const accessLabel = state.state === "none" ? labels["personal.access.add"] : labels["access.edit"];
   const choose = (w: Which) => (e: React.MouseEvent<HTMLElement>) => { e.currentTarget.closest("details")?.removeAttribute("open"); setOpen(w); };
-  const reload = useCallback(async () => { try { setState(await personalAccessAction(address)); } catch { /* the line stays as it was */ } router.refresh(); }, [address, router]);
-  const refresh = () => startRefresh(async () => { await refreshPersonalAction(); router.refresh(); });
+  const reload = useCallback(async () => {
+    try {
+      const next = await personalAccessAction(address);
+      setState(next);
+      if (next.state === "configured") await rescanPersonalAction(id);   // a code just entered: the repository is read again at once, with it
+    } catch { /* the line stays as it was */ }
+    router.refresh();
+  }, [address, id, router]);
+  const line = useActionStatus();
+  const refresh = () => startRefresh(async () => {
+    line.show(null);
+    const r = await rescanPersonalAction(id);
+    line.show(r.ok ? { tone: "ok", text: r.skins + r.modules > 0 ? fill(labels["personal.rescanned"], { list: countsText(labels, r.skins, r.modules) }) : labels["personal.rescanned.none"] ?? "" } : { tone: "error", text: r.error });
+    router.refresh();
+  });
   const remove = () => startRemove(async () => { await removePersonalAction(id); setOpen(null); router.refresh(); });
   const accessFirst = needsAccess && canAccess;
   return (
-    <div className="flex items-center justify-end gap-2" data-actions={id}>
+    <div className="flex flex-wrap items-center justify-end gap-2" data-actions={id}>
+      <ActionStatus status={line.status} testid={`rescan-status-${id}`} />
       {accessFirst
-        ? <button type="button" className={`${ui.btn} min-h-11 whitespace-nowrap`} aria-haspopup="dialog" aria-label={`${labels["access.edit"]} ${name}`} onClick={choose("access")} data-testid="catalogue-primary">{labels["access.edit"]}</button>
+        ? <button type="button" className={`${ui.btn} min-h-11 whitespace-nowrap`} aria-haspopup="dialog" aria-label={`${accessLabel} ${name}`} onClick={choose("access")} data-testid="catalogue-primary">{accessLabel}</button>
         : <PendingButton type="button" variant="btn" pending={refreshing} pendingLabel={labels["personal.refreshing"]} onClick={refresh} testid="catalogue-primary" title={`${labels["personal.refresh"]} ${name}`}>{labels["personal.refresh"]}</PendingButton>}
       <RowMenu label={fill(labels["personal.menu"], { name })}>
-        {canAccess && !accessFirst && <button type="button" className={MENU} onClick={choose("access")}>{labels["access.edit"]}</button>}
+        {canAccess && !accessFirst && <button type="button" className={MENU} onClick={choose("access")}>{accessLabel}</button>}
         <button type="button" className={MENU_DANGER} onClick={choose("remove")}>{labels["personal.remove"]}</button>
       </RowMenu>
 
@@ -146,7 +162,7 @@ export function CatalogueActions({ id, name, address, installed, access, needsAc
           <div className="space-y-4" data-testid="personal-access-dialog">
             {state.state === "reenter" && <p className="text-sm text-muted">{labels["access.reenter.why"]}</p>}
             <EditForm url={address} state={state.state} labels={labels} onChanged={reload} />
-            <div className="border-t border-line pt-3"><RemoveForm url={address} repo={state.repo ?? name} labels={labels} onChanged={reload} /></div>
+            {state.state !== "none" && <div className="border-t border-line pt-3"><RemoveForm url={address} repo={state.repo ?? name} labels={labels} onChanged={reload} /></div>}
           </div>
         </RowDialog>
       )}
